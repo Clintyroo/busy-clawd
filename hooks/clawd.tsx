@@ -1,0 +1,71 @@
+import type { ClientModule } from 'claude-code'
+
+import type { Doing } from '../types'
+import { begin, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, tick, timeOf } from './motion'
+import type { Live } from './motion'
+import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import type { Part } from './scenes'
+
+type Props = Doing & { room: number }
+
+const draw = (live: Live, room: number, isStill: boolean): Part[] => {
+  const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
+  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false })) : live.helpers
+
+  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room }, dropOf(live), idleOf(live), !isStill && live.lids.shut > 0)
+}
+
+/** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
+const lives = new WeakMap<object, { live: Live; room: number }>()
+
+const Clawd: ClientModule<Props, Part[]> = ({ room, ...doing }, surface) => {
+  const { Box } = surface.elements
+  let mine = lives.get(surface)
+
+  if (mine === undefined) {
+    const fresh = { live: begin(doing), room }
+    const { live } = fresh
+    mine = fresh
+    lives.set(surface, fresh)
+    let drawn = ''
+    let frames = 0
+    surface.every(FRAME_MS, () => {
+      frames = (frames + 1) % FRAMES_PER_TICK
+      const isStill = surface.isMotionReduced
+      // He only passes the time while there is someone to see it, and motion is welcome.
+      if (frames === 0) tick(live, surface.isWindowFocused && !isStill)
+      move(live, fresh.room, isStill)
+      // Between ticks there is only something new to draw while someone is on the move.
+      if (frames !== 0 && !isMoving(live)) return
+      const parts = draw(live, fresh.room, isStill)
+      const key = JSON.stringify(parts)
+
+      if (key !== drawn) {
+        drawn = key
+        surface.setState(parts)
+      }
+    })
+  } else hear(mine.live, doing)
+
+  // A resize moves his own left edge, so what was drawn for the old width is no use.
+  const parts = surface.state === undefined || mine.room !== room ? draw(mine.live, room, false) : surface.state
+  mine.room = room
+  const width = WIDTH + room * HELPER_WIDTH
+
+  return (
+    <Box width={width / PER_COLUMN} height={HEIGHT / PER_ROW}>
+      {parts.map(([x, y, across, down, color]) => (
+        <Box
+          position="absolute"
+          left={x / PER_COLUMN}
+          top={y / PER_ROW}
+          width={across / PER_COLUMN}
+          height={down / PER_ROW}
+          backgroundColor={color}
+        />
+      ))}
+    </Box>
+  )
+}
+
+export default Clawd

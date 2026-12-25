@@ -1,0 +1,528 @@
+import type { Act, ScreenAct } from '../types'
+import { IDLES } from './idles'
+import { BLUE, body, CLAY, eyes, GOLD, GRAY, GREEN, hand, HAND, HELPER_WIDTH, INK, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times } from './pixels'
+import type { Look, Part } from './pixels'
+
+export { COMPUTERS, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
+export type { Part } from './pixels'
+export type Scene = Act | 'sleep'
+
+// ---- What the screens show ----
+
+type Screen = (x: number, y: number, w: number, h: number, t: number, crew: Crew, pause?: number) => void
+
+const rowsIn = (h: number): number => Math.floor((h - 1) / 4)
+
+const BLACK = '#0c0c0c'
+const TERM_GREEN = '#5fd38a'
+const TERM_GRAY = '#8b9691'
+/** How long each word is, line by line. */
+type Lines = readonly [readonly number[], ...(readonly number[])[]]
+const COMMANDS: Lines = [[3, 4, 6], [4, 2, 7], [3, 3, 3, 5], [5, 8]]
+const OUTPUT: Lines = [[4, 7, 3, 6], [2, 5, 9, 4], [6, 3, 5], [3, 8, 2, 7], [5, 4, 4, 8], [2, 11, 3], [7, 5, 6]]
+
+/** A line of words, cut where the room ends; the first in its own color. Answers where the next would start. */
+const words = (x: number, y: number, room: number, lengths: readonly number[], first: string, rest: string): number => {
+  let at = 0
+  lengths.forEach((length, i) => {
+    if (at < room) r(x + at, y, Math.min(length, room - at), 2, i === 0 ? first : rest)
+    at += length + 1
+  })
+
+  return x + Math.max(0, Math.min(at, room))
+}
+/** The `>` a command is typed after. */
+const prompt = (x: number, y: number): void => {
+  r(x, y - 1, 1, 1, TERM_GREEN)
+  r(x + 1, y, 1, 1, TERM_GREEN)
+  r(x, y + 1, 1, 1, TERM_GREEN)
+}
+
+/**
+ * An agent at work beside him: its number, how long it has been there, where it stands, and how long ago it finished.
+ * On the move, `drop` is how far down it is behind the message box and `stride` which feet are up.
+ */
+export type Helper = { id: number; age: number; place: number; leaving?: number; isHidden?: boolean; drop?: number; stride?: number; isBlinking?: boolean }
+const HATS = [GOLD, GREEN, BLUE, RED, '#ee8fb4', MINT, '#a89af0', PALE] as const
+const hatOf = (id: number): string => pick(HATS, id)
+
+/** Whether a waiting cursor is showing. */
+const isLit = (t: number): boolean => t % 10 < 6
+
+const SCREENS: Record<ScreenAct, Screen> = {
+  /** A terminal: a command is typed at the prompt, then its output prints line by line. */
+  command(x, y, w, h, now, _, pause) {
+    r(x, y, w, h, BLACK)
+    const rows = rowsIn(h)
+    // While he thinks, the output is all there and an empty prompt waits under it.
+    const t = pause === undefined ? now : Math.floor(now / 60) * 60 + 60
+    const p = t % 60
+    const isTyping = p < 32
+    // Each round adds five lines: the command, then four of output once Enter is pressed.
+    const last = Math.floor(t / 60) * 5 + (isTyping ? 1 : 1 + Math.min(4, Math.floor((p - 32) / 4))) + 40
+
+    times(rows, j => {
+      const i = last - rows + j
+      const top = y + 2 + j * 4
+      const room = w - 4
+
+      if (i % 5 !== 0) return words(x + 2, top, room, pick(OUTPUT, i), i % 5 === 4 ? TERM_GREEN : i % 3 === 0 ? GOLD : TERM_GRAY, TERM_GRAY)
+      const isNow = i === last - 1
+      const typed = isNow && isTyping ? Math.floor(p * 0.75) : room - 4
+      prompt(x + 2, top)
+      const end = words(x + 6, top, Math.min(room - 7, typed), pick(COMMANDS, i / 5), PAPER, PAPER)
+      if (isNow && (pause === undefined ? p < 26 || p % 6 < 3 : isLit(pause))) r(pause === undefined ? end + 1 : end, top - 1, 2, 3, TERM_GREEN)
+    })
+  },
+  /** A page filling with lines of writing. */
+  reply(x, y, w, h, t, _, pause) {
+    r(x, y, w, h, PAPER)
+    const rows = rowsIn(h)
+    const p = t % 12
+    const last = Math.floor(t / 12) + 1 + rows * 5
+
+    times(rows, j => {
+      const i = last - rows + j
+      const isNow = j === rows - 1
+      const length = pick([0.5, 1, 0.9, 1, 0.6], i) * (w - 5)
+      const typed = isNow ? Math.min(length, ((p + 1) * length) / 9) : length
+      r(x + 2, y + 2 + j * 4, typed, 2, i % 5 === 0 ? CLAY : LINE)
+      if (isNow && (pause === undefined || isLit(pause))) r(x + 3 + typed, y + 2 + j * 4, 1, 2, INK)
+    })
+  },
+  /** An editor: one line is struck out and a new one typed in its place. */
+  code(x, y, w, h, now, _, pause) {
+    // While he thinks, the new line is in and the cursor waits at its end.
+    const t = pause === undefined ? now : Math.floor(now / 56) * 56 + 55
+    r(x, y, w, h, '#26343c')
+    const rows = rowsIn(h)
+    const p = t % 56
+    const changed = 1 + (Math.floor(t / 56) % Math.max(1, rows - 2))
+
+    times(rows, j => {
+      const indent = pick([0, 3, 3, 6, 6, 3, 0, 3], j)
+      const length = (w - 5 - indent) * pick([0.6, 0.8, 0.5, 0.75, 0.9, 0.6, 0.4, 0.8], j)
+      const top = y + 2 + j * 4
+
+      if (j !== changed) {
+        r(x + 2 + indent, top, length * 0.35, 2, pick([BLUE, GOLD, MINT], j))
+        return r(x + 3 + indent + length * 0.35, top, length * 0.6, 2, PALE)
+      }
+      if (p < 22) {
+        r(x + 1, top - 1, w - 2, 4, '#5a2a2e')
+        return r(x + 2 + indent, top, length * (p < 14 ? 1 : (22 - p) / 8), 2, '#e0676f')
+      }
+      const typed = Math.min(length * 1.1, (p - 22) * 1.1)
+      r(x + 1, top - 1, w - 2, 4, '#1f4a3a')
+      r(x + 2 + indent, top, typed, 2, MINT)
+      if (pause === undefined ? p < 44 : isLit(pause)) r(x + 3 + indent + typed, top, 1, 2, PAPER)
+    })
+  },
+  /** A page being read, one highlighted line at a time. */
+  read(x, y, w, h, t) {
+    r(x, y, w, h, PAPER)
+    const rows = rowsIn(h)
+    const now = Math.floor(t / 7) % rows
+    const turned = Math.floor(t / (7 * rows))
+
+    times(rows, j => {
+      if (j === now) r(x + 1, y + 1 + j * 4, w - 2, 4, GOLD)
+      r(x + 2, y + 2 + j * 4, pick([0.9, 1, 0.7, 0.95, 0.5, 1, 0.8], j + turned * 3) * (w - 5), 2, j === now ? INK : LINE)
+    })
+  },
+  /** A browser: an address bar, then a page that loads and scrolls on. */
+  web(x, y, w, h, now, _, pause) {
+    const t = pause === undefined ? now : Math.floor(now / 60) * 60 + 59
+    const p = t % 60
+    const rows = rowsIn(h - 14)
+    r(x, y, w, h, PAPER)
+    if (p > 8) r(x + 2, y + 6, w - 4, 7, BLUE)
+    if (p > 8) r(x + 4, y + 9, 6, 4, GREEN)
+    if (p > 8) r(x + w - 8, y + 7, 3, 3, GOLD)
+    times(rows, j => {
+      if (p > 14 + j * 5) r(x + 2, y + 15 + j * 4, pick([1, 0.8, 0.95, 0.6], j + Math.floor(t / 60)) * (w - 5), 2, LINE)
+    })
+    r(x, y, w, 4, PALE)
+    r(x + 2, y + 1, w - 4, 2, PAPER)
+    if (p < 30) r(x, y + 4, (w * p) / 30, 1, CLAY)
+  },
+  /** A bar for every agent, those with no room beside him too. In a very narrow window, a call with up to two instead. */
+  team(x, y, w, h, t, { helpers, room }) {
+    if (helpers.length === 0) return blank(x, y, w, h, t)
+    r(x, y, w, h, INK)
+
+    if (room > 0) {
+      // One column of bars while they fit, then two, then three.
+      const most = Math.floor((h - 1) / 4)
+      const across = Math.min(3, Math.ceil(helpers.length / most))
+      const down = Math.min(most, Math.ceil(helpers.length / across))
+      const gap = Math.min(8, Math.floor((h - 1) / down))
+      const thick = gap > 5 ? 3 : 2
+      const wide = Math.floor((w - 3) / across)
+      const first = y + Math.floor((h - down * gap + gap - thick) / 2)
+
+      return helpers.slice(0, across * down).forEach((helper, i) => {
+        const left = x + 2 + Math.floor(i / down) * wide
+        const top = first + (i % down) * gap
+        // The hat's color starts each bar, unless there are too many to leave room for it.
+        const from = across === 1 ? 5 : across === 2 ? 3 : 0
+        const long = wide - from - 1
+        // It only fills when that helper has really finished.
+        const filled = helper.leaving === undefined ? Math.min(0.92, 1 - 1 / (1 + helper.age / 300)) : 1
+        if (from > 0) r(left, top, from - 2 + (across === 2 ? 1 : 0), thick, hatOf(helper.id))
+        r(left + from, top, long, thick, '#3a4742')
+        r(left + from, top, Math.max(1, filled * long), thick, hatOf(helper.id))
+      })
+    }
+    const calls = helpers.slice(0, 2)
+    const tile = Math.floor((w - 1 - calls.length) / calls.length)
+    calls.forEach(({ id, isBlinking }, i) => {
+      const left = x + 1 + i * (tile + 1)
+      const middle = left + Math.floor(tile / 2)
+      // They keep their own rhythm: one rests while the other types.
+      const p = t + i * 13
+      const tap = p % 26 < 19 ? Math.floor(p / 2) % 2 : -1
+      const top = y + Math.floor(h / 2) - 4 + (tap === 1 ? 1 : 0)
+      const desk = y + Math.floor(h / 2) + 2
+      const hat = hatOf(id)
+      r(left, y + 1, tile, h - 2, '#33443c')
+      r(middle - 2, top - 4, 4, 2, hat)
+      r(middle - 4, top - 2, 8, 2, hat)
+      r(middle - 6, top, 12, desk + 5 - top, CLAY)
+      if (isBlinking === true) {
+        r(middle - 4, top + 3, 2, 1, INK)
+        r(middle + 2, top + 3, 2, 1, INK)
+      } else {
+        r(middle - 4, top + 2, 1, 2, INK)
+        r(middle + 3, top + 2, 1, 2, INK)
+      }
+      r(middle - 5, desk, 10, 5, PALE)
+      r(middle - 1, desk + 2, 2, 1, CLAY)
+      r(middle - 7, desk + 5, 14, 1, GRAY)
+      r(middle - 7, desk + (tap === 0 ? 3 : 2), 2, 2, HAND)
+      r(middle + 5, desk + (tap === 1 ? 3 : 2), 2, 2, HAND)
+    })
+  },
+}
+
+/** What a screen was last showing, and how far along it was. */
+export type Shown = { act: ScreenAct; t: number }
+/** Before anything has been written: a prompt waiting. */
+const blank = (x: number, y: number, w: number, h: number, t: number): void => {
+  r(x, y, w, h, BLACK)
+  prompt(x + 2, y + 2)
+  if (t % 10 < 5) r(x + 6, y + 1, 2, 3, TERM_GREEN)
+}
+
+// ---- Clawd ----
+
+/** How he sits at a computer: typing, only scrolling, or still while he thinks. `aside` turns his eyes to his helpers. */
+type Pose = { t: number; aside: boolean; isThinking?: boolean; hands: 'type' | 'scroll' | 'still'; screen: (x: number, y: number, w: number, h: number) => void }
+
+/** Which stub is down: 0 the left, 1 the right, -1 neither. */
+const tapOf = ({ hands, t }: Pose): number => {
+  if (hands === 'still') return -1
+  if (hands === 'scroll') return t % 14 < 2 ? 1 : -1
+
+  return t % 30 < 24 ? Math.floor(t / 2) % 2 : -1
+}
+/** His eyes at a computer. They lift toward the bubble while he thinks. */
+const watch = (left: number, y: number, pose: Pose): void => 
+  eyes(left - (pose.aside ? 3 : 0), y - (pose.isThinking === true ? 1 : 0), 'open')
+/** His thought, just above a head whose top is at `y`: always there, its dots filling one by one. */
+const thought = (y: number, t: number): void => {
+  const top = y - 20
+  r(6, top + 1, 24, 8, PALE)
+  r(8, top, 20, 10, PALE)
+  r(24, top + 12, 3, 3, PALE)
+  r(22, top + 16, 2, 2, PALE)
+  times(1 + Math.min(2, Math.floor((t % 32) / 8)), i => r(11 + i * 5, top + 4, 3, 3, INK))
+}
+
+// ---- The five computers ----
+
+const monitor = (pose: Pose): void => {
+  r(61, 33, 6, 12, GRAY)
+  r(46, 4, 36, 30, GRAY)
+  pose.screen(48, 6, 32, 26)
+  r(53, 44, 22, 4, PALE)
+}
+
+/**
+ * Claude's spark for the back of his laptop. The real one has twelve thin, uneven stems; at nine dots across there is
+ * only room for nine with gaps between them, so these are drawn one dot thick around a small middle.
+ */
+const SPARK = [
+  '..#...#..',
+  '...#.#...',
+  '#..#.#.#.',
+  '.######..',
+  '...######',
+  '######...',
+  '..#.#.#..',
+  '.#..#..#.',
+  '....#....',
+] as const
+
+const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
+  // Right up against a laptop, one stub on the keys.
+  pose => {
+    const down = tapOf(pose) === 1 ? 1 : 0
+    r(46, 12, 36, 30, GRAY)
+    pose.screen(48, 14, 32, 25)
+    r(40, 41, 44, 4, PALE)
+    r(40, 45, 44, 3, GRAY)
+    keys(43, 42, 10, 4)
+    legs(12, 44)
+    stub(8, 35 + down)
+    stub(35, 35 + down)
+    body(12, 27 + down, 17 - down)
+    hand(39, down ? 38 : 35)
+    watch(19, 31 + down, pose)
+  },
+  // Too small to reach, so he hops from key to key.
+  pose => {
+    const { t } = pose
+    const isHopping = pose.hands !== 'still' && t % 64 < (pose.hands === 'type' ? 52 : 16)
+    const u = isHopping ? (t % 8) / 8 : 1
+    const isRight = isHopping && Math.floor(t / 8) % 2 === 1
+    const height = u < 0.75 ? Math.round(Math.sin((u / 0.75) * Math.PI) * 5) : 0
+    const across = 8 * Math.min(1, u / 0.75)
+    const x = isRight ? 6 + across : isHopping ? 14 - across : 6
+    const lift = height > 0 ? 2 : 0
+    r(44, 6, 38, 35, GRAY)
+    pose.screen(46, 8, 34, 28)
+    r(2, 40, 82, 4, PALE)
+    r(2, 44, 82, 4, GRAY)
+    keys(5, 41, 19, 4)
+    if (isHopping && u >= 0.75) r((isRight ? 14 : 6) + 2, 40, 20, 2, GOLD)
+    legs(x, 36 - height)
+    stub(x - 4, 28 - height - lift)
+    stub(x + 23, 28 - height - lift)
+    body(x, 20 - height)
+    watch(x + 7, 24 - height, pose)
+  },
+  // Behind a keyboard, both stubs going, glancing across at the monitor.
+  pose => {
+    const tap = tapOf(pose)
+    const down = tap === 1 ? 1 : 0
+    monitor(pose)
+    stub(8, 32 + down)
+    stub(35, 32 + down)
+    body(12, 23 + down, 20)
+    watch(19, 27 + down, pose)
+    r(4, 42, 40, 4, PALE)
+    r(4, 46, 40, 2, GRAY)
+    keys(7, 43, 9, 4)
+    hand(8, tap === 0 ? 39 : 36)
+    hand(36, tap === 1 ? 39 : 36)
+  },
+  // Sitting on the floor with just his toes out, the keyboard pulled in close.
+  pose => {
+    const down = tapOf(pose) === 1 ? 1 : 0
+    monitor(pose)
+    stub(6, 36 + down)
+    stub(33, 36 + down)
+    body(10, 28 + down, 18 - down)
+    r(12, 46, 5, 2, HAND)
+    r(27, 46, 5, 2, HAND)
+    watch(17, 32 + down, pose)
+    r(34, 44, 16, 4, PALE)
+    keys(36, 45, 5, 3)
+    hand(36, down ? 40 : 37)
+  },
+  // Facing out behind a laptop, his work in a window beside him.
+  pose => {
+    const tap = tapOf(pose)
+    const down = tap === 1 ? 1 : 0
+    const look = pose.hands === 'still' ? 0 : pick([0, 1, 1, 0], Math.floor(pose.t / 9))
+    r(42, 2, 40, 30, GRAY)
+    r(42, 2, 40, 4, PALE)
+    r(44, 3, 2, 2, RED)
+    r(47, 3, 2, 2, GOLD)
+    r(50, 3, 2, 2, GREEN)
+    pose.screen(44, 6, 36, 24)
+    body(10, 20 + down, 14)
+    watch(15 + look, 24 + down, pose)
+    r(6, 32, 32, 14, PALE)
+    put(20, 36, 4.5, 5.5, CLAY)
+    put(19.5, 36.5, 5.5, 4.5, CLAY)
+    stamp(20, 36.5, SPARK, { '#': PAPER })
+    r(2, 45, 40, 3, GRAY)
+    hand(2, tap === 0 ? 38 : 41)
+    hand(38, tap === 1 ? 38 : 41)
+  },
+]
+type Draw = (pose: Pose) => void
+/** Where the top of his head is at each computer, for his thought to sit above. */
+const HEADS: readonly [number, ...number[]] = [27, 20, 23, 28, 20]
+
+// ---- Everything else he does ----
+
+/** How long a happy jump lasts, in tenths of a second. */
+export const JUMP = 13
+/** When its sparks fly, from and to. */
+export const SPARKS = [3, 11] as const
+/** A happy jump: a crouch, a small hop, a landing, then a smaller one. `up` is how high, `squash` how much he gives. */
+const jumpAt = (t: number, high: number): { up: number; squash: number } => {
+  const arc = (from: number, to: number): number => (t <= from || t >= to ? 0 : (t - from) / (to - from))
+  const hop = (p: number): number => 4 * p * (1 - p)
+  const give = (p: number): number => Math.sin(p * Math.PI)
+
+  return {
+    up: high * (hop(arc(1.5, 7)) + 0.5 * hop(arc(8, 11.7))),
+    squash: high * (0.22 * give(arc(0, 1.5)) + 0.22 * give(arc(7, 8)) + 0.15 * give(arc(11.7, JUMP))),
+  }
+}
+
+const stand = (look: Look, glance = 0, arms = 0, squash = 0): void => {
+  legs(12, 44)
+  stub(8, 36 - arms + squash)
+  stub(35, 36 - arms + squash)
+  body(12, 28 + squash, 16 - squash)
+  eyes(16 + glance, 32 + squash, look, 14)
+}
+const letterZ = (x: number, y: number, isBig: boolean): void => {
+  const rows = isBig ? ['####', '..#.', '.#..', '####'] : ['###', '.#.', '###']
+  rows.forEach((row, j) => {
+    const from = row.indexOf('#')
+    r(x + from * 2, y + j * 2, (row.lastIndexOf('#') - from + 1) * 2, 2, LINE)
+  })
+}
+
+// ---- The helpers ----
+
+/** What a helper's little screen shows: a terminal, a page or some code, 14 by 11. */
+const littleScreen = (x: number, y: number, kind: number, t: number): void => {
+  r(x, y, 14, 11, kind === 0 ? BLACK : kind === 1 ? PAPER : '#26343c')
+  const last = Math.floor(t / 14)
+
+  times(4, j => {
+    const i = last + j
+    const isPrompt = kind === 0 && i % 3 === 0
+    const indent = isPrompt ? 2 : kind === 2 ? pick([0, 2, 2, 4, 2], i) : 0
+    const whole = Math.min(12 - indent, pick([9, 6, 11, 4, 8, 10, 5], i))
+    const typed = j === 3 ? Math.min(whole, (t % 14) * 1.1) : whole
+    const color = kind === 0 ? TERM_GREEN : kind === 1 ? (i % 4 === 0 ? CLAY : LINE) : pick([BLUE, PALE, GOLD, MINT, PALE], i)
+    if (isPrompt) r(x + 1, y + 1 + j * 2.5, 1, 1, GOLD)
+    r(x + 1 + indent, y + 1 + j * 2.5, typed, 1, color)
+  })
+}
+/** One helper, half his size and in a hat of its own, right up against a little laptop. */
+const helperAt = (left: number, { id, age, leaving, drop: down = 0, stride = 0, isBlinking }: Helper): void => {
+  paint.origin = left
+  paint.drop = down
+  // Each keeps its own rhythm.
+  const t = age + id * 13
+  const isDone = leaving !== undefined
+  const isDown = !isDone && t % 26 < 19 && Math.floor(t / 2) % 2 === 1
+  const { up, squash } = jumpAt(leaving ?? 0, 4)
+  const give = Math.round(squash)
+  const top = 37 + (isDown ? 1 : 0) + give
+  const hat = hatOf(id)
+  r(17, 32, 16, 13, GRAY)
+  littleScreen(18, 33, id % 3, t)
+  r(14, 45, 20, 2, PALE)
+  r(14, 47, 20, 1, GRAY)
+  // Three tiny sparks off the top of its hop, gone almost at once.
+  if (isDone && leaving >= SPARKS[0] && leaving < SPARKS[1] - 1) {
+    const u = (leaving - SPARKS[0]) / (SPARKS[1] - 1 - SPARKS[0])
+    const spread = 1 - (1 - u) ** 2
+    const size = u > 0.6 ? 0.5 : 1
+    ;([[-6, -4], [0, -7], [6, -4]] as const).forEach(([dx, dy]) => put(7 + Math.round(dx * spread * 2) / 2, 30 + Math.round(dy * spread * 2) / 2, size, size, GOLD))
+  }
+  // Only the helper jumps, not its laptop.
+  paint.drop = down - up
+  ;[2, 4, 9, 11].forEach((q, i) => r(q, 45, 1, 3 - (stride > 0 && i % 2 === stride - 1 ? 1 : 0), CLAY))
+  r(0, top + (isDone ? 2 : 4), 2, 2, CLAY)
+  r(12, top + (isDone ? 2 : 4), 2, 2, CLAY)
+  r(1, top, 12, 46 - top, CLAY)
+  if (!isDone) r(13, isDown ? 43 : 41, 2, 2, HAND)
+  r(5, top - 4, 4, 2, hat)
+  r(3, top - 2, 8, 2, hat)
+  ;[4, 11].forEach(q => {
+    if (isDone) {
+      r(q - 1, top + 3, 1, 1, INK)
+      r(q, top + 2, 1, 1, INK)
+      r(q + 1, top + 3, 1, 1, INK)
+    } else if (isBlinking === true) r(q - 1, top + 3, 2, 1, INK)
+    else r(q, top + 2, 1, 2, INK)
+  })
+}
+export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(SCREENS, scene)
+
+/** Which way he is passing the time, and how far into it he is, in tenths of a second. */
+export type Idle = { which: number; t: number }
+/** Every agent at work, and how many of them there is room for beside him. */
+export type Crew = { helpers: readonly Helper[]; room: number }
+const ALONE: Crew = { helpers: [], room: 0 }
+
+/**
+ * One frame of a scene, `t` tenths of a second in, at one of the five computers.
+ * `down` is how far he has slipped behind the message box, on his way to another seat.
+ * `shown` is what the screen holds: how far its own work has got, or the last work, which he thinks over.
+ */
+export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, crew: Crew = ALONE, down = 0, idle?: Idle, isBlinking = false): Part[] => {
+  paint.isBlinking = isBlinking
+  paint.parts = []
+  const { helpers, room } = crew
+  const his = room * HELPER_WIDTH
+  helpers.filter(({ place, isHidden }) => place <= room - 1 && isHidden !== true).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper))
+  paint.origin = his + LEFT
+  paint.drop = down
+
+  if (scene === 'think' || scene === 'pause') {
+    pick(AT_COMPUTER, computer)({
+      t,
+      hands: 'still',
+      aside: false,
+      isThinking: scene === 'think',
+      screen: (x, y, w, h) => (shown === undefined ? blank(x, y, w, h, t) : SCREENS[shown.act](x, y, w, h, shown.t, crew, t)),
+    })
+    if (scene === 'think') thought(pick(HEADS, computer), t)
+  } else if (isScreenAct(scene)) {
+    pick(AT_COMPUTER, computer)({
+      t,
+      hands: scene === 'command' || scene === 'reply' || scene === 'code' ? 'type' : 'scroll',
+      aside: scene === 'team' && room > 0 && helpers.length > 0 && t % 70 > 44,
+      screen: (x, y, w, h) => SCREENS[scene](x, y, w, h, shown?.t ?? t, crew),
+    })
+  } else if (scene === 'ponder') {
+    // On his feet with no computer yet, looking up at the thought and now and then away.
+    legs(12, 44)
+    stub(8, 36)
+    stub(35, 36)
+    body(12, 28)
+    eyes(16 + (t % 60 < 34 ? 2 : -1), 31, 'open', 14)
+    thought(28, t)
+  } else if (scene === 'done') {
+    const { up, squash } = jumpAt(t, 7)
+    // A few small sparks off the top of the first hop, gone in under a second.
+    if (t >= SPARKS[0] && t < SPARKS[1]) {
+      const u = (t - SPARKS[0]) / (SPARKS[1] - SPARKS[0])
+      const spread = 1 - (1 - u) ** 2
+      const sparks = [[-20, -8, GOLD], [-11, -15, GREEN], [0, -18, PALE], [11, -15, RED], [20, -8, GOLD]] as const
+      sparks.forEach(([dx, dy, color]) => r(23 + dx * spread, 28 + dy * spread, u > 0.7 ? 1 : 2, u > 0.7 ? 1 : 2, color))
+    }
+    paint.drop = down - up
+    stand(t < 23 ? 'happy' : 'open', 0, Math.min(4, up), Math.round(squash))
+  } else if (scene === 'sleep') {
+    const breath = t % 30 < 15 ? 0 : 1
+    legs(12, 44)
+    stub(8, 36)
+    stub(35, 36)
+    body(12, 28 + breath, 16 - breath)
+    eyes(16, 32 + breath, 'shut', 14)
+    ;[0, 20, 40].forEach(offset => {
+      const u = (t + offset) % 60
+      if (u < 46) letterZ(42 + u * 0.46, 20 - u * 0.42, u >= 18)
+    })
+  } else {
+    // Standing about, or passing the time with one of his idles.
+    const passing = idle === undefined ? undefined : IDLES[idle.which]
+    if (passing === undefined || idle === undefined) stand('open')
+    else passing.draw(idle.t)
+  }
+
+  return paint.parts
+}

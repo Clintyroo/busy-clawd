@@ -1,0 +1,239 @@
+import type { Doing } from '../types'
+import { IDLES } from './idles'
+import { HEIGHT, isScreenAct, JUMP } from './scenes'
+import type { Helper, Idle, Scene, Shown } from './scenes'
+
+/** He moves thirty times a second, and does everything else at a third of that. */
+export const FRAME_MS = 33
+export const FRAMES_PER_TICK = 3
+
+/** Tenths of a second each scene stays up at least, so quick steps don't make him flicker. */
+const LEAST_THINKING = 8
+const LEAST_WORKING = 15
+const LEAST_DONE = 12
+const DONE_FOR = 28
+/** How long he stays at his desk once a response is over, in case another message is already waiting. */
+const LINGER = 10
+/** How long he waits at his desk after an interruption before he gets up, in tenths of a second. */
+export const PAUSE_FOR = 300
+const ASLEEP_AFTER = 3000
+/** Tenths of a second until he first finds something to do, counted from the end of a response, and between one and the next. */
+const FIRST_IDLE = 40
+const IDLE_GAP = 400
+/** He does this many other things before he does the same one again. */
+const REMEMBERS = 12
+
+/** Frames each move takes: popping up, ducking down behind the message box, and walking along. */
+const RISE = 13
+const DUCK = 8
+const WALK = 21
+/** How far down hides a helper, and how many frames it waits for the one before it to be on its way up. */
+const HELPER_HEIGHT = 16
+const APART = 4
+/** What he is busy with before he can stand about after a response, in tenths of a second: lingering, changing seat, then celebrating. */
+const WINDING_DOWN = LINGER + Math.round((DUCK + RISE) / FRAMES_PER_TICK) + DONE_FOR
+
+/** Tenths of a second a blink lasts, and the least and most between two. One in five is a double. */
+const BLINK = 2
+const BLINK_GAP = [30, 70] as const
+const DOUBLE_GAP = 2
+const DOUBLES = 0.2
+
+/** Someone's eyelids: how long they stay shut, how long until the next blink, and whether that one is a second. */
+type Lids = { shut: number; next: number; isSecond: boolean }
+const gap = (): number => BLINK_GAP[0] + Math.floor(Math.random() * (BLINK_GAP[1] - BLINK_GAP[0] + 1))
+const lids = (): Lids => ({ shut: 0, next: gap(), isSecond: false })
+/** Everyone blinks in their own time, never quite evenly. */
+const blink = (eyes: Lids): void => {
+  if (eyes.shut > 0) {
+    eyes.shut -= 1
+    return
+  }
+  eyes.next -= 1
+  if (eyes.next > 0) return
+  const isDouble = !eyes.isSecond && Math.random() < DOUBLES
+  Object.assign(eyes, { shut: BLINK, next: isDouble ? DOUBLE_GAP : gap(), isSecond: isDouble })
+}
+
+/** A helper on the move: how far it has come up, walked and ducked, in frames, and between which places. */
+type Mini = Helper & { from: number; to: number; risen: number; walked: number; ducked: number; lids: Lids }
+export type Live = {
+  doing: Doing
+  wanted: Scene
+  scene: Scene
+  since: number
+  /** How far into that tenth of a second he is, for the jump. */
+  part: number
+  isTicked?: boolean
+  computer: number
+  helpers: Mini[]
+  lids: Lids
+  /** Tenths of a second he has been sitting on at his desk with the response over. */
+  lingered: number
+  /** Frames into ducking down here and popping up at another seat. */
+  swap?: number
+  shown?: Shown
+  /** What he is passing the time with, how long until the next, and what he did lately. */
+  idle?: Idle
+  untilIdle: number
+  lately: number[]
+}
+
+/** Starts off quickly, goes a touch too far and settles. */
+const popUp = (p: number): number => 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2
+const duck = (p: number): number => p * p
+const stroll = (p: number): number => (1 - Math.cos(p * Math.PI)) / 2
+
+const leastFor = (scene: Scene): number => {
+  if (scene === 'think' || scene === 'ponder') return LEAST_THINKING
+  if (scene === 'done') return LEAST_DONE
+
+  return isScreenAct(scene) ? LEAST_WORKING : 0
+}
+/** Where a scene has him: at one of the computers, or -1 for standing about. */
+const seatOf = (scene: Scene, computer: number): number => (scene === 'think' || scene === 'pause' || isScreenAct(scene) ? computer : -1)
+
+/** Puts his last work on his screen, partway through, unless it is there already. */
+const recall = (live: Live): void => {
+  const { task } = live.doing
+  if (task !== null && live.shown?.act !== task) live.shown = { act: task, t: 100 }
+}
+const change = (live: Live): void => {
+  live.untilIdle = live.scene === 'done' ? Math.max(0, FIRST_IDLE - WINDING_DOWN) : FIRST_IDLE
+  live.scene = live.wanted
+  live.computer = live.doing.computer
+  live.since = 0
+  delete live.idle
+  if (isScreenAct(live.scene) && live.shown?.act !== live.scene) live.shown = { act: live.scene, t: 0 }
+  // He thinks over the last thing he really did, even one too quick to have been shown.
+  if (live.scene === 'think' || live.scene === 'pause') recall(live)
+}
+
+/** Everyone already in place, for when he is first drawn. */
+export const begin = (doing: Doing): Live => {
+  // A celebration that is already over isn't played again when he is redrawn.
+  const scene = doing.act === 'done' ? 'idle' : doing.act
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, lingered: 0, computer: doing.computer, helpers: [], lids: lids(), untilIdle: FIRST_IDLE, lately: [] }
+  change(live)
+  live.helpers = doing.helpers.map((id, i) => ({ id, age: 0, place: i, from: i, to: i, risen: RISE, walked: WALK, ducked: 0, lids: lids() }))
+
+  return live
+}
+
+/** Takes in what he was just told: his next scene, and who is working for him now. */
+export const hear = (live: Live, doing: Doing): void => {
+  if (live.doing.act !== doing.act) live.wanted = doing.act
+  live.doing = doing
+  live.helpers.forEach(helper => {
+    if (!doing.helpers.includes(helper.id)) helper.leaving ??= 0
+    else if (helper.ducked === 0) delete helper.leaving
+  })
+  doing.helpers.forEach(id => {
+    const place = live.helpers.length
+    if (!live.helpers.some(helper => helper.id === id)) live.helpers.push({ id, age: 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, lids: lids() })
+  })
+}
+
+/** Passes the time while there is nothing to do: a small thing now and then, and none while nobody is looking. */
+const passTime = (live: Live, isWatched: boolean): void => {
+  if (live.idle !== undefined) {
+    live.idle.t += 1
+    if (live.idle.t < (IDLES[live.idle.which]?.lasts ?? 0)) return
+    delete live.idle
+    live.untilIdle = IDLE_GAP
+  } else if (live.untilIdle > 0) live.untilIdle -= 1
+  else if (isWatched) {
+    const fresh = IDLES.map((_, i) => i).filter(i => !live.lately.includes(i))
+    const which = fresh[Math.floor(Math.random() * fresh.length)] ?? 0
+    live.idle = { which, t: 0 }
+    live.lately = [which, ...live.lately].slice(0, REMEMBERS)
+  }
+}
+
+/** Everything but moving about, a tenth of a second at a time. */
+export const tick = (live: Live, isWatched = true): void => {
+  live.helpers.forEach(helper => {
+    helper.age += 1
+    blink(helper.lids)
+    helper.isBlinking = helper.lids.shut > 0
+  })
+  blink(live.lids)
+  // Nothing else gets going until he is up.
+  if (live.swap !== undefined) return
+  live.since += 1
+  live.part = 0
+  live.isTicked = true
+  // His screen only moves on while he works at it, so it holds still while he thinks and then carries on.
+  if (live.shown !== undefined && live.shown.act === live.scene) live.shown.t += 1
+
+  if (live.scene === 'done' && live.wanted === 'done' && live.since >= DONE_FOR) live.wanted = 'idle'
+  if (live.scene === 'pause' && live.wanted === 'pause' && live.since >= PAUSE_FOR) live.wanted = 'idle'
+  if (live.scene === 'idle' && live.wanted === 'idle') {
+    passTime(live, isWatched)
+    if (live.since >= ASLEEP_AFTER && live.idle === undefined) live.wanted = 'sleep'
+  }
+
+  // A response is only really over once nothing else is waiting, so he gives it a moment before he gets up to celebrate.
+  const isLingering = live.wanted === 'done' && seatOf(live.scene, live.computer) !== -1
+  live.lingered = isLingering ? live.lingered + 1 : 0
+  if (isLingering && live.lingered < LINGER) return
+
+  const isSameSeat = seatOf(live.scene, live.computer) === seatOf(live.wanted, live.doing.computer)
+  if ((live.wanted === live.scene && isSameSeat) || live.since < leastFor(live.scene)) return
+  if (isSameSeat) change(live)
+  else live.swap = 0
+}
+
+/** One frame of moving about. With motion turned down, everyone is simply where they are going. */
+export const move = (live: Live, room: number, isStill: boolean): void => {
+  if (live.swap === undefined) live.part += live.isTicked === true ? 0 : 1 / FRAMES_PER_TICK
+  live.isTicked = false
+  live.helpers.forEach(helper => {
+    if (helper.leaving !== undefined) helper.leaving += 1 / FRAMES_PER_TICK
+  })
+  if (live.swap !== undefined) {
+    live.swap = isStill ? DUCK + RISE : live.swap + 1
+    if (live.swap === DUCK || isStill) change(live)
+    if (live.swap >= DUCK + RISE) delete live.swap
+  }
+
+  live.helpers = live.helpers.filter(({ leaving, risen, ducked }) => (leaving ?? 0) < JUMP || (risen > 0 && ducked < DUCK && !isStill))
+  live.helpers.forEach((helper, i) => {
+    const before = live.helpers[i - 1]
+
+    if (isStill) Object.assign(helper, { place: i, from: i, to: i, walked: WALK, risen: i < room ? RISE : 0 })
+    else if (helper.risen === 0) {
+      // Out of sight until there is a place free, then up into it, just after the one before.
+      Object.assign(helper, { place: i, from: i, to: i })
+      if (i < room && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
+    } else {
+      if (helper.risen < RISE) helper.risen += 1
+      if (helper.to !== i) Object.assign(helper, { from: helper.place, to: i, walked: 0 })
+      if (helper.walked < WALK) {
+        helper.walked += 1
+        helper.place = helper.walked === WALK ? i : helper.from + (i - helper.from) * stroll(helper.walked / WALK)
+      }
+      if ((helper.leaving ?? 0) >= JUMP) helper.ducked += 1
+    }
+    helper.isHidden = helper.risen === 0
+    helper.drop = HELPER_HEIGHT * (helper.ducked > 0 ? duck(Math.min(1, helper.ducked / DUCK)) : 1 - popUp(helper.risen / RISE))
+    helper.stride = helper.walked < WALK ? 1 + (Math.floor(helper.walked / 3) % 2) : 0
+  })
+}
+
+/** The sparks are over before he has landed for good. */
+const isJumping = ({ scene, since }: Live): boolean => scene === 'done' && since <= JUMP
+
+export const isMoving = (live: Live): boolean =>
+  live.swap !== undefined ||
+  isJumping(live) ||
+  live.idle !== undefined ||
+  live.helpers.some(({ risen, walked, leaving }) => (risen > 0 && risen < RISE) || walked < WALK || leaving !== undefined)
+/** The time to draw him at. Only the jump is drawn finer than a tenth of a second. */
+/** What he is passing the time with, drawn just as finely. */
+export const idleOf = ({ idle, part }: Live): Idle | undefined => idle && { which: idle.which, t: idle.t + part }
+export const timeOf = (live: Live): number => live.since + (isJumping(live) ? live.part : 0)
+
+/** How far down behind the message box he is himself. */
+export const dropOf = ({ swap }: Live): number =>
+  swap === undefined ? 0 : HEIGHT * (swap < DUCK ? duck(swap / DUCK) : 1 - popUp((swap - DUCK) / RISE))

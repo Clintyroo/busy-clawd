@@ -1,0 +1,11 @@
+{
+  "name": "quiet-clawd",
+  "owner": { "name": "samyin999" },
+  "plugins": [
+    {
+      "name": "quiet-clawd",
+      "source": "./",
+      "description": "A small Clawd on the message box who acts out what Claude is doing."
+    }
+  ]
+}
