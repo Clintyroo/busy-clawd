@@ -1,7 +1,7 @@
 import type { Doing } from '../types'
 import { IDLES } from './idles'
-import { HEIGHT, isScreenAct, JUMP } from './scenes'
-import type { Helper, Idle, Scene, Shown } from './scenes'
+import { handsRest, HEIGHT, isScreenAct, JUMP, restOf } from './scenes'
+import type { Between, Helper, Idle, Scene, Shown } from './scenes'
 
 /** He moves thirty times a second, and does everything else at a third of that. */
 export const FRAME_MS = 33
@@ -27,6 +27,15 @@ const REMEMBERS = 12
 const RISE = 13
 const DUCK = 8
 const WALK = 21
+/**
+ * Frames he has at most to finish what he is in the middle of before he does something else: a hop to land, a line to be
+ * written. Then how many it takes to put away what he was passing the time with, for his thought to come or go, and for
+ * the next screen to come down over the last one.
+ */
+export const FINISH = 15
+const PUT_AWAY = 12
+const ALOFT = 6
+const COVER = 6
 /** How far down hides a helper, and how many frames it waits for the one before it to be on its way up. */
 const HELPER_HEIGHT = 16
 const APART = 4
@@ -66,6 +75,15 @@ export type Live = {
   part: number
   isTicked?: boolean
   computer: number
+  /** How far along his hands are, and whether they have stopped so he can move on. */
+  beat: number
+  isResting?: boolean
+  /** Frames he has been finishing off, once there is something else for him to do. */
+  finishing?: number
+  /** Frames his thought or his snores have been coming, or have left to go. */
+  aloft: number
+  /** The last screen, while the next comes down over it, and for how many frames it has. */
+  cover?: { from: Shown | undefined; for: number }
   helpers: Mini[]
   lids: Lids
   /** Tenths of a second he has been sitting on at his desk with the response over. */
@@ -73,8 +91,8 @@ export type Live = {
   /** Frames into ducking down here and popping up at another seat. */
   swap?: number
   shown?: Shown
-  /** What he is passing the time with, how long until the next, and what he did lately. */
-  idle?: Idle
+  /** What he is passing the time with, how many frames he has been putting it away, how long until the next, and what he did lately. */
+  idle?: Idle & { away?: number }
   untilIdle: number
   lately: number[]
 }
@@ -90,31 +108,64 @@ const leastFor = (scene: Scene): number => {
 
   return isScreenAct(scene) ? LEAST_WORKING : 0
 }
+/** Whether something hangs over his head, a thought or his snores, and how far it comes. */
+const hasAloft = (scene: Scene): boolean => scene === 'think' || scene === 'ponder' || scene === 'sleep'
+const fullAloft = (scene: Scene): number => (hasAloft(scene) ? ALOFT : 0)
 /** Where a scene has him: at one of the computers, or -1 for standing about. */
 const seatOf = (scene: Scene, computer: number): number => (scene === 'think' || scene === 'pause' || isScreenAct(scene) ? computer : -1)
+const isSameSeat = (live: Live): boolean => seatOf(live.scene, live.computer) === seatOf(live.wanted, live.doing.computer)
+/** Whether he has to stay as he is a little longer: he has only just started, or the response may not really be over. */
+const isHeld = (live: Live): boolean => live.since < leastFor(live.scene) || (live.lingered > 0 && live.lingered < LINGER)
+/** Whether nothing he was at is left half done. */
+const isFinished = (live: Live): boolean => {
+  if (live.cover !== undefined || live.idle !== undefined) return false
+  if (hasAloft(live.scene)) return live.aloft === 0
+  if (live.scene === 'done') return live.since >= JUMP
 
-/** Puts his last work on his screen, partway through, unless it is there already. */
+  return !isScreenAct(live.scene) || (live.isResting === true && (live.shown === undefined || restOf(live.shown) === live.shown.t))
+}
+
+/** Puts something else on his screen, over what was there. */
+const show = (live: Live, shown: Shown | undefined): void => {
+  live.cover = { from: live.shown, for: 0 }
+  if (shown === undefined) delete live.shown
+  else live.shown = shown
+}
+/** Puts his own last work on his screen, unless it is there already: an empty prompt if he has done none. */
 const recall = (live: Live): void => {
   const { task } = live.doing
-  if (task !== null && live.shown?.act !== task) live.shown = { act: task, t: 100 }
+  if (live.shown?.act !== (task ?? undefined)) show(live, task === null ? undefined : { act: task, t: 100 })
+  if (live.shown !== undefined) live.shown.t = restOf(live.shown)
 }
 const change = (live: Live): void => {
-  live.untilIdle = live.scene === 'done' ? Math.max(0, FIRST_IDLE - WINDING_DOWN) : FIRST_IDLE
+  // However long he took to finish comes out of what follows, so his first idle, getting up and falling asleep are no later.
+  const took = Math.round((live.finishing ?? 0) / FRAMES_PER_TICK)
+  live.untilIdle = Math.max(0, FIRST_IDLE - (live.scene === 'done' ? WINDING_DOWN : took))
+  // His hands go on from where they stopped, if it is the same computer.
+  live.beat = live.computer === live.doing.computer ? (handsRest(live.scene, live.computer, live.beat) ?? 0) : 0
   live.scene = live.wanted
   live.computer = live.doing.computer
-  live.since = 0
+  live.since = live.scene === 'pause' || live.scene === 'idle' ? took : 0
+  live.aloft = 0
   delete live.idle
-  if (isScreenAct(live.scene) && live.shown?.act !== live.scene) live.shown = { act: live.scene, t: 0 }
+  delete live.finishing
+  delete live.isResting
+  delete live.cover
+  if (isScreenAct(live.scene) && live.shown?.act !== live.scene) show(live, { act: live.scene, t: 0 })
   // He thinks over the last thing he really did, even one too quick to have been shown.
   if (live.scene === 'think' || live.scene === 'pause') recall(live)
+  // Out of sight, or on his feet, there is no screen to see changing.
+  if (live.swap !== undefined || seatOf(live.scene, 0) === -1) delete live.cover
 }
 
 /** Everyone already in place, for when he is first drawn. */
 export const begin = (doing: Doing): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
   const scene = doing.act === 'done' ? 'idle' : doing.act
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, lingered: 0, computer: doing.computer, helpers: [], lids: lids(), untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, lingered: 0, computer: doing.computer, helpers: [], lids: lids(), untilIdle: FIRST_IDLE, lately: [] }
   change(live)
+  delete live.cover
+  live.aloft = fullAloft(scene)
   live.helpers = doing.helpers.map((id, i) => ({ id, age: 0, place: i, from: i, to: i, risen: RISE, walked: WALK, ducked: 0, lids: lids() }))
 
   return live
@@ -137,6 +188,7 @@ export const hear = (live: Live, doing: Doing): void => {
 /** Passes the time while there is nothing to do: a small thing now and then, and none while nobody is looking. */
 const passTime = (live: Live, isWatched: boolean): void => {
   if (live.idle !== undefined) {
+    if (live.idle.away !== undefined) return
     live.idle.t += 1
     if (live.idle.t < (IDLES[live.idle.which]?.lasts ?? 0)) return
     delete live.idle
@@ -148,6 +200,36 @@ const passTime = (live: Live, isWatched: boolean): void => {
     live.idle = { which, t: 0 }
     live.lately = [which, ...live.lately].slice(0, REMEMBERS)
   }
+}
+
+/** Moves his hands on, and stops them at the first place they can once he is finishing off. */
+const moveHands = (live: Live, isWorking: boolean): void => {
+  if (isWorking && live.isResting !== true) live.beat += 1
+  const rest = live.finishing === undefined ? undefined : handsRest(live.scene, live.computer, live.beat)
+  if (rest === undefined || live.isResting === true) return
+  live.beat = rest
+  live.isResting = true
+}
+/** Sees whether he is to do something else, always the latest he was told, and does it once he has finished what he is at. */
+const moveOn = (live: Live): void => {
+  if (live.wanted === live.scene && isSameSeat(live)) {
+    delete live.finishing
+    delete live.isResting
+    // What he did may have been too quick to show, but it is still what he is thinking over now.
+    if (live.scene === 'think' && live.cover === undefined) recall(live)
+    return
+  }
+  // He starts finishing before the least time is up, so that a quick step doesn't hold up the next.
+  const early = isScreenAct(live.scene) ? FINISH : hasAloft(live.scene) ? ALOFT : 0
+  if (live.finishing === undefined) {
+    if (live.since < leastFor(live.scene) - early / FRAMES_PER_TICK) return
+    live.finishing = 0
+    if (live.idle !== undefined && live.idle.away === undefined) Object.assign(live.idle, { t: live.idle.t + 1, away: 0 })
+    moveHands(live, false)
+  }
+  if (isHeld(live) || (live.finishing < FINISH && !isFinished(live))) return
+  if (isSameSeat(live)) change(live)
+  else live.swap = 0
 }
 
 /** Everything but moving about, a tenth of a second at a time. */
@@ -163,8 +245,10 @@ export const tick = (live: Live, isWatched = true): void => {
   live.since += 1
   live.part = 0
   live.isTicked = true
-  // His screen only moves on while he works at it, so it holds still while he thinks and then carries on.
-  if (live.shown !== undefined && live.shown.act === live.scene) live.shown.t += 1
+  // His screen and his hands only move on while he works, so they hold still while he thinks and then carry on.
+  const isWorking = isScreenAct(live.scene)
+  if (isWorking && live.finishing === undefined && live.shown !== undefined) live.shown.t += 1
+  moveHands(live, isWorking)
 
   if (live.scene === 'done' && live.wanted === 'done' && live.since >= DONE_FOR) live.wanted = 'idle'
   if (live.scene === 'pause' && live.wanted === 'pause' && live.since >= PAUSE_FOR) live.wanted = 'idle'
@@ -176,12 +260,31 @@ export const tick = (live: Live, isWatched = true): void => {
   // A response is only really over once nothing else is waiting, so he gives it a moment before he gets up to celebrate.
   const isLingering = live.wanted === 'done' && seatOf(live.scene, live.computer) !== -1
   live.lingered = isLingering ? live.lingered + 1 : 0
-  if (isLingering && live.lingered < LINGER) return
+  moveOn(live)
+}
 
-  const isSameSeat = seatOf(live.scene, live.computer) === seatOf(live.wanted, live.doing.computer)
-  if ((live.wanted === live.scene && isSameSeat) || live.since < leastFor(live.scene)) return
-  if (isSameSeat) change(live)
-  else live.swap = 0
+/** One frame of finishing off: what is on his screen runs on to its end, and whatever he was passing the time with goes away. */
+const finish = (live: Live): void => {
+  if (live.idle?.away !== undefined) {
+    live.idle.away += 1
+    if (live.idle.away >= PUT_AWAY) {
+      delete live.idle
+      live.untilIdle = IDLE_GAP
+    }
+  }
+  if (live.finishing === undefined) return
+  const left = FINISH - live.finishing
+  live.finishing += 1
+  if (left <= 0 || !isScreenAct(live.scene) || live.shown === undefined) return
+  const togo = restOf(live.shown) - live.shown.t
+  if (togo > 0) live.shown.t += Math.ceil(togo / left)
+}
+/** One frame of his thought coming or going, and of the next screen coming down over the last. */
+const passOver = (live: Live): void => {
+  // On his way up it waits until he is nearly there.
+  const isThere = hasAloft(live.scene) && live.finishing === undefined && (live.swap === undefined || live.swap > DUCK + RISE - ALOFT)
+  live.aloft = Math.max(0, Math.min(ALOFT, live.aloft + (isThere ? 1 : -1)))
+  if (live.cover !== undefined && ++live.cover.for >= COVER) delete live.cover
 }
 
 /** One frame of moving about. With motion turned down, everyone is simply where they are going. */
@@ -191,10 +294,19 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   live.helpers.forEach(helper => {
     if (helper.leaving !== undefined) helper.leaving += 1 / FRAMES_PER_TICK
   })
-  if (live.swap !== undefined) {
-    live.swap = isStill ? DUCK + RISE : live.swap + 1
-    if (live.swap === DUCK || isStill) change(live)
-    if (live.swap >= DUCK + RISE) delete live.swap
+  if (isStill) {
+    // Nothing to finish or to cross over: he is at the next thing as soon as he may be.
+    if (live.swap !== undefined || (live.finishing !== undefined && !isHeld(live))) change(live)
+    delete live.swap
+    delete live.cover
+    live.aloft = fullAloft(live.scene)
+  } else {
+    if (live.swap !== undefined) {
+      live.swap += 1
+      if (live.swap === DUCK) change(live)
+      if (live.swap >= DUCK + RISE) delete live.swap
+    } else finish(live)
+    passOver(live)
   }
 
   live.helpers = live.helpers.filter(({ leaving, risen, ducked }) => (leaving ?? 0) < JUMP || (risen > 0 && ducked < DUCK && !isStill))
@@ -226,13 +338,24 @@ const isJumping = ({ scene, since }: Live): boolean => scene === 'done' && since
 
 export const isMoving = (live: Live): boolean =>
   live.swap !== undefined ||
+  live.finishing !== undefined ||
+  live.cover !== undefined ||
+  live.aloft !== fullAloft(live.scene) ||
   isJumping(live) ||
   live.idle !== undefined ||
   live.helpers.some(({ risen, walked, leaving }) => (risen > 0 && risen < RISE) || walked < WALK || leaving !== undefined)
+/** What he is passing the time with, drawn as finely as his jump. Once he is putting it away it goes no further. */
+export const idleOf = ({ idle, part }: Live): Idle | undefined =>
+  idle && (idle.away === undefined ? { which: idle.which, t: idle.t + part } : { which: idle.which, t: idle.t, into: 1 - stroll(idle.away / PUT_AWAY) })
 /** The time to draw him at. Only the jump is drawn finer than a tenth of a second. */
-/** What he is passing the time with, drawn just as finely. */
-export const idleOf = ({ idle, part }: Live): Idle | undefined => idle && { which: idle.which, t: idle.t + part }
 export const timeOf = (live: Live): number => live.since + (isJumping(live) ? live.part : 0)
+/** Where he is between what he was doing and what is next. */
+export const betweenOf = ({ beat, isResting, cover, aloft }: Live): Between => ({
+  beat,
+  isResting: isResting === true,
+  cover: cover && { from: cover.from, by: cover.for / COVER },
+  aloft: aloft / ALOFT,
+})
 
 /** How far down behind the message box he is himself. */
 export const dropOf = ({ swap }: Live): number =>

@@ -1,6 +1,6 @@
 import type { Act, ScreenAct } from '../types'
 import { IDLES } from './idles'
-import { BLUE, body, CLAY, eyes, GOLD, GRAY, GREEN, hand, HAND, HELPER_WIDTH, INK, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times } from './pixels'
+import { BLUE, body, CLAY, ease, eyes, GOLD, GRAY, GREEN, hand, HAND, HELPER_WIDTH, INK, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, within } from './pixels'
 import type { Look, Part } from './pixels'
 
 export { COMPUTERS, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
@@ -49,13 +49,28 @@ const hatOf = (id: number): string => pick(HATS, id)
 /** Whether a waiting cursor is showing. */
 const isLit = (t: number): boolean => t % 10 < 6
 
+/**
+ * A page of lines that never ends. `first` is the line at its top, and `short` how many pixels it still has to scroll
+ * to get there, so it moves on to the next lines instead of starting over.
+ */
+const page = (x: number, y: number, w: number, rows: number, first: number, short: number, line: (i: number, top: number) => void): void =>
+  within(x, y + 1, x + w, y + 1 + rows * 4, () =>
+    times(rows + 1, j => {
+      const i = first - Math.ceil(short / 4) + j
+      line(i, y + 2 + (i - first) * 4 + short)
+    }))
+/** One look of a line giving way to the next, from left to right. `by` is how far across that has got, from 0 to 1. */
+const sweep = (x: number, y: number, w: number, by: number, before: () => void, after: () => void): void => {
+  const edge = x + Math.round(w * Math.max(0, Math.min(1, by)))
+  within(x, y, edge, y + 4, after)
+  within(edge, y, x + w, y + 4, before)
+}
+
 const SCREENS: Record<ScreenAct, Screen> = {
   /** A terminal: a command is typed at the prompt, then its output prints line by line. */
-  command(x, y, w, h, now, _, pause) {
+  command(x, y, w, h, t, _, pause) {
     r(x, y, w, h, BLACK)
     const rows = rowsIn(h)
-    // While he thinks, the output is all there and an empty prompt waits under it.
-    const t = pause === undefined ? now : Math.floor(now / 60) * 60 + 60
     const p = t % 60
     const isTyping = p < 32
     // Each round adds five lines: the command, then four of output once Enter is pressed.
@@ -71,7 +86,7 @@ const SCREENS: Record<ScreenAct, Screen> = {
       const typed = isNow && isTyping ? Math.floor(p * 0.75) : room - 4
       prompt(x + 2, top)
       const end = words(x + 6, top, Math.min(room - 7, typed), pick(COMMANDS, i / 5), PAPER, PAPER)
-      if (isNow && (pause === undefined ? p < 26 || p % 6 < 3 : isLit(pause))) r(pause === undefined ? end + 1 : end, top - 1, 2, 3, TERM_GREEN)
+      if (isNow && (pause === undefined ? p < 26 || p % 6 < 3 : isLit(pause))) r(typed > 0 ? end + 1 : end, top - 1, 2, 3, TERM_GREEN)
     })
   },
   /** A page filling with lines of writing. */
@@ -90,57 +105,77 @@ const SCREENS: Record<ScreenAct, Screen> = {
       if (isNow && (pause === undefined || isLit(pause))) r(x + 3 + typed, y + 2 + j * 4, 1, 2, INK)
     })
   },
-  /** An editor: one line is struck out and a new one typed in its place. */
-  code(x, y, w, h, now, _, pause) {
-    // While he thinks, the new line is in and the cursor waits at its end.
-    const t = pause === undefined ? now : Math.floor(now / 56) * 56 + 55
+  /** An editor: one line is struck out and a new one typed in its place, then the next, on down an endless file. */
+  code(x, y, w, h, t, _, pause) {
     r(x, y, w, h, '#26343c')
     const rows = rowsIn(h)
+    const edits = Math.max(1, rows - 2)
+    const round = Math.floor(t / 56)
     const p = t % 56
-    const changed = 1 + (Math.floor(t / 56) % Math.max(1, rows - 2))
+    // Once he has changed a line in every row, the file scrolls on to the next few.
+    const first = round - (round % edits)
+    const short = round > 0 && round === first ? Math.round(edits * 4 * Math.max(0, 1 - p / 5)) : 0
 
-    times(rows, j => {
-      const indent = pick([0, 3, 3, 6, 6, 3, 0, 3], j)
-      const length = (w - 5 - indent) * pick([0.6, 0.8, 0.5, 0.75, 0.9, 0.6, 0.4, 0.8], j)
-      const top = y + 2 + j * 4
+    page(x, y, w, rows, first, short, (i, top) => {
+      const indent = pick([0, 3, 3, 6, 6, 3, 0, 3], i)
+      const length = (w - 5 - indent) * pick([0.6, 0.8, 0.5, 0.75, 0.9, 0.6, 0.4, 0.8], i)
+      const plain = (long: number): void => {
+        r(x + 2 + indent, top, long * 0.35, 2, pick([BLUE, GOLD, MINT], i))
+        r(x + 3 + indent + long * 0.35, top, long * 0.6, 2, PALE)
+      }
+      const marked = (long: number, back: string, ink: string): void => {
+        r(x + 1, top - 1, w - 2, 4, back)
+        r(x + 2 + indent, top, long, 2, ink)
+      }
+      const change = (by: number, before: () => void, after: () => void): void => sweep(x + 1, top - 1, w - 2, by, before, after)
+      // A changed line keeps the length it was given.
+      const rewritten = (): void => plain((length * 1.1 - 1) / 0.95)
+      const struck = (): void => marked(length * Math.min(1, (23 - p) / 7), '#5a2a2e', '#e0676f')
+      const typed = Math.max(0, Math.min(length * 1.1, (p - 23) * 1.2))
 
-      if (j !== changed) {
-        r(x + 2 + indent, top, length * 0.35, 2, pick([BLUE, GOLD, MINT], j))
-        return r(x + 3 + indent + length * 0.35, top, length * 0.6, 2, PALE)
-      }
-      if (p < 22) {
-        r(x + 1, top - 1, w - 2, 4, '#5a2a2e')
-        return r(x + 2 + indent, top, length * (p < 14 ? 1 : (22 - p) / 8), 2, '#e0676f')
-      }
-      const typed = Math.min(length * 1.1, (p - 22) * 1.1)
-      r(x + 1, top - 1, w - 2, 4, '#1f4a3a')
-      r(x + 2 + indent, top, typed, 2, MINT)
-      if (pause === undefined ? p < 44 : isLit(pause)) r(x + 3 + indent + typed, top, 1, 2, PAPER)
+      if (i > round + 1 || i < 1) return plain(length)
+      if (i <= round) return rewritten()
+      if (p < 23) return change((p - 4) / 3, () => plain(length), struck)
+      change(p < 50 ? (p - 22) / 3 : (55 - p) / 3, p < 50 ? struck : rewritten, () => marked(typed, '#1f4a3a', MINT))
+      if (pause === undefined ? p < 46 : isLit(pause)) r(x + 3 + indent + typed, top, 1, 2, PAPER)
     })
   },
-  /** A page being read, one highlighted line at a time. */
+  /** A page being read, one highlighted line at a time. From its last line it scrolls on, until that line is the first. */
   read(x, y, w, h, t) {
     r(x, y, w, h, PAPER)
     const rows = rowsIn(h)
-    const now = Math.floor(t / 7) % rows
-    const turned = Math.floor(t / (7 * rows))
+    const most = Math.max(1, rows - 1)
+    const now = Math.floor(t / 7)
+    const first = now - (now % most)
+    const short = now > 0 && now === first ? Math.round(most * 4 * (1 - (t % 7) / 6)) : 0
 
-    times(rows, j => {
-      if (j === now) r(x + 1, y + 1 + j * 4, w - 2, 4, GOLD)
-      r(x + 2, y + 2 + j * 4, pick([0.9, 1, 0.7, 0.95, 0.5, 1, 0.8], j + turned * 3) * (w - 5), 2, j === now ? INK : LINE)
+    page(x, y, w, rows, first, short, (i, top) => {
+      if (i === now) r(x + 1, top - 1, w - 2, 4, GOLD)
+      r(x + 2, top, pick([0.9, 1, 0.7, 0.95, 0.5, 1, 0.8], i) * (w - 5), 2, i === now ? INK : LINE)
     })
   },
-  /** A browser: an address bar, then a page that loads and scrolls on. */
-  web(x, y, w, h, now, _, pause) {
-    const t = pause === undefined ? now : Math.floor(now / 60) * 60 + 59
+  /** A browser: an address bar, then a page that loads, and scrolls on to more that loads. */
+  web(x, y, w, h, t) {
     const p = t % 60
+    const round = Math.floor(t / 60)
     const rows = rowsIn(h - 14)
+    const tall = h - 5
+    const short = round > 0 ? Math.round(tall * Math.max(0, 1 - p / 9)) : 0
+    const part = (top: number, n: number, loaded: number): void => {
+      // Its picture comes down the first time, and after that rides in with the scrolling.
+      within(x, top, x + w, top + 6 + (n > 0 ? 7 : Math.max(0, Math.min(7, (loaded - 8) * 2.4))), () => {
+        r(x + 2, top + 6, w - 4, 7, BLUE)
+        r(x + 4, top + 9, 6, 4, GREEN)
+        r(x + w - 8, top + 7, 3, 3, GOLD)
+      })
+      times(rows, j => {
+        if (loaded > 14 + j * 5) r(x + 2, top + 15 + j * 4, pick([1, 0.8, 0.95, 0.6], j + n) * (w - 5), 2, LINE)
+      })
+    }
     r(x, y, w, h, PAPER)
-    if (p > 8) r(x + 2, y + 6, w - 4, 7, BLUE)
-    if (p > 8) r(x + 4, y + 9, 6, 4, GREEN)
-    if (p > 8) r(x + w - 8, y + 7, 3, 3, GOLD)
-    times(rows, j => {
-      if (p > 14 + j * 5) r(x + 2, y + 15 + j * 4, pick([1, 0.8, 0.95, 0.6], j + Math.floor(t / 60)) * (w - 5), 2, LINE)
+    within(x, y + 5, x + w, y + h, () => {
+      if (short > 0) part(y + short - tall, round - 1, 60)
+      part(y + short, round, p)
     })
     r(x, y, w, 4, PALE)
     r(x + 2, y + 1, w - 4, 2, PAPER)
@@ -168,7 +203,8 @@ const SCREENS: Record<ScreenAct, Screen> = {
         const from = across === 1 ? 5 : across === 2 ? 3 : 0
         const long = wide - from - 1
         // It only fills when that helper has really finished.
-        const filled = helper.leaving === undefined ? Math.min(0.92, 1 - 1 / (1 + helper.age / 300)) : 1
+        const soFar = Math.min(0.92, 1 - 1 / (1 + helper.age / 300))
+        const filled = soFar + (1 - soFar) * ease(helper.leaving ?? 0, 0, 5)
         if (from > 0) r(left, top, from - 2 + (across === 2 ? 1 : 0), thick, hatOf(helper.id))
         r(left + from, top, long, thick, '#3a4742')
         r(left + from, top, Math.max(1, filled * long), thick, hatOf(helper.id))
@@ -207,6 +243,20 @@ const SCREENS: Record<ScreenAct, Screen> = {
 
 /** What a screen was last showing, and how far along it was. */
 export type Shown = { act: ScreenAct; t: number }
+/**
+ * Where each screen can stop with nothing left half done, from `t` on: a command that has answered, a line written to its
+ * end, a new line of code in, a page that is not scrolling or loading. He gets there before he does something else, and
+ * carries on from there.
+ */
+const RESTS: Record<ScreenAct, (t: number) => number> = {
+  command: t => Math.ceil(t / 60) * 60,
+  reply: t => Math.max(t, t - (t % 12) + 8),
+  code: t => Math.max(t, t - (t % 56) + 46) + (t % 56 > 52 ? 102 - (t % 56) : 0),
+  read: t => t - (t % 7) + 6,
+  web: t => Math.max(t, t - (t % 60) + 30),
+  team: t => t,
+}
+export const restOf = ({ act, t }: Shown): number => RESTS[act](t)
 /** Before anything has been written: a prompt waiting. */
 const blank = (x: number, y: number, w: number, h: number, t: number): void => {
   r(x, y, w, h, BLACK)
@@ -216,27 +266,58 @@ const blank = (x: number, y: number, w: number, h: number, t: number): void => {
 
 // ---- Clawd ----
 
-/** How he sits at a computer: typing, only scrolling, or still while he thinks. `aside` turns his eyes to his helpers. */
-type Pose = { t: number; aside: boolean; isThinking?: boolean; hands: 'type' | 'scroll' | 'still'; screen: (x: number, y: number, w: number, h: number) => void }
+/**
+ * How he sits at a computer: typing, only scrolling, or still while he thinks. `beat` is how far along his hands are,
+ * which waits while they are still. `aside` turns his eyes to his helpers.
+ */
+type Pose = { t: number; beat: number; aside: boolean; isThinking?: boolean; hands: 'type' | 'scroll' | 'still'; screen: (x: number, y: number, w: number, h: number) => void }
 
 /** Which stub is down: 0 the left, 1 the right, -1 neither. */
-const tapOf = ({ hands, t }: Pose): number => {
+const tapOf = ({ hands, beat }: Pose): number => {
   if (hands === 'still') return -1
-  if (hands === 'scroll') return t % 14 < 2 ? 1 : -1
+  if (hands === 'scroll') return beat % 14 < 2 ? 1 : -1
 
-  return t % 30 < 24 ? Math.floor(t / 2) % 2 : -1
+  return beat % 30 < 24 ? Math.floor(beat / 2) % 2 : -1
+}
+/** The computer he is too small for, so he hops between two keys: for how long, and how long until he starts again. */
+const HOPPER = 1
+const HOPS = { type: [48, 60], scroll: [16, 64] } as const
+/** Whether that hop starts from the right-hand key. He hops there and back, and rests on the left one. */
+const isFromRight = (beat: number): boolean => Math.floor(beat / 8) % 2 === 1
+const handsFor = (scene: Scene): 'type' | 'scroll' => (scene === 'command' || scene === 'reply' || scene === 'code' ? 'type' : 'scroll')
+/**
+ * Where his hands go on from if they stop now: up off the keys, or, for the hopper, on the key he is standing on.
+ * `undefined` while a key is still down or he is in the air.
+ */
+export const handsRest = (scene: Scene, computer: number, beat: number): number | undefined => {
+  const hands = handsFor(scene)
+  if (computer !== HOPPER) return hands === 'type' ? (beat % 30 < 24 && beat % 2 === 1 ? undefined : 0) : beat % 14 === 1 ? undefined : 0
+  const [lasts, again] = HOPS[hands]
+  const p = beat % again
+  if (p >= lasts) return 0
+  if (p % 8 > 0 && p % 8 < 6) return undefined
+
+  return isFromRight(p + 2) ? 8 : 0
 }
 /** His eyes at a computer. They lift toward the bubble while he thinks. */
 const watch = (left: number, y: number, pose: Pose): void => 
   eyes(left - (pose.aside ? 3 : 0), y - (pose.isThinking === true ? 1 : 0), 'open')
-/** His thought, just above a head whose top is at `y`: always there, its dots filling one by one. */
-const thought = (y: number, t: number): void => {
+/**
+ * His thought, just above a head whose top is at `y`: always there, its dots coming and going one by one. `size` is how
+ * much of it is there, from 0 to 1, while it comes up from his head or goes back.
+ */
+const thought = (x: number, y: number, t: number, size: number): void => {
   const top = y - 20
-  r(6, top + 1, 24, 8, PALE)
-  r(8, top, 20, 10, PALE)
-  r(24, top + 12, 3, 3, PALE)
-  r(22, top + 16, 2, 2, PALE)
-  times(1 + Math.min(2, Math.floor((t % 32) / 8)), i => r(11 + i * 5, top + 4, 3, 3, INK))
+  if (size > 0.45) {
+    const across = Math.round(12 * ease(size, 0, 1)) * 2
+    const tall = Math.round(10 * ease(size, 0, 1))
+    const left = x + 6 + Math.round((24 - across) * 0.6)
+    r(left, top + 11 - tall, across, tall - 2, PALE)
+    r(left + 2, top + 10 - tall, across - 4, tall, PALE)
+  }
+  if (size > 0.3) r(x + 24, top + 12, 3, 3, PALE)
+  if (size > 0) r(x + 22, top + 16, 2, 2, PALE)
+  if (size >= 1) times(pick([1, 2, 3, 2], Math.floor(t / 8)), i => r(x + 11 + i * 5, top + 4, 3, 3, INK))
 }
 
 // ---- The five computers ----
@@ -282,20 +363,21 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
   },
   // Too small to reach, so he hops from key to key.
   pose => {
-    const { t } = pose
-    const isHopping = pose.hands !== 'still' && t % 64 < (pose.hands === 'type' ? 52 : 16)
-    const u = isHopping ? (t % 8) / 8 : 1
-    const isRight = isHopping && Math.floor(t / 8) % 2 === 1
+    const [lasts, again] = pose.hands === 'still' ? [0, Infinity] : HOPS[pose.hands]
+    const beat = pose.beat % again
+    const isHopping = beat < lasts
+    const u = isHopping ? (beat % 8) / 8 : 0
+    const isLeft = isFromRight(beat) && (isHopping || pose.hands === 'still')
     const height = u < 0.75 ? Math.round(Math.sin((u / 0.75) * Math.PI) * 5) : 0
     const across = 8 * Math.min(1, u / 0.75)
-    const x = isRight ? 6 + across : isHopping ? 14 - across : 6
+    const x = isLeft ? 14 - across : 6 + across
     const lift = height > 0 ? 2 : 0
     r(44, 6, 38, 35, GRAY)
     pose.screen(46, 8, 34, 28)
     r(2, 40, 82, 4, PALE)
     r(2, 44, 82, 4, GRAY)
     keys(5, 41, 19, 4)
-    if (isHopping && u >= 0.75) r((isRight ? 14 : 6) + 2, 40, 20, 2, GOLD)
+    if (u >= 0.75) r((isLeft ? 6 : 14) + 2, 40, 20, 2, GOLD)
     legs(x, 36 - height)
     stub(x - 4, 28 - height - lift)
     stub(x + 23, 28 - height - lift)
@@ -382,9 +464,11 @@ const stand = (look: Look, glance = 0, arms = 0, squash = 0): void => {
   body(12, 28 + squash, 16 - squash)
   eyes(16 + glance, 32 + squash, look, 14)
 }
-const letterZ = (x: number, y: number, isBig: boolean): void => {
+/** A letter drifting up, which comes in a row at a time and goes the same way: all its rows but those before `first` and after `last`. */
+const letterZ = (x: number, y: number, isBig: boolean, first: number, last: number): void => {
   const rows = isBig ? ['####', '..#.', '.#..', '####'] : ['###', '.#.', '###']
   rows.forEach((row, j) => {
+    if (j < first || j > last) return
     const from = row.indexOf('#')
     r(x + from * 2, y + j * 2, (row.lastIndexOf('#') - from + 1) * 2, 2, LINE)
   })
@@ -451,41 +535,65 @@ const helperAt = (left: number, { id, age, leaving, drop: down = 0, stride = 0, 
 }
 export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(SCREENS, scene)
 
-/** Which way he is passing the time, and how far into it he is, in tenths of a second. */
-export type Idle = { which: number; t: number }
+/** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. */
+export type Idle = { which: number; t: number; into?: number }
 /** Every agent at work, and how many of them there is room for beside him. */
 export type Crew = { helpers: readonly Helper[]; room: number }
 const ALONE: Crew = { helpers: [], room: 0 }
+
+/** Where he is between one thing and the next. Left out, he is right in the middle of the one he is at. */
+export type Between = {
+  /** How far along his hands are, and whether they have stopped. */
+  beat?: number
+  isResting?: boolean
+  /** What his screen held before, and how much of it the new one has come down over, from 0 to 1. */
+  cover?: { from: Shown | undefined; by: number } | undefined
+  /** How much there is of what hangs over his head, his thought or his snores, from 0 to 1. */
+  aloft?: number
+}
 
 /**
  * One frame of a scene, `t` tenths of a second in, at one of the five computers.
  * `down` is how far he has slipped behind the message box, on his way to another seat.
  * `shown` is what the screen holds: how far its own work has got, or the last work, which he thinks over.
  */
-export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, crew: Crew = ALONE, down = 0, idle?: Idle, isBlinking = false): Part[] => {
+export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, crew: Crew = ALONE, down = 0, idle?: Idle, isBlinking = false, between: Between = {}): Part[] => {
   paint.isBlinking = isBlinking
   paint.parts = []
   const { helpers, room } = crew
+  const { cover, aloft = 1, isResting = false } = between
   const his = room * HELPER_WIDTH
   helpers.filter(({ place, isHidden }) => place <= room - 1 && isHidden !== true).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper))
   paint.origin = his + LEFT
   paint.drop = down
+  /** A screen he is only looking at: at rest, with a cursor waiting. */
+  const resting = (x: number, y: number, w: number, h: number, what: Shown | undefined): void =>
+    what === undefined ? blank(x, y, w, h, t) : SCREENS[what.act](x, y, w, h, restOf(what), crew, t)
+  const covering = (now: Pose['screen']): Pose['screen'] => (x, y, w, h) => {
+    if (cover === undefined) return now(x, y, w, h)
+    const edge = y + Math.round(h * cover.by)
+    within(x, edge, x + w, y + h, () => resting(x, y, w, h, cover.from))
+    within(x, y, x + w, edge, () => now(x, y, w, h))
+  }
 
   if (scene === 'think' || scene === 'pause') {
+    const beat = between.beat ?? 0
     pick(AT_COMPUTER, computer)({
       t,
+      beat,
       hands: 'still',
       aside: false,
       isThinking: scene === 'think',
-      screen: (x, y, w, h) => (shown === undefined ? blank(x, y, w, h, t) : SCREENS[shown.act](x, y, w, h, shown.t, crew, t)),
+      screen: covering((x, y, w, h) => resting(x, y, w, h, shown)),
     })
-    if (scene === 'think') thought(pick(HEADS, computer), t)
+    if (scene === 'think') thought(computer === HOPPER && isFromRight(beat) ? 8 : 0, pick(HEADS, computer), t, aloft)
   } else if (isScreenAct(scene)) {
     pick(AT_COMPUTER, computer)({
       t,
-      hands: scene === 'command' || scene === 'reply' || scene === 'code' ? 'type' : 'scroll',
+      beat: between.beat ?? t,
+      hands: isResting ? 'still' : handsFor(scene),
       aside: scene === 'team' && room > 0 && helpers.length > 0 && t % 70 > 44,
-      screen: (x, y, w, h) => SCREENS[scene](x, y, w, h, shown?.t ?? t, crew),
+      screen: covering((x, y, w, h) => SCREENS[scene](x, y, w, h, shown?.t ?? t, crew)),
     })
   } else if (scene === 'ponder') {
     // On his feet with no computer yet, looking up at the thought and now and then away.
@@ -494,7 +602,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     stub(35, 36)
     body(12, 28)
     eyes(16 + (t % 60 < 34 ? 2 : -1), 31, 'open', 14)
-    thought(28, t)
+    thought(0, 28, t, aloft)
   } else if (scene === 'done') {
     const { up, squash } = jumpAt(t, 7)
     // A few small sparks off the top of the first hop, gone in under a second.
@@ -515,13 +623,19 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     eyes(16, 32 + breath, 'shut', 14)
     ;[0, 20, 40].forEach(offset => {
       const u = (t + offset) % 60
-      if (u < 46) letterZ(42 + u * 0.46, 20 - u * 0.42, u >= 18)
+      const rows = u < 18 ? 3 : 4
+      // None of them was on its way before he fell asleep, and they are gone before he is up.
+      if (u < 46 && u <= t) letterZ(42 + u * 0.46, 20 - u * 0.42, u >= 18, rows - Math.min(46 - u, Math.ceil(rows * aloft)), u)
     })
   } else {
     // Standing about, or passing the time with one of his idles.
     const passing = idle === undefined ? undefined : IDLES[idle.which]
     if (passing === undefined || idle === undefined) stand('open')
-    else passing.draw(idle.t)
+    else {
+      paint.into = idle.into ?? 1
+      passing.draw(idle.t)
+      paint.into = 1
+    }
   }
 
   return paint.parts

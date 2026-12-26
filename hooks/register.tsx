@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Act, Doing, ScreenAct } from '../types'
+import type { Act, Doing, OwnWork, ScreenAct } from '../types'
 import { actForTool } from './acts'
 import { PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -19,7 +19,7 @@ const roomFor = (floatColumns: number, gutter: number): number => {
   return Math.max(0, Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / PER_COLUMN))))
 }
 
-/** What the main conversation is doing; `team` while it waits on its agents. */
+/** What the main conversation is doing; `team` only while it waits on its agents with nothing of its own to do. */
 let main: Act = 'idle'
 let isInTurn = false
 /** Whether he has sat down to work yet in this response. Until then he thinks on his feet. */
@@ -34,12 +34,19 @@ const CUTS_IN = 2500
 /** Whether a new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after. */
 const isInterrupting = (now: number): boolean => now - endedAt < (wasCutShort ? PAUSE_FOR * 100 : CUTS_IN)
 const thinking = (): Act => (isAtDesk ? 'think' : 'ponder')
-/** The last work he did, kept from one response to the next. */
-let task: ScreenAct | null = START.task
+/** The last work he did himself, kept from one response to the next. Watching his agents isn't any. */
+let task: OwnWork | null = START.task
 let computer = START.computer
 let born = START.born
-/** The main conversation's tools that are still running, oldest first. */
+/** The main conversation's tools that are still running, oldest first, and what it is writing or thinking meanwhile. */
 const running = new Map<string, Act>()
+let streaming: Act | undefined
+/** What is left for him when something ends: a tool of his own first, then what he is writing, and only then his agents. */
+const whatIsLeft = (): Act => {
+  const tools = [...running.values()]
+
+  return tools.findLast(act => act !== 'team') ?? streaming ?? tools.at(-1) ?? thinking()
+}
 /** The agents now working, and the number each was given, which it keeps if it is woken again. */
 const working = new Set<string>()
 const numbers = new Map<string, number>()
@@ -58,7 +65,7 @@ let told = ''
 function tell($: EngineInterface): void {
   const act = actNow()
   if (isScreenAct(act)) {
-    task = act
+    if (act !== 'team') task = act
     isAtDesk = true
   }
   const news = JSON.stringify(now())
@@ -80,7 +87,7 @@ const join = (id: string): void => {
   working.add(id)
   // With anyone working for him he is at his desk, whatever he was doing when they started.
   isAtDesk = true
-  if (!isInTurn) main = 'team'
+  if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
   else if (main === 'ponder') main = 'think'
 }
 const leave = (id: string): void => {
@@ -102,7 +109,8 @@ export const register: Register = on => {
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
     computer = last.computer
-    task ??= last.task
+    // What an older version left there may still be the bars, which are no work of his.
+    task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
     born = Math.max(born, last.born)
     await recount($).catch(() => undefined)
 
@@ -119,6 +127,7 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       running.clear()
+      streaming = undefined
       isInTurn = true
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
@@ -141,13 +150,27 @@ export const register: Register = on => {
 
   // Watches the kind of each piece as it streams, never its words, and passes every piece on unchanged.
   on('turn.step', async function* ($, e, next) {
-    for await (const piece of next(e)) {
-      if (e.agentId === undefined) {
-        if (piece.kind === 'thinking') show($, thinking())
-        else if (piece.kind === 'text') show($, 'reply')
-        else if (piece.kind === 'tool') show($, actForTool(piece.name))
+    const isHis = e.agentId === undefined
+    // Known already, unless he was reloaded partway through a response.
+    if (isHis) isInTurn = true
+    try {
+      for await (const piece of next(e)) {
+        if (isHis) {
+          const act = piece.kind === 'thinking' ? thinking() : piece.kind === 'text' ? 'reply' : piece.kind === 'tool' ? actForTool(piece.name) : undefined
+          if (act !== undefined) {
+            // Calling an agent starts with writing out what it should do, whoever else is at work already.
+            streaming = act === 'team' ? 'reply' : act
+            show($, streaming)
+          }
+        }
+        yield piece
       }
-      yield piece
+    } finally {
+      if (isHis) {
+        streaming = undefined
+        // A tool can start before he has finished writing, and then it is all that is left.
+        if (running.size > 0) show($, whatIsLeft())
+      }
     }
   })
 
@@ -156,19 +179,21 @@ export const register: Register = on => {
 
     if (doing === undefined) return next(e)
     running.set(e.tool_use_id, doing)
-    show($, doing)
+    // Waiting on an agent never comes before something he is doing himself.
+    show($, doing === 'team' ? whatIsLeft() : doing)
 
     try {
       return await next(e)
     } finally {
-      running.delete(e.tool_use_id)
-      show($, [...running.values()].at(-1) ?? thinking())
+      // One that only ends after its response was stopped changes nothing any more.
+      if (running.delete(e.tool_use_id)) show($, whatIsLeft())
     }
   })
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
       running.clear()
+      streaming = undefined
       isInTurn = false
       endedAt = await $.clock.now()
       wasCutShort = e.reason !== 'answer'

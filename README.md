@@ -14,11 +14,13 @@ A small Clawd who stands on the message box in the Claude desktop app and acts o
 | Running a command | types in a terminal |
 | Writing a reply | fills a page |
 | Editing a file | swaps a red line of code for a green one |
-| Reading or searching | follows a highlighted line down a page |
+| Reading or searching | follows a highlighted line down a page that scrolls on |
 | Browsing the web | watches a page load |
 | Thinking partway through | sits at his desk under a "…" bubble |
-| Running subagents | gets a mini Clawd with a laptop for each one, up to five, and a bar on his screen for every agent |
+| Running subagents | gets a mini Clawd with a laptop for each one, up to five, and carries on with his own work. While he only waits for them, his screen has a bar for every agent |
 | Finished | does two small hops with a few sparks |
+
+He finishes what he is in the middle of before he moves on to the next thing, within about half a second.
 
 He picks one of five computers at random for each response and keeps it until the response is over, even if you interrupt.
 
@@ -54,7 +56,7 @@ claude plugin uninstall busy-clawd
 
 - **Desktop app only.** He appears in local sessions in the Code tab. Nothing is drawn in the terminal or on mobile, even though you can install him from a terminal.
 - **He hides while Claude asks you something**, because the app hides that spot during questions and permission prompts.
-- **Narrow windows** show fewer minis beside him. In a very narrow one, up to two appear on his screen instead.
+- **Narrow windows** show fewer minis beside him. In a very narrow one, up to two appear on his screen instead, while he waits for them.
 - **Reduced motion** is respected: he stays still.
 - Made and tested on Windows 11 with Claude Code 2.1.358. At 150% display scaling his pixels line up exactly with the screen's; at other scalings his edges may look slightly soft.
 

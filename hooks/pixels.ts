@@ -31,16 +31,26 @@ export const GRAY = '#7f958a'
 /** Room to the left of the art, for the sparks when he hops. */
 export const LEFT = 12
 
+/** All that shows of what is being drawn, for a page under the edges of its screen. */
+type Window = { left: number; top: number; right: number; bottom: number }
 /**
  * The drawing under way. `origin` is where the art's own left edge is: Clawd's, or a helper's. `drop` is how far down
  * it has slipped behind the message box, which hides what is below its edge. `isBlinking` shuts eyes that are open.
+ * `window` is all that shows of it for now, if not everything. `into` is how much he is still in the middle of
+ * passing the time: 1 while he is, falling to 0 as he puts it away.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean } = { parts: [], origin: LEFT, drop: 0, isBlinking: false }
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number } = {
+  parts: [],
+  origin: LEFT,
+  drop: 0,
+  isBlinking: false,
+  into: 1,
+}
 /** On the move, art may stop halfway between two of his pixels: still a whole one on a sharp screen. */
 const half = (n: number): number => Math.round(n * 2) / 2
 
 /** Draws a rectangle where the art now is, leaving off whatever the message box hides. */
-export const put = (x: number, y: number, width: number, h: number, color: string): void => {
+const lay = (x: number, y: number, width: number, h: number, color: string): void => {
   const left = x + half(paint.origin)
   const from = y + half(paint.drop)
   const top = Math.max(0, from)
@@ -48,10 +58,33 @@ export const put = (x: number, y: number, width: number, h: number, color: strin
 
   if (width > 0 && height > 0) paint.parts.push([left, top, width, height, color])
 }
+export const put = (x: number, y: number, w: number, h: number, color: string): void => {
+  const { window } = paint
+  if (window === undefined) return lay(x, y, w, h, color)
+  const left = Math.max(x, window.left)
+  const top = Math.max(y, window.top)
+  lay(left, top, Math.min(x + w, window.right) - left, Math.min(y + h, window.bottom) - top, color)
+}
+/** Draws only what falls inside a window, such as a page scrolling under the edges of its screen. */
+export const within = (left: number, top: number, right: number, bottom: number, draw: () => void): void => {
+  const { window: outer } = paint
+  paint.window =
+    outer === undefined
+      ? { left, top, right, bottom }
+      : { left: Math.max(left, outer.left), top: Math.max(top, outer.top), right: Math.min(right, outer.right), bottom: Math.min(bottom, outer.bottom) }
+  if (paint.window.left < paint.window.right && paint.window.top < paint.window.bottom) draw()
+  paint.window = outer
+}
 export const r = (x: number, y: number, w: number, h: number, color: string): void =>
   put(Math.round(x), Math.round(y), Math.round(w), Math.round(h), color)
 export const times = (n: number, fn: (i: number) => void): void => {
   for (let i = 0; i < n; i++) fn(i)
+}
+/** How far `t` has got from one moment to the next, eased, from 0 to 1. */
+export const ease = (t: number, from: number, to: number): number => {
+  const p = Math.max(0, Math.min(1, (t - from) / (to - from)))
+
+  return (1 - Math.cos(p * Math.PI)) / 2
 }
 export const pick = <T,>(list: readonly [T, ...T[]], i: number): T => list[i % list.length] ?? list[0]
 
