@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, TO_SESSION } from './acts'
 import { nextArrival } from './arrivals'
-import { ACROSS, columnsFor, ROWS } from './cells'
+import { ACROSS, columnsFor, ROWS, styleFor } from './cells'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -397,7 +397,9 @@ async function arrives($: EngineInterface): Promise<number | undefined> {
 }
 
 // No theme is set, so every color, panel and font stays the app's own.
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  const style = styleFor(options.style)
+
   on('session.start', async ($, e, next) => {
     // First of all, as he may be drawn any moment now.
     void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
@@ -667,7 +669,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: 'blocks' }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style }) }} />
         </Box>
       </Box>
     )
