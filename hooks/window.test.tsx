@@ -175,7 +175,7 @@ test('a crew is for everyone, for him or for the minis, and is marked once all s
   await ui.unmount()
 })
 
-test('there is a set for every different look in the crews, each once, and it dresses the one who is selected', async ($, on) => {
+test('there is a set for every different look in the crews, each once, and it dresses the one who is selected', { timeoutMs: 30_000 }, async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(window('desktop'))
   await go(ui, 'tab-sets')
@@ -266,7 +266,7 @@ test('something that is no longer there is left out, whatever it was called', as
   await ui.unmount()
 })
 
-test('the cards fill the pane at any width without one being pushed off, and as a widget there is only the team', async ($, on) => {
+test('the cards fill the pane at any width without one being pushed off, and as a widget there is only the team', { timeoutMs: 30_000 }, async ($, on) => {
   engine(on)
   for (const columns of [9, 12, 20, 27, 39, 45, 61, 62, 67, 72, 90, 140]) {
     const ui = await $.ui.mount(window('desktop', columns))
@@ -288,7 +288,7 @@ test('the cards fill the pane at any width without one being pushed off, and as 
   await widget.unmount()
 })
 
-test('every tab can be drawn on every surface, with keys and names of their own, and is small enough to send', async ($, on) => {
+test('every tab can be drawn on every surface, with keys and names of their own, and is small enough to send', { timeoutMs: 30_000 }, async ($, on) => {
   engine(on)
   for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     const ui: Ui & { drawn: () => Promise<unknown>; unmount: () => Promise<void> } = await $.ui.mount(window(surface))

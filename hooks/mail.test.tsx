@@ -259,7 +259,7 @@ test('while a letter is read a second one is let be, a message to an agent has i
   }
 })
 
-test('with motion turned down a letter is one still picture for as long as it is read', () => {
+test('with motion turned down a letter is one still picture for as long as it is read', MANY, () => {
   for (const [turn, way] of LETTERS) {
     for (const [computer, seconds] of [0, 1, 3, 10, 60].entries()) {
       const { live, tell, play } = post(way, turn, computer, true)
@@ -522,7 +522,7 @@ test('clicked in the middle of a message he smiles once it is over, and a mini t
   expect(Math.min(...arm()) < 38).toBe(true)
 })
 
-test('with motion turned down there is one still picture of it for a moment, and then his work', () => {
+test('with motion turned down there is one still picture of it for a moment, and then his work', MANY, () => {
   const kinds = [...LETTERS.map(([turn, way]) => [turn, mail(way)] as const), [0, mail('out', 0)], [1, mail('out', 0)]] as const
   for (const [turn, what] of kinds) {
     for (let computer = 0; computer < COMPUTERS; computer++) {

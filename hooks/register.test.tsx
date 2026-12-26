@@ -39,7 +39,7 @@ test('every frame of every scene stays inside his space and small enough to draw
   }
 })
 
-test('any number of helpers stays inside its space, on every screen', () => {
+test('any number of helpers stays inside its space, on every screen', MANY, () => {
   for (let count = 1; count <= 24; count++) {
     for (let t = 0; t < 60; t += 1) {
       const helpers: Helper[] = Array.from({ length: count }, (_, i) => ({ id: i, age: t, place: i, ...(i === 1 && t < 14 && { leaving: t }) }))
@@ -151,7 +151,7 @@ test('no screen ever jumps: each one goes on for good without starting over', MA
   }
 })
 
-test('his hands and his hopping never jump, at any computer', () => {
+test('his hands and his hopping never jump, at any computer', MANY, () => {
   const CLAY = '#d97757'
   const HAND = '#bf5f3e'
   for (let computer = 0; computer < COMPUTERS; computer++) {

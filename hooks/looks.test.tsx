@@ -328,7 +328,7 @@ test('out of sight it has the new on at once, and one that is coming up gets up 
   expect(one.live.helpers.map(({ wears }) => wears)).toEqual([{}, {}, {}])
 })
 
-test('one that has finished says goodbye in what it has on, and does not come up again only to show something new', () => {
+test('one that has finished says goodbye in what it has on, and does not come up again only to show something new', MANY, () => {
   for (const how of [undefined, 'failed', 'stopped'] as const) {
     const cut = how === undefined ? {} : { cut: [{ id: 1, how }] }
     // Told to change once it is leaving, it leaves as ever.

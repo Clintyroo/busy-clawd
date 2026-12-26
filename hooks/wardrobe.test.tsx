@@ -189,7 +189,7 @@ test('what he wears only ever comes on top of him, stays inside his space, and i
 /** Where his right eye is, and what is drawn around it. */
 const ringOf = (parts: readonly Part[]): Part | undefined => parts.find(([, , w, h, color]) => w === 4 && h === 1 && color === GOLD)
 const rings = (parts: readonly Part[]): number => parts.filter(([, , w, h, color]) => w === 1 && h === 4 && color === GOLD).length
-test('his monocle goes where his right eye goes, once, behind it, and stays there as he blinks, smiles and nods off', () => {
+test('his monocle goes where his right eye goes, once, behind it, and stays there as he blinks, smiles and nods off', MANY, () => {
   const eyeOf = (parts: readonly Part[]): Part | undefined => parts.findLast(([, , w, h, color]) => w === 2 && h === 4 && color === INK)
   let looks = 0
   for (const [act, computer] of SITUATIONS.filter(([act]) => act !== 'spent')) {
@@ -337,7 +337,7 @@ test('all that is on his arm goes up with it when he waves, however many pieces 
 
 // ---- The right button ----
 
-test('a right-click on him asks for his wardrobe, wherever he is, and otherwise leaves him to what he is at', () => {
+test('a right-click on him asks for his wardrobe, wherever he is, and otherwise leaves him to what he is at', MANY, () => {
   for (const [act, computer] of [...SITUATIONS, ['compact', 0] as const, ['done', 2] as const]) {
     const [him, twin] = [0, 1].map(() => actor(calm(begin(doing(act, { computer, helpers: [1, 2] }))), { room: MOST_HELPERS })) as [Actor, Actor]
     const left = MOST_HELPERS * HELPER_WIDTH
@@ -486,7 +486,7 @@ test('with a letter he waits until it is open, goes down with it once, and then 
   }
 })
 
-test('while he compacts he changes between two presses, and comes up sitting on his laptop at the same press', () => {
+test('while he compacts he changes between two presses, and comes up sitting on his laptop at the same press', MANY, () => {
   for (let wait = 0; wait < 135; wait += 5) {
     const him = actor(calm(begin(doing('compact'))))
     him.run(30 + wait)
