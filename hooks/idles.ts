@@ -10,9 +10,9 @@ export type Pastime = { name: string; lasts: number; draw: (t: number) => void }
 const PINK = '#ee8fb4'
 
 /** Up over the first moments of a pastime, back down over its last. */
-const during = (t: number, from: number, to: number, soft = 4): number => ease(t, from, from + soft) - ease(t, to - soft, to)
+export const during = (t: number, from: number, to: number, soft = 4): number => ease(t, from, from + soft) - ease(t, to - soft, to)
 const wave = (t: number, period: number): number => Math.sin((t / period) * Math.PI * 2)
-const isIn = (t: number, from: number, to: number): boolean => t >= from && t < to
+export const isIn = (t: number, from: number, to: number): boolean => t >= from && t < to
 
 type Pose = {
   look?: Look | 'none'
@@ -30,7 +30,7 @@ type Pose = {
   /** How far each foot is off the ground. */
   feet?: readonly [number, number, number, number]
 }
-const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0] }: Pose = {}): void => {
+export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0] }: Pose = {}): void => {
   const { into } = paint
   const at = (dx + lean) * into
   const give = Math.round(squash * into)
@@ -47,7 +47,7 @@ const thing = (draw: () => void, away = 24): void => {
   draw()
   paint.drop = drop
 }
-const mug = (x: number, y: number, t: number): void => {
+export const mug = (x: number, y: number, t: number): void => {
   times(2, i => {
     const u = (t + i * 8) % 16
     // No steam before there is a mug to see.
