@@ -1,7 +1,7 @@
 import type { ClientPointerEvent } from 'claude-code'
 
 import { IDLES } from './idles'
-import { FRAMES_PER_TICK, timeOf, wake } from './motion'
+import { FRAMES_PER_TICK, hasMoment, timeOf, wake } from './motion'
 import type { Live } from './motion'
 import { CLAY, clicked, eyes, HAND, HEIGHT, INK, LINE, paint, put } from './pixels'
 import { frame, HELPER_WIDTH, isScreenAct, PER_COLUMN, PER_ROW } from './scenes'
@@ -110,8 +110,9 @@ const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   if (isAsleep) wake(live)
   const { scene, computer, idle } = live
   const now = timeOf(live)
-  const isStanding = (scene === 'idle' || scene === 'ponder') && idle === undefined
-  if (isScreenAct(scene)) live.isLookingUp = true
+  const isStanding = (scene === 'idle' || scene === 'ponder' || isAsleep) && idle === undefined
+  // Off the keys, or without his cocoa until he has waved.
+  if (isScreenAct(scene) || isAsleep) live.isLookingUp = true
   const at = idle === undefined ? now : restInIdle(idle, idle.t + live.part)
   him.hello = { age: 0, lasts: isStanding ? WAVE : SMILE, isWaving: isStanding, at, scene, computer, idle }
   if (isAsleep) him.hello.zs = parts.filter(([x, , , , color]) => x >= his && color === LINE).sort(([, a], [, b]) => a - b)
@@ -190,7 +191,7 @@ export const step = (live: Live, isStill: boolean): void => {
       Object.assign(hello, { idle: live.idle, at: 0, isWaving: false, lasts: Math.max(SMILE, frames + TURN), letGo: { arm: armOf(hello), turn: 1, since: 0, isAll: false } })
     }
     const own = idle === undefined ? timeOf(live) : live.idle === undefined ? Number.POSITIVE_INFINITY : live.idle.t + live.part
-    const isReady = own >= at && (live.isLookingUp !== true || live.isResting === true) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
+    const isReady = own >= at && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
     const isOff = live.finishing !== undefined || live.swap !== undefined || live.scene !== scene || live.computer !== computer
     advance(him, timeOf(live), isReady, isOff, isStill)
     // His hands go on from where they stopped, once he has looked back.

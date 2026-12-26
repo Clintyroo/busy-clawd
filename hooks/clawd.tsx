@@ -2,7 +2,7 @@ import type { ClientModule } from 'claude-code'
 
 import type { Doing } from '../types'
 import { greet, isGreeting, press, step, typing } from './clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, tick, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
@@ -11,11 +11,9 @@ type Props = Doing & { room: number }
 
 const draw = (live: Live, room: number, isStill: boolean): Part[] => {
   const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
-  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false })) : typing(live)
+  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.cut !== undefined && { leaving: 3 }) })) : typing(live)
   greet(live, isStill)
-
-  // Held still, his hands are off the keys and nothing is on its way in or out.
-  const between = isStill ? { beat: 0, isResting: true } : betweenOf(live)
+  const between = isStill ? stillOf(live) : betweenOf(live)
 
   return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room }, dropOf(live), idleOf(live), !isStill && live.lids.shut > 0, between)
 }

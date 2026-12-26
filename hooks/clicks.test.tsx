@@ -9,6 +9,7 @@ import type { Live } from './motion'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
+const BLUE = '#6aabf1'
 const CLAY = '#d97757'
 const HAND = '#bf5f3e'
 const INK = '#1f1e1d'
@@ -603,6 +604,57 @@ test('with motion turned down, he and the minis only smile, for a second, right 
   const seen = run(team, 70)
   expect(seen.every(parts => same(eyeless(parts), eyeless(before)))).toBe(true)
   expect([0, 1].map(place => seen.filter(parts => isMiniSmiling(miniParts(parts, place, 2))).length)).toEqual([0, SECOND])
+})
+
+test('compacting, he lands and catches his breath before he smiles, sitting on his laptop, and the presses never wait for it', () => {
+  for (let from = 90; from < 230; from += 5) {
+    const [him, alone] = [actor(calm(begin(doing('compact')))), actor(calm(begin(doing('compact'))))]
+    him.skip(from)
+    alone.skip(from)
+    him.clickHim()
+    let smiled = 0
+    for (let i = 0; i < 200; i++) {
+      const parts = him.next()
+      alone.skip(1)
+      const p = him.live.press?.p ?? 0
+      // Never in the air, nor while it goes flat under him.
+      if (isSmiling(parts)) expect([from, i, p, p >= 23 && p <= 45]).toEqual([from, i, p, true])
+      smiled += isSmiling(parts) ? 1 : 0
+      expect([from, i, JSON.stringify(him.live.press)]).toEqual([from, i, JSON.stringify(alone.live.press)])
+    }
+    expect([from, smiled >= 15 && smiled <= 31]).toEqual([from, true])
+  }
+})
+
+test('while he can\'t get through he still smiles at a click, and goes on trying', () => {
+  for (const act of ['stuck', 'lost'] as const) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      const him = actor(calm(begin(doing(act, [], computer))))
+      him.skip(100)
+      him.clickHim()
+      const smiles = run(him, 75).map(parts => isSmiling(parts))
+      expect([act, computer, smiles.indexOf(true) >= 0 && smiles.indexOf(true) <= CAP + 6, smiles.at(-1), him.live.scene]).toEqual([act, computer, true, false, act])
+    }
+  }
+})
+
+test('out of usage he smiles over his cocoa, and woken he waves with his nightcap on, then has his cocoa again', () => {
+  const has = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 22 && color === BLUE)
+  const him = actor(calm(begin(doing('spent'))))
+  // At every point of a sip and a nod.
+  for (let i = 0; i < 24; i++) {
+    him.skip(17)
+    him.clickHim()
+    const seen = run(him, 45)
+    expect([i, seen.some(parts => isSmiling(parts)), seen.every(has), Math.min(...seen.map(armOf)) >= 34]).toEqual([i, true, true, true])
+  }
+  const snoring = actor(calm(begin(doing('spent'))))
+  while (snoring.live.scene !== 'sleep') snoring.skip(3)
+  snoring.skip(60)
+  expect(has(snoring.now())).toBe(true)
+  snoring.clickHim()
+  const seen = run(snoring, 120)
+  expect([seen.every(has), Math.min(...seen.map(armOf)) <= 29, snoring.live.scene, snoring.live.cocoa]).toEqual([true, true, 'spent', 1])
 })
 
 test('with everyone waving at once it all stays inside its space and small enough to draw', () => {

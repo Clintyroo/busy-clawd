@@ -37,14 +37,17 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * The drawing under way. `origin` is where the art's own left edge is: Clawd's, or a helper's. `drop` is how far down
  * it has slipped behind the message box, which hides what is below its edge. `isBlinking` shuts eyes that are open.
  * `window` is all that shows of it for now, if not everything. `into` is how much he is still in the middle of
- * passing the time: 1 while he is, falling to 0 as he puts it away.
+ * passing the time: 1 while he is, falling to 0 as he puts it away. `lean` is how far he leans toward his screen, off his
+ * feet, and `shrug` how far his arms are up.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number } = {
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number } = {
   parts: [],
   origin: LEFT,
   drop: 0,
   isBlinking: false,
   into: 1,
+  lean: 0,
+  shrug: 0,
 }
 /**
  * Set by `clicks.ts` before a frame in which someone answers a click: each draws a face its own way, his or a helper's, and
@@ -105,10 +108,10 @@ export const stamp = (x: number, y: number, rows: readonly string[], inks: Reado
 // ---- Clawd's own pieces ----
 
 export type Look = 'open' | 'shut' | 'happy'
-export const body = (x: number, y: number, h = 16): void => r(x, y, 24, h, CLAY)
-export const stub = (x: number, y: number): void => r(x, y, 5, 4, CLAY)
+export const body = (x: number, y: number, h = 16): void => r(x + paint.lean, y, 24, h, CLAY)
+export const stub = (x: number, y: number): void => r(x + paint.lean, y - paint.shrug, 5, 4, CLAY)
 export const legs = (x: number, y: number): void => [2, 6, 16, 20].forEach(q => r(x + q, y - 1, 2, 5, CLAY))
-export const hand = (x: number, y: number): void => r(x, y, 4, 4, HAND)
+export const hand = (x: number, y: number): void => r(x, y - paint.shrug, 4, 4, HAND)
 export const keys = (x: number, y: number, n: number, gap: number): void => times(n, i => r(x + i * gap, y, gap > 3 ? 2 : 1, 1, GRAY))
 export const eyes = (left: number, y: number, look: Look, gap = 12): void =>
   (clicked.him?.(left, y, gap) === true ? [] : [left, left + gap]).forEach(x => {

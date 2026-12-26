@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Act, Doing, OwnWork, ScreenAct } from '../types'
+import type { Act, Cut, Doing, OwnWork, ScreenAct, Shell } from '../types'
 import { actForTool } from './acts'
 import { PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -50,24 +50,70 @@ const whatIsLeft = (): Act => {
 /** The agents now working, and the number each was given, which it keeps if it is woken again. */
 const working = new Set<string>()
 const numbers = new Map<string, number>()
+/** The latest of them that didn't finish, by number, and how each ended. The older ones are long out of sight. */
+const cut = new Map<number, Cut>()
+const REMEMBERED = 24
+const HOW_CUT: Readonly<Record<string, Cut>> = { error: 'failed', refusal: 'failed', failed: 'failed', aborted: 'stopped', killed: 'stopped' }
+
+/** Set while a wait goes on: for a failed request to go through after all, or to be sure that something has arrived. */
+type Timer = ReturnType<EngineInterface['clock']['after']>
+let failing: Timer | undefined
+let arriving: Timer | undefined
+/** Whether a request of his is out, whether he can't get through with it, and what Claude Code said ended the response. */
+let isAsking = false
+let isStuck = false
+let failure: string | undefined
+/** One failed try is often put right by the next, so he only minds a second in a row, or when nothing has arrived this much later. */
+const HICCUP = 8000
+/** A new try and an answer look the same as they start, but a try that failed is reported within this time. */
+const REPORTED = 500
+/** Whether his account's usage has run out, until the next message. */
+let isSpent = false
+/** The compactions of his own conversation now going on, and whether the last one worked. */
+const compactions = new Set<object>()
+let isCompacted: boolean | undefined
+/** How full a window of it is when it has run out, in percent, give or take the rounding. */
+const FULL = 99
+
+/** His commands still running in the background, by id, and how the last of them went once none is. */
+const shells = new Set<string>()
+let shell: Shell | undefined
+/** Forgets a command that never said it was over, this long after it was last known to be running. */
+let forgetting: Timer | undefined
+const SURE_FOR = 2 * 60 * 60_000
+/**
+ * What Claude Code notes when something in the background ends: its id and its status are all that is read, and they
+ * come before anything that anyone wrote.
+ */
+const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
 
 /** Before any agent has started, he is still writing out what they should do. */
-const actNow = (): Act => (main === 'team' && working.size === 0 ? 'reply' : main)
+const actNow = (): Act => {
+  if (compactions.size > 0) return 'compact'
+  if (isSpent && working.size === 0) return 'spent'
+  if (isStuck) return 'stuck'
+
+  return main === 'team' && working.size === 0 ? 'reply' : main
+}
 const now = (): Doing => ({
   act: actNow(),
   task,
   computer,
   helpers: [...working].map(id => numbers.get(id) ?? 0),
   born,
+  ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
+  ...(shell !== undefined && { shell }),
+  ...(isCompacted !== undefined && { isCompacted }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
 function tell($: EngineInterface): void {
   const act = actNow()
   if (isScreenAct(act)) {
-    if (act !== 'team') task = act
+    if (act !== 'team' && act !== 'stuck') task = act
     isAtDesk = true
-  }
+  } else if (act === 'lost') isAtDesk = true
+  else if (act === 'spent') isAtDesk = false
   const news = JSON.stringify(now())
   if (news === told) return
   told = news
@@ -85,21 +131,83 @@ function show($: EngineInterface, act: Act | undefined): void {
 const join = (id: string): void => {
   if (!numbers.has(id)) numbers.set(id, born++)
   working.add(id)
+  cut.delete(numbers.get(id) ?? -1)
   // With anyone working for him he is at his desk, whatever he was doing when they started.
   isAtDesk = true
   if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
   else if (main === 'ponder') main = 'think'
 }
-const leave = (id: string): void => {
-  if (!working.delete(id) || working.size > 0 || main !== 'team') return
+const leave = (id: string, how?: Cut): void => {
+  if (!working.delete(id)) return
+  if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
+  if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
+  if (working.size > 0 || main !== 'team') return
   main = isInTurn ? thinking() : 'idle'
 }
 /** Checks the count against the session's own list, for an agent that ended without a word or was already running. */
 async function recount($: EngineInterface): Promise<void> {
   for (const { id, status } of await $.agent.list()) {
     if (status === 'running') join(id)
-    else if (status !== 'pending') leave(id)
+    else if (status !== 'pending') leave(id, HOW_CUT[status])
   }
+  tell($)
+}
+
+/** Nothing more to wait for: something has arrived, or the response is over. */
+const stopWaiting = (): void => {
+  failing?.cancel()
+  arriving?.cancel()
+  failing = arriving = undefined
+}
+/** He can't get through. He sits down to it, and from then on he thinks at his desk. */
+function getStuck($: EngineInterface): void {
+  stopWaiting()
+  isStuck = true
+  if (main === 'ponder') main = 'think'
+  tell($)
+}
+/** A request of his has failed, and Claude Code is going to try again. */
+function tryAgain($: EngineInterface): void {
+  arriving?.cancel()
+  arriving = undefined
+  if (failing !== undefined) getStuck($)
+  else if (!isStuck) failing = $.clock.after(HICCUP, () => getStuck($))
+}
+/** Something has arrived, so he can get through and there is usage left. */
+function getThrough($: EngineInterface): void {
+  stopWaiting()
+  if (!isStuck && !isSpent) return
+  isStuck = isSpent = false
+  tell($)
+}
+/** Whether the account really is out of usage: too many requests at once are turned away in the same words. */
+async function checkUsage($: EngineInterface): Promise<void> {
+  const { rateLimits } = await $.session.usage()
+  const at = await $.clock.now()
+  const isOut = rateLimits.some(({ percentUsed, resetsAt }) => percentUsed >= FULL && !(resetsAt !== undefined && Date.parse(resetsAt) <= at))
+  if (!isOut || isInTurn) return
+  isSpent = true
+  tell($)
+}
+
+/** A command of his is known to be running in the background. */
+function leaveRunning($: EngineInterface, ids: readonly string[]): void {
+  ids.forEach(id => shells.add(id))
+  forgetting?.cancel()
+  forgetting = undefined
+  if (shells.size === 0) return
+  shell = 'running'
+  forgetting = $.clock.after(SURE_FOR, () => {
+    ;[...shells].forEach(id => end($, id, 'stopped'))
+  })
+  tell($)
+}
+/** One of them is over. Only the last one shows how it went. */
+function end($: EngineInterface, id: string, how: Shell): void {
+  if (!shells.delete(id) || shells.size > 0) return
+  forgetting?.cancel()
+  forgetting = undefined
+  shell = how
   tell($)
 }
 
@@ -113,13 +221,63 @@ export const register: Register = on => {
     task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
     born = Math.max(born, last.born)
     await recount($).catch(() => undefined)
+    // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
+    tell($)
 
     return next(e)
   })
 
   // Comes just before the response it starts. Only who sent it matters here, not what it says.
   on('prompt.submit', ($, e, next) => {
-    if (e.turnId === undefined) isCarryingOn = e.origin.kind === 'task-notification'
+    const isReport = e.origin.kind === 'task-notification'
+    if (e.turnId === undefined) isCarryingOn = isReport
+    if (isReport) for (const [, id = '', , status = ''] of e.text.matchAll(ENDED)) end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
+
+    return next(e)
+  })
+
+  // Claude Code keeps an empty row for every request that failed and is about to be tried again. No other row comes here.
+  on('session.append', { door: 'notice', message: { name: 'api_error' } }, ($, e, next) => {
+    if (e.agentId === undefined && isAsking) tryAgain($)
+
+    return next(e)
+  })
+
+  // Goes round every compaction, which may well fail, be cancelled or have nothing to do. What it goes over is passed on
+  // unread. A `precompute` only prepares a summary while he carries on with something else, so it is left out.
+  on('session.compact', { trigger: ['manual', 'auto', 'plugin'] }, async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const mine = {}
+    compactions.add(mine)
+    isCompacted = false
+    // Whatever the last response left him with is over by now, so that he doesn't celebrate it again afterwards.
+    if (!isInTurn && main !== 'team') main = 'idle'
+    tell($)
+
+    try {
+      const done = await next(e)
+      isCompacted = done.skip === undefined
+      return done
+    } finally {
+      compactions.delete(mine)
+      tell($)
+    }
+  })
+
+  // Says what kind of error ended a response, just before it is over.
+  on('classic.StopFailure', ($, e, next) => {
+    if (e.agent_id === undefined) failure = e.error
+
+    return next(e)
+  })
+
+  // Lists what still runs in the background at the end of a response, in case one was missed, or ended without a word.
+  on('classic.Stop', ($, e, next) => {
+    if (e.background_tasks !== undefined) {
+      const still = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
+      ;[...shells].filter(id => !still.includes(id)).forEach(id => end($, id, 'stopped'))
+      leaveRunning($, still)
+    }
 
     return next(e)
   })
@@ -129,6 +287,12 @@ export const register: Register = on => {
       running.clear()
       streaming = undefined
       isInTurn = true
+      stopWaiting()
+      isStuck = false
+      failure = undefined
+      compactions.clear()
+      // The next message takes his nightcap off, but an agent reporting back doesn't: not before Claude has answered it.
+      if (!isCarryingOn) isSpent = false
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
       // same job.
@@ -152,10 +316,12 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     const isHis = e.agentId === undefined
     // Known already, unless he was reloaded partway through a response.
-    if (isHis) isInTurn = true
+    if (isHis) isInTurn = isAsking = true
     try {
       for await (const piece of next(e)) {
         if (isHis) {
+          if (piece.kind !== 'engine') getThrough($)
+          else if (isStuck || isSpent || failing !== undefined) arriving ??= $.clock.after(REPORTED, () => getThrough($))
           const act = piece.kind === 'thinking' ? thinking() : piece.kind === 'text' ? 'reply' : piece.kind === 'tool' ? actForTool(piece.name) : undefined
           if (act !== undefined) {
             // Calling an agent starts with writing out what it should do, whoever else is at work already.
@@ -168,6 +334,8 @@ export const register: Register = on => {
     } finally {
       if (isHis) {
         streaming = undefined
+        isAsking = false
+        stopWaiting()
         // A tool can start before he has finished writing, and then it is all that is left.
         if (running.size > 0) show($, whatIsLeft())
       }
@@ -183,7 +351,13 @@ export const register: Register = on => {
     show($, doing === 'team' ? whatIsLeft() : doing)
 
     try {
-      return await next(e)
+      const done = await next(e)
+      // All that is looked at in what a tool answers: whether it is still running in the background, or was stopped there.
+      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id } = Object(done.result) as { [key: string]: unknown }
+      if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) leaveRunning($, [backgroundTaskId])
+      if (e.tool === 'TaskStop' && typeof task_id === 'string') end($, task_id, 'stopped')
+
+      return done
     } finally {
       // One that only ends after its response was stopped changes nothing any more.
       if (running.delete(e.tool_use_id)) show($, whatIsLeft())
@@ -195,13 +369,18 @@ export const register: Register = on => {
       running.clear()
       streaming = undefined
       isInTurn = false
+      stopWaiting()
+      compactions.clear()
+      const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
       endedAt = await $.clock.now()
       wasCutShort = e.reason !== 'answer'
+      isStuck = false
       // With agents still at work he stays to keep an eye on them.
-      show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isAtDesk ? 'pause' : 'idle')
+      show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
+      if (failure === 'rate_limit' || failure === 'billing_error') void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
     } else {
-      leave(e.agentId)
+      leave(e.agentId, HOW_CUT[e.reason])
       tell($)
     }
 
