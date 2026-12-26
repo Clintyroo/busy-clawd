@@ -2,14 +2,14 @@ import type { ClientModule } from 'claude-code'
 
 import type { Doing, Everyone } from '../types'
 import { greet, isGreeting, press, step, typing } from './clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, putsOffArriving, stillOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { everyoneFrom } from './wardrobe'
 
-type Props = Doing & { room: number; everyone?: Everyone }
+type Props = Doing & { room: number; everyone?: Everyone; arrives?: number }
 
 const draw = (live: Live, room: number, isStill: boolean): Part[] => {
   const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
@@ -26,13 +26,13 @@ const lives = new WeakMap<object, { live: Live; room: number }>()
 /** What was last drawn, and for how many helpers there was room then. */
 type Drawn = { parts: Part[]; room: number }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, everyone: kept, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, everyone: kept, arrives, ...doing }, surface) => {
   const { Box } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone), room }
+    const fresh = { live: begin(doing, everyone, arrives), room }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -41,6 +41,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, everyone: kept, ...doing }, s
     const isOnTime = timekeeper(performance.now())
     surface.every(FRAME_MS, () => {
       const isLate = !isOnTime(performance.now())
+      if (isLate && putsOffArriving(live)) return
       frames = (frames + 1) % FRAMES_PER_TICK
       const isStill = surface.isMotionReduced
       // He only passes the time while there is someone to see it, and motion is welcome.

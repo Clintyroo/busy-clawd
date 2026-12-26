@@ -1,4 +1,5 @@
 import type { Doing, Everyone, Look, Mail, Shell } from '../types'
+import { ARRIVALS } from './arrivals'
 import { canGetOff, canLookUp, GIVES_OUT, isGesturing, LAST_PRESS, ROUND, showsEnd, sitsStill, THROUGH, TRY } from './cases'
 import type { LeftOn, Press } from './cases'
 import { holdsWork, isReading } from './mail'
@@ -167,6 +168,8 @@ export type Live = {
   press?: Press
   /** Tenths of a second he has been sitting on at his desk with the response over. */
   lingered: number
+  /** How he is turning up, how many frames into it he is, and for how many the app hasn't kept up. */
+  arriving?: { which: number; t: number; held: number }
   /** Frames into ducking down here and popping up at another seat. */
   swap?: number
   shown?: Shown
@@ -288,14 +291,19 @@ export const change = (live: Live): void => {
 }
 
 /** Everyone already in place, for when he is first drawn. */
-export const begin = (doing: Doing, everyone: Everyone = NOBODY): Live => {
+export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
-  const scene = doing.act === 'done' ? 'idle' : doing.act
+  const wanted = doing.act === 'done' ? 'idle' : doing.act
+  // Once he has arrived he gets on with whatever there is to do.
+  const isArriving = arrives !== undefined && ARRIVALS[arrives] !== undefined
+  const scene = isArriving ? 'idle' : wanted
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, turns: { plane: seen % 2 === 0, jelly: seen % 2 === 0 } }
   const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], lids: lids(), outfit: everyone.him, wants: everyone, post, mailed: 0, planes: [], untilIdle: FIRST_IDLE, lately: [] }
   change(live)
+  live.wanted = wanted
+  if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
   delete live.cover
   live.aloft = fullAloft(scene)
   if (scene === 'spent') live.cap = live.cocoa = 1
@@ -412,7 +420,7 @@ export const tick = (live: Live, isWatched = true): void => {
   blink(live.lids)
   if (live.leftOn !== undefined) live.leftOn.age += 1
   // Nothing else gets going until he is up.
-  if (live.swap !== undefined) return
+  if (live.swap !== undefined || live.arriving !== undefined) return
   // While he is at a message, what he was doing stands still.
   if (live.show === undefined) live.since += 1
   else live.mailed += 1
@@ -575,7 +583,7 @@ const dressMini = (live: Live, helper: Mini, isStill: boolean): void => {
 
 /** One frame of moving about. With motion turned down, everyone is simply where they are going. */
 export const move = (live: Live, room: number, isStill: boolean): void => {
-  if (live.swap === undefined) live.part += live.isTicked === true ? 0 : 1 / FRAMES_PER_TICK
+  if (live.swap === undefined && live.arriving === undefined) live.part += live.isTicked === true ? 0 : 1 / FRAMES_PER_TICK
   live.isTicked = false
   live.helpers.forEach(helper => {
     if (helper.leaving !== undefined && !isWithMessage(helper)) helper.leaving += 1 / FRAMES_PER_TICK
@@ -584,12 +592,16 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     // Nothing to finish or to cross over: he is at the next thing as soon as he may be.
     if ((live.swap !== undefined && !isDressing(live)) || (live.finishing !== undefined && !isHeld(live))) change(live)
     delete live.swap
+    delete live.arriving
     delete live.cover
     delete live.isChanging
     live.outfit = live.wants.him
     live.aloft = fullAloft(live.scene)
   } else {
-    if (live.swap !== undefined) {
+    if (live.arriving !== undefined) {
+      live.arriving.t += 1
+      if (live.arriving.t >= (ARRIVALS[live.arriving.which]?.lasts ?? 0)) delete live.arriving
+    } else if (live.swap !== undefined) {
       live.swap += 1
       if (live.swap === DUCK) {
         if (isDressing(live)) goOn(live)
@@ -646,6 +658,7 @@ const isJumping = ({ scene, since }: Live): boolean => scene === 'done' && since
 
 export const isMoving = (live: Live): boolean =>
   live.swap !== undefined ||
+  live.arriving !== undefined ||
   live.finishing !== undefined ||
   live.cover !== undefined ||
   live.aloft !== fullAloft(live.scene) ||
@@ -685,7 +698,17 @@ export const betweenOf = (live: Live): Between => {
     show,
     planes,
     outfit: live.outfit,
+    arriving: live.arriving,
   }
+}
+/** Frames he puts off arriving while the app can't keep up, so that it is seen. After that he is simply there. */
+const PUTS_OFF = 45
+export const putsOffArriving = (live: Live): boolean => {
+  if (live.arriving === undefined) return false
+  live.arriving.held += 1
+  if (live.arriving.held > PUTS_OFF) delete live.arriving
+
+  return live.arriving !== undefined
 }
 /** The same with motion turned down: held still, his hands are off the keys and nothing is on its way in or out. */
 export const stillOf = (live: Live): Between => {

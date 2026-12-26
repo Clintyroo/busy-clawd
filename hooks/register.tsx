@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, TO_SESSION } from './acts'
+import { nextArrival } from './arrivals'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -364,9 +365,32 @@ async function stepOut($: EngineInterface): Promise<void> {
   await update($, stage, ({ take }) => ({ take, isOff: true }))
 }
 
+/** Whether he has turned up in this session since its process started. It goes when that does, but not when he is reloaded. */
+const isHere = atom({ plugin: 'busy-clawd', key: 'isHere' } as const, false)
+/** The way he turned up last, in any session, kept so that the next is another. He never waits for it. */
+const LAST_ARRIVAL = 'arrival'
+let lastArrival: unknown
+/** For how long after he is first drawn, in milliseconds, drawing him afresh still has him arrive. */
+const ARRIVES_FOR = 2000
+let arrival: number | undefined
+/** How he is to turn up, if he hasn't yet. */
+async function arrives($: EngineInterface): Promise<number | undefined> {
+  if (await read($, isHere)) return undefined
+  if (arrival === undefined) {
+    arrival = nextArrival(lastArrival)
+    void $.store.set(LAST_ARRIVAL, arrival).catch(() => undefined)
+    // What was drawn is kept and shown again, so it is drawn once more without this.
+    $.clock.after(ARRIVES_FOR, () => void update($, isHere, () => true).catch(() => undefined))
+  }
+
+  return arrival
+}
+
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    // First of all, as he may be drawn any moment now.
+    void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
     computer = last.computer
@@ -625,6 +649,7 @@ export const register: Register = on => {
     const { Box, Client } = $.ui.resolve(e)
     const room = roomFor(e.props.floatColumns, e.props.maxColumns)
     const everyone = await wornNow($)
+    const way = await arrives($)
     const columns = (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
     const rows = HEIGHT / PER_ROW
 
@@ -632,7 +657,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={3} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }) }} />
         </Box>
       </Box>
     )

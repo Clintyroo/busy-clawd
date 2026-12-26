@@ -1,3 +1,4 @@
+import { arrive } from './arrivals'
 import type { Act, Cut, Look, ScreenAct } from '../types'
 import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, signal, signalRest, TRY, trying } from './cases'
 import type { LeftOn, Press } from './cases'
@@ -641,6 +642,8 @@ export type Between = {
   planes?: readonly Plane[]
   /** What he has on. */
   outfit?: Look
+  /** How he is turning up, and how many frames into it he is. */
+  arriving?: { which: number; t: number } | undefined
 }
 
 /**
@@ -750,6 +753,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       if (u < 46 && u <= t) letterZ(42 + u * 0.46, 20 - u * 0.42, u >= 18, rows - Math.min(46 - u, Math.ceil(rows * aloft)), u)
     })
   } else if (scene === 'spent') goodnight(t, cap, cocoa, leaving)
+  else if (between.arriving !== undefined) arrive(between.arriving.which, between.arriving.t)
   else if (scene === 'compact') compacting(between.press ?? { n: Math.floor(t / ROUND), p: t % ROUND, up: 1, sat: 1 }, batchLine, isCalled)
   else {
     // Standing about, or passing the time with one of his idles.

@@ -661,8 +661,8 @@ const settle = async (...all: readonly Mounted[]): Promise<void> => {
   for (let i = 0; i < 8; i++) for (const ui of all) await ui.advance(400)
 }
 /** The rest of the engine: `kept` is what every session shares. What is posted only his own hooks get to see. */
-const engine = (on: On, kept: Map<string, unknown>): void => {
-  mock.clock(on, { now: 1_000_000 })
+const engine = (on: On, kept: Map<string, unknown>): { clock: ReturnType<typeof mock.clock> } => {
+  const clock = mock.clock(on, { now: 1_000_000 })
   on('agent.list', () => ({ value: [] }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('session.start', () => ({ cwd: '/' }))
@@ -671,6 +671,8 @@ const engine = (on: On, kept: Map<string, unknown>): void => {
     kept.set(e.key, JSON.parse(JSON.stringify(e.value)))
     return { value: undefined }
   })
+
+  return { clock }
 }
 
 /** Both buttons, on the middle of his body. */
@@ -681,7 +683,11 @@ const pressOn = async (ui: Mounted, button: ClientPointerEvent['button']): Promi
 
 test('what was picked in another session is put on in every window of this one with the next message, and from the first picture of a new one', async ($, on) => {
   const kept = new Map<string, unknown>()
-  engine(on, kept)
+  const { clock } = engine(on, kept)
+  // He turns up first, once in a session.
+  const first = await $.ui.mount(beside(80))
+  await clock.advance(2_500)
+  await first.unmount()
   const [ui, other] = [await $.ui.mount(beside(150)), await $.ui.mount({ ...beside(80), requestId: 'site:another' })]
   await settle(ui, other)
   expect([outfitIn(await seenIn(ui)), outfitIn(await seenIn(other))]).toEqual([[], []])
@@ -702,7 +708,11 @@ test('what was picked in another session is put on in every window of this one w
 
 test('real right-clicks and whatever else is sent to his hooks change nothing about him, and a left click still gets a smile', async ($, on) => {
   const kept = new Map<string, unknown>([['outfit', { hat: 'santa', shoes: 'red' }]])
-  engine(on, kept)
+  const { clock } = engine(on, kept)
+  // He turns up first, once in a session.
+  const first = await $.ui.mount(beside(80))
+  await clock.advance(2_500)
+  await first.unmount()
   const ui = await $.ui.mount(beside(80))
   await ui.advance(100)
   const before = await seenIn(ui)

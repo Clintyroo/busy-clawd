@@ -89,6 +89,16 @@ Each response gets one of five computers at random, and he keeps it until the wo
 
 </details>
 
+<details>
+<summary><b>See the nine ways he turns up</b></summary>
+<br>
+
+A different one each time a session starts, or is switched on again. The lift, the sprout and the parcel are rare.
+
+![All nine arrivals, each with its name](docs/arrivals.gif)
+
+</details>
+
 ## The wardrobe
 
 ![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
@@ -108,7 +118,7 @@ They keep it on in all your sessions, and after a restart.
 
 - **Desktop app only:** he appears in local sessions in the Code tab, not in the terminal or on mobile.
 - **He hides while Claude asks you something**, because the app hides that spot.
-- **He is only there while a session is running.** The app pauses sessions you leave idle, sooner when memory is low or many are open, and then takes every mod's drawing away. He is back with your next message.
+- **He is only there while a session is running.** The app pauses sessions you leave idle, sooner when memory is low or many are open, and then takes every mod's drawing away. He is back with your next message, and climbs, drops or springs back into place.
 - **He keeps up:** he finishes the movement he is in before the next thing, within about half a second.
 - **Narrow windows** show fewer minis, and **reduced motion** keeps him still.
 - He needs Claude Code 2.1.334 or newer. On an older one he just doesn't appear. Before 2.1.337 his wardrobe is a plain list, without pictures.
@@ -129,7 +139,7 @@ They keep it on in all your sessions, and after a restart.
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, and your favourites, are the only things kept between sessions, in Claude Code's own store for mods.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, your favourites, and which way he last turned up are the only things kept between sessions, in Claude Code's own store for mods.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -144,7 +154,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are, only after an error that says a limit was reached
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. The names of those things are all he saves, and all he looks up again
+- what you picked in the wardrobe. He saves the names of those things, and the number of the way he last turned up, and looks up nothing else
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 
 </details>
@@ -168,6 +178,7 @@ claude plugin test .
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
 | `hooks/idles.ts` | the 24 idles |
+| `hooks/arrivals.ts` | the nine ways he turns up |
 | `hooks/pixels.ts` | colours, sizes and drawing |
 | `hooks/clicks.ts` | how he and the minis answer a click |
 | `hooks/wardrobe.ts` | everything there is to wear, and how it goes on him |
