@@ -1,6 +1,6 @@
 import type { Doing, Shell } from '../types'
-import { GIVES_OUT, isGesturing, showsEnd, THROUGH } from './cases'
-import type { LeftOn } from './cases'
+import { canGetOff, GIVES_OUT, isGesturing, LAST_PRESS, ROUND, showsEnd, sitsStill, THROUGH } from './cases'
+import type { LeftOn, Press } from './cases'
 import { IDLES } from './idles'
 import { handsRest, HEIGHT, isScreenAct, JUMP, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
@@ -53,6 +53,14 @@ const DOFF = 14
 /** How far down hides the little terminal he left on, and tenths of a second he has been up from his desk before it comes. */
 const TERMINAL_HEIGHT = 26
 const LEAVES_ON = 7
+/** Frames the laptop he sits on takes to come up under him and to sink away, or to do so with something waiting, and he to sit down. */
+const COMES_UP = 26
+const SINKS = 30
+const SINKS_FAST = 16
+const SITS_DOWN = 9
+/** Where in a round he starts when he comes up from his desk with it, and how much faster he goes when something waits. */
+const FROM_DESK = 39
+const HURRIES = 1.5
 /** What he is busy with before he can stand about after a response, in tenths of a second: lingering, changing seat, then celebrating. */
 const WINDING_DOWN = LINGER + Math.round((DUCK + RISE) / FRAMES_PER_TICK) + DONE_FOR
 
@@ -106,6 +114,8 @@ export type Live = {
   cocoa: number
   /** The little terminal he left on: frames it has been coming up and going down, and how long it has been there. */
   leftOn?: { risen: number; ducked: number; age: number; over?: number; how: Shell }
+  /** How far he is with pressing batches on the laptop, while the conversation is compacted. */
+  press?: Press
   /** Tenths of a second he has been sitting on at his desk with the response over. */
   lingered: number
   /** Frames into ducking down here and popping up at another seat. */
@@ -147,6 +157,18 @@ const isHeld = (live: Live): boolean =>
   live.since < leastFor(live.scene) || (live.lingered > 0 && live.lingered < LINGER) || isShowingEnd(live) || (live.off !== undefined && live.wanted !== 'spent')
 /** Whether he couldn't get through and now does, rather than having given up. */
 const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
+/** Whether there is nothing else for him to do once he is off his laptop, so that he may take his time. */
+const isUnhurried = ({ wanted }: Live): boolean => wanted === 'idle' || wanted === 'spent' || wanted === 'pause' || wanted === 'lost'
+/** Whether he is done on his laptop: back on his feet with it out of sight, or at a point where he can duck down with it. */
+const isOffLaptop = (live: Live): boolean => {
+  const { press, wanted } = live
+  if (press === undefined || press.up < 1) return press === undefined || seatOf(wanted, 0) !== -1 || (press.up === 0 && press.sat === 0)
+
+  return seatOf(wanted, 0) !== -1 && (isUnhurried(live) ? press.isLast === true && press.p >= LAST_PRESS : canGetOff(press.p))
+}
+/** Whether he only sits there, with nothing on its way: between one press and the next. */
+export const isSittingStill = ({ scene, swap, finishing, press }: Live): boolean =>
+  scene === 'compact' && swap === undefined && finishing === undefined && press !== undefined && press.up === 1 && press.sat === 1 && sitsStill(press.p)
 /** Whether nothing he was at is left half done. */
 const isFinished = (live: Live): boolean => {
   if (live.cover !== undefined || live.idle !== undefined || live.cocoa > 0 || (live.cap > 0 && live.wanted !== 'sleep')) return false
@@ -170,7 +192,7 @@ const recall = (live: Live): void => {
 }
 const change = (live: Live): void => {
   // However long he took to finish comes out of what follows, so his first idle, getting up and falling asleep are no later.
-  const took = Math.round((live.finishing ?? 0) / FRAMES_PER_TICK)
+  const took = live.scene === 'compact' ? 0 : Math.round((live.finishing ?? 0) / FRAMES_PER_TICK)
   live.untilIdle = Math.max(0, FIRST_IDLE - (live.scene === 'done' ? WINDING_DOWN : took))
   // His hands go on from where they stopped, if it is the same computer.
   live.beat = live.computer === live.doing.computer ? (handsRest(live.scene, live.computer, live.beat) ?? 0) : 0
@@ -186,6 +208,8 @@ const change = (live: Live): void => {
   if (isScreenAct(live.scene) && live.shown?.act !== live.scene) show(live, { act: live.scene, t: 0 })
   // Once he has given up, what he sees is still that he didn't get through.
   if (live.scene === 'lost' && live.shown?.act !== 'stuck') show(live, { act: 'stuck', t: 0 })
+  // From his desk he comes up sitting on it, and on his feet it comes up under him.
+  if (live.scene === 'compact') live.press = { n: (live.press?.n ?? -1) + 1, ...(live.swap === undefined ? { p: 0, up: 0, sat: 0 } : { p: FROM_DESK, up: 1, sat: 1 }) }
   // The signal keeps time with his hands.
   if (live.scene === 'stuck' && live.shown !== undefined) live.shown.t = live.beat
   // He thinks over the last thing he really did, even one too quick to have been shown.
@@ -203,6 +227,7 @@ export const begin = (doing: Doing): Live => {
   delete live.cover
   live.aloft = fullAloft(scene)
   if (scene === 'spent') live.cap = live.cocoa = 1
+  if (live.press !== undefined) live.press.up = live.press.sat = 1
   if (doing.shell === 'running' && isOnFeet(live)) live.leftOn = { risen: RISE, ducked: 0, age: 0, how: doing.shell }
   live.helpers = doing.helpers.map((id, i) => ({ id, age: 0, place: i, from: i, to: i, risen: RISE, walked: WALK, ducked: 0, lids: lids() }))
 
@@ -282,7 +307,7 @@ const moveOn = (live: Live): void => {
     if (live.idle !== undefined && live.idle.away === undefined) Object.assign(live.idle, { t: live.idle.t + 1, away: 0 })
     moveHands(live, false)
   }
-  if (isHeld(live) || (isThrough(live) ? live.finishing < GETS_THROUGH : live.finishing < FINISH && !isFinished(live))) return
+  if (isHeld(live) || (live.scene === 'compact' ? !isOffLaptop(live) : isThrough(live) ? live.finishing < GETS_THROUGH : live.finishing < FINISH && !isFinished(live))) return
   if (isSameSeat(live)) change(live)
   // Before he knocks off he switches off his screen.
   else if (live.wanted === 'spent' && (live.off ?? 0) < GOES_OFF) live.off ??= 0
@@ -355,11 +380,44 @@ const knockOff = (live: Live, isStill: boolean): void => {
   live.cap = towards(live.cap, hasCap)
   live.cocoa = towards(live.cocoa, hasCap && live.cap === 1 && live.scene === 'spent' && live.wanted === 'spent')
 }
+const near = (at: number, to: number, frames: number): number => (at < to ? Math.min(to, at + 1 / frames) : Math.max(to, at - 1 / frames))
+/**
+ * One frame of pressing batches. Once the compaction is over he makes the press he is in his last, or does one more if its
+ * line is already on its way out, and gets off. With something else to do he gets off as soon as he can without a snap.
+ */
+const pressOn = (live: Live, isStill: boolean): void => {
+  const { press, scene, swap, wanted, doing } = live
+  if (press === undefined || scene !== 'compact' || swap !== undefined) return
+  if (isStill) return void Object.assign(press, { p: 0, up: 1, sat: 1 })
+  const isGoing = wanted !== 'compact'
+  const isHurried = isGoing && !isUnhurried(live)
+  press.isGlad = doing.isCompacted === true
+  if (!isGoing) press.isLast = false
+  else if (!isHurried && press.isLast !== true && press.up === 1) {
+    if (sitsStill(press.p)) Object.assign(press, { n: press.n + 1, p: 0 })
+    press.isLast = press.p < LAST_PRESS
+  }
+  const isPressed = press.isLast === true && press.p >= LAST_PRESS
+  press.isLeaving = isGoing && seatOf(wanted, 0) === -1 && (press.up < 1 || press.sat < 1 || (isHurried ? canGetOff(press.p) : isPressed))
+  if (press.isLeaving) {
+    // He is back on his feet by the time it is nearly gone.
+    press.up = near(press.up, 0, isHurried ? SINKS_FAST : SINKS)
+    if (press.up < 0.4) press.sat = near(press.sat, 0, SITS_DOWN)
+    // A batch that is on its way in goes on to its place meanwhile.
+    if (press.isLast !== true && press.p > LAST_PRESS) press.p = Math.min(ROUND - 1, press.p + 1 / FRAMES_PER_TICK)
+  } else {
+    press.up = near(press.up, 1, COMES_UP)
+    if (press.up > 0.9) press.sat = near(press.sat, 1, SITS_DOWN)
+    if (press.up < 1 || press.sat < 1 || isPressed) return
+    press.p += (isHurried ? HURRIES : 1) / FRAMES_PER_TICK
+  }
+  if (press.p >= ROUND) Object.assign(press, { n: press.n + 1, p: press.p - ROUND })
+}
 /** One frame of the little terminal, which is there while he is on his feet and a command of his still runs. */
 const leaveOn = (live: Live, isStill: boolean): void => {
   const { leftOn, doing, scene, since, swap } = live
   if (leftOn === undefined) {
-    if (doing.shell === 'running' && isOnFeet(live) && swap === undefined && scene !== 'ponder' && since >= LEAVES_ON) live.leftOn = { risen: isStill ? RISE : 0, ducked: 0, age: 0, how: doing.shell }
+    if (doing.shell === 'running' && isOnFeet(live) && swap === undefined && scene !== 'ponder' && scene !== 'compact' && since >= LEAVES_ON) live.leftOn = { risen: isStill ? RISE : 0, ducked: 0, age: 0, how: doing.shell }
     return
   }
   if (leftOn.risen < RISE) leftOn.risen += 1
@@ -393,6 +451,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   }
   knockOff(live, isStill)
   leaveOn(live, isStill)
+  pressOn(live, isStill)
 
   live.helpers = live.helpers.filter(helper => (helper.leaving ?? 0) < leavesIn(helper) || (helper.risen > 0 && helper.ducked < DUCK && !isStill))
   live.helpers.forEach((helper, i) => {
@@ -431,6 +490,7 @@ export const isMoving = (live: Live): boolean =>
   isJumping(live) ||
   live.off !== undefined ||
   (live.scene === 'spent' && live.cocoa < 1) ||
+  live.scene === 'compact' ||
   isGesturing(live.scene, live.since) ||
   (live.leftOn !== undefined && (live.leftOn.risen < RISE || live.leftOn.ducked > 0 || live.leftOn.over !== undefined)) ||
   live.idle !== undefined ||
@@ -457,13 +517,14 @@ export const betweenOf = (live: Live): Between => {
     cap,
     cocoa,
     leftOn: terminalOf(live),
+    press: live.press,
   }
 }
 /** The same with motion turned down: held still, his hands are off the keys and nothing is on its way in or out. */
 export const stillOf = (live: Live): Between => {
   const { cap, cocoa, leftOn } = betweenOf(live)
 
-  return { beat: 0, isResting: true, cap, cocoa, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
+  return { beat: 0, isResting: true, cap, cocoa, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
 }
 
 /** How far down behind the message box he is himself. */

@@ -3,7 +3,8 @@ import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Act, Cut, Doing, Shell } from '../types'
-import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, move, PAUSE_FOR, stillOf, tick, timeOf } from './motion'
+import { ROUND } from './cases'
+import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, isSittingStill, move, PAUSE_FOR, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { register } from './register'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
@@ -64,7 +65,7 @@ const hasCap = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color
 /** The little terminal's screen, and nothing else, is 19 by 15. */
 const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')
 
-test('every frame of the four cases stays inside his space and small enough to draw', MANY, () => {
+test('every frame of these cases stays inside his space and small enough to draw', MANY, () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const scene of ['stuck', 'lost', 'spent', 'sleep'] as const) {
       for (let t = 0; t < 500; t += 1.5) {
@@ -74,6 +75,12 @@ test('every frame of the four cases stays inside his space and small enough to d
           expect([scene, t, by, parts.length < 150, isInside(parts, WIDTH)]).toEqual([scene, t, by, true, true])
         }
       }
+    }
+  }
+  for (let t = 0; t < 4 * ROUND; t += 0.5) {
+    for (const by of [0.1, 0.45, 0.95, 1]) {
+      const parts = frame('compact', t, 0, undefined, undefined, 0, undefined, false, { press: { n: Math.floor(t / ROUND), p: t % ROUND, up: by, sat: by === 1 ? 1 : 0.4 } })
+      expect([t, by, parts.length < 150, isInside(parts, WIDTH)]).toEqual([t, by, true, true])
     }
   }
   // At its fullest: five giving up beside him, a bar for two dozen, and the signal on its way over them.
@@ -363,6 +370,147 @@ test('the little terminal sinks away on its own when he has nothing else to do, 
   expect([live.scene, hasCap(play(1)), hasTerminal(play(1))]).toEqual(['idle', false, false])
 })
 
+/** The keys of the laptop he sits on: the only pale thing that is 3 high and wider than any keyboard but the biggest. */
+const hasLaptop = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color]) => color === '#c9d6ce' && w >= 46 && w <= 60 && h <= 3)
+const isHappy = (parts: readonly Part[]): boolean => parts.filter(([, , w, h, color]) => w === 2 && h === 2 && color === DARK).length === 6
+/** The most of him and the laptop that changes at once, as he lands on it. */
+const A_LANDING = 660
+
+test('compacting, he presses batch after batch without a seam, and only that', MANY, () => {
+  const { live, tell, play } = film(at('idle'))
+  let before = play(20)
+  let highest = 0
+  tell(at('compact'))
+  const steps: number[] = []
+  const follow = (parts: Part[]): void => {
+    const jump = differenceOf(before, parts, WIDTH)
+    // Where he only sits, nothing at all moves.
+    expect([live.press?.p, jump, jump <= (isSittingStill(live) && steps.at(-1) === 0 ? 0 : A_LANDING)]).toEqual([live.press?.p, jump, true])
+    steps.push(isSittingStill(live) ? 0 : 1)
+    highest = Math.max(highest, dropOf(live))
+    before = parts
+  }
+  // It comes up under him, and he sits still for a second in every round of four and a half.
+  play(13 + 3 * ROUND, follow)
+  expect([live.scene, highest, live.press?.n, hasLaptop(before)]).toEqual(['compact', 0, 3, true])
+  const still = steps.filter(step => step === 0).length
+  expect([still, still >= 78 && still <= 84]).toEqual([still, true])
+  // Each batch is another one, for as long as it takes, and he never falls asleep over it or starts anything else.
+  const seen = new Set<string>()
+  for (let i = 0; i < 100; i++) {
+    play(ROUND)
+    expect([live.scene, live.idle]).toEqual(['compact', undefined])
+    seen.add(String(live.press?.n))
+  }
+  expect(seen.size).toBe(100)
+})
+
+test('whenever the compaction is over he makes one last press, smiles if it worked, and gets off', MANY, () => {
+  for (const isCompacted of [true, false]) {
+    let longest = 0
+    for (let when = 0; when < 13 + ROUND; when += 3) {
+      const { live, tell, play } = film(at('idle'))
+      play(20)
+      tell(at('compact', { isCompacted: false }))
+      let before = play(when + 1)
+      const scenes = new Set<Scene>()
+      let [frames, smiles, lands, stood] = [0, 0, 0, 0]
+      const wasOn = live.press?.up === 1 && live.press.sat === 1
+      const started = live.press?.p ?? 0
+      let wasFlat = started >= 10 && started < 15
+      tell(at('idle', { isCompacted }))
+      play(95, parts => {
+        const jump = differenceOf(before, parts, WIDTH)
+        expect([when, frames, jump, jump <= A_LANDING]).toEqual([when, frames, jump, true])
+        scenes.add(live.scene)
+        if (live.scene === 'compact') frames += 1
+        else if (live.idle === undefined && stood < 121) stood += 1
+        else stood += stood < 1000 ? 1000 : 0
+        if (live.idle !== undefined) return
+        if (isHappy(parts)) smiles += 1
+        const isFlat = live.scene === 'compact' && (live.press?.p ?? 0) >= 10 && (live.press?.p ?? 0) < 15
+        if (isFlat && !wasFlat) lands += 1
+        wasFlat = isFlat
+        before = parts
+      })
+      longest = Math.max(longest, frames)
+      // The press he was in, or one more if its line was already leaving. Before the first there is nothing to finish.
+      const expected = !wasOn || (started >= 10 && started < 23) ? 0 : 1
+      expect([when, [...scenes], hasLaptop(before), smiles > 20, lands]).toEqual([when, ['compact', 'idle'], false, isCompacted && wasOn, expected])
+      // No celebration, and his first idle comes about four seconds later.
+      expect([when, stood % 1000 >= 114 && stood % 1000 <= 126]).toEqual([when, true])
+    }
+    expect([longest, longest <= 150]).toEqual([longest, true])
+  }
+})
+
+test('with something else to do he is off it within about a second, wherever he was, and without a snap', MANY, () => {
+  let longest = 0
+  for (const to of ['ponder', 'think', 'command'] as const) {
+    for (let when = to === 'think' ? 1 : 0; when < 13 + ROUND; when += 3) {
+      const { live, tell, play } = film(at('idle'))
+      play(20)
+      tell(at('compact'))
+      let before = play(when + 1)
+      let frames = 0
+      tell(at(to, { isCompacted: true }))
+      play(25, parts => {
+        const jump = differenceOf(before, parts, WIDTH)
+        if (dropOf(live) === 0) expect([to, when, jump, jump <= 1.15 * A_LANDING]).toEqual([to, when, jump, true])
+        if (live.scene === 'compact') frames += 1
+        before = parts
+      })
+      expect([to, when, live.scene, hasLaptop(before)]).toEqual([to, when, to, false])
+      longest = Math.max(longest, frames)
+    }
+  }
+  expect([longest, longest <= 39]).toEqual([longest, true])
+})
+
+test('from his desk he ducks and pops up on the laptop, and goes back to the same computer in the same way', MANY, () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    for (const from of computer % 2 === 0 ? (['command', 'stuck'] as const) : (['think', 'team'] as const)) {
+      const { live, tell, play } = film(at(from, { computer, task: 'code', helpers: [0, 1] }), 2)
+      play(60)
+      const downs: Scene[] = []
+      const see = (_: unknown, now: Live): void => {
+        if (now.swap === 1) downs.push(now.scene)
+      }
+      tell(at('compact', { computer, task: 'code', helpers: [0, 1], shell: 'running' }))
+      play(100, (parts, now) => {
+        see(parts, now)
+        // It is still the same response, so what he left running is not to be seen.
+        expect(hasTerminal(parts)).toBe(false)
+      })
+      expect([live.scene, live.helpers.length, live.helpers.every(({ risen }) => risen === 13)]).toEqual(['compact', 2, true])
+      tell(at('think', { computer, task: 'code', helpers: [0, 1], isCompacted: true }))
+      play(40, see)
+      expect([from, computer, downs, live.scene, live.computer, live.shown?.act]).toEqual([from, computer, [from, 'compact'], 'think', computer, 'code'])
+    }
+  }
+})
+
+test('compacted again before he is off, he sits down again, and a nightcap waits until it is over', () => {
+  const { live, tell, play } = film(at('spent'))
+  play(30)
+  tell(at('compact'))
+  play(30, parts => expect(hasCap(parts) && live.scene === 'compact').toBe(false))
+  expect([live.scene, live.cap]).toEqual(['compact', 0])
+  tell(at('spent'))
+  let before = play(1)
+  while (live.press?.isLeaving !== true || live.press.up > 0.5) before = play(1)
+  tell(at('compact'))
+  play(120, parts => {
+    const jump = differenceOf(before, parts, WIDTH)
+    expect([jump, jump <= A_LANDING]).toEqual([jump, true])
+    before = parts
+  })
+  expect([live.scene, live.press?.up, live.press?.isLast]).toEqual(['compact', 1, false])
+  tell(at('spent'))
+  play(80)
+  expect([live.scene, hasCap(play(1)), hasLaptop(play(1))]).toEqual(['spent', true, false])
+})
+
 test('with motion turned down each of them is simply there', () => {
   const live = begin(at('reply', { helpers: [0, 1] }))
   let i = 0
@@ -395,6 +543,7 @@ test('with motion turned down each of them is simply there', () => {
   still(20)
   expect(live.helpers.length).toBe(1)
   expect(hasCross(settles(at('lost'), 'lost'))).toBe(true)
+  expect(hasLaptop(settles(at('compact'), 'compact'))).toBe(true)
   expect(hasCap(settles(at('spent', { shell: 'running' }), 'spent'))).toBe(true)
   expect(hasTerminal(settles(at('idle', { shell: 'running' }), 'idle'))).toBe(true)
   hear(live, at('think', { shell: 'completed' }))
@@ -461,6 +610,8 @@ const session = ($: Engine, on: On, before?: Partial<Doing>) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: windows } }) as never)
   on('agent.list', () => ({ value: agents }) as never)
+  let compaction: { done: (result: unknown) => void; fail: (error: Error) => void } | undefined
+  on('session.compact', () => new Promise((done, fail) => (compaction = { done: done as (result: unknown) => void, fail })) as never)
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
@@ -520,6 +671,19 @@ const session = ($: Engine, on: On, before?: Partial<Doing>) => {
       const done = await $.tool.call({ tool, command: 'x', ...(agentId !== undefined && { agentId }) } as never)
       await settle()
       return (done as { result?: unknown }).result
+    },
+    /** Starts a compaction, and answers how to end it, which answers what came back from it. */
+    compacts: async (trigger: string, agentId?: string): Promise<(result?: object) => Promise<unknown>> => {
+      const under = $.session.compact({ trigger, messages: SAID, ...(agentId !== undefined && { agentId }) } as never).catch((error: unknown) => error)
+      await settle()
+
+      return async result => {
+        if (result === undefined) compaction?.fail(new Error('no'))
+        else compaction?.done(result)
+        const got = await under
+        await settle()
+        return got
+      }
     },
     stops: async (...tasks: { id: string; type: string; status: string }[]): Promise<void> => {
       await $.classic.Stop({ stop_hook_active: false, background_tasks: tasks.map(task => ({ ...task, description: '' })) } as Parameters<typeof $.classic.Stop>[0])
@@ -870,6 +1034,65 @@ test('an agent that fails while he cannot get through changes nothing about that
   expect(act()).toBe('reply')
 })
 
+const SAID = [{ role: 'user', text: 'hi', toolUses: [] }]
+const DONE = { messages: SAID, tokensBefore: 90, tokensAfter: 9 }
+test('he compacts while the conversation is compacted, whoever asked for it and however it ends', async ($, on) => {
+  const { ask, arrives, ends, compacts, act, last, acts, seen } = session($, on)
+  await ends(await ask())
+  expect(act()).toBe('done')
+  const desk = last()?.computer
+  for (const [trigger, result, worked] of [['manual', DONE, true], ['plugin', DONE, true], ['manual', { skip: 'nothing to do' }, false], ['auto', undefined, false]] as const) {
+    const end = await compacts(trigger)
+    expect([trigger, act(), last()?.isCompacted]).toEqual([trigger, 'compact', false])
+    const got = await end(result)
+    if (result !== undefined) expect(got).toMatchObject(result)
+    // Standing about, with nothing to celebrate a second time.
+    expect([trigger, act(), last()?.isCompacted]).toEqual([trigger, 'idle', worked])
+  }
+  expect(acts().filter(now => now === 'done').length).toBe(1)
+  // A summary that is only prepared, and an agent's own conversation.
+  const from = seen.length
+  await (await compacts('precompute'))(DONE)
+  await (await compacts('auto', 'a'))(DONE)
+  expect(seen.length).toBe(from)
+  // In the middle of a response it is all one job, at one computer.
+  const turn = await ask()
+  await arrives(WRITES)
+  const his = last()?.computer
+  await $.turn.start({ text: '', turnId: 'a', agentId: 'a' })
+  const end = await compacts('auto')
+  expect([act(), last()?.helpers, last()?.computer === his]).toEqual(['compact', [0], true])
+  await end(DONE)
+  expect([act(), last()?.task, last()?.helpers, last()?.computer === his, his === desk]).toEqual(['reply', 'reply', [0], true, false])
+  await $.turn.complete({ turnId: 'a', agentId: 'a', ...ended })
+  await ends(turn)
+  expect(act()).toBe('done')
+})
+
+test('before he has sat down he compacts on his feet, and nothing keeps him on it for good', async ($, on) => {
+  const { ask, fails, ends, compacts, act, has } = session($, on)
+  const t1 = await ask()
+  expect(act()).toBe('ponder')
+  await (await compacts('auto'))(DONE)
+  expect(act()).toBe('ponder')
+  // Out of usage it can only fail, and leaves him as he was.
+  has([{ kind: 'five_hour', percentUsed: 100 }])
+  await ends(t1, 'error', 'rate_limit')
+  const end = await compacts('manual')
+  expect(act()).toBe('compact')
+  await end({ skip: 'limit' })
+  expect(act()).toBe('spent')
+  // Lost connection first, and then a compaction that never says that it is over.
+  const t2 = await ask()
+  await fails()
+  await fails()
+  expect(act()).toBe('stuck')
+  await compacts('auto')
+  expect(act()).toBe('compact')
+  await ends(t2, 'aborted')
+  expect(act()).toBe('pause')
+})
+
 test('all of it is really drawn on the message box, moving or not', async ($, on) => {
   const { ask, fails, runs, ends, has, clock } = session($, on)
   const ui = await $.ui.mount({
@@ -903,7 +1126,7 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
   await ui.unmount()
 })
 
-for (const act of ['stuck', 'lost', 'spent'] as const) {
+for (const act of ['stuck', 'lost', 'spent', 'compact'] as const) {
   test(`reloaded while he is ${act}, he starts over with nothing left on`, async ($, on) => {
     const { last, fails, ask, clock } = session($, on, { act, shell: 'running', cut: [{ id: 3, how: 'failed' }], helpers: [3], computer: 4 })
     await $.session.start({ cwd: 'C:/x', surface: 'desktop', isInteractive: true })

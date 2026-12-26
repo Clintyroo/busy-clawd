@@ -1,6 +1,6 @@
 import type { Act, Cut, ScreenAct } from '../types'
-import { callDrops, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, signal, signalRest, TRY, trying } from './cases'
-import type { LeftOn } from './cases'
+import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, signal, signalRest, TRY, trying } from './cases'
+import type { LeftOn, Press } from './cases'
 import { IDLES, isIn } from './idles'
 import { BLUE, body, CLAY, ease, eyes, GOLD, GRAY, GREEN, hand, HAND, HELPER_WIDTH, INK, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, within } from './pixels'
 import type { Look, Part } from './pixels'
@@ -38,6 +38,13 @@ const prompt = (x: number, y: number): void => {
   r(x, y - 1, 1, 1, TERM_GREEN)
   r(x + 1, y, 1, 1, TERM_GREEN)
   r(x, y + 1, 1, 1, TERM_GREEN)
+}
+
+/** One line of a batch that he presses into one, at the very top: a command, and what it printed. */
+const batchLine = (n: number, line: number, x: number, room: number): void => {
+  if (line > 0) return void words(x, 0, room, pick(OUTPUT, n * 3 + line), line === 3 ? TERM_GREEN : (n + line) % 3 === 0 ? GOLD : TERM_GRAY, TERM_GRAY)
+  prompt(x, 1)
+  words(x + 4, 0, room - 4, pick(COMMANDS, n), PAPER, PAPER)
 }
 
 /**
@@ -572,8 +579,9 @@ export type Between = {
   off?: number
   cap?: number
   cocoa?: number
-  /** The little terminal beside him. */
+  /** The little terminal beside him, and the laptop he presses batches on. */
   leftOn?: LeftOn | undefined
+  press?: Press | undefined
 }
 
 /**
@@ -668,6 +676,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       if (u < 46 && u <= t) letterZ(42 + u * 0.46, 20 - u * 0.42, u >= 18, rows - Math.min(46 - u, Math.ceil(rows * aloft)), u)
     })
   } else if (scene === 'spent') goodnight(t, cap, cocoa, leaving)
+  else if (scene === 'compact') compacting(between.press ?? { n: Math.floor(t / ROUND), p: t % ROUND, up: 1, sat: 1 }, batchLine, isCalled)
   else {
     // Standing about, or passing the time with one of his idles.
     const passing = idle === undefined ? undefined : IDLES[idle.which]

@@ -69,6 +69,9 @@ const HICCUP = 8000
 const REPORTED = 500
 /** Whether his account's usage has run out, until the next message. */
 let isSpent = false
+/** The compactions of his own conversation now going on, and whether the last one worked. */
+const compactions = new Set<object>()
+let isCompacted: boolean | undefined
 /** How full a window of it is when it has run out, in percent, give or take the rounding. */
 const FULL = 99
 
@@ -86,6 +89,7 @@ const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<sta
 
 /** Before any agent has started, he is still writing out what they should do. */
 const actNow = (): Act => {
+  if (compactions.size > 0) return 'compact'
   if (isSpent && working.size === 0) return 'spent'
   if (isStuck) return 'stuck'
 
@@ -99,6 +103,7 @@ const now = (): Doing => ({
   born,
   ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
   ...(shell !== undefined && { shell }),
+  ...(isCompacted !== undefined && { isCompacted }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
@@ -238,6 +243,27 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Goes round every compaction, which may well fail, be cancelled or have nothing to do. What it goes over is passed on
+  // unread. A `precompute` only prepares a summary while he carries on with something else, so it is left out.
+  on('session.compact', { trigger: ['manual', 'auto', 'plugin'] }, async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const mine = {}
+    compactions.add(mine)
+    isCompacted = false
+    // Whatever the last response left him with is over by now, so that he doesn't celebrate it again afterwards.
+    if (!isInTurn && main !== 'team') main = 'idle'
+    tell($)
+
+    try {
+      const done = await next(e)
+      isCompacted = done.skip === undefined
+      return done
+    } finally {
+      compactions.delete(mine)
+      tell($)
+    }
+  })
+
   // Says what kind of error ended a response, just before it is over.
   on('classic.StopFailure', ($, e, next) => {
     if (e.agent_id === undefined) failure = e.error
@@ -264,6 +290,7 @@ export const register: Register = on => {
       stopWaiting()
       isStuck = false
       failure = undefined
+      compactions.clear()
       // The next message takes his nightcap off, but an agent reporting back doesn't: not before Claude has answered it.
       if (!isCarryingOn) isSpent = false
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
@@ -343,6 +370,7 @@ export const register: Register = on => {
       streaming = undefined
       isInTurn = false
       stopWaiting()
+      compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
       endedAt = await $.clock.now()
       wasCutShort = e.reason !== 'answer'
