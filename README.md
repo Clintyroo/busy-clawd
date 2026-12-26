@@ -95,10 +95,10 @@ Each response gets one of five computers at random, and he keeps it until the wo
 
 **Right-click him** and his wardrobe opens beside the chat.
 
-<p align="center"><img src="docs/wardrobe.png" width="560" alt="The wardrobe: Clawd and his minis as pirates, and under them a row of tabs and all the crews"></p>
+<p align="center"><img src="docs/wardrobe.png" width="560" alt="The wardrobe: Clawd and his minis as pirates, and under them a row of tabs and all the teams"></p>
 
-- **Crews** dress all six of them at once: a pirate captain with his sailors, Dr Clawd with his nurses, a queen bee with her workers. There are 19.
-- **Sets** are one crew member's whole outfit, for whoever you pick at the top.
+- **Teams** dress all six of them at once: a pirate captain with his sailors, Dr Clawd with his nurses, a queen bee with her workers. There are 19.
+- **Sets** are one team member's whole outfit, for whoever you pick at the top.
 - **Hats, clothes and accessories:** about 120 of them, one of each kind at a time, for him or for any mini. Click something again to take it off.
 - **Favourites:** put a look together, press the star, and it is one click away.
 
@@ -171,7 +171,7 @@ claude plugin test .
 | `hooks/clicks.ts` | how he and the minis answer a click |
 | `hooks/wardrobe.ts` | everything there is to wear, and how it goes on him |
 | `hooks/costumes.ts` | the hats, clothes and accessories themselves |
-| `hooks/crews.ts` | who wears what in each crew |
+| `hooks/crews.ts` | who wears what in each team |
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/closet.ts` | what everyone has on, and keeping it |
 | `hooks/window.tsx` | the wardrobe's window |
