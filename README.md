@@ -10,12 +10,12 @@ A small Clawd who stands on the message box in the Claude desktop app and acts o
 
 ## Install
 
-**In the desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyindev/busy-clawd`, then choose **Add plugin**.
+**In the desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd`, then choose **Add plugin**.
 
 **From a command line:**
 
 ```
-claude plugin install busy-clawd --marketplace samyindev/busy-clawd
+claude plugin install busy-clawd --marketplace samyin999/busy-clawd
 ```
 
 **To update him**, run these two, then restart Claude:
