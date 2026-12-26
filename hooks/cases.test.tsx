@@ -106,7 +106,7 @@ test('none of them ever jumps, however long it lasts', MANY, () => {
   }
   // Twice through everything he does there. Two arcs of the signal going out are the most that changes at once, but for the hopping.
   for (let computer = 0; computer < COMPUTERS; computer++) steady(at('stuck', { computer }), 300, computer === HOPPER ? 260 : 110)
-  steady(at('spent'), 520, 120)
+  steady(at('spent'), 520, 130)
   // Its last line moves up, and that is all.
   const { play } = film(at('idle', { shell: 'running' }))
   let before = play(10)
@@ -992,6 +992,7 @@ test('a command that is stopped, forgotten or not his own does not leave the ter
   await stops({ id: 'b2', type: 'shell', status: 'running' })
   expect(shell()).toBe('running')
   await stops()
+  await clock.advance(10_000)
   expect(shell()).toBe('stopped')
   // One that nobody told him of, such as after a reload, is on the list.
   await stops({ id: 'b3', type: 'shell', status: 'running' })

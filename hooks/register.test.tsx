@@ -945,7 +945,7 @@ test('interrupted at his desk he stays there, and picks up again at the same com
   }
   const work = async (turnId: string): Promise<void> => {
     await $.turn.start({ text: 'hi', turnId })
-    await $.tool.call({ tool: 'WebSearch', query: 'cats', mode: 'standard' })
+    await $.tool.call({ tool: 'Bash', command: 'cats' })
     await settle()
   }
   const stop = async (turnId: string): Promise<void> => {
@@ -967,7 +967,7 @@ test('interrupted at his desk he stays there, and picks up again at the same com
   expect(last()).toEqual(['think', desk])
 
   // A message that cuts in: one response ends and the next begins at once, however the first one is said to have ended.
-  await $.tool.call({ tool: 'WebSearch', query: 'dogs', mode: 'standard' })
+  await $.tool.call({ tool: 'Bash', command: 'dogs' })
   await $.turn.complete({ turnId: 't2', ...ended })
   await say('t3')
   expect(last()).toEqual(['think', desk])

@@ -1,4 +1,4 @@
-import { BLUE, body, CLAY, ease, eyes, GOLD, GRAY, GREEN, hand, HAND, INK, legs, LINE, paint, PALE, PAPER, pick, r, RED, stub, times } from './pixels'
+import { BLUE, body, CLAY, ease, edge, eyes, GOLD, GRAY, GREEN, hand, HAND, INK, legs, LINE, paint, PALE, PAPER, pick, r, RED, stub, times } from './pixels'
 import type { Look } from './pixels'
 
 /**
@@ -53,6 +53,9 @@ export const mug = (x: number, y: number, t: number): void => {
     // No steam before there is a mug to see.
     if (u < 13 && y < 44) r(x + 1 + i * 2, y - 2 - u / 4, 1, 1, LINE)
   })
+  const [left, top] = [Math.round(x), Math.round(y)]
+  edge(left, top, 5, 5)
+  edge(left + 5, top + 1, 1, 3)
   r(x, y, 5, 5, PAPER)
   r(x, y + 2, 5, 1, RED)
   r(x + 5, y + 1, 1, 3, PAPER)

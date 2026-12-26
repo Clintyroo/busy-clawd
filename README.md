@@ -95,6 +95,7 @@ Each response gets one of five computers at random, and he keeps it until the wo
 - **He hides while Claude asks you something**, because the app hides that spot.
 - **He keeps up:** he finishes the movement he is in before the next thing, within about half a second.
 - **Narrow windows** show fewer minis, and **reduced motion** keeps him still.
+- He needs Claude Code 2.1.334 or newer. On an older one he just doesn't appear.
 - Made and tested on Windows 11 with Claude Code 2.1.358. He is sharpest at 150% display scaling.
 
 <details>
@@ -119,12 +120,12 @@ He sees **what kind** of thing Claude is doing, never what you or Claude write. 
 
 Mods run code with your permissions, so here is the whole list:
 
-- the names of the tools Claude calls, and whether it is thinking, writing or using a tool
+- the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
 - when a response starts and ends, and whether you or a finished agent started it
 - the ids and status of subagents, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
-- that the conversation is being compacted, and whether that worked
+- that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are, only after an error that says a limit was reached
 - that the app lost his drawing, so that he can come back
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at

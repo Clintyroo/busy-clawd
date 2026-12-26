@@ -1,6 +1,6 @@
 import type { Shell } from '../types'
 import { during, him, isIn, mug } from './idles'
-import { BLUE, body, CLAY, clicked, ease, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
+import { BLUE, body, CLAY, clicked, ease, edge, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
@@ -97,6 +97,7 @@ export const nightcap = (y: number, on: number): void => {
   r(11, top - 8, 19, 3, BLUE)
   r(13, top - 10, 12, 2, BLUE)
   r(8, top - 6, 4, 7, BLUE)
+  edge(6, Math.round(top) + 1, 5, 5)
   r(6, top + 1, 5, 5, PAPER)
   r(11, top - 2, 26, 3, PAPER)
 }

@@ -85,6 +85,10 @@ export const within = (left: number, top: number, right: number, bottom: number,
 }
 export const r = (x: number, y: number, w: number, h: number, color: string): void =>
   put(Math.round(x), Math.round(y), Math.round(w), Math.round(h), color)
+/** A thin edge around something white, or it is lost on a white background. There is none before the thing itself comes up. */
+export const edge = (x: number, y: number, w: number, h: number): void => {
+  if (y + half(paint.drop) < HEIGHT) put(x - 0.5, y - 0.5, w + 1, h + 1, LINE)
+}
 export const times = (n: number, fn: (i: number) => void): void => {
   for (let i = 0; i < n; i++) fn(i)
 }

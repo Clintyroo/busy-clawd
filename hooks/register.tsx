@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
-import { actForTool } from './acts'
+import { actForTool, FOLLOWED, TO_SESSION } from './acts'
 import { PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 
@@ -40,18 +40,21 @@ const thinking = (): Act => (isAtDesk ? 'think' : 'ponder')
 let task: OwnWork | null = START.task
 let computer = START.computer
 let born = START.born
-/** The main conversation's tools that are still running, oldest first, and what it is writing or thinking meanwhile. */
+/** The main conversation's tools that are still running, as far as he knows, oldest first, and what it is writing or thinking meanwhile. */
 const running = new Map<string, Act>()
 let streaming: Act | undefined
 /** What is left for him when something ends: a tool of his own first, then what he is writing, and only then his agents. */
 const whatIsLeft = (): Act => {
   const tools = [...running.values()]
 
-  return tools.findLast(act => act !== 'team') ?? streaming ?? tools.at(-1) ?? thinking()
+  return tools.findLast(act => act !== 'team') ?? streaming ?? tools.at(-1) ?? (isInTurn ? thinking() : working.size > 0 ? 'team' : 'idle')
 }
 /** The agents now working, and the number each was given, which it keeps if it is woken again. */
 const working = new Set<string>()
 const numbers = new Map<string, number>()
+/** How many starts and ends of each were heard. */
+const heard = new Map<string, number>()
+const hears = (id: string): void => void heard.set(id, (heard.get(id) ?? 0) + 1)
 /** The latest of them that didn't finish, by number, and how each ended. The older ones are long out of sight. */
 const cut = new Map<number, Cut>()
 const REMEMBERED = 24
@@ -70,8 +73,7 @@ let isByLetter = false
  * same way but for this first word, which is all that is looked at.
  */
 const LETTER = /^[^<]*<cross-session-message\b/
-/** The desktop app's own tool for writing to another session, which says at the end of its answer whether that got there. */
-const TO_SESSION = 'mcp__ccd_session_mgmt__send_message'
+/** What `TO_SESSION` says at the end of its answer when the message didn't get there. */
 const NOT_THERE = /\(delivery: undelivered\b/
 
 /** Set while a wait goes on: for a failed request to go through after all, or to be sure that something has arrived. */
@@ -100,6 +102,8 @@ let shell: Shell | undefined
 /** Forgets a command that never said it was over, this long after it was last known to be running. */
 let forgetting: Timer | undefined
 const SURE_FOR = 2 * 60 * 60_000
+/** How long the note about one that is no longer listed may take, in milliseconds. */
+const NOTED = 10_000
 /**
  * What Claude Code notes when something in the background ends: its id and its status are all that is read, and they
  * come before anything that anyone wrote.
@@ -118,6 +122,8 @@ const WELL = 3 * 60_000
 let falls = 0
 let fellAt = Number.NEGATIVE_INFINITY
 let comingBack: Timer | undefined
+/** Whether he is away until then. More than one window may say that he failed, all at once. */
+let isAway = false
 const nameOf = ({ take }: Stage): string => `clawd-${take}`
 
 /** Before any agent has started, he is still writing out what they should do. */
@@ -154,6 +160,7 @@ function tell($: EngineInterface): void {
   // Read as it is written, so whichever write lands last holds the latest.
   void update($, crew, () => now()).catch(() => {
     told = ''
+    $.clock.after(1000, () => tell($))
   })
 }
 function show($: EngineInterface, act: Act | undefined): void {
@@ -183,15 +190,37 @@ const leave = (id: string, how?: Cut): void => {
   if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
   if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
   if (working.size > 0 || main !== 'team') return
-  main = isInTurn ? thinking() : 'idle'
+  main = isInTurn ? thinking() : how === 'stopped' && wasCutShort ? 'pause' : 'idle'
 }
 /** Checks the count against the session's own list, for an agent that ended without a word or was already running. */
 async function recount($: EngineInterface): Promise<void> {
+  const before = new Map(heard)
   for (const { id, status } of await $.agent.list()) {
-    if (status === 'running') join(id)
-    else if (status !== 'pending') leave(id, HOW_CUT[status])
+    // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
+    if (heard.get(id) !== before.get(id)) continue
+    // One that waits, such as for an agent of its own, is still in the middle of its turn.
+    if (status === 'running' || status === 'waiting') {
+      if (!heard.has(id)) join(id)
+    } else if (status !== 'pending') leave(id, HOW_CUT[status])
   }
   tell($)
+}
+
+/** Another conversation has taken this one's place: nothing of the last one goes on, but for agents that are on its list as well. */
+function startOver($: EngineInterface): void {
+  running.clear()
+  working.clear()
+  heard.clear()
+  cut.clear()
+  compactions.clear()
+  stopWaiting()
+  streaming = failure = undefined
+  isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = false
+  main = 'idle'
+  // What was told is kept with the last conversation.
+  told = ''
+  void comeBack($).catch(() => undefined)
+  void recount($).catch(() => tell($))
 }
 
 /** A message has gone out or come in. He sits down to it, and from then on he thinks at his desk. */
@@ -275,11 +304,13 @@ function end($: EngineInterface, id: string, how: Shell): void {
 async function comeBack($: EngineInterface): Promise<void> {
   comingBack?.cancel()
   comingBack = undefined
+  isAway = false
   if (!(await read($, stage)).isOff) return
   await update($, stage, ({ take }) => ({ take: take + 1, isOff: false }))
 }
 /** Takes him out of the picture, and brings him back in a while. */
 async function stepOut($: EngineInterface): Promise<void> {
+  isAway = true
   const at = await $.clock.now()
   if (at - fellAt > WELL) falls = 0
   fellAt = at
@@ -307,6 +338,14 @@ export const register: Register = on => {
     tell($)
 
     return next(e)
+  })
+
+  // `/clear`, `/resume`, a rewind and the like put another conversation in this one's place, and nothing says that it starts.
+  on('session.load', async ($, e, next) => {
+    const done = await next(e)
+    if (done.skip === undefined) startOver($)
+
+    return done
   })
 
   // Comes just before the response it starts. Only who sent it matters here, not what it says.
@@ -378,7 +417,9 @@ export const register: Register = on => {
   on('classic.Stop', ($, e, next) => {
     if (e.background_tasks !== undefined) {
       const still = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
-      ;[...shells].filter(id => !still.includes(id)).forEach(id => end($, id, 'stopped'))
+      // The note that says how one ended may only come after this.
+      const gone = [...shells].filter(id => !still.includes(id))
+      if (gone.length > 0) $.clock.after(NOTED, () => gone.forEach(id => end($, id, 'stopped')))
       leaveRunning($, still)
     }
 
@@ -390,6 +431,8 @@ export const register: Register = on => {
       running.clear()
       streaming = undefined
       isInTurn = true
+      // Written whatever was told before: his old copy may have written since, if he was reloaded.
+      told = ''
       stopWaiting()
       isStuck = false
       failure = undefined
@@ -414,6 +457,7 @@ export const register: Register = on => {
       else tell($)
       void recount($).catch(() => undefined)
     } else {
+      hears(e.agentId)
       join(e.agentId)
       tell($)
     }
@@ -425,10 +469,16 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     const isHis = e.agentId === undefined
     // Known already, unless he was reloaded partway through a response.
-    if (isHis) isInTurn = isAsking = true
+    if (isHis) {
+      isInTurn = isAsking = true
+      // Every tool Claude called has answered by now, or it couldn't go on.
+      running.clear()
+      streaming = undefined
+      show($, whatIsLeft())
+    }
     try {
       for await (const piece of next(e)) {
-        if (isHis) {
+        if (isHis && isInTurn) {
           if (piece.kind !== 'engine') getThrough($)
           else if (isStuck || isSpent || failing !== undefined) arriving ??= $.clock.after(REPORTED, () => getThrough($))
           const act = piece.kind === 'thinking' ? thinking() : piece.kind === 'text' ? 'reply' : piece.kind === 'tool' ? actForTool(piece.name) : undefined
@@ -436,6 +486,8 @@ export const register: Register = on => {
             // Calling an agent starts with writing out what it should do, whoever else is at work already.
             streaming = act === 'team' ? 'reply' : act
             show($, streaming)
+            // One he doesn't follow counts as running until Claude goes on, in case it takes longer than the others.
+            if (piece.kind === 'tool' && /^(Web|mcp__)/.test(piece.name) && !FOLLOWED.test(piece.name)) running.set(piece.id, act)
           }
         }
         yield piece
@@ -451,7 +503,7 @@ export const register: Register = on => {
     }
   })
 
-  on('tool.call', async ($, e, next) => {
+  on('tool.call', { tool: FOLLOWED }, async ($, e, next) => {
     const doing = e.agentId === undefined ? actForTool(e.tool) : undefined
 
     if (doing === undefined) return next(e)
@@ -479,17 +531,19 @@ export const register: Register = on => {
       running.clear()
       streaming = undefined
       isInTurn = false
+      told = ''
       stopWaiting()
       compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
-      endedAt = await $.clock.now()
       wasCutShort = e.reason !== 'answer'
       isStuck = false
       // With agents still at work he stays to keep an eye on them.
       show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
+      endedAt = await $.clock.now()
       if (failure === 'rate_limit' || failure === 'billing_error') void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
     } else {
+      hears(e.agentId)
       leave(e.agentId, HOW_CUT[e.reason])
       tell($)
     }
@@ -500,7 +554,7 @@ export const register: Register = on => {
   // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.
   on('ui.fault', async ($, e, next) => {
     const now = await read($, stage)
-    if (!now.isOff && e.element === nameOf(now)) await stepOut($)
+    if (!isAway && !now.isOff && e.element === nameOf(now)) await stepOut($)
 
     return next(e)
   })

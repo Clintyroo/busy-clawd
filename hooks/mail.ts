@@ -1,4 +1,4 @@
-import { CLAY, ease, GRAY, hand, HAND, HEIGHT, HELPER_WIDTH, INK, LEFT, LINE, paint, PALE, PAPER, put, r, times, within } from './pixels'
+import { CLAY, ease, edge, GRAY, hand, HAND, HEIGHT, HELPER_WIDTH, INK, LEFT, LINE, paint, PALE, PAPER, put, r, times, within } from './pixels'
 import type { Look } from './pixels'
 
 /**
@@ -18,8 +18,6 @@ const isNodding = (t: number, from: number): boolean => isIn(t, from, from + 1.3
 const WALL = '#33443c'
 /** On the move, things stop halfway between two of his pixels as well. */
 const half = (n: number): number => Math.round(n * 2) / 2
-/** A thin edge around something white, or it is lost on a white background. */
-const edge = (x: number, y: number, w: number, h: number): void => put(x - 0.5, y - 0.5, w + 1, h + 1, LINE)
 type Inks = Readonly<Record<string, string>>
 /** A small picture in whole pixels, a row at a time. */
 const picture = (x: number, y: number, rows: readonly string[], inks: Inks): void =>
