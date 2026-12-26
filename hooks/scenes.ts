@@ -1,6 +1,6 @@
 import type { Act, ScreenAct } from '../types'
 import { IDLES } from './idles'
-import { BLUE, body, CLAY, eyes, GOLD, GRAY, GREEN, hand, HAND, HELPER_WIDTH, INK, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times } from './pixels'
+import { BLUE, body, CLAY, clicked, eyes, GOLD, GRAY, GREEN, hand, HAND, HELPER_WIDTH, INK, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times } from './pixels'
 import type { Look, Part } from './pixels'
 
 export { COMPUTERS, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
@@ -440,6 +440,7 @@ const helperAt = (left: number, { id, age, leaving, drop: down = 0, stride = 0, 
   if (!isDone) r(13, isDown ? 43 : 41, 2, 2, HAND)
   r(5, top - 4, 4, 2, hat)
   r(3, top - 2, 8, 2, hat)
+  if (clicked.mini?.(id) === true) return
   ;[4, 11].forEach(q => {
     if (isDone) {
       r(q - 1, top + 3, 1, 1, INK)

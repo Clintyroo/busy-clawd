@@ -36,6 +36,11 @@ export const LEFT = 12
  * it has slipped behind the message box, which hides what is below its edge. `isBlinking` shuts eyes that are open.
  */
 export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean } = { parts: [], origin: LEFT, drop: 0, isBlinking: false }
+/**
+ * Set by `clicks.ts` before a frame in which someone answers a click: each draws a face its own way, his or a helper's, and
+ * answers whether it did.
+ */
+export const clicked: { him?: (left: number, y: number, gap: number) => boolean; mini?: (id: number) => boolean } = {}
 /** On the move, art may stop halfway between two of his pixels: still a whole one on a sharp screen. */
 const half = (n: number): number => Math.round(n * 2) / 2
 
@@ -73,7 +78,7 @@ export const legs = (x: number, y: number): void => [2, 6, 16, 20].forEach(q => 
 export const hand = (x: number, y: number): void => r(x, y, 4, 4, HAND)
 export const keys = (x: number, y: number, n: number, gap: number): void => times(n, i => r(x + i * gap, y, gap > 3 ? 2 : 1, 1, GRAY))
 export const eyes = (left: number, y: number, look: Look, gap = 12): void =>
-  [left, left + gap].forEach(x => {
+  (clicked.him?.(left, y, gap) === true ? [] : [left, left + gap]).forEach(x => {
     if (look === 'open' && !paint.isBlinking) return r(x, y, 2, 4, INK)
     if (look !== 'happy') return r(x - 1, y + 2, 4, 1, INK)
     r(x - 2, y + 2, 2, 2, INK)

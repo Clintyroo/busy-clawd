@@ -134,6 +134,13 @@ export const hear = (live: Live, doing: Doing): void => {
   })
 }
 
+/** Woken by a click: up, with five more quiet minutes before he next falls asleep. */
+export const wake = (live: Live): void => {
+  live.wanted = 'idle'
+  change(live)
+  live.untilIdle = IDLE_GAP
+}
+
 /** Passes the time while there is nothing to do: a small thing now and then, and none while nobody is looking. */
 const passTime = (live: Live, isWatched: boolean): void => {
   if (live.idle !== undefined) {

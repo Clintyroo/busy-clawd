@@ -26,6 +26,8 @@ He picks one of five computers at random for each response and keeps it until th
 
 While he waits he blinks, and every 40 seconds or so does one of 24 small things. After five quiet minutes he falls asleep.
 
+Click him or a mini to get a smile or a wave.
+
 ![All 24 idle animations](docs/idles.gif)
 
 ## Install
