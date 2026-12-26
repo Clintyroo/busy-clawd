@@ -1,13 +1,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell } from '../types'
+import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool } from './acts'
 import { PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
 const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
+const FIRST: Stage = { take: 0, isOff: false }
+const stage = atom({ plugin: 'busy-clawd', key: 'stage' } as const, FIRST)
 
 /** Columns kept free at the message box's left end, where the app says `5 subagents working`. */
 const WORDS = 30
@@ -103,6 +105,20 @@ const SURE_FOR = 2 * 60 * 60_000
  * come before anything that anyone wrote.
  */
 const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
+
+/**
+ * The app takes his drawing away when it is too slow to load or to answer, such as on a very busy computer, and leaves an
+ * error in its place. He steps out instead, and comes back after this long, in milliseconds: longer each time it goes wrong
+ * again, up to the last of these. After so many times in a row he waits for the next message.
+ */
+const COMES_BACK = [1500, 4000, 10_000, 30_000, 60_000] as const
+const MOST_FALLS = 15
+/** After this long without any trouble, the next time counts as the first again. */
+const WELL = 3 * 60_000
+let falls = 0
+let fellAt = Number.NEGATIVE_INFINITY
+let comingBack: Timer | undefined
+const nameOf = ({ take }: Stage): string => `clawd-${take}`
 
 /** Before any agent has started, he is still writing out what they should do. */
 const actNow = (): Act => {
@@ -255,6 +271,25 @@ function end($: EngineInterface, id: string, how: Shell): void {
   tell($)
 }
 
+/** Puts him back, in a new frame. */
+async function comeBack($: EngineInterface): Promise<void> {
+  comingBack?.cancel()
+  comingBack = undefined
+  if (!(await read($, stage)).isOff) return
+  await update($, stage, ({ take }) => ({ take: take + 1, isOff: false }))
+}
+/** Takes him out of the picture, and brings him back in a while. */
+async function stepOut($: EngineInterface): Promise<void> {
+  const at = await $.clock.now()
+  if (at - fellAt > WELL) falls = 0
+  fellAt = at
+  const wait = falls < MOST_FALLS ? (COMES_BACK[falls] ?? COMES_BACK[4]) : undefined
+  falls += 1
+  comingBack?.cancel()
+  comingBack = wait === undefined ? undefined : $.clock.after(wait, () => void comeBack($).catch(() => undefined))
+  await update($, stage, ({ take }) => ({ take, isOff: true }))
+}
+
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -266,6 +301,8 @@ export const register: Register = on => {
     task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
     born = Math.max(born, last.born)
     await recount($).catch(() => undefined)
+    // Nothing is left waiting to bring him back after a reload.
+    await comeBack($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
 
@@ -370,6 +407,7 @@ export const register: Register = on => {
         computer = (computer + 1 + Math.floor(Math.random() * (COMPUTERS - 1))) % COMPUTERS
       }
       isCarryingOn = false
+      if (comingBack === undefined) void comeBack($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')
@@ -459,12 +497,22 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.
+  on('ui.fault', async ($, e, next) => {
+    const now = await read($, stage)
+    if (!now.isOff && e.element === nameOf(now)) await stepOut($)
+
+    return next(e)
+  })
+
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     // The terminal draws whole cells only, too coarse for him.
     if (e.surface !== 'desktop') {
       return next(e)
     }
 
+    const now = await read($, stage)
+    if (now.isOff) return next(e)
     const { Box, Client } = $.ui.resolve(e)
     const room = roomFor(e.props.floatColumns, e.props.maxColumns)
     const columns = (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
@@ -474,7 +522,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={3} bottom={0} width={columns} height={rows}>
-          <Client key="clawd" module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room }} />
         </Box>
       </Box>
     )

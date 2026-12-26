@@ -106,6 +106,7 @@ Each response gets one of five computers at random, and he keeps it until the wo
 - **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
 - **The small terminal** also covers commands that Claude Code moves to the background itself. It ends with a green tick, or a red cross if the command failed. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
 - **Compacting** shows for `/compact`, for the compaction Claude Code does by itself, and for one a mod asks for, but not for a subagent's own. With something else to do he is off the laptop within about a second.
+- **On a very busy computer** the app can lose his drawing, because it gives mods' drawings the lowest priority. He holds still while things are slow, and if he is lost he comes back by himself, a second or two later at first.
 
 </details>
 
@@ -125,6 +126,7 @@ Mods run code with your permissions, so here is the whole list:
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
 - that the conversation is being compacted, and whether that worked
 - how full your account's usage windows are, only after an error that says a limit was reached
+- that the app lost his drawing, so that he can come back
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 
 </details>

@@ -610,8 +610,8 @@ const session = ($: Engine, on: On, before?: Partial<Doing>) => {
   let answers: unknown = {}
   let agents: { id: string; status: string }[] = []
   let push: ((piece: Piece | undefined) => void) | undefined
-  on('state.get', () => ({ value: { value: seen.at(-1), version: seen.length } }))
-  on('state.set', (_, e) => {
+  on('state.get', { key: 'crew' }, () => ({ value: { value: seen.at(-1), version: seen.length } }))
+  on('state.set', { key: 'crew' }, (_, e) => {
     seen.push(e.value as Doing)
     return { value: { isSet: true, version: seen.length } }
   })
@@ -1114,7 +1114,7 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     // The kit doesn't draw him again by itself while a reply is on its way.
     await ui.redraw()
     for (let i = 0; i < 40; i++) await ui.advance(100)
-    return (await ui.findAll({ type: 'Box', in: 'clawd' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
+    return (await ui.findAll({ type: 'Box', in: 'clawd-0' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
   }
   const number = async (color: string): Promise<number> => (await colors()).filter(other => other === color).length
   for (const isReduced of [false, true]) {

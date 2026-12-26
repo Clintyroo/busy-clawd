@@ -660,8 +660,8 @@ test('each tool gets the right screen', () => {
 /** Stands in for the engine's own memory, and keeps every change he is told of. */
 const memory = (on: On): Doing[] => {
   const seen: Doing[] = []
-  on('state.get', () => ({ value: { value: seen.at(-1), version: seen.length } }))
-  on('state.set', (_, e) => {
+  on('state.get', { key: 'crew' }, () => ({ value: { value: seen.at(-1), version: seen.length } }))
+  on('state.set', { key: 'crew' }, (_, e) => {
     seen.push(e.value as Doing)
     return { value: { isSet: true, version: seen.length } }
   })
@@ -1068,7 +1068,7 @@ test('pondering has the thought and no computer, and he sits down once for the w
 test('the helpers are really drawn, and leave when their agents finish', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(beside(150))
-  const count = async (): Promise<number> => (await ui.findAll({ type: 'Box', in: 'clawd' })).length
+  const count = async (): Promise<number> => (await ui.findAll({ type: 'Box', in: 'clawd-0' })).length
   const settle = async (ticks: number): Promise<void> => {
     for (let i = 0; i < ticks; i++) await ui.advance(100)
   }

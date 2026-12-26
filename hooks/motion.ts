@@ -10,6 +10,24 @@ import type { Between, Helper, Idle, Scene, Shown } from './scenes'
 /** He moves thirty times a second, and does everything else at a third of that. */
 export const FRAME_MS = 33
 export const FRAMES_PER_TICK = 3
+/**
+ * The app gives his frame the computer's lowest priority, and takes him away when a drawing it asked for isn't back within
+ * two seconds. So when his ticks come this late, in milliseconds, he holds still, and asks for no drawing until they have
+ * been on time for a while.
+ */
+const LATE = 400
+const ON_TIME_FOR = 600
+/** Told the time at every tick, says whether they are on time. Ticks that piled up come all at once, and don't count as that. */
+export const timekeeper = (start: number): ((now: number) => boolean) => {
+  let heardAt = start
+  let lateAt = Number.NEGATIVE_INFINITY
+
+  return now => {
+    if (now - heardAt > LATE) lateAt = now
+    heardAt = now
+    return now - lateAt >= ON_TIME_FOR
+  }
+}
 
 /** Tenths of a second each scene stays up at least, so quick steps don't make him flicker. */
 const LEAST_THINKING = 8

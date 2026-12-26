@@ -30,8 +30,11 @@ export type Doing = {
   mail?: readonly Mail[]
 }
 
+/** Which try at drawing him this is, and whether he is away because the last one failed. */
+export type Stage = { take: number; isOff: boolean }
+
 declare module 'claude-code' {
   interface PluginState {
-    'busy-clawd': { crew: Doing }
+    'busy-clawd': { crew: Doing; stage: Stage }
   }
 }

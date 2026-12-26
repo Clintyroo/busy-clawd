@@ -412,8 +412,8 @@ const session = ($: Engine, on: On, before?: Partial<Doing>) => {
   let now = 1_000_000
   on('clock.now', () => ({ value: now }))
   on('clock.after', async () => new Promise<never>(() => undefined))
-  on('state.get', () => ({ value: { value: seen.at(-1), version: seen.length } }))
-  on('state.set', (_, e) => {
+  on('state.get', { key: 'crew' }, () => ({ value: { value: seen.at(-1), version: seen.length } }))
+  on('state.set', { key: 'crew' }, (_, e) => {
     seen.push(e.value as Doing)
     return { value: { isSet: true, version: seen.length } }
   })
@@ -606,7 +606,7 @@ test('reloaded, he goes on counting from the last message, and it is really draw
     props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} },
     surface: 'desktop',
   })
-  const walls = async (): Promise<number> => (await ui.findAll({ type: 'Box', in: 'clawd' })).filter(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor === WALL).length
+  const walls = async (): Promise<number> => (await ui.findAll({ type: 'Box', in: 'clawd-0' })).filter(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor === WALL).length
   await ui.advance(1000)
   expect(await walls()).toBe(0)
   await prompt(PEER, LETTER)

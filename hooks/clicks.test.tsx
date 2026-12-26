@@ -711,7 +711,7 @@ test('a real press on him gets a smile, and the right button, hovering, letting 
   // With room for minis but none there, and in a window with no room for any.
   for (const [floatColumns, room] of [[150, MOST_HELPERS], [80, 0]] as const) {
     const ui = await $.ui.mount(beside(floatColumns))
-    const drawn = async (): Promise<Part[]> => partsOf(await ui.findAll({ type: 'Box', in: 'clawd' }))
+    const drawn = async (): Promise<Part[]> => partsOf(await ui.findAll({ type: 'Box', in: 'clawd-0' }))
     const smilesAfter = async (event: ClientPointerEvent): Promise<boolean> => {
       await ui.pointer(event)
       let has = false
@@ -743,7 +743,7 @@ test('a press is felt without the fraction of a cell too', async ($, on) => {
   await ui.advance(100)
   await ui.pointer({ type: 'down', x: 6, y: 3, button: 'left' })
   await ui.advance(200)
-  expect(isSmiling(partsOf(await ui.findAll({ type: 'Box', in: 'clawd' })))).toBe(true)
+  expect(isSmiling(partsOf(await ui.findAll({ type: 'Box', in: 'clawd-0' })))).toBe(true)
   await ui.unmount()
 })
 
@@ -751,7 +751,7 @@ test('a real press on any of several minis makes that one wave and no other, and
   engine(on)
   const ui = await $.ui.mount(beside(150))
   const room = MOST_HELPERS
-  const drawn = async (): Promise<Part[]> => partsOf(await ui.findAll({ type: 'Box', in: 'clawd' }))
+  const drawn = async (): Promise<Part[]> => partsOf(await ui.findAll({ type: 'Box', in: 'clawd-0' }))
   const watch = async (): Promise<{ who: number[]; isHis: boolean }> => {
     const who = new Set<number>()
     let isHis = false
