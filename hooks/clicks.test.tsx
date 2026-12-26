@@ -6,6 +6,7 @@ import { greet, isGreeting, press, step, typing } from './clicks'
 import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, FINISH, FRAMES_PER_TICK, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { INSET } from './pixels'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
@@ -62,7 +63,7 @@ const actor = (live: Live, room = 0, isStill = false): Actor => {
     clickHim: () => clickBody(bodyOf(now())),
     clickMini: id => {
       const left = (room - 1 - (live.helpers.find(helper => helper.id === id)?.place ?? 0)) * HELPER_WIDTH
-      clickBody(now().find(([x, , w, , color]) => w === 12 && color === CLAY && x > left && x < left + 2))
+      clickBody(now().find(([x, , w, , color]) => w === 12 && color === CLAY && x > left && x < left + 2 + INSET))
     },
   }
 }
@@ -107,7 +108,7 @@ const isSmiling = (parts: readonly Part[], isAhead = true): boolean => {
 const armOf = (parts: readonly Part[]): number => parts.findLast(([, , w, h, color]) => w === 5 && h === 4 && color === CLAY)?.[1] ?? 0
 const miniParts = (parts: readonly Part[], place: number, room: number): Part[] => {
   const left = (room - 1 - place) * HELPER_WIDTH
-  return parts.filter(([x]) => x >= left && x < left + HELPER_WIDTH).map(([x, ...others]) => [x - left, ...others])
+  return parts.filter(([x]) => x >= left && x < left + HELPER_WIDTH).map(([x, ...others]) => [x - left - INSET, ...others])
 }
 /** A mini's smile is the only thing it has in ink a whole dot high. */
 const isMiniSmiling = (parts: readonly Part[]): boolean => parts.filter(([, , w, h, color]) => w === 1 && h === 1 && color === INK).length === 6

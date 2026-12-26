@@ -78,6 +78,7 @@ const world = (random: () => number, isMessy: boolean) => {
       maybeFails()
       return now
     } },
+    store: { get: async () => undefined, set: async () => undefined },
     ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
   } as unknown as EngineInterface
 
@@ -281,6 +282,8 @@ for (const isMessy of [false, true]) {
       const fail = (what: string): void => {
         throw new Error(`seed ${seed}: ${what}\n${JSON.stringify({ ...now.crew(), cut: undefined, mail: undefined })}\nagents ${JSON.stringify([...agents])} shells ${[...shells].join()}\n${trace.slice(-25).join('\n')}`)
       }
+      let looks = new Map<number, number>()
+      const known = new Set<number>()
       const working = (): number => [...agents.values()].filter(status => status === 'running').length
       const check = (when: string): void => {
         const crew = now.crew()
@@ -291,6 +294,15 @@ for (const isMessy of [false, true]) {
         if (RESTING.includes(crew.act) && crew.act !== 'spent') fail(`rests in the middle of a response (${when})`)
         if (crew.helpers.length !== working()) fail(`${crew.helpers.length} helpers for ${working()} agents (${when})`)
         if (new Set(crew.helpers).size !== crew.helpers.length) fail('two helpers with one number')
+        // Everyone at work goes by one of the five looks, and by the same one all along. Among five, nobody new comes in another's.
+        const named = new Map(crew.helpers.map(id => [id, crew.looks?.find(one => one.id === id)?.look ?? -1]))
+        named.forEach((look, id) => {
+          if (!Number.isInteger(look) || look < 0 || look > 4) fail(`no look for ${id} (${when})`)
+          if (looks.has(id) && looks.get(id) !== look) fail(`${id} goes by another look (${when})`)
+          if (named.size <= 5 && !known.has(id) && [...named].some(([other, its]) => other !== id && its === look)) fail(`${id} comes in the look of another (${when})`)
+        })
+        looks = named
+        crew.helpers.forEach(id => known.add(id))
       }
       for (let turn = 0; turn < 25; turn++) {
         await respond(now, shells, check)

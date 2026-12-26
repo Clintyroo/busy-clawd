@@ -1,8 +1,8 @@
 import type { Mail } from '../types'
 import { isLookingUp } from './clicks'
-import { ARRIVES, COMES, fliesFor, landsAt, lastsFor, NEXT, opensAt, READING_STILL, READS, stillAt, thrownFrom } from './mail'
+import { ARRIVES, changesHands, COMES, fliesFor, isLetter, landsAt, lastsFor, LEAST_READ, NEXT, opens, opensAt, READING_STILL, READS, stillAt, thrownFrom } from './mail'
 import type { Reading, Show } from './mail'
-import { change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
+import { change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
 import type { Live, Mini } from './motion'
 import { handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
 
@@ -23,12 +23,15 @@ const FALL = 9
 const GLIDE = 0.12
 /** How long everything stands still for it when nothing may move. */
 const STILL = 20
-/** The moment to draw a show at. */
-const momentOf = (show: Show, isStill: boolean): number => (isStill ? stillAt(show) : show.age)
+/** Sets the moment to draw a show at, and a letter that is being read. */
+const setMoment = (show: Show, isStill: boolean): void => {
+  show.t = isStill ? stillAt(show) : show.age
+  if (show.read !== undefined) show.line = isStill ? 0 : show.read
+}
 
 /** Whether what he is to do next takes him from his work, so that no message may keep him. */
 const mustGo = (live: Live): boolean => seatOf(live.wanted, 0) === -1 || !isSameSeat(live) || live.wanted === 'pause' || live.wanted === 'lost'
-const isLetter = (mail: Mail): boolean => mail.to === undefined
+const isForSession = (mail: Mail): boolean => mail.to === undefined
 const helperOf = (live: Live, id: number | undefined): Mini | undefined => live.helpers.find(helper => helper.id === id)
 /** Whether there is room for a helper to be seen, now or once it comes up. */
 const canSee = (live: Live, room: number, id: number | undefined): boolean => {
@@ -46,27 +49,37 @@ const arrive = (live: Live, room: number, id: number | undefined, how: Reading['
   if (helper.leaving !== undefined && helper.ducked === 0) helper.leaving = 0
   delete helper.awaits
 }
-/** Whether a message is on its way to a helper. */
-const isExpecting = ({ post, planes, show }: Live, id: number): boolean =>
-  post.waiting.some(({ mail }) => mail.to === id) || planes.some(({ to, fallen }) => to === id && fallen === undefined) || (show?.to === id && show.isSent !== true && show.away === undefined)
-
 /** Takes in what is new. One letter at a time, and one message for each helper: any more are not played again. */
 const takeIn = (live: Live): void => {
   const { post, doing, show } = live
   for (const mail of doing.mail ?? []) {
     if (mail.id <= post.seen) continue
     post.seen = mail.id
-    const isPlaying = mail.to === undefined ? post.waiting.some(one => isLetter(one.mail)) || show?.way === 'jelly' || show?.way === 'walk' : isExpecting(live, mail.to) || helperOf(live, mail.to)?.reads !== undefined
-    if (!isPlaying) post.waiting.push({ mail, age: 0 })
+    const isPlaying = mail.to === undefined ? post.waiting.some(one => isForSession(one.mail)) || (show !== undefined && isLetter(show)) : isExpecting(live, mail.to) || helperOf(live, mail.to)?.reads !== undefined
+    if (isPlaying) continue
+    post.waiting.push({ mail, age: 0 })
+    if (isForSession(mail)) post.letter = { act: live.wanted, isBehind: false }
   }
 }
+/** Follows what Claude does with a letter: anything new but thinking, which is taking it in, and he has gone on to something else. */
+const follow = ({ post: { letter }, wanted }: Live): void => {
+  if (letter === undefined || letter.act === wanted) return
+  letter.act = wanted
+  letter.isBehind ||= wanted !== 'think'
+}
+/**
+ * Whether Claude is still at it: taking in what came, or having only just written what went. Whatever else he does, he does
+ * by now, and a message to an agent that waits for its turn has gone out as well.
+ */
+const isAtLetter = ({ post, wanted }: Live, { isGetting }: Show): boolean =>
+  post.letter?.isBehind !== true && post.waiting.length === 0 && (wanted === 'think' || (!isGetting && wanted === 'reply'))
 /** Has everyone who is written to there for it: one that had left waits out of sight, even if it has finished again by then. */
 const gather = (live: Live): void => {
   const { post, planes, show, helpers, doing } = live
   for (const id of [...post.waiting.map(({ mail }) => mail.to), ...planes.map(({ to }) => to), show?.to]) {
     if (id === undefined || !isExpecting(live, id)) continue
     const helper = helperOf(live, id)
-    if (helper === undefined) helpers.push({ ...newMini(id, helpers.length), awaits: true, ...(!doing.helpers.includes(id) && { leaving: 0 }) })
+    if (helper === undefined) helpers.push({ ...newMini(live, id), awaits: true, ...(!doing.helpers.includes(id) && { leaving: 0 }) })
     else if (helper.risen === 0 && helper.reads === undefined) helper.awaits = true
   }
   // Nothing came of it, so whoever has nothing else to do here doesn't come up at all.
@@ -125,21 +138,21 @@ const beginShow = (live: Live, room: number, isStill: boolean, isComingUp: boole
   const mail = waiting[0]?.mail
   if (mail === undefined) return
   const isGetting = mail.way === 'in'
-  const age = isGetting ? COMES - (isComingUp ? 0 : 0.4) : isLetter(mail) ? -1.5 : 0
+  const age = isGetting ? COMES - (isComingUp ? 0 : 0.4) : isForSession(mail) ? -1.5 : 0
   const show: Show = { way: 'call', isGetting, age, t: age, over: isStill || isComingUp ? 1 : 0 }
   live.show = show
   live.stop = FINISH
   if (mail.to === undefined) {
     show.way = turns.jelly ? 'jelly' : 'walk'
     turns.jelly = !turns.jelly
-    show.t = momentOf(show, isStill)
+    setMoment(show, isStill)
     waiting.shift()
     return
   }
   const isPlane = turns.plane && canSee(live, room, mail.to)
   if (isPlane || !turns.plane) turns.plane = !turns.plane
   if (isPlane) show.way = 'plane'
-  show.t = momentOf(show, isStill)
+  setMoment(show, isStill)
   if (isStill) {
     // Nothing flies, and it simply has it.
     waiting.shift()
@@ -161,16 +174,40 @@ const type = (live: Live, show: Show, by: number): void => {
   if (live.computer === HOPPER) live.beat = handsRest('reply', HOPPER, live.beat + 8) ?? live.beat
 }
 
+/** If Claude has moved on to something else on his screen, that is what comes back. */
+const bringBack = (live: Live): void => {
+  if (live.wanted === live.scene || !isSameSeat(live) || isThrough(live)) return
+  change(live)
+  delete live.cover
+}
+/** One frame further. Once a letter is open its time stands still, and it is read, for a moment at least and for as long as Claude is at it. */
+const goOn = (live: Live, show: Show): void => {
+  const { age, read = 0 } = show
+  if (!isLetter(show) || age > opens(show)) show.age += FRAME
+  else if (age < opens(show)) show.age = Math.min(opens(show), age + FRAME)
+  else if (read < LEAST_READ || isAtLetter(live, show)) show.read = read + FRAME
+  else show.age += FRAME
+}
+
 /** One frame of the message he is at. */
 const playOn = (live: Live, room: number, show: Show, isStill: boolean): void => {
-  if (show.away === undefined) show.age += FRAME
-  show.t = momentOf(show, isStill)
-  if (isStill) return show.age - (show.isGetting ? COMES : 0) >= STILL ? endShow(live) : undefined
+  // Before it has changed hands there is nothing to be read yet, so it doesn't keep him.
+  if (!isStill && isLetter(show) && live.post.letter?.isBehind === true && show.age < changesHands(show)) show.away ??= 0
+  if (show.away === undefined) goOn(live, show)
+  setMoment(show, isStill)
+  if (isStill) {
+    const lasted = show.age + (show.read ?? 0) - (show.isGetting ? COMES : 0)
+    if (isLetter(show)) show.over = 1
+    if (show.away !== undefined || (isLetter(show) ? lasted >= LEAST_READ && !isAtLetter(live, show) : lasted >= STILL)) endShow(live)
+    return
+  }
   if (show.away !== undefined) {
     show.away += 1 / AWAY
     type(live, show, 2 * FRAME)
     // His work comes back as the last of it goes.
-    show.isOver = show.away > 0.5
+    const isBack = show.away > 0.5
+    if (isBack && show.isOver !== true && !mustGo(live)) bringBack(live)
+    show.isOver = isBack
     show.over = show.isOver ? 2 - 2 * show.away : Math.min(1, show.over + 1 / COVER)
     return show.away >= 1 ? endShow(live) : undefined
   }
@@ -199,10 +236,7 @@ const playOn = (live: Live, room: number, show: Show, isStill: boolean): void =>
   }
   if (show.age < lastsFor(show)) return
   show.isOver = true
-  // If Claude has moved on to something else on his screen, that is what comes back.
-  if (live.wanted === live.scene || !isSameSeat(live) || isThrough(live)) return
-  change(live)
-  delete live.cover
+  bringBack(live)
 }
 
 /** Something else can't wait: what is nearly done may finish, and the rest is put away. This is only decided once for each. */
@@ -213,7 +247,10 @@ const cutShort = (live: Live): void => {
   const spare = LATE + (isDone ? Math.max(0, LINGER - lingered) : 0)
   if (show !== undefined && show.isOver !== true) {
     const lasts = isDone && show.way === 'call' && show.isSeen === true && show.isSent !== true ? ARRIVES + READS.face : lastsFor(show) + (show.way === 'plane' ? 0 : COVER * FRAME)
-    if (lasts - show.age > spare) show.away ??= 0
+    const isOpen = isLetter(show) && show.age >= opens(show)
+    // One that isn't read yet still has that to come, and one that is open is read before he celebrates.
+    const toRead = isLetter(show) && show.age <= opens(show) ? Math.max(0, LEAST_READ - (show.read ?? 0)) : 0
+    if (lasts - show.age + toRead > spare && !(isDone && isOpen)) show.away ??= 0
   }
   planes.forEach(plane => {
     if (!isDone || opensAt(plane) + READS.page - plane.t > spare) plane.fallen ??= 0
@@ -225,6 +262,7 @@ const cutShort = (live: Live): void => {
 export const deliver = (live: Live, room: number, isStill: boolean): void => {
   const { post } = live
   takeIn(live)
+  follow(live)
   gather(live)
   const isGoing = mustGo(live)
   if (!isGoing) delete post.goingTo
@@ -233,6 +271,8 @@ export const deliver = (live: Live, room: number, isStill: boolean): void => {
   const willSit = live.wanted === 'think' || isScreenAct(live.wanted)
   post.waiting = post.waiting.filter(one => {
     one.age += FRAME
+    // Nor does he begin with a letter that Claude is done with already.
+    if (isForSession(one.mail) && post.letter?.isBehind === true) return false
     if (one.age <= STALE && (willSit || one.mail.way === 'in')) return true
     arrive(live, room, one.mail.to, 'nod')
     return false

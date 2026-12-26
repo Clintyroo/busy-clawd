@@ -32,7 +32,7 @@ claude plugin update busy-clawd
 <table>
 <tr>
 <td align="center" width="33%"><img src="docs/thinking.gif" alt="Clawd stands under a thought bubble"><br><b>Your message arrives</b><br>He thinks on his feet</td>
-<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant laptop with a terminal"><br><b>Running a command</b><br>A terminal</td>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Running a command</b><br>A terminal</td>
 <td align="center" width="33%"><img src="docs/edit.gif" alt="A red line of code is swapped for a green one"><br><b>Editing a file</b><br>Red line out, green line in</td>
 </tr>
 <tr>
@@ -61,8 +61,8 @@ Each response gets one of five computers at random, and he keeps it until the wo
 <td align="center"><img src="docs/screens.gif" alt="A mini's face appears on Clawd's screen, and his on the mini's laptop"><br><b>Messaging a subagent</b><br>…or a call, taking turns</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/letter-out.gif" alt="Another small Clawd appears on the screen and takes a letter through the glass"><br><b>Messaging another session</b><br>A letter goes in through the screen</td>
-<td align="center"><img src="docs/letter-in.gif" alt="A letter comes out through the screen and Clawd reads it"><br><b>Hearing from another session</b><br>A letter comes out</td>
+<td align="center"><img src="docs/letter-out.gif" alt="Another small Clawd appears on the screen, takes a letter through the glass and reads it"><br><b>Messaging another session</b><br>He hands over a letter and waits while it is read</td>
+<td align="center"><img src="docs/letter-in.gif" alt="A letter comes out through the screen, Clawd reads it, and the other one grins"><br><b>Hearing from another session</b><br>He reads it for as long as Claude does</td>
 </tr>
 </table>
 
@@ -89,20 +89,35 @@ Each response gets one of five computers at random, and he keeps it until the wo
 
 </details>
 
+## The wardrobe
+
+![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
+
+**Right-click him** and his wardrobe opens beside the chat.
+
+<p align="center"><img src="docs/wardrobe.png" width="560" alt="The wardrobe: Clawd and his minis as pirates, and under them a row of tabs and all the crews"></p>
+
+- **Crews** dress all six of them at once: a pirate captain with his sailors, Dr Clawd with his nurses, a queen bee with her workers. There are 19.
+- **Sets** are one crew member's whole outfit, for whoever you pick at the top.
+- **Hats, clothes and accessories:** about 120 of them, one of each kind at a time, for him or for any mini. Click something again to take it off.
+- **Favourites:** put a look together, press the star, and it is one click away.
+
+They keep it on in all your sessions, and after a restart.
+
 ## Good to know
 
 - **Desktop app only:** he appears in local sessions in the Code tab, not in the terminal or on mobile.
 - **He hides while Claude asks you something**, because the app hides that spot.
 - **He keeps up:** he finishes the movement he is in before the next thing, within about half a second.
 - **Narrow windows** show fewer minis, and **reduced motion** keeps him still.
-- He needs Claude Code 2.1.334 or newer. On an older one he just doesn't appear.
+- He needs Claude Code 2.1.334 or newer. On an older one he just doesn't appear. Before 2.1.337 his wardrobe is a plain list, without pictures.
 - Made and tested on Windows 11 with Claude Code 2.1.358. He is sharpest at 150% display scaling.
 
 <details>
 <summary><b>The small print</b></summary>
 
 - **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one, up to about 15.
-- **Messages** play for about three seconds, and then his work goes on from where it was. Only one that went through is shown, and he puts it away early if something else comes up. If several letters come at once, one is shown, and none while he is out of usage or compacting. If there is no room to see a mini, its face on his screen has to do.
+- **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If there is no room to see a mini, its face on his screen has to do.
 - **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
 - **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
 - **The small terminal** also covers commands that Claude Code moves to the background itself. It ends with a green tick, or a red cross if the command failed. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
@@ -113,7 +128,7 @@ Each response gets one of five computers at random, and he keeps it until the wo
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network, has no dependencies, and keeps only what he is doing now, in the session's own state.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, and your favourites, are the only things kept between sessions, in Claude Code's own store for mods.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -128,6 +143,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are, only after an error that says a limit was reached
 - that the app lost his drawing, so that he can come back
+- what you picked in the wardrobe. The names of those things are all he saves, and all he looks up again
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 
 </details>
@@ -153,6 +169,12 @@ claude plugin test .
 | `hooks/idles.ts` | the 24 idles |
 | `hooks/pixels.ts` | colours, sizes and drawing |
 | `hooks/clicks.ts` | how he and the minis answer a click |
+| `hooks/wardrobe.ts` | everything there is to wear, and how it goes on him |
+| `hooks/costumes.ts` | the hats, clothes and accessories themselves |
+| `hooks/crews.ts` | who wears what in each crew |
+| `hooks/minis.ts` | how it all looks on a mini |
+| `hooks/closet.ts` | what everyone has on, and keeping it |
+| `hooks/window.tsx` | the wardrobe's window |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
 
 </details>

@@ -3,7 +3,7 @@ import type { ClientPointerEvent } from 'claude-code'
 import { IDLES } from './idles'
 import { FRAMES_PER_TICK, hasMoment, timeOf, wake } from './motion'
 import type { Live } from './motion'
-import { CLAY, clicked, eyes, HAND, HEIGHT, INK, LINE, paint, put } from './pixels'
+import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, paint, put } from './pixels'
 import { frame, HELPER_WIDTH, isScreenAct, PER_COLUMN, PER_ROW } from './scenes'
 import type { Idle, Part, Scene } from './scenes'
 
@@ -115,25 +115,30 @@ const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   if (isScreenAct(scene) || isAsleep) live.isLookingUp = true
   const at = idle === undefined ? now : restInIdle(idle, idle.t + live.part)
   him.hello = { age: 0, lasts: isStanding ? WAVE : SMILE, isWaving: isStanding, at, scene, computer, idle }
-  if (isAsleep) him.hello.zs = parts.filter(([x, , , , color]) => x >= his && color === LINE).sort(([, a], [, b]) => a - b)
+  // They are all to the right of him. Nearer by, that color is the thin edge of his hat.
+  if (isAsleep) him.hello.zs = parts.filter(([x, , , , color]) => x >= his + LEFT + 42 && color === LINE).sort(([, a], [, b]) => a - b)
 }
 const greetMini = (live: Live, helper: Live['helpers'][number]): void => {
   const { minis } = of(live)
   const mini = minis.get(helper.id) ?? { rested: 0 }
-  // Not one that is off, still on its way up or reading a message.
+  // Not one that is off, still on its way up, changing or reading a message.
   if (mini.hello !== undefined || helper.leaving !== undefined || helper.reads !== undefined || (helper.drop ?? 0) !== 0) return
   const at = restOfMini(helper.id, helper.age - mini.rested)
   minis.set(helper.id, { ...mini, hello: { age: 0, lasts: WAVE, isWaving: true, at, isStopping: true } })
 }
 
-/** Takes a press to whoever is under it in the picture `draw` answers. Only what is painted counts. */
-export const press = (live: Live, room: number, event: ClientPointerEvent, draw: () => readonly Part[]): void => {
-  if (event.type !== 'down' || event.button !== 'left') return
+/**
+ * Takes a press to whoever is under it in the picture `draw` answers. Only what is painted counts. The right button on him
+ * asks for his wardrobe, whatever he is doing, and leaves him to it.
+ */
+export const press = (live: Live, room: number, event: ClientPointerEvent, draw: () => readonly Part[], open: () => void = () => undefined): void => {
+  if (event.type !== 'down' || (event.button !== 'left' && event.button !== 'right')) return
   const parts = draw()
   const x = (event.fine?.x ?? event.x + 0.5) * PER_COLUMN
   const y = (event.fine?.y ?? event.y + 0.5) * PER_ROW
   if (!parts.some(([left, top, w, h]) => x >= left && x < left + w && y >= top && y < top + h)) return
   const his = room * HELPER_WIDTH
+  if (event.button === 'right') return x >= his ? open() : undefined
   if (x >= his) return greetHim(live, parts, his)
   // The nearest to him comes first, wherever each has walked to.
   const helper = live.helpers.find(({ place, isHidden }) => isHidden !== true && x >= his - (place + 1) * HELPER_WIDTH)
@@ -203,7 +208,7 @@ export const step = (live: Live, isStill: boolean): void => {
     if (helper === undefined) return void minis.delete(id)
     const isCalm = helper.isBlinking !== true && (helper.stride ?? 0) === 0
     const isReady = helper.age - mini.rested >= (mini.hello?.at ?? 0) && (isCalm || (mini.hello?.age ?? 0) >= LONGEST_WAIT)
-    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined, isStill)
+    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined, isStill)
   })
 }
 
@@ -227,11 +232,12 @@ export const typing = (live: Live): Live['helpers'] =>
 
 const half = (n: number): number => Math.round(n * 2) / 2
 const isMiniBody = ([, , w, , color]: Part): boolean => w === 12 && color === CLAY
-/** Lifts the last piece drawn of this size and color: the right arm, whoever's it is. */
+/** Lifts the last piece drawn of this size and color: the right arm, whoever's it is, and with it what he has on it, which comes next. */
 const lift = (w: number, h: number, color: string, by: number): void => {
   const at = paint.parts.findLastIndex(part => part[2] === w && part[3] === h && part[4] === color)
-  const arm = paint.parts[at]
-  if (arm !== undefined) paint.parts[at] = [arm[0], arm[1] - by, w, h, color]
+  if (at === -1) return
+  const has = 1 + (w === 5 ? (dressed.sleeve ?? 0) : 0)
+  paint.parts.slice(at, at + has).forEach(([x, y, ...rest], i) => (paint.parts[at + i] = [x, y - by, ...rest]))
 }
 
 /** Draws his eyes on the way round to whoever clicked, or smiling at them, and his arm if he waves. */
@@ -267,13 +273,20 @@ const drawMini = (hello: Hello, isStill: boolean): boolean => {
       put(q, top + 2, 1, 1, INK)
       put(q + 1, top + 3, 1, 1, INK)
     })
-  if (isStill && frames >= 0) smile(4)
+  if (isStill && frames >= 0) {
+    clicked.face?.(4, top + 2)
+    smile(4)
+  }
   if (isStill) return frames >= 0
   const by = half(armOf(hello) / 2)
-  lift(2, 2, CLAY, by)
-  lift(2, 2, HAND, by)
+  clicked.arm?.forEach(at => {
+    const piece = paint.parts[at]
+    if (piece !== undefined) paint.parts[at] = [piece[0], piece[1] - by, piece[2], piece[3], piece[4]]
+  })
+  clicked.sew?.(by)
   // One that has just finished has its own smile.
   if (turn === 0 || letGo?.isAll === true) return false
+  clicked.face?.(half(4 - turn), top + 2)
   if (turn === 1) smile(3)
   else [4, 11].forEach(q => put(half(q - turn), top + 2, 1, 2, INK))
 

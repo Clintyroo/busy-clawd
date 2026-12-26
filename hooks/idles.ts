@@ -1,4 +1,4 @@
-import { BLUE, body, CLAY, ease, edge, eyes, GOLD, GRAY, GREEN, hand, HAND, INK, legs, LINE, paint, PALE, PAPER, pick, r, RED, stub, times } from './pixels'
+import { BLUE, body, CLAY, dressed, ease, edge, eyes, GOLD, GRAY, GREEN, HAND, hand, INK, legs, LINE, paint, PALE, PAPER, pick, r, RED, stub, times, within } from './pixels'
 import type { Look } from './pixels'
 
 /**
@@ -29,15 +29,22 @@ type Pose = {
   dx?: number
   /** How far each foot is off the ground. */
   feet?: readonly [number, number, number, number]
+  /** How far his mouth is open, and where the top of it is, if nothing is in its way there. */
+  mouth?: readonly [size: number, y: number]
 }
-export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0] }: Pose = {}): void => {
+export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0], mouth }: Pose = {}): void => {
   const { into } = paint
   const at = (dx + lean) * into
   const give = Math.round(squash * into)
   ;([2, 6, 16, 20] as const).forEach((q, i) => r(12 + dx * into + q, 43, 2, 5 - Math.round((feet[i] ?? 0) * into), CLAY))
   stub(8 + at, 36 - left * into + give)
-  stub(35 + at, 36 - right * into + give)
+  stub(35 + at, 36 - right * into + give, true)
   body(12 + at, 28 + give, 16 - give)
+  // It is under whatever is on his face.
+  if (mouth !== undefined && dressed.isCovered !== true) {
+    const [size, y] = mouth
+    r(24 - size / 2, dressed.mouth === undefined ? y : 28 + give + dressed.mouth - size, size, size, INK)
+  }
   if (look !== 'none') eyes(16 + at + ex * into, 32 + give + ey * into, into < 0.5 ? 'open' : look, 14)
 }
 /** Something he has with him, which goes down behind the message box as he puts it away, or off over the top. */
@@ -76,9 +83,7 @@ export const IDLES: readonly Pastime[] = [
     lasts: 34,
     draw: t => {
       const open = during(t, 4, 26, 7)
-      him({ look: open > 0.25 ? 'shut' : 'open', squash: -1.6 * open, left: 2 * open, right: 2 * open })
-      const size = Math.round(open * paint.into * 5)
-      r(24 - size / 2, 37 - open * 1.5, size, size, INK)
+      him({ look: open > 0.25 ? 'shut' : 'open', squash: -1.6 * open, left: 2 * open, right: 2 * open, mouth: [Math.round(open * paint.into * 5), 37 - open * 1.5] })
     },
   },
   {
@@ -148,10 +153,11 @@ export const IDLES: readonly Pastime[] = [
     draw: t => {
       const come = ease(t, 0, 34)
       const go = ease(t, 66, 98)
-      // It comes in over the top, rests on his head, and goes out over the top again.
+      // It comes in over the top, rests on his head or his hat, and goes out over the top again.
       const flutter = 2 * (1 - during(t, 30, 70))
+      const tall = dressed.hat?.over(9, 14) ?? 0
       const x = 66 - come * 43 - go * 26 + wave(t, 13) * flutter
-      const y = -7 + come * 31 - go * 33 + wave(t, 9) * flutter
+      const y = -7 + come * (31 - tall) - go * (33 - tall) + wave(t, 9) * flutter
       const isResting = come >= 1 && go <= 0 && paint.into === 1
       him({ ex: isIn(t, 1, 97) && x > 34 ? 3 : 0, ey: isIn(t, 1, 97) ? -2 : 0, look: isIn(t, 46, 60) ? 'happy' : 'open' })
       const wing = Math.floor((t + 9 * (1 - paint.into)) / (isResting ? 6 : 1.5)) % 2 === 0 ? 2 : 1
@@ -171,7 +177,7 @@ export const IDLES: readonly Pastime[] = [
       // His body comes down over his legs, and then his toes poke out.
       legs(12, 44)
       stub(8, 35 + down)
-      stub(35, 35 + down)
+      stub(35, 35 + down, true)
       body(12, Math.min(31, 28 + down), down === 4 ? 17 : 16)
       if (down === 4) {
         r(14, 46, 5, 2, HAND)
@@ -199,7 +205,7 @@ export const IDLES: readonly Pastime[] = [
       const breath = ease(t, 3, 17) - ease(t, 17.5, 18.5)
       const burst = ease(t, 17.5, 18.5) - ease(t, 19, 23)
       him({ look: isIn(t, 7, 23) || isIn(t, 28, 30) ? 'shut' : 'open', squash: -1.6 * breath + 3 * burst, lean: -2 * breath + 2 * burst })
-      if (isIn(t, 18, 27) && paint.into > 0.5) times(4, i => r(40 + (t - 18) * (1 + i * 0.35), 36 + (i - 1.5) * (t - 17) * 0.4, 1, 1, PALE))
+      if (isIn(t, 18, 27) && paint.into > 0.5 && dressed.isSealed !== true) times(4, i => r(40 + (t - 18) * (1 + i * 0.35), 36 + (i - 1.5) * (t - 17) * 0.4, 1, 1, PALE))
     },
   },
   {
@@ -257,10 +263,17 @@ export const IDLES: readonly Pastime[] = [
         r(9, y + 3, 4, 6, PALE)
         r(35, y + 3, 4, 6, PALE)
       }
+      // With something on his ears he only nods along.
+      const { hat } = dressed
+      const has = hat?.isOnEars !== true
       // They come up behind him and go down there again, so they never just appear on his head.
-      if (on < 1) headphones()
+      if (has && on < 1) headphones()
       him({ look: isIn(t, 7, 77) ? 'shut' : 'open', squash: nod, feet: [0, 0, 0, nod > 0.7 ? 1 : 0] })
-      if (on >= 1) headphones()
+      if (!has || on < 1) return
+      headphones()
+      // They go under a hat.
+      hat?.draw(hat.x, hat.y)
+      dressed.over?.()
     },
   },
   {
@@ -271,9 +284,12 @@ export const IDLES: readonly Pastime[] = [
       // Called away, he lets it slip off, wherever it had got to.
       const slip = Math.max(ease(t, 58, 72), 1 - paint.into)
       const isDown = fall >= 1
-      him({ ey: isIn(t, 1, 34) ? -2 : 0, ex: t < 34 ? Math.round(wave(t, 18) * 2) : isIn(t, 58, 80) ? 3 : 0, lean: isIn(t, 52, 60) ? wave(t, 4) : 0, look: isIn(t, 37, 40) ? 'shut' : 'open' })
-      const x = 23 + slip * 18 + (isDown ? 0 : wave(t, 18) * 6 * (1 - slip))
-      const high = -3 + fall * 29
+      // On a hat it lies higher, and slips off on the other side, where there may be less of it.
+      const tall = dressed.hat?.over(11, 15) ?? 0
+      const side = dressed.hat === undefined ? 1 : -1
+      him({ ey: isIn(t, 1, 34) ? -2 : 0, ex: t < 34 ? Math.round(wave(t, 18) * 2) : isIn(t, 58, 80) ? 3 * side : 0, lean: isIn(t, 52, 60) ? wave(t, 4) : 0, look: isIn(t, 37, 40) ? 'shut' : 'open' })
+      const x = 23 + slip * (side > 0 ? 18 : -20) + (isDown ? 0 : wave(t, 18) * 6 * (1 - slip))
+      const high = -3 + fall * (29 - tall)
       const y = high + slip * slip * (46 - high) + 4 * Math.max(ease(t, 74, 82), ease(slip, 0.9, 1) * (paint.into < 1 ? 1 : 0))
       r(x, y, 4, 2, GOLD)
       r(x + 1, y - 1, 2, 1, GOLD)
@@ -284,7 +300,8 @@ export const IDLES: readonly Pastime[] = [
     lasts: 60,
     draw: t => {
       // Right down out of sight, then up just far enough to see over the edge.
-      const under = (19 * during(t, 2, 56, 6) - 9 * during(t, 14, 46, 6)) * paint.into
+      const tall = dressed.hat?.tall ?? 0
+      const under = ((19 + tall) * during(t, 2, 56, 6) - (9 + tall) * during(t, 14, 46, 6)) * paint.into
       paint.drop += under
       him({ ex: isIn(t, 18, 28) ? -3 : isIn(t, 31, 42) ? 3 : 0, look: isIn(t, 28, 31) ? 'shut' : 'open' })
       paint.drop -= under
@@ -300,11 +317,15 @@ export const IDLES: readonly Pastime[] = [
     lasts: 60,
     draw: t => {
       // His eyes slide round one side, out of sight, and back from the other.
-      const slide = (t < 8 ? ease(t, 2, 8) * 7 : t > 46 ? -7 * (1 - ease(t, 46, 53)) : 20) * paint.into
+      const slide = (t < 8 ? ease(t, 2, 8) * 7 : t > 46 ? -7 * (1 - ease(t, 46, 53)) : 24) * paint.into
+      paint.turned = Math.round(slide)
       him({ look: 'none', lean: isIn(t, 14, 40) ? wave(t, 13) : 0 })
+      within(12, 0, 36, 48, () => dressed.face?.(16 + slide, 32, 14))
+      paint.turned = 0
+      const [from, to] = dressed.view ?? [0, 24]
       ;[16, 30].forEach(x => {
         const at = x + slide
-        if (at >= 13 && at <= 33) r(at, 32, 2, 4, INK)
+        if (at >= 12 + Math.max(1, from) && at <= 10 + Math.min(23, to)) r(at, 32, 2, 4, INK)
       })
     },
   },
@@ -314,11 +335,13 @@ export const IDLES: readonly Pastime[] = [
     draw: t => {
       const size = Math.round((1 + 8 * ease(t, 8, 40)) * paint.into)
       const isPopped = t >= 42
+      const mouth = dressed.mouth === undefined ? 40 : 26 + dressed.mouth
       him({ ey: isIn(t, 14, 42) ? 1 : 0, look: isIn(t, 42, 46) || isIn(t, 50, 52) ? 'shut' : 'open' })
+      if (dressed.isSealed === true) return
       if (isIn(t, 7, 42)) {
-        r(24 - size / 2, 40 - size / 2, size, size, PINK)
-        if (size > 4) r(24 - size / 2 + 1, 40 - size / 2 + 1, 1, 1, PAPER)
-      } else if (isPopped && t < 47) times(4, i => r(23 + pick([-1, 1, -1, 1], i) * (t - 38), 39 + pick([-1, -1, 1, 1], i) * (t - 39) * 0.7, 1, 1, PINK))
+        r(24 - size / 2, mouth - size / 2, size, size, PINK)
+        if (size > 4) r(24 - size / 2 + 1, mouth - size / 2 + 1, 1, 1, PAPER)
+      } else if (isPopped && t < 47) times(4, i => r(23 + pick([-1, 1, -1, 1], i) * (t - 38), mouth - 1 + pick([-1, -1, 1, 1], i) * (t - 39) * 0.7, 1, 1, PINK))
     },
   },
   {

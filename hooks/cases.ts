@@ -1,6 +1,8 @@
 import type { Shell } from '../types'
 import { during, him, isIn, mug } from './idles'
-import { BLUE, body, CLAY, clicked, ease, edge, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
+import { ownHat } from './minis'
+import type { Worn } from './minis'
+import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, edge, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
@@ -100,6 +102,7 @@ export const nightcap = (y: number, on: number): void => {
   edge(6, Math.round(top) + 1, 5, 5)
   r(6, top + 1, 5, 5, PAPER)
   r(11, top - 2, 26, 3, PAPER)
+  dressed.over?.()
 }
 /** One quiet round: a sip of cocoa, and later he nods off for a moment and catches himself. */
 const NIGHT = 240
@@ -120,7 +123,10 @@ export const goodnight = (t: number, cap: number, cocoa: number, leaving: number
   him({ squash, right: sip - has, look: isShut ? 'shut' : isAwake ? 'open' : 'none', ey: cap < 1 ? -2 * (1 - ease(cap, 0, 1)) : 0 })
   const y = 28 + Math.round(squash)
   // Heavy eyes: only the lower half of them.
-  if (!isShut && !isAwake && clicked.him?.(16, y + 4, 14) !== true) [16, 30].forEach(x => (paint.isBlinking ? r(x - 1, y + 6, 4, 1, INK) : r(x, y + 6, 2, 2, INK)))
+  if (!isShut && !isAwake && clicked.him?.(16, y + 4, 14) !== true) {
+    dressed.face?.(16, y + 4, 14)
+    ;[16, 30].forEach(x => (paint.isBlinking ? r(x - 1, y + 6, 4, 1, INK) : r(x, y + 6, 2, 2, INK)))
+  }
   nightcap(y, cap)
   if (has <= 0) return
   const [a, b] = [38 - sip * 14, 48 - has * 13 - sip + nod]
@@ -141,7 +147,7 @@ export const NOTICED = [5, 20] as const
  * A helper whose work failed or was stopped, `u` tenths of a second ago: its little screen gives out, it taps the side
  * twice, shrugs and shuts the lid. Only one that failed gets the cross and the smoke, since nothing went wrong otherwise.
  */
-export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: boolean): void => {
+export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: boolean, worn?: Worn): void => {
   const nudge = isIn(u, 5.5, 7) || isIn(u, 8.5, 10) ? 1 : 0
   const shrug = during(u, 11.5, 18, 2)
   const isReaching = isIn(u, 4, 11)
@@ -159,15 +165,26 @@ export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: 
     if (v > 0 && v < 1) r(27 + i * 2 + Math.sin(v * 5) * 1.5, 30 - v * 9, size, size, LINE)
   })
   ;[2, 4, 9, 11].forEach(q => r(q + nudge, 45, 1, 3, CLAY))
-  r(nudge, top + 4 - 3 * shrug, 2, 2, CLAY)
-  r(12 + nudge, top + 4 - (isReaching ? 3 : 3 * shrug), 2, 2, CLAY)
+  ;[
+    [0, top + 4 - 3 * shrug],
+    [12, top + 4 - (isReaching ? 3 : 3 * shrug)],
+  ].forEach(([x = 0, y = 0]) => {
+    r(x + nudge, y, 2, 2, CLAY)
+    worn?.arm((x > 0 ? 13 : 0) + nudge, Math.round(y), x > 0)
+    worn?.side((x > 0 ? 13 : 0) + nudge, Math.round(y) + 2, top + 5, x > 0)
+  })
   r(1 + nudge, top, 12, 46 - top, CLAY)
-  if (u < 11) r(13 + nudge + (isReaching ? 1 : 0), isReaching ? 38 : 41, 2, 2, HAND)
+  if (worn === undefined) ownHat(1 + nudge, top, hat)
+  worn?.body(1 + nudge, top, 46)
+  if (u < 11) {
+    const [x, y] = isReaching ? [14, 38] : [13, 41]
+    r(x + nudge, y, 2, 2, HAND)
+    worn?.arm(x + nudge, y, true)
+  }
   // At its laptop, and then at him.
   const ex = u < 11 ? 1 : 0
+  worn?.face(3 + ex + nudge, top + 2)
   ;[3, 10].forEach(q => (shrug > 0.5 || isBlinking ? r(q + ex - (ex > 0 ? 1 : 0) + nudge, top + 3, 2, 1, INK) : r(q + ex + nudge, top + 2, 1, 2, INK)))
-  r(5 + nudge, top - 4, 4, 2, hat)
-  r(3 + nudge, top - 2, 8, 2, hat)
 }
 /** In a narrow window it is only a picture on his screen, and there the call drops. */
 export const callDrops = (x: number, y: number, w: number, h: number, hasFailed: boolean): void => {
@@ -215,16 +232,6 @@ const half = (n: number): number => Math.round(n * 2) / 2
 const bump = (t: number, from: number, to: number): number => (t <= from || t >= to ? 0 : Math.sin(((t - from) / (to - from)) * Math.PI))
 /** A rectangle whose edges go to the nearest half pixel, so that those that touch still do as they move. */
 const soft = (x: number, y: number, w: number, h: number, color: string): void => put(half(x), half(y), half(x + w) - half(x), half(y + h) - half(y), color)
-/** What something draws, on its own and where it stands before it is moved. */
-const drawnBy = (draw: () => void): Part[] => {
-  const { parts, origin, drop } = paint
-  Object.assign(paint, { parts: [], origin: 0, drop: 0 })
-  draw()
-  const drawn = paint.parts
-  Object.assign(paint, { parts, origin, drop })
-
-  return drawn
-}
 /** Where `v` ends up when the points `from` are moved to `to`. */
 const through = (v: number, from: readonly number[], to: readonly number[]): number => {
   const i = Math.max(1, from.findIndex((at, j) => j === from.length - 1 || (j > 0 && v <= at)))
@@ -300,7 +307,7 @@ const perched = (top: number, sit: number, air: number, look: Look, ex: number, 
   else {
     const down = Math.round(sit) + give
     stub(8, 36 + down - arms)
-    stub(35, 36 + down - arms)
+    stub(35, 36 + down - arms, true)
     body(12, 28 + down, 20 - down)
     r(14, 47, 5, 2, HAND)
     r(29, 47, 5, 2, HAND)

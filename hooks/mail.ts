@@ -1,4 +1,6 @@
-import { CLAY, ease, edge, GRAY, hand, HAND, HEIGHT, HELPER_WIDTH, INK, LEFT, LINE, paint, PALE, PAPER, put, r, times, within } from './pixels'
+import { ownHat } from './minis'
+import type { Worn } from './minis'
+import { CLAY, ease, edge, GRAY, hand, HAND, HEIGHT, HELPER_WIDTH, INK, INSET, LEFT, LINE, paint, PALE, PAPER, put, r, times, WIDTH, within } from './pixels'
 import type { Look } from './pixels'
 
 /**
@@ -62,7 +64,7 @@ export const flying = (one: Plane, place: number, room: number): void => {
   const his = room * HELPER_WIDTH + LEFT
   const start = [his + from[0], from[1]] as const
   const its = (room - 1 - place) * HELPER_WIDTH
-  const end = isDiving ? ([its + 12, 50] as const) : ([its + 19, 25] as const)
+  const end = isDiving ? ([its + INSET + 12, 50] as const) : ([its + INSET + 19, 25] as const)
   const down = HEIGHT * fallen ** 2
   if (t < LETS_GO) return plane(start[0] + ease(t, 2.6, 3.4), mix(HEIGHT, start[1], ease(t, 0, 2.6)) + down, LEVEL)
   if (t >= landsAt(one)) return isDiving ? undefined : plane(end[0], end[1] + down, LEVEL)
@@ -129,8 +131,9 @@ export type Way = 'plane' | 'call' | 'jelly' | 'walk'
 /**
  * What he is at. `age` is how long it has been, and `t` the moment to draw. `over` is how far it has come down over his
  * screen, or, with `isOver`, how much of it his work has still to slide back over. `away` is how far it has been put
- * away if it was cut short. All three go from 0 to 1. In a call `to` is who is on, `was` who was before, and `keys` how
- * far along his hands are while he types.
+ * away if it was cut short. All three go from 0 to 1. A letter's `age` stands still while it is read: `read` is for how
+ * long that has been, and `line` the moment of it to draw. In a call `to` is who is on, `was` who was before, and
+ * `keys` how far along his hands are while he types.
  */
 export type Show = {
   way: Way
@@ -140,6 +143,8 @@ export type Show = {
   over: number
   isOver?: boolean
   away?: number
+  read?: number
+  line?: number
   to?: number
   was?: number
   isSeen?: boolean
@@ -150,23 +155,40 @@ export type Show = {
 export const NEXT = { plane: 7, call: 12.5 } as const
 export const ARRIVES = 11.5
 const TYPED = 9
-/** The beats of a letter: it goes in, or comes out, both nod, and the other one leaves. */
+/** The beats of a letter: it goes in, or comes out, and then it is open. The other one takes a moment to unfold one that he got. */
 const PUSHED = 10.5
 const POPS = 17
-const NODS = 22
-const GOES = 26
-const GONE = 28.7
-const TUCKS = 26
-const DONE = 29.5
+const TAKEN = 15
+const SENT = 16.5
+const GOT = 21.5
+export const isLetter = ({ way }: Show): boolean => way === 'jelly' || way === 'walk'
+export const changesHands = ({ isGetting }: Show): number => (isGetting ? POPS : PUSHED)
+/** From here on it is read, by a clock of its own, for as long as Claude is at it but at least this long. */
+export const opens = ({ isGetting }: Show): number => (isGetting ? GOT : SENT)
+export const LEAST_READ = 10
+export const isReading = (show: Show): boolean => isLetter(show) && show.age === opens(show) && show.away === undefined
+/** The beats once it is read: the other one grins at once, goes and is gone, and meanwhile the letter is put away. */
+const GOES = 5
+const GONE = 7.7
+const TUCKS = 3.4
+const TUCKED = 7
+/** When he has been reading for so long that a thought comes up over his head, and how long it takes to come or go. */
+const THINKS = 55
+const THOUGHT = 2
 /** When someone who gets one has only just sat down, and when the other one begins to arrive. */
 export const COMES = 4.2
-export const lastsFor = ({ way, isGetting }: Show): number => (way === 'plane' ? 9 : way === 'call' ? 15 : isGetting ? DONE : GONE)
+export const lastsFor = (show: Show): number => (show.way === 'plane' ? 9 : show.way === 'call' ? 15 : opens(show) + GONE)
 /** The moment to stop at if nothing may move: the letter in his hands, or someone on his screen. */
-export const stillAt = ({ way, isGetting }: Show): number => (way === 'plane' ? 0 : way === 'call' ? 8 : isGetting ? 21.8 : way === 'jelly' ? 5.6 : 5.4)
+export const stillAt = ({ way, isGetting }: Show): number => (way === 'plane' ? 0 : way === 'call' ? 8 : isGetting ? GOT : way === 'jelly' ? 5.6 : 5.4)
 /** How much his own work is put down for it, from 0 to 1. */
 export const holdsWork = ({ way, t, isOver, over }: Show): number => (way === 'plane' ? 1 - ease(t, 7, 9) : isOver === true ? over : 1)
 
 type Spot = readonly [number, number]
+/**
+ * The moment to draw of a letter: `u` in all, where it stands still while it is `read`, `g` since then, and how far it has
+ * been put `away`.
+ */
+type Moment = { u: number; read: number; g: number; away: number }
 /** What a hand of his is doing: how far below the keys it has gone, or where it is with a letter. */
 type Hand = number | Spot
 type Place = {
@@ -195,8 +217,8 @@ const placeAt = (computer: number, isRight: boolean): Place => {
   return isRight ? { ...place, middle: place.middle + 8, side: [37, place.side[1]] } : place
 }
 
-/** How he sits while it plays, what is on the glass, and what is in front of it all. */
-export type Staged = { ex: number; ey: number; isAside: boolean; look?: Look | undefined; lift: number; low: readonly [number, number]; screen?: () => void; front?: () => void }
+/** How he sits while it plays, what is on the glass, what is in front of it all, and how much of a thought there is over his head. */
+export type Staged = { thought?: { t: number; size: number }; ex: number; ey: number; isAside: boolean; look?: Look | undefined; lift: number; low: readonly [number, number]; screen?: () => void; front?: () => void }
 const OUT_OF_SIGHT = HEIGHT
 
 // ---- A letter ----
@@ -251,12 +273,11 @@ type Other = { x: number; down?: number; ex?: number; ey?: number; look?: Look; 
  */
 const other = ([gx, gy, , gh]: Glass, { x, down = 0, ex = 0, ey = 0, look = 'open', step = -1, wave = 0, busy = 0 }: Other): void => {
   const left = Math.round(gx + x)
-  const give = look === 'shut' ? 1 : 0
-  const top = Math.round(gy + gh - SMALL.high + down) + give
-  ;[1, 4, 10, 13].forEach((q, i) => r(left + q, top + SMALL.body - give, 2, 3 - (step === i % 2 ? 1 : 0), CLAY))
+  const top = Math.round(gy + gh - SMALL.high + down)
+  ;[1, 4, 10, 13].forEach((q, i) => r(left + q, top + SMALL.body, 2, 3 - (step === i % 2 ? 1 : 0), CLAY))
   if (busy < 1) r(left - 3, top + 5, 3, 3, CLAY)
   if (busy < 2) r(left + SMALL.wide, top + 5 - wave, 3, 3, CLAY)
-  r(left, top, SMALL.wide, SMALL.body - give, CLAY)
+  r(left, top, SMALL.wide, SMALL.body, CLAY)
   ;[3, 12].forEach(q => {
     const at = left + q + ex
     if (look === 'open') return r(at, top + 3 + ey, 1, 3, INK)
@@ -267,10 +288,13 @@ const other = ([gx, gy, , gh]: Glass, { x, down = 0, ex = 0, ey = 0, look = 'ope
   })
 }
 const stepping = (u: number, ...walks: Spot[]): number => (walks.some(([from, to]) => isIn(u, from, to)) ? Math.floor(u / 1.2) % 2 : -1)
-/** What he reads, small, under his eyes and between his stubs. */
-const reads = ([gx, gy, , gh]: Glass, x: number, down: number): void => {
+/** What he reads, small, under his eyes and between his stubs. `open` is how far he has unfolded it, from 0 to 1. */
+const reads = ([gx, gy, , gh]: Glass, x: number, down: number, open: number): void => {
   const top = gy + gh - 7 + down
-  picture(Math.round(gx + x) + 3, top, NOTE, SEEN)
+  const left = Math.round(gx + x) + 3
+  const fold = Math.round(top + NOTE.length * (1 - open))
+  within(gx, 0, WIDTH, fold, () => picture(left, top, LETTERS[0], SEEN))
+  within(gx, fold, WIDTH, HEIGHT, () => picture(left, top, NOTE, SEEN))
   ;[1, 13].forEach(q => r(gx + x + q, top + 1, 2, 2, HAND))
 }
 /** Where he stands: back in the middle, or over to the right, out of the way. */
@@ -278,6 +302,64 @@ const middleOf = ([, , w]: Glass): number => Math.round((w - SMALL.wide) / 2) + 
 const asideOf = ([, , w]: Glass): number => w - SMALL.wide - 5
 /** Where the middle of a letter is that he holds at his left stub. */
 const heldBy = ([gx, gy, , gh]: Glass, x: number, down: number): Spot => [gx + x - 4, gy + gh - 7 + down]
+
+// ---- Reading it ----
+
+/** How long eyes take over a line, and to get from its end to the start of the next, and how long someone looks up now and then. */
+const ALONG = 12
+const BACK = 1.2
+const LOOKS_UP = 11
+/**
+ * Where the eyes are of someone who has been reading for so long: `along` a line of `wide` steps and `down` a page of so
+ * many lines, over and over, and `up`, from 0 to 1, when he looks at the other one instead: after two pages, and after
+ * three more.
+ */
+const following = (read: number, wide: number, lines: number): { along: number; down: number; up: number } => {
+  const page = ALONG * lines
+  const p = read % (5 * page + 2 * LOOKS_UP)
+  const looks = (from: number): number => during(p, from, from + LOOKS_UP, BACK)
+  const up = looks(2 * page) + looks(5 * page + LOOKS_UP)
+  // Meanwhile he is at the top of the page again.
+  const q = p < 2 * page ? p : Math.min(5 * page, Math.max(2 * page, p - LOOKS_UP))
+  const line = Math.floor(q / ALONG) % lines
+  const back = ease(q % ALONG, ALONG - BACK, ALONG)
+
+  return { along: Math.min(wide, Math.floor(((q % ALONG) / (ALONG - BACK)) * (wide + 1))) * (1 - back), down: mix(line, (line + 1) % lines, back), up }
+}
+/** The other one blinks at these moments, never quite evenly, and then all over again. */
+const BLINKS = [16, 40, 43, 96, 122, 166] as const
+const isShut = (read: number): boolean => BLINKS.some(at => isIn(read % 187, at, at + 2))
+/** What the other one does while he waits: he looks at him, now and then at the letter, and once in a while he shifts his feet. */
+const waiting = (read: number): Omit<Other, 'x'> => {
+  const p = read % 187
+
+  return { ex: -1, ey: isIn(p, 64, 78) || isIn(p, 140, 150) ? 1 : 0, look: isShut(read) ? 'shut' : 'open', step: stepping(p, [108, 112.8]) }
+}
+/** How the other one reads, and what he makes of it, `g` after he is done. */
+const studying = (read: number, g: number): Omit<Other, 'x'> => {
+  const { along, down, up } = following(read, 2, 2)
+  const stays = 1 - ease(g, 0, 1)
+
+  return { ex: mix(along - 1, -2, up) * stays, ey: down * (1 - up) * stays, look: g > 0 ? 'happy' : isShut(read) ? 'shut' : 'open', busy: 2 }
+}
+/** How he watches that, from when he holds it out on. */
+const watching = (u: number, from: number, g: number): Pick<Staged, 'ex' | 'ey' | 'isAside' | 'look' | 'lift'> => ({
+  // A smile is wider than an open eye, and there is just room for it this far to the side.
+  ex: 2 * ease(u, from, from + 1) - ease(g, 0, 0.6) - ease(g, GOES, GONE),
+  ey: 0,
+  isAside: false,
+  look: isIn(g, 0.6, GONE) ? 'happy' : undefined,
+  lift: 0,
+})
+/** What the other one makes of it once his own has been read, before he goes: he waves. */
+const says = (g: number): Omit<Other, 'x'> => ({ ex: -1, look: 'happy', wave: (3 + Math.sin(g * 1.8)) * during(g, 0, GOES + 1, 1) })
+/** A small hop, with the grin. */
+const hops = (g: number): number => 2 * Math.sin(Math.min(1, g / 3) * Math.PI)
+/** The thought that tells that Claude is still at it. */
+const thoughtOf = (read: number, g: number, away: number): { t: number; size: number } => ({
+  t: Math.max(0, read - THINKS),
+  size: Math.max(0, Math.min(1, (read - THINKS) / THOUGHT, 1 - g / THOUGHT, 1 - away / 0.4)),
+})
 
 /** Where one of his hands is, on its way from the keys to `to` or back. One that doesn't show there comes up from below. */
 const towards = (rest: Spot | undefined, [x, y]: Spot, p: number): Hand => {
@@ -329,21 +411,20 @@ const pocket = ([x]: Glass, y: number, far: number): void =>
     // The light catches its upper edge.
     if (i < TALL / 2 && e > 2) r(x - 2 + e, top, 1, 1, SHINES)
   })
-/** A little wobble once something is through. */
-const wobble = (since: number): number => (since < 0 || since > 5 ? 0 : 4 * Math.abs(Math.cos(since * 1.5)) * (1 - since / 5))
-/** How far down the other one is, who pops up at `from` with a small bounce, and ducks when it is over. */
-const popping = (u: number, from: number): number => {
+/** A little wobble once something is through, which is over before the letter is open. */
+const wobble = (since: number): number => (since < 0 || since > 4.5 ? 0 : 4 * Math.abs(Math.cos(since * 1.5)) * (1 - since / 4.5))
+/** How far down the other one is, who pops up at `from` with a small bounce, and ducks when it is over, `g` after it was read. */
+const popping = (u: number, from: number, g: number): number => {
   const p = Math.max(0, Math.min(1, (u - from) / 3)) - 1
 
-  return 16 * (u >= GOES ? ease(u, GOES, GONE) : -(2.4 * p ** 3 + 1.4 * p ** 2))
+  return 16 * (ease(g, GOES, GONE) - (2.4 * p ** 3 + 1.4 * p ** 2))
 }
 
-const pushesIn = (u: number, away: number, { glass, side, hands }: Place): Staged => {
+const pushesIn = ({ u, g, read, away }: Moment, { glass, side, hands }: Place): Staged => {
   const [gx, gy, gw, gh] = glass
   const { drops, leaves, slackens } = goesAway(away)
-  const nods = isNodding(u, NODS)
   const push = ease(u, 6, PUSHED)
-  const down = popping(u, 0.2) + 16 * leaves
+  const down = popping(u, 0.2, g) + 16 * leaves - hops(g)
   const x = asideOf(glass)
   const cy = side[1] + 4.5
   const rises = (HEIGHT - side[1]) * (1 - ease(u, 3.2, 5.6))
@@ -353,16 +434,13 @@ const pushesIn = (u: number, away: number, { glass, side, hands }: Place): Stage
   const right = u < 3.2 ? OUT_OF_SIGHT * ease(u, 1.4, 3.2) : u < PUSHED - 1 ? holding : towards(hands[1], holding, 1 - ease(u, PUSHED - 1, PUSHED + 1.5))
 
   return {
-    ex: isIn(u, 5, GOES) ? 2 : 0,
-    ey: nods ? 1 : 0,
-    isAside: false,
-    look: nods ? 'shut' : u > NODS + 3.9 ? 'happy' : undefined,
-    lift: 0,
+    ...watching(u, 5, g),
+    thought: thoughtOf(read, g, away),
     low: [0, lowOf(letsGo(right, away))],
     screen: () => {
       r(gx, gy, gw, gh, WALL)
-      other(glass, { x, down, ex: u < PUSHED + 3.5 ? -1 : 0, ey: isIn(u, PUSHED + 4, NODS) ? 1 : 0, look: nods || isIn(u, 17, 18.5) ? 'shut' : isIn(u, 2.6, 5.6) || u > NODS + 3.9 ? 'happy' : 'open', busy: u > PUSHED + 4 ? 2 : u > PUSHED + 2 ? 1 : 0 })
-      if (u >= PUSHED + 4) reads(glass, x, down)
+      other(glass, { x, down, ...(u < TAKEN ? { ex: -1, look: isIn(u, 2.6, 5.6) ? 'happy' : 'open', busy: u > PUSHED + 2 ? 1 : 0 } : studying(read, g)) })
+      if (u >= TAKEN) reads(glass, x, down, ease(u, TAKEN, SENT))
     },
     front: () => {
       if (isIn(u, 3.2, PUSHED)) {
@@ -372,8 +450,9 @@ const pushesIn = (u: number, away: number, { glass, side, hands }: Place): Stage
         // Through, it gets smaller as it goes over to him.
         bulge(glass, cy, wobble(u - PUSHED) * slackens)
         const takes = ease(u, PUSHED + 0.5, PUSHED + 3)
+        const brings = ease(u, PUSHED + 3, TAKEN)
         const [hx, hy] = heldBy(glass, x, down)
-        if (u < PUSHED + 4) behind(glass, () => letterAt(mix(gx + 5, hx, takes), mix(cy, hy, takes) + 30 * leaves, 0.75 * (1 - takes), glass))
+        if (u < TAKEN) behind(glass, () => letterAt(mix(mix(gx + 5, hx, takes), gx + x + 7.5, brings), mix(cy, hy, takes) + 3 * brings + 30 * leaves, 0.75 * (1 - takes), glass))
       }
       holds(letsGo(right, away))
     },
@@ -384,13 +463,14 @@ const holds = (one: Hand): void => {
   if (typeof one !== 'number') hand(one[0], one[1])
 }
 /** His own letter out of its envelope, at his side or in his lap, and away behind the message box once it is read. */
-const tucked = (u: number): number => (HEIGHT + 4) * ease(u, TUCKS, DONE)
+const tucked = (g: number): number => (HEIGHT + 4) * ease(g, TUCKS, TUCKED)
+/** His hands come back up without it. */
+const comesUp = (g: number): number => OUT_OF_SIGHT * (1 - ease(g, TUCKED, TUCKED + 2))
 
-const comesThrough = (u: number, away: number, { glass, side, hands }: Place): Staged => {
+const comesThrough = ({ u, read, g, away }: Moment, { glass, side, hands }: Place): Staged => {
   const [gx, gy, gw, gh] = glass
   const { drops, leaves, slackens } = goesAway(away)
-  const nods = isNodding(u, NODS)
-  const down = popping(u, 6) + 16 * leaves
+  const down = popping(u, 6, g) + 16 * leaves - hops(g)
   // One small push to try it, then a real one.
   const tries = 4 * during(u, 11.6, 13, 0.7)
   const push = ease(u, 13, POPS)
@@ -400,25 +480,26 @@ const comesThrough = (u: number, away: number, { glass, side, hands }: Place): S
   // Out with a small hop, to his side, as big as his own.
   const hop = ease(u, POPS, POPS + 1.8)
   const at = mix(gx - 9, side[0], hop)
-  const y = side[1] - 3 * Math.sin(hop * Math.PI) + tucked(u)
-  const right = u < DONE ? towards(hands[1], [at - 2, y + 3], ease(u, POPS - 2.5, POPS)) : OUT_OF_SIGHT * (1 - ease(u, DONE, DONE + 2))
+  // He lowers it a little whenever he looks up from it.
+  const { along, down: line, up } = following(read, 2, 3)
+  const y = side[1] - 3 * Math.sin(hop * Math.PI) + 2 * up + tucked(g)
+  const right = g < TUCKED ? towards(hands[1], [at - 2, y + 3], ease(u, POPS - 2.5, POPS)) : comesUp(g)
+  const starts = ease(u, POPS + 3, GOT) * (1 - ease(g, 0, 1))
 
   return {
-    ex: u > 8.6 && u < DONE ? 2 : 0,
-    ey: nods || isIn(u, POPS + 3, TUCKS) ? 1 : 0,
+    ex: (ease(u, 8.6, 9.4) + ease(u, 11.2, 12)) * (1 - ease(g, GOES, GONE)) - (2 - along) * (1 - up) * starts,
+    ey: line * (1 - up) * starts,
     isAside: false,
-    look: nods ? 'shut' : isIn(u, 9.4, 11.2) ? 'happy' : undefined,
+    look: isIn(u, 9.4, 11.2) ? 'happy' : undefined,
     lift: 0,
+    thought: thoughtOf(read, g, away),
     low: [0, lowOf(letsGo(right, away))],
     screen: () => {
       r(gx, gy, gw, gh, WALL)
       other(glass, {
         x,
         down,
-        ex: -1,
-        look: isIn(u, 8.8, 10.8) || u > NODS + 1.3 ? 'happy' : isIn(u, 19.5, 21) ? 'shut' : 'open',
-        step: stepping(u, [10.6, 11.8], [13.5, 16.5], [POPS + 0.5, POPS + 3]),
-        wave: isIn(u, NODS + 1.3, GOES) ? 3 + Math.sin(u * 1.8) : 0,
+        ...(u < GOT ? { ex: -1, look: isIn(u, 8.8, 10.8) ? 'happy' : 'open', step: stepping(u, [10.6, 11.8], [13.5, 16.5], [POPS + 0.5, POPS + 3]) } : g === 0 ? waiting(read) : says(g)),
       })
     },
     front: () => {
@@ -435,7 +516,7 @@ const comesThrough = (u: number, away: number, { glass, side, hands }: Place): S
         bulge(glass, cy, wobble(u - POPS) * 1.5 * slackens)
         const open = ease(u, POPS + 2, POPS + 4)
         if (open === 0) letter(at, y + drops)
-        else if (u < DONE) page(at, y - 3 * open + drops, 15, 9 + 6 * open)
+        else if (g < TUCKED) page(at, y - 3 * open + drops, 15, 9 + 6 * open)
       }
       holds(letsGo(right, away))
     },
@@ -454,17 +535,15 @@ const reach = ([gx, , gw]: Glass, x: number, at: number, y: number): void =>
   })
 /** Where he stands to reach out: right up to the frame, or as near as the letter lets him. */
 const frontOf = ({ glass, pass }: Place): number => Math.max(2, pass[0] + 17 - glass[0])
-const LEAVES = 25
-/** In from the right, on foot, with what he holds out of sight at first as well, and out again the same way. */
-const walking = (glass: Glass, u: number, from: number): number => mix(glass[2] + (u < NODS ? 10 : 4), middleOf(glass), ease(u, from, from + 3.4) - ease(u, LEAVES, GONE))
+/** In from the right, on foot, with what he holds out of sight at first as well, and out again the same way, until he is out of sight. */
+const walking = (glass: Glass, u: number, from: number, g: number): number => mix(glass[2] + (g === 0 ? 10 : 4), middleOf(glass), ease(u, from, from + 3.4) - ease(g, GOES, GONE + 0.5))
 
-const isTaken = (u: number, away: number, place: Place): Staged => {
+const isTaken = ({ u, read, g, away }: Moment, place: Place): Staged => {
   const { glass, pass, hands } = place
   const [gx, gy, gw, gh] = glass
   const { drops, leaves } = goesAway(away)
-  const nods = isNodding(u, NODS)
   const near = ease(u, 5.6, 8) - ease(u, PUSHED + 0.5, PUSHED + 4)
-  const x = walking(glass, u, 0) + (frontOf(place) - middleOf(glass)) * near + (gw + 12) * leaves
+  const x = walking(glass, u, 0, g) + (frontOf(place) - middleOf(glass)) * near + (gw + 12) * leaves
   const isReaching = isIn(u, 7.4, PUSHED + 2.6)
   const [lx, ly] = lapOf(place)
   const offer = ease(u, 5.5, 8)
@@ -477,32 +556,29 @@ const isTaken = (u: number, away: number, place: Place): Staged => {
   const right = u < 3.4 ? fetches : towards(hands[1], [Math.min(at, lx + 2) + 13, y + 3], 1 - ease(u, 6, 8.4))
 
   return {
-    ex: isIn(u, 5.4, GOES) ? 2 : 0,
-    ey: nods || isIn(u, 3.6, 5.4) ? 1 : 0,
-    isAside: false,
-    look: nods ? 'shut' : u > NODS + 3.9 ? 'happy' : undefined,
-    lift: 0,
+    ...watching(u, 5.4, g),
+    ey: isIn(u, 3.6, 5.4) ? 1 : 0,
+    thought: thoughtOf(read, g, away),
     low: [lowOf(letsGo(left, away)), lowOf(letsGo(right, away))],
     screen: () => {
       r(gx, gy, gw, gh, WALL)
       other(glass, {
         x,
-        ex: u < PUSHED + 4 && away === 0 ? -1 : 0,
-        ey: isIn(u, PUSHED + 5, NODS) ? 1 : 0,
-        look: nods || isIn(u, 17, 18.5) ? 'shut' : isIn(u, 3.4, 5.6) || u > NODS + 3.9 ? 'happy' : 'open',
-        step: away > 0 ? Math.floor(away * 6) % 2 : stepping(u, [0, 3.2], [5.6, 8], [PUSHED + 0.5, PUSHED + 4], [LEAVES, GONE]),
-        busy: u > PUSHED + 5 ? 2 : isReaching || u > PUSHED + 2 ? 1 : 0,
+        down: -hops(g),
+        ...(u < TAKEN ? { ex: away === 0 ? -1 : 0, look: isIn(u, 3.4, 5.6) ? 'happy' : 'open', busy: isReaching || u > PUSHED + 2 ? 1 : 0 } : studying(read, g)),
+        step: away > 0 ? Math.floor(away * 6) % 2 : g > 0 ? stepping(g, [GOES, GONE]) : stepping(u, [0, 3.2], [5.6, 8], [PUSHED + 0.5, PUSHED + 4]),
       })
-      if (u >= PUSHED + 5) reads(glass, x, 0)
+      if (u >= TAKEN) reads(glass, x, -hops(g), ease(u, TAKEN, SENT))
     },
     front: () => {
       if (isIn(u, 3.4, PUSHED)) letter(at, y + drops)
       if (isIn(u, 7.4, PUSHED)) reach(glass, x, mix(gx + x - 3, pass[0] + 13, ease(u, 7.4, 9) * (1 - leaves)), stub)
-      if (isIn(u, PUSHED, PUSHED + 5)) {
-        const back = ease(u, PUSHED, PUSHED + 4)
+      if (isIn(u, PUSHED, TAKEN)) {
+        const back = ease(u, PUSHED, PUSHED + 3)
         const [hx, hy] = heldBy(glass, x, 0)
-        const cx = mix(pass[0] + 7.5, hx, Math.max(back, leaves))
-        letterAt(cx, mix(pass[1] + 4.5, hy, back), 1 - Math.max(back, leaves), glass)
+        const brings = ease(u, PUSHED + 3, TAKEN)
+        const cx = mix(mix(pass[0] + 7.5, hx, Math.max(back, leaves)), gx + x + 7.5, brings)
+        letterAt(cx, mix(pass[1] + 4.5, hy, back) + 3 * brings, 1 - Math.max(back, leaves), glass)
         if (isReaching) reach(glass, x, Math.min(cx + mix(5.5, 2.5, back), gx + x - 3), mix(stub, gy + gh - 9, back))
       }
       holds(letsGo(left, away))
@@ -511,42 +587,42 @@ const isTaken = (u: number, away: number, place: Place): Staged => {
   }
 }
 
-const leansOut = (u: number, away: number, place: Place): Staged => {
+const leansOut = ({ u, read, g, away }: Moment, place: Place): Staged => {
   const { glass, pass, hands } = place
   const [gx, gy, gw, gh] = glass
   const { drops, leaves } = goesAway(away)
-  const nods = isNodding(u, NODS)
   const near = ease(u, 11, 13.6) - ease(u, POPS + 1.5, POPS + 4)
-  const x = walking(glass, u, 5.4) + (frontOf(place) - middleOf(glass)) * near + (gw + 12) * leaves
+  const x = walking(glass, u, 5.4, g) + (frontOf(place) - middleOf(glass)) * near + (gw + 12) * leaves
   const out = ease(u, 12.6, 15.8)
   const isReaching = isIn(u, 12.6, POPS + 2)
   const [lx, ly] = lapOf(place)
   const open = ease(u, POPS + 2.5, POPS + 4.5)
   const at = mix(pass[0], lx, ease(u, POPS + 0.4, POPS + 2)) - open
+  const { along, down: line, up } = following(read, 3, 2)
   // Down first and then across, clear of his eyes.
-  const y = mix(pass[1], ly, ease(u, POPS, POPS + 1)) + tucked(u)
+  const y = mix(pass[1], ly, ease(u, POPS, POPS + 1)) + up + tucked(g)
   const wide = 15 + 2 * open
   const takes = ease(u, POPS - 2.5, POPS)
-  const comesUp = OUT_OF_SIGHT * (1 - ease(u, DONE, DONE + 2))
-  const [left, right] = u >= DONE ? [comesUp, comesUp] : [towards(hands[0], [at - 2, y + 2], takes), towards(hands[1], [at + wide - 2, y + 2], takes)]
+  const [left, right] = g >= TUCKED ? [comesUp(g), comesUp(g)] : [towards(hands[0], [at - 2, y + 2], takes), towards(hands[1], [at + wide - 2, y + 2], takes)]
   const stub = Math.min(gy + gh - 6, pass[1] + 1)
+  // From him to what is in his lap, along that, and up to him again.
+  const starts = ease(u, POPS + 0.5, POPS + 1.5) * (1 - up) * (1 - ease(g, 0, 1))
 
   return {
-    ex: isIn(u, 8, POPS) ? 2 : 0,
-    ey: nods || isIn(u, POPS + 1, TUCKS) ? 1 : 0,
+    ex: mix((ease(u, 8, 9) + ease(u, 11.2, 12)) * (1 - ease(g, GOES, GONE)), along - 2, starts),
+    ey: line * starts,
     isAside: false,
-    look: nods ? 'shut' : isIn(u, 9.4, 11.2) ? 'happy' : undefined,
+    look: isIn(u, 9.4, 11.2) ? 'happy' : undefined,
     lift: 0,
+    thought: thoughtOf(read, g, away),
     low: [lowOf(letsGo(left, away)), lowOf(letsGo(right, away))],
     screen: () => {
       r(gx, gy, gw, gh, WALL)
       other(glass, {
         x,
-        ex: away > 0 ? 0 : -1,
-        look: isIn(u, 8.8, 11) || u > NODS + 1.3 ? 'happy' : isIn(u, 20, 21.5) ? 'shut' : 'open',
-        step: away > 0 ? Math.floor(away * 6) % 2 : stepping(u, [5.4, 8.6], [11, 13.6], [POPS + 1.5, POPS + 4], [LEAVES, GONE]),
-        wave: isIn(u, NODS + 1.3, LEAVES + 1) ? 3 + Math.sin(u * 1.8) : 0,
-        busy: isReaching ? 1 : 0,
+        down: -hops(g),
+        ...(u < GOT ? { ex: away > 0 ? 0 : -1, look: isIn(u, 8.8, 11) ? 'happy' : 'open', busy: isReaching ? 1 : 0, step: stepping(u, [5.4, 8.6], [11, 13.6], [POPS + 1.5, POPS + 4]) } : g === 0 ? waiting(read) : { ...says(g), step: stepping(g, [GOES, GONE]) }),
+        ...(away > 0 && { step: Math.floor(away * 6) % 2 }),
       })
     },
     front: () => {
@@ -560,7 +636,7 @@ const leansOut = (u: number, away: number, place: Place): Staged => {
         const back = Math.max(ease(u, POPS, POPS + 2), leaves)
         if (isReaching) reach(glass, x, mix(pass[0] + 13, gx + x - 3, back), mix(stub, gy + gh - 9, back))
         if (open === 0) letter(at, y + drops)
-        else if (u < DONE) page(at, y + drops, wide, 9 + 2 * open)
+        else if (g < TUCKED) page(at, y + drops, wide, 9 + 2 * open)
       }
       holds(letsGo(left, away))
       holds(letsGo(right, away))
@@ -570,15 +646,18 @@ const leansOut = (u: number, away: number, place: Place): Staged => {
 
 // ---- A call on their screens ----
 
-/** Someone's picture on a screen, by its hat. */
-const portrait = (x: number, floor: number, hat: string, isShut: boolean): void => {
-  r(x - 2, floor - 12, 4, 2, hat)
-  r(x - 4, floor - 10, 8, 2, hat)
+/** What someone is told by on a screen: the color of its bar, and what it has on. */
+export type Known = { color: string; worn: Worn | undefined }
+/** Someone's picture on a screen. */
+const portrait = (x: number, floor: number, { color, worn }: Known, isShut: boolean): void => {
   r(x - 6, floor - 8, 12, 8, CLAY)
+  if (worn === undefined) ownHat(x - 6, floor - 8, color)
+  worn?.body(x - 6, floor - 8, floor)
+  worn?.face(x - 4, floor - 6)
   ;[x - 4, x + 3].forEach(q => r(q, floor - (isShut ? 5 : 6), 1, isShut ? 1 : 2, INK))
 }
 /** The helper is on, or the one before still on its way out, and what he types to it fills a bubble that then goes off to the left. */
-const calls = ({ to = 0, was, isSeen }: Show, u: number, away: number, { glass }: Place, hatOf: (id: number) => string): Staged => {
+const calls = ({ to = 0, was, isSeen }: Show, u: number, away: number, { glass }: Place, known: (id: number) => Known): Staged => {
   const { leaves } = goesAway(away)
 
   return {
@@ -591,9 +670,9 @@ const calls = ({ to = 0, was, isSeen }: Show, u: number, away: number, { glass }
       const [x, y, w, h] = glass
       r(x, y, w, h, WALL)
       const comes = was === undefined ? ease(u, 0, 2) : ease(u, 1, 2.5)
-      if (was !== undefined && comes === 0) portrait(x + 9, y + h - 1 + 14 * ease(u, 0, 1), hatOf(was), false)
+      if (was !== undefined && comes === 0) portrait(x + 9, y + h - 1 + 14 * ease(u, 0, 1), known(was), false)
       // With no mini to be seen, it nods here.
-      else portrait(x + 9, y + h - 1 + 14 * Math.max(1 - comes, leaves), hatOf(to), isSeen !== true && isNodding(u, ARRIVES - 0.5))
+      else portrait(x + 9, y + h - 1 + 14 * Math.max(1 - comes, leaves), known(to), isSeen !== true && isNodding(u, ARRIVES - 0.5))
       const go = Math.max(ease(u, TYPED, ARRIVES), leaves)
       const left = x + 13 - go * 13
       const wide = Math.round((w - 15) * (1 - go) * comes)
@@ -607,11 +686,12 @@ const calls = ({ to = 0, was, isSeen }: Show, u: number, away: number, { glass }
 }
 
 /** Everything of one moment of a show at one of the computers. `isRight` is for the big keyboard, where he may be on either key. */
-export const stage = (show: Show, computer: number, isRight: boolean, hatOf: (id: number) => string): Staged => {
+export const stage = (show: Show, computer: number, isRight: boolean, known: (id: number) => Known): Staged => {
   const { way, isGetting, t, away = 0 } = show
   const place = placeAt(computer, isRight)
   if (way === 'plane') return { ex: 0, ey: 0, isAside: isIn(t, 1, 9) && away === 0, lift: 5 * during(t, 0.5, 7, 2.5) * (1 - ease(away, 0, 1)), low: [0, 0] }
-  if (way === 'call') return calls(show, t, away, place, hatOf)
+  if (way === 'call') return calls(show, t, away, place, known)
+  const moment = { u: Math.min(t, opens(show)), read: show.line ?? 0, g: Math.max(0, t - opens(show)), away }
 
-  return (way === 'jelly' ? (isGetting ? comesThrough : pushesIn) : isGetting ? leansOut : isTaken)(t, away, place)
+  return (way === 'jelly' ? (isGetting ? comesThrough : pushesIn) : isGetting ? leansOut : isTaken)(moment, place)
 }

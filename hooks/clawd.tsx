@@ -1,14 +1,15 @@
 import type { ClientModule } from 'claude-code'
 
-import type { Doing } from '../types'
+import type { Doing, Everyone } from '../types'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
+import { everyoneFrom } from './wardrobe'
 
-type Props = Doing & { room: number }
+type Props = Doing & { room: number; everyone?: Everyone }
 
 const draw = (live: Live, room: number, isStill: boolean): Part[] => {
   const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
@@ -25,12 +26,13 @@ const lives = new WeakMap<object, { live: Live; room: number }>()
 /** What was last drawn, and for how many helpers there was room then. */
 type Drawn = { parts: Part[]; room: number }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, everyone: kept, ...doing }, surface) => {
   const { Box } = surface.elements
+  const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing), room }
+    const fresh = { live: begin(doing, everyone), room }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -57,8 +59,11 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, ...doing }, surface) => {
         surface.setState({ parts, room: fresh.room })
       }
     })
-    surface.onPointer(event => press(live, fresh.room, event, () => draw(live, fresh.room, surface.isMotionReduced)))
-  } else hear(mine.live, doing)
+    surface.onPointer(event => press(live, fresh.room, event, () => draw(live, fresh.room, surface.isMotionReduced), () => surface.post({ wardrobe: true })))
+  } else {
+    mine.live.wants = everyone
+    hear(mine.live, doing)
+  }
 
   // A resize moves his own left edge, so what was drawn for the old width is no use.
   const parts = surface.state?.room === room ? surface.state.parts : draw(mine.live, room, surface.isMotionReduced)

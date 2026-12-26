@@ -8,11 +8,12 @@ import { PLACES } from './mail'
 import { begin, betweenOf, dropOf, hear, idleOf, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { deliver } from './post'
+import { INSET } from './pixels'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
 const MANY = { timeoutMs: 30_000 }
-const [CLAY, HAND, PAPER, WALL] = ['#d97757', '#bf5f3e', '#f4f1ea', '#33443c'] as const
+const [CLAY, HAND, PAPER, WALL, INK] = ['#d97757', '#bf5f3e', '#f4f1ea', '#33443c', '#1f1e1d'] as const
 
 // ---- What it looks like ----
 
@@ -101,7 +102,7 @@ test('a letter plays at whichever computer he has, without a jump, and his work 
   for (const [turn, way] of LETTERS) {
     for (let computer = 0; computer < COMPUTERS; computer++) {
       // Every kind of work somewhere, and both of the keys he may stand on.
-      const works = [['code', 45], ['command', 56], ['read', 64], ['think', 50], ['team', 47], ['stuck', 70]] as const
+      const works = [['code', 45], ['command', 56], ['read', 64], ['web', 50], ['team', 47], ['stuck', 70]] as const
       for (const [act, from] of works.filter((_, i) => (i + computer + turn) % 2 === 0)) {
         const { live, tell, play } = film({ act, computer }, turn)
         play(from)
@@ -123,10 +124,156 @@ test('a letter plays at whichever computer he has, without a jump, and his work 
           play(1, see)
           lasted += 1
         }
-        expect([way, began, lasted >= 75 && lasted <= 100]).toEqual([way, began, true])
-        play(20, act === 'read' || act === 'team' ? undefined : see)
-        expect([act, live.scene, (live.shown?.t ?? 0) - (screen ?? 0) < 8, live.isResting]).toEqual([act, act, true, act === 'think' ? live.isResting : undefined])
+        expect([way, began, lasted >= 105 && lasted <= 118]).toEqual([way, began, true])
+        play(20, act === 'read' || act === 'team' || act === 'web' ? undefined : see)
+        expect([act, live.scene, (live.shown?.t ?? 0) - (screen ?? 0) < 8, live.isResting]).toEqual([act, act, true, undefined])
       }
+    }
+  }
+})
+
+// ---- Reading it ----
+
+/** Someone's eyes along a line, a page a little lower, or a thought that comes up: all that moves while a letter is read. */
+const A_LOOK = 180
+/** A second, in frames, and the frame that it takes to hear of something. */
+const A_SECOND = 31
+/** A letter that comes to him, or one that he has just written, and from then on Claude thinks. */
+const post = (way: Mail['way'], turn: number, computer: number, isStill = false): Film => {
+  const one = film({ act: way === 'in' ? 'idle' : 'reply', computer }, turn, 0, isStill)
+  one.play(45 + turn)
+  one.tell({ ...mail(way), ...(way === 'in' && { act: 'think' }) })
+  if (way === 'out') one.play(3)
+  one.tell({ act: 'think' })
+  return one
+}
+const isOpen = ({ show }: Live): boolean => show?.read !== undefined
+/** The other one, if he is there and whole, and whether he grins: his eyes are the only arches that small. */
+const otherOf = (parts: readonly Part[]): { x: number; y: number; isGrinning: boolean } | undefined => {
+  const [x, y] = parts.find(([left, , w, h, color]) => left > 54 && w === 16 && h === 11 && color === CLAY) ?? []
+
+  return x === undefined || y === undefined ? undefined : { x, y, isGrinning: parts.filter(([left, , w, h, color]) => left > 54 && w === 1 && h === 1 && color === INK).length === 6 }
+}
+/** Has Claude go on, and answers how long it takes until his work is back, and how long the other one stands there grinning. */
+const goOn = ({ live, tell, play }: Film, act: Act, see?: (parts: Part[], live: Live) => void): { frames: number; grins: number } => {
+  tell({ act })
+  let [frames, grins, isGone] = [0, 0, false]
+  let at: { x: number; y: number } | undefined
+  while ((live.show !== undefined || live.scene !== act || live.cover !== undefined) && frames < 300) {
+    play(1, parts => {
+      see?.(parts, live)
+      const other = otherOf(parts)
+      if (other?.isGrinning === true) at ??= other
+      if (at === undefined) return
+      // He hops a little, and then he is off.
+      if (other === undefined || Math.abs(other.x - at.x) > 1 || Math.abs(other.y - at.y) > 2) isGone = true
+      else if (other.isGrinning && !isGone) grins += 1
+    })
+    frames += 1
+  }
+  return { frames, grins }
+}
+
+test('a letter is read for as long as Claude takes, be it a second or a minute, and then the other one grins and goes', MANY, () => {
+  LETTERS.forEach(([turn, way], kind) => {
+    for (const [i, seconds] of [1, 3, 60].entries()) {
+      const computer = (kind + 2 * i) % COMPUTERS
+      const what = [turn, way, computer, seconds]
+      const one = post(way, turn, computer)
+      const { live, play } = one
+      let frames = 0
+      while (!isOpen(live)) {
+        play(1)
+        frames += 1
+      }
+      expect([...what, frames <= 66]).toEqual([...what, true])
+      let [thoughts, waits] = [0, 0]
+      play(30 * seconds, (parts, { show }) => {
+        waits += show?.away === undefined && show?.isOver === undefined && otherOf(parts)?.isGrinning === false ? 1 : 0
+        thoughts += parts.some(([x, , w, , color]) => x < 54 && w === 24 && color === '#c9d6ce') ? 1 : 0
+      })
+      // After about six seconds there is his thought, and from then on it stays.
+      expect([...what, waits, thoughts > 0, thoughts > 30 * (seconds - 7)]).toEqual([...what, 30 * seconds, seconds > 6, true])
+      const next = (['command', 'reply', 'web', 'team'] as const)[(kind + i) % 4] ?? 'code'
+      const { frames: takes, grins } = goOn(one, next, steady(WIDTH, A_STEP, [...what, next]))
+      expect([...what, takes, takes <= A_SECOND, grins >= 15]).toEqual([...what, takes, true, true])
+    }
+  })
+})
+
+test('reading never jumps, not even where it begins again, at any computer', MANY, () => {
+  for (const [turn, way] of LETTERS) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      const { live, play } = post(way, turn, computer)
+      play(66)
+      // Longer than every round of it.
+      play(620, steady(WIDTH, A_LOOK, ['reading', turn, way, computer]))
+      expect([way, computer, (live.show?.read ?? 0) > 204]).toEqual([way, computer, true])
+    }
+  }
+})
+
+test('whenever Claude goes on there is no jump, he is back at work soon, and nobody leaves without a grin once the letter is open', MANY, () => {
+  const acts = ['reply', 'command', 'code', 'read', 'web', 'team', 'stuck', 'done'] as const
+  let n = 0
+  for (const [turn, way] of LETTERS) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      // Every tenth of a second, at one computer or another.
+      for (let after = computer + 1; after < 65; after += COMPUTERS) {
+        const act = acts[n++ % acts.length] ?? 'code'
+        const what = [turn, way, computer, after, act]
+        const one = post(way, turn, computer)
+        const { live, play } = one
+        play(Math.max(0, 3 * after - 1))
+        const see = steady(WIDTH, A_STEP, what)
+        play(1, see)
+        const { age = -9, read = 0 } = live.show ?? {}
+        // Only one that has changed hands is read, and one that is open is read for a second at least.
+        const isHis = age >= (way === 'in' ? 17 : 10.5)
+        const most = !isHis ? 24 : A_SECOND + Math.ceil(3 * Math.max(0, 10 - read + (way === 'in' ? 21.5 : 16.5) - age)) + 1
+        const { frames, grins } = goOn(one, act, see)
+        // The response may be over before the letter is open, and that comes first.
+        const isCut = !isHis || (act === 'done' && !(read > 0))
+        const isSoon = act === 'done' || frames <= most
+        expect([...what, age, frames, isSoon, isCut || grins >= 15, live.show, live.stop, live.post.waiting.length]).toEqual([...what, age, frames, true, true, undefined, undefined, 0])
+        // What scrolls by itself moves more than that.
+        play(20, act === 'read' || act === 'team' || act === 'web' ? undefined : see)
+      }
+    }
+  }
+})
+
+test('while a letter is read a second one is let be, a message to an agent has its turn, and he can change what he has on', () => {
+  for (const [turn, way] of LETTERS) {
+    const { live, tell, play } = post(way, turn, 2)
+    play(90)
+    tell({ mail: [{ id: 9, way }, { id: 10, way: 'in' }, { id: 11, way: 'out' }] })
+    live.wants = { ...live.wants, him: { hat: 'santa' } }
+    play(40)
+    expect([turn, way, live.outfit, live.swap, live.post.waiting, isOpen(live), live.show?.away]).toEqual([turn, way, { hat: 'santa' }, undefined, [], true, undefined])
+    tell({ mail: [{ id: 12, way: 'out', to: 0 }] })
+    play(45)
+    expect([turn, way, live.scene, live.show?.way]).toEqual([turn, way, 'think', 'call'])
+    play(60)
+    expect([turn, way, live.scene, live.show]).toEqual([turn, way, 'think', undefined])
+  }
+})
+
+test('with motion turned down a letter is one still picture for as long as it is read', () => {
+  for (const [turn, way] of LETTERS) {
+    for (const [computer, seconds] of [0, 1, 3, 10, 60].entries()) {
+      const { live, tell, play } = post(way, turn, computer, true)
+      const looks = new Set<string>()
+      while (live.show === undefined) play(1)
+      play(30 * seconds, parts => looks.add(JSON.stringify(parts)))
+      tell({ act: 'command' })
+      let frames = 0
+      while (live.scene !== 'command' && frames < 100) {
+        play(1)
+        frames += 1
+      }
+      // And never for less than a second.
+      expect([turn, way, seconds, looks.size, live.show, seconds === 0 ? frames > 25 && frames <= 36 : frames <= 6]).toEqual([turn, way, seconds, Math.min(1, seconds), undefined, true])
     }
   }
 })
@@ -137,7 +284,7 @@ test('the other Clawd stays small, is whole, and is only ever on the glass but f
     play(45)
     tell(mail(way))
     let seen = 0
-    play(115, parts => {
+    play(140, parts => {
       const his = parts.filter(([x, , w, h, color]) => color === CLAY && x > 12 + 48 && w > 5 && h > 5)
       his.forEach(([x, , w, h]) => expect([w <= 16, h <= 11, x >= 60 && x + w <= 92]).toEqual([true, true, true]))
       if (his.some(([, , w, h]) => w === 16 && h === 11)) seen += 1
@@ -186,7 +333,7 @@ test('a message to an agent gets to the right mini, which reads it, nods and typ
         frames += 1
         if (frames === 1) from = live.helpers[2]?.age ?? 0
         expect(live.helpers[2]?.age).toBe(from)
-        parts.filter(([x, , w, , color]) => x === 1 && w === 12 && color === CLAY).forEach(([, y]) => looks.add(y))
+        parts.filter(([x, , w, , color]) => x === 1 + INSET && w === 12 && color === CLAY).forEach(([, y]) => looks.add(y))
       })
       expect([turn, frames > 35 && frames < 60, [...looks].sort(), readers(live), (live.helpers[2]?.age ?? 0) > from]).toEqual([turn, true, [37, 38], [], true])
       expect([live.scene, live.show, live.planes]).toEqual(['code', undefined, []])
@@ -268,18 +415,21 @@ test('a letter that starts a response finds him standing about, asleep or on his
       let [ducks, frames] = [0, 0]
       let isDown = false
       const see = steady(WIDTH, A_STEP, ['standing', turn, was])
-      while (scenes.at(-1) !== 'think' || live.show !== undefined || dropOf(live) === HEIGHT) {
+      while (scenes.at(-1) !== 'command' || live.show !== undefined) {
         play(1, see)
         frames += 1
+        // He reads for as long as Claude takes it in.
+        if (frames === 150) {
+          expect([was, live.scene, (live.show?.read ?? 0) > 10]).toEqual([was, 'think', true])
+          tell({ act: 'command' })
+        }
         if (scenes.at(-1) !== live.scene) scenes.push(live.scene)
         if (dropOf(live) > 40 && !isDown) ducks += 1
         isDown = dropOf(live) > 40
         // From the first he shows of it, the wall is on his screen.
         if (live.scene === 'think' && dropOf(live) < HEIGHT && frames < 40) expect(live.show?.over).toBe(1)
       }
-      expect([was, scenes.at(-1), scenes.length, ducks, frames < 135, live.computer]).toEqual([was, 'think', 2, 1, true, 3])
-      play(12)
-      expect([was, live.aloft > 0]).toEqual([was, true])
+      expect([was, scenes.length, ducks, frames <= 150 + 31, live.computer]).toEqual([was, 3, 1, true, 3])
     }
   }
 })
@@ -295,7 +445,7 @@ test('whatever can\'t wait comes within about a second of when it would have, an
   for (const [turn, what] of kinds) {
     // While he still stops for it, while it slides on, in the middle of a hop, and so on.
     for (const act of ['ponder', 'pause', 'idle', 'done', 'compact', 'spent'] as const) {
-      for (let after = 7; after < 115; after += act === 'ponder' || act === 'done' ? 11 : 37) {
+      for (let after = 7; after < 135; after += act === 'ponder' || act === 'done' ? 11 : 37) {
         const [one, other] = [0, 1].map(() => film({ act: 'code', computer: after % 2 === 0 ? 1 : after % COMPUTERS, helpers: [0] }, turn, 2)) as [Film, Film]
         one.play(45)
         other.play(45)
@@ -318,12 +468,18 @@ test('whatever can\'t wait comes within about a second of when it would have, an
 })
 
 test('if only his work changes meanwhile he finishes the message first, and then that is what comes up', () => {
-  for (const [turn, what] of [[0, mail('out')], [1, mail('in')], [0, mail('out', 0)], [1, mail('out', 0)]] as const) {
-    for (const to of ['command', 'think', 'team', 'stuck'] as const) {
+  // A letter has to be on its way by then, and one from someone else is read on if Claude begins to take it in.
+  for (const [turn, what, after, acts] of [
+    [0, mail('out'), 70, ['command', 'team', 'stuck']],
+    [1, mail('in'), 70, ['command', 'team', 'stuck']],
+    [0, mail('out', 0), 30, ['command', 'think', 'team', 'stuck']],
+    [1, mail('out', 0), 30, ['command', 'think', 'team', 'stuck']],
+  ] as const) {
+    for (const to of acts) {
       const { live, tell, play } = film({ act: 'code', helpers: [0] }, turn, 1)
       play(45)
       tell(what)
-      play(30)
+      play(after)
       tell({ act: to })
       const see = steady(WIDTH + HELPER_WIDTH, WITH_MINIS, ['on', turn, to])
       let last = 0
@@ -341,7 +497,7 @@ test('if only his work changes meanwhile he finishes the message first, and then
 test('clicked in the middle of a message he smiles once it is over, and a mini that reads ignores it', () => {
   const { live, tell, play, click } = film({ act: 'code', helpers: [0] }, 0, 1)
   /** Both of his eyes are arches then: six dots, two by two. */
-  const isSmiling = (parts: readonly Part[]): boolean => parts.filter(([x, , w, h, color]) => x > HELPER_WIDTH && x < HELPER_WIDTH + 50 && w === 2 && h === 2 && color === '#1f1e1d').length === 6
+  const isSmiling = (parts: readonly Part[]): boolean => parts.filter(([x, , w, h, color]) => x > HELPER_WIDTH && x < HELPER_WIDTH + 50 && w === 2 && h === 2 && color === INK).length === 6
   play(45)
   tell(mail('in'))
   play(40)
@@ -358,7 +514,7 @@ test('clicked in the middle of a message he smiles once it is over, and a mini t
   const arm = (): Set<number> => {
     const heights = new Set<number>()
     click(7, 42)
-    play(24, parts => parts.filter(([x, , w, h, color]) => x === 13 && w === 2 && h === 2 && color === HAND).forEach(([, y]) => heights.add(y)))
+    play(24, parts => parts.filter(([x, , w, h, color]) => x === 13 + INSET && w === 2 && h === 2 && color === HAND).forEach(([, y]) => heights.add(y)))
     return heights
   }
   expect(Math.min(...arm())).toBe(38)
@@ -596,7 +752,7 @@ test('out of usage or while compacting a letter is let be, and a stopped respons
 })
 
 test('reloaded, he goes on counting from the last message, and it is really drawn on the message box', async ($, on) => {
-  const { prompt, mail, last } = session($, on, { mail: [{ id: 41, way: 'in' }] })
+  const { prompt, ends, mail, last } = session($, on, { mail: [{ id: 41, way: 'in' }] })
   await $.session.start({ cwd: 'C:/x', surface: 'desktop', isInteractive: true })
   await settle()
   const ui = await $.ui.mount({
@@ -609,12 +765,17 @@ test('reloaded, he goes on counting from the last message, and it is really draw
   const walls = async (): Promise<number> => (await ui.findAll({ type: 'Box', in: 'clawd-0' })).filter(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor === WALL).length
   await ui.advance(1000)
   expect(await walls()).toBe(0)
-  await prompt(PEER, LETTER)
+  const turn = await prompt(PEER, LETTER)
   expect([mail(), last()?.mail?.at(-1)?.id]).toEqual([['in', 'in'], 42])
   await ui.redraw()
   await ui.advance(1500)
   expect((await walls()) > 0).toBe(true)
-  await ui.advance(4000)
+  // For as long as Claude takes it in, and no longer.
+  await ui.advance(20_000)
+  expect((await walls()) > 0).toBe(true)
+  await ends(turn)
+  await ui.redraw()
+  await ui.advance(2000)
   expect(await walls()).toBe(0)
   await ui.unmount()
 })

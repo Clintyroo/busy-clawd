@@ -34,6 +34,7 @@ const alone = () => {
       },
     },
     agent: { list: async () => [] },
+    store: { get: async () => undefined, set: async () => undefined },
     ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
   } as unknown as EngineInterface
   const call = async (event: string, e: object): Promise<unknown> => {

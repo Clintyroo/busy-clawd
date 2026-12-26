@@ -39,6 +39,7 @@ const $ = {
     },
   },
   agent: { list: async () => listed },
+  store: { get: async () => undefined, set: async () => undefined },
 } as unknown as EngineInterface
 const pass = async (ms: number): Promise<void> => {
   at += ms

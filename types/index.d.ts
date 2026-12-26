@@ -16,7 +16,8 @@ export type Mail = { id: number; way: 'out' | 'in'; to?: number }
  * for this response, and a number for each agent now working for him, oldest first. `born` counts every agent so far,
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
  * run in the background. `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
- * oldest first. An older version may have left them out.
+ * oldest first. `looks` says which of the five looks each of the latest agents goes by. An older version may have left them
+ * out.
  */
 export type Doing = {
   act: Act
@@ -28,13 +29,28 @@ export type Doing = {
   shell?: Shell
   isCompacted?: boolean
   mail?: readonly Mail[]
+  looks?: readonly { id: number; look: number }[]
 }
 
+/** What someone has on: a thing in each slot, by the name it has in `wardrobe.ts`, or nothing in it. */
+export type Look = { hat?: string; clothes?: string; accessory?: string }
+/** What everyone has on: he himself, and the five looks his helpers go by. */
+export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Look] }
+/** A favourite that was saved, or taken out again. */
+export type Change = { is: 'saved' | 'forgotten'; everyone: Everyone }
+/** What was picked here and is not in the store yet: what everyone wears, and changes to the favourites, the oldest first. */
+export type Unkept = { worn?: Everyone; changes: readonly Change[] }
+/** What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. */
+export type Shown = {
+  tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory'
+  who: number
+  part: 'everyone' | 'him' | 'minis'
+}
 /** Which try at drawing him this is, and whether he is away because the last one failed. */
 export type Stage = { take: number; isOff: boolean }
 
 declare module 'claude-code' {
   interface PluginState {
-    'busy-clawd': { crew: Doing; stage: Stage }
+    'busy-clawd': { crew: Doing; stage: Stage; outfit: Everyone | null; favourites: readonly Everyone[]; unkept: Unkept | null; window: Shown }
   }
 }

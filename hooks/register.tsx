@@ -3,8 +3,10 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, TO_SESSION } from './acts'
-import { PAUSE_FOR } from './motion'
+import { lookAfterReload, lookAgain, wornNow } from './closet'
+import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { hangWardrobe, openWardrobe } from './window'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
 const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
@@ -52,6 +54,35 @@ const whatIsLeft = (): Act => {
 /** The agents now working, and the number each was given, which it keeps if it is woken again. */
 const working = new Set<string>()
 const numbers = new Map<string, number>()
+/** Which of the five looks each agent goes by, by its number, and those whose helper may still be there though they have no work. */
+const looks = new Map<number, number>()
+const lingering = new Map<number, Timer>()
+/** About how long a helper takes to leave: one that is done, one whose work came to nothing, and one that only came for a message. In milliseconds. */
+const LEAVES = 1700
+const GIVES_OUT = 3200
+const VISITS = 6000
+/** Gives an agent the look it had, or else the first that nobody there has. It keeps it for as long as it is there. */
+const giveLook = (number: number): void => {
+  const atWork = [...working].map(id => numbers.get(id) ?? 0)
+  const had = looks.get(number)
+  if (had !== undefined && (atWork.includes(number) || lingering.has(number))) return
+  const looksOf = (all: readonly number[]): number[] => all.map(other => looks.get(other) ?? 0)
+  // The latest last, and those that are long gone are forgotten.
+  looks.delete(number)
+  looks.set(number, nextLook(looksOf(atWork), looksOf([...lingering.keys()].filter(other => !atWork.includes(other))), had))
+  const gone = [...looks.keys()].filter(other => other !== number && !lingering.has(other) && !atWork.includes(other))
+  gone.slice(0, Math.max(0, gone.length - REMEMBERED)).forEach(other => looks.delete(other))
+}
+const stopLingering = (number: number): void => {
+  lingering.get(number)?.cancel()
+  lingering.delete(number)
+}
+/** Its helper is still there for a while, and so its look is taken. Only the last few can matter. */
+function linger($: EngineInterface, number: number, ms: number): void {
+  stopLingering(number)
+  lingering.set(number, $.clock.after(ms, () => lingering.delete(number)))
+  if (lingering.size > LOOKS) stopLingering([...lingering.keys()][0] ?? number)
+}
 /** How many starts and ends of each were heard. */
 const heard = new Map<string, number>()
 const hears = (id: string): void => void heard.set(id, (heard.get(id) ?? 0) + 1)
@@ -144,6 +175,7 @@ const now = (): Doing => ({
   ...(shell !== undefined && { shell }),
   ...(isCompacted !== undefined && { isCompacted }),
   ...(mail.length > 0 && { mail }),
+  ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
@@ -176,17 +208,20 @@ const numberOf = (id: string): number => {
   return number
 }
 const join = (id: string): void => {
-  numberOf(id)
+  const number = numberOf(id)
   if (sending > 0 && !working.has(id)) woken.add(id)
+  giveLook(number)
   working.add(id)
+  stopLingering(number)
   cut.delete(numbers.get(id) ?? -1)
   // With anyone working for him he is at his desk, whatever he was doing when they started.
   isAtDesk = true
   if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
   else if (main === 'ponder') main = 'think'
 }
-const leave = (id: string, how?: Cut): void => {
+const leave = ($: EngineInterface, id: string, how?: Cut): void => {
   if (!working.delete(id)) return
+  linger($, numbers.get(id) ?? 0, how === undefined ? LEAVES : GIVES_OUT)
   if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
   if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
   if (working.size > 0 || main !== 'team') return
@@ -201,7 +236,7 @@ async function recount($: EngineInterface): Promise<void> {
     // One that waits, such as for an agent of its own, is still in the middle of its turn.
     if (status === 'running' || status === 'waiting') {
       if (!heard.has(id)) join(id)
-    } else if (status !== 'pending') leave(id, HOW_CUT[status])
+    } else if (status !== 'pending') leave($, id, HOW_CUT[status])
   }
   tell($)
 }
@@ -210,6 +245,7 @@ async function recount($: EngineInterface): Promise<void> {
 function startOver($: EngineInterface): void {
   running.clear()
   working.clear()
+  ;[...lingering.keys()].forEach(stopLingering)
   heard.clear()
   cut.clear()
   compactions.clear()
@@ -220,6 +256,7 @@ function startOver($: EngineInterface): void {
   // What was told is kept with the last conversation.
   told = ''
   void comeBack($).catch(() => undefined)
+  void lookAgain($).catch(() => undefined)
   void recount($).catch(() => tell($))
 }
 
@@ -238,8 +275,14 @@ async function sent($: EngineInterface, to?: string): Promise<void> {
   const mine = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)
   sending -= 1
   if (sending === 0) woken.clear()
-  if (to === undefined) tell($)
-  else post($, 'out', mine && numberOf(mine.id))
+  if (to === undefined) return tell($)
+  const number = mine && numberOf(mine.id)
+  // One that has no work comes back for a moment, to read it.
+  if (number !== undefined && !working.has(mine?.id ?? '')) {
+    giveLook(number)
+    linger($, number, VISITS)
+  }
+  post($, 'out', number)
 }
 
 /** Nothing more to wait for: something has arrived, or the response is over. */
@@ -334,6 +377,7 @@ export const register: Register = on => {
     await recount($).catch(() => undefined)
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
+    await lookAfterReload($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
 
@@ -451,6 +495,8 @@ export const register: Register = on => {
       }
       isCarryingOn = false
       if (comingBack === undefined) void comeBack($).catch(() => undefined)
+      // Someone may have picked something else for him in another session.
+      void lookAgain($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')
@@ -544,9 +590,18 @@ export const register: Register = on => {
       void recount($).catch(() => undefined)
     } else {
       hears(e.agentId)
-      leave(e.agentId, HOW_CUT[e.reason])
+      leave($, e.agentId, HOW_CUT[e.reason])
       tell($)
     }
+
+    return next(e)
+  })
+
+  hangWardrobe(on)
+
+  // Comes from his own drawing, on a right-click on him, and only ever says this one thing.
+  on('ui.message', ($, e, next) => {
+    if (JSON.stringify(e.data) === '{"wardrobe":true}') void openWardrobe($).catch(() => undefined)
 
     return next(e)
   })
@@ -569,6 +624,7 @@ export const register: Register = on => {
     if (now.isOff) return next(e)
     const { Box, Client } = $.ui.resolve(e)
     const room = roomFor(e.props.floatColumns, e.props.maxColumns)
+    const everyone = await wornNow($)
     const columns = (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
     const rows = HEIGHT / PER_ROW
 
@@ -576,7 +632,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={3} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone }} />
         </Box>
       </Box>
     )

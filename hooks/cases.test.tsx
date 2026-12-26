@@ -744,7 +744,12 @@ test('an answer that starts with thinking nobody sees gets through as well, but 
     await settle()
   }
   const $ = {
-    state: { get: async () => ({ value: told, version }), set: async (_: unknown, value: Doing) => ((told = value), { isSet: true, version: ++version }) },
+    // Only what he is doing is held here, not what he has on.
+    state: {
+      get: async ({ key }: { key: string }) => (key === 'crew' ? { value: told, version } : { value: undefined, version: 0 }),
+      set: async ({ key }: { key: string }, value: Doing) => (key === 'crew' ? ((told = value), { isSet: true, version: ++version }) : { isSet: true, version: 1 }),
+    },
+    store: { get: async () => undefined, set: async () => undefined },
     agent: { list: async () => [] },
     clock: {
       now: async () => NOW,
