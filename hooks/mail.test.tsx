@@ -461,14 +461,14 @@ const session = ($: Engine, on: On, before?: Partial<Doing>) => {
     },
   }
 }
-const SAM = { kind: 'sdk' }
+const PERSON = { kind: 'sdk' }
 const PEER = { kind: 'peer' }
 const LETTER = '<cross-session-message from="uds:x" from-name="y">\nhi\n</cross-session-message>'
 const NOTE = '<agent-message from="bee">\nhi <cross-session-message from="z">\n</agent-message>'
 
 test('a message that went through is one for his own agent, by id or by name, or else a letter', async ($, on) => {
   const { sends, prompt, lists, mail, last, answers } = session($, on)
-  await prompt(SAM)
+  await prompt(PERSON)
   expect(last()?.act).toBe('ponder')
   await $.turn.start({ text: '', turnId: 'x', agentId: 'a1' })
   lists([{ id: 'a1', name: 'bee', status: 'running' }, { id: 'a2', name: 'ant', status: 'completed' }])
@@ -493,7 +493,7 @@ test('a message that went through is one for his own agent, by id or by name, or
 
 test('an agent woken by a message is only there once the message has gone, and one that is refused holds nobody up', async ($, on) => {
   const { sends, prompt, lists, last, answers, seen, ends } = session($, on)
-  await prompt(SAM)
+  await prompt(PERSON)
   const wakes = async (): Promise<void> => {
     await $.turn.start({ text: '', turnId: 'x', agentId: 'a1' })
     await settle()
@@ -528,7 +528,7 @@ test('an agent woken by a message is only there once the message has gone, and o
 
 test('the app\'s own tool for it is a letter too, but not starting a session, a mail, or a call that failed', async ($, on) => {
   const { runs, prompt, mail, last } = session($, on)
-  await prompt(SAM)
+  await prompt(PERSON)
   const [app, says] = ['mcp__ccd_session_mgmt__send_message', (how: string): object => ({ result: [], text: `Message sent. (delivery: ${how}; message_id: 1)` })]
   expect(await runs(app, says('queued'))).toMatchObject(says('queued'))
   await runs(app, says('delivered'))
@@ -567,14 +567,14 @@ test('a letter from another session\'s Claude has him read it at his desk, and n
   }
   // Turned away by another mod.
   waits(60_000)
-  const t3 = await prompt(SAM)
+  const t3 = await prompt(PERSON)
   await prompt(PEER, `${LETTER} drop me`, t3)
   expect([mail().length, last()?.act]).toEqual([4, 'ponder'])
 })
 
 test('out of usage or while compacting a letter is let be, and a stopped response has nothing more to show', async ($, on) => {
   const { prompt, ends, mail, last, waits, answers, sends } = session($, on)
-  const t1 = await prompt(SAM)
+  const t1 = await prompt(PERSON)
   await $.classic.StopFailure({ error: 'rate_limit' } as never)
   await ends(t1, 'error')
   expect(last()?.act).toBe('spent')
@@ -586,7 +586,7 @@ test('out of usage or while compacting a letter is let be, and a stopped respons
   expect([mail(), last()?.act]).toEqual([[], 'compact'])
   await ends(t2)
   waits(60_000)
-  const t3 = await prompt(SAM)
+  const t3 = await prompt(PERSON)
   answers(async () => {
     await ends(t3, 'aborted')
     return { isDelivered: true }
