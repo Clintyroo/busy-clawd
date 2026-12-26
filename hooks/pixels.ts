@@ -42,9 +42,10 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * passing the time: 1 while he is, falling to 0 as he puts it away. `lean` is how far he leans toward his screen, off his
  * feet, `shrug` how far his arms are up, and `turned` how far his front has gone round to one side. `head` is where the top
  * left of him was last drawn, and `lid` the top of a laptop he sits behind. `fit` is there while something of his is drawn
- * on a mini, half as big: where on it his own left side and the top of his head come.
+ * on a mini, half as big: where on it his own left side and the top of his head come. `isCoarse` is for a drawing
+ * with no room for anything finer than his pixels.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined } = {
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean } = {
   parts: [],
   origin: LEFT,
   drop: 0,
@@ -54,6 +55,7 @@ export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: b
   shrug: 0,
   turned: 0,
   head: [0, 0],
+  isCoarse: false,
 }
 /** Whether he has his back to us, and nothing on his front shows. */
 export const isBack = (): boolean => Math.abs(paint.turned) > 12
@@ -119,6 +121,7 @@ export const drawnBy = (draw: () => void): Part[] => {
 export const thin = (): number => (paint.fit === undefined ? 0.5 : 1)
 /** A thin edge around something white, or it is lost on a white background. There is none before the thing itself comes up. */
 export const edge = (x: number, y: number, w: number, h: number): void => {
+  if (paint.isCoarse) return
   const by = thin()
   if (fitted(x, y, x, y).top + half(paint.drop) < HEIGHT) put(x - by, y - by, w + by * 2, h + by * 2, LINE)
 }
@@ -148,6 +151,9 @@ export const stamp = (x: number, y: number, rows: readonly string[], inks: Reado
   rows.forEach((row, j) => {
     for (const run of row.matchAll(/([^.])\1*/g)) put(x + run.index / 2, y + j / 2, run[0].length / 2, 0.5, inks[run[1] ?? ''] ?? INK)
   })
+
+/** How far a helper's right eye is from its left. Drawn coarsely, it would otherwise be on the very edge of its face. */
+export const miniGap = (): number => (paint.isCoarse ? 6 : 7)
 
 // ---- Clawd's own pieces ----
 

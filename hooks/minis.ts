@@ -1,6 +1,6 @@
 import type { Look } from '../types'
 import { ACCESSORIES, CLOTHES, HATS, lineAround, lined, picture, sleeve } from './costumes'
-import { drawnBy, dressed, LINE, onMini, PAPER, put, r, within } from './pixels'
+import { drawnBy, dressed, LINE, onMini, paint, PAPER, put, r, within } from './pixels'
 
 /**
  * How a mini wears his things. It is half his size, so they are drawn half as big, and what would be too fine to make out
@@ -119,8 +119,9 @@ export const worn = (look: Look = {}): Worn | undefined => {
     },
   }
 }
-/** The little hat of one with nothing on, in the color of its bar. */
+/** The little hat of one with nothing on, in the color of its bar. Drawn coarsely it comes down over its ears, or there would be nothing left of it. */
 export const ownHat = (x: number, top: number, color: string): void => {
   r(x + 4, top - 4, 4, 2, color)
-  r(x + 2, top - 2, 8, 2, color)
+  if (paint.isCoarse) r(x, top - 2, 12, 4, color)
+  else r(x + 2, top - 2, 8, 2, color)
 }
