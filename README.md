@@ -108,6 +108,7 @@ They keep it on in all your sessions, and after a restart.
 
 - **Desktop app only:** he appears in local sessions in the Code tab, not in the terminal or on mobile.
 - **He hides while Claude asks you something**, because the app hides that spot.
+- **He is only there while a session is running.** The app pauses sessions you leave idle, sooner when memory is low or many are open, and then takes every mod's drawing away. He is back with your next message.
 - **He keeps up:** he finishes the movement he is in before the next thing, within about half a second.
 - **Narrow windows** show fewer minis, and **reduced motion** keeps him still.
 - He needs Claude Code 2.1.334 or newer. On an older one he just doesn't appear. Before 2.1.337 his wardrobe is a plain list, without pictures.
