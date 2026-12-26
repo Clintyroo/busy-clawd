@@ -1,4 +1,4 @@
-# quiet-clawd
+# busy-clawd
 
 A small Clawd who stands on the message box in the Claude desktop app and acts out what Claude is doing. Your colours, fonts and panels stay exactly as they are.
 
@@ -30,24 +30,24 @@ While he waits he blinks, and every 40 seconds or so does one of 24 small things
 
 ## Install
 
-In the **Claude desktop app**: click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/quiet-clawd`, then choose **Add plugin**.
+In the **Claude desktop app**: click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd`, then choose **Add plugin**.
 
 At the prompt of **Claude Code in a terminal**:
 
 ```
-/plugin install quiet-clawd --marketplace samyin999/quiet-clawd
+/plugin install busy-clawd --marketplace samyin999/busy-clawd
 ```
 
 From a **shell**:
 
 ```
-claude plugin install quiet-clawd --marketplace samyin999/quiet-clawd
+claude plugin install busy-clawd --marketplace samyin999/busy-clawd
 ```
 
 To remove him:
 
 ```
-claude plugin uninstall quiet-clawd
+claude plugin uninstall busy-clawd
 ```
 
 ## Good to know

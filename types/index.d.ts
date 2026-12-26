@@ -12,6 +12,6 @@ export type Doing = { act: Act; task: ScreenAct | null; computer: number; helper
 
 declare module 'claude-code' {
   interface PluginState {
-    'quiet-clawd': { crew: Doing }
+    'busy-clawd': { crew: Doing }
   }
 }
