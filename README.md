@@ -2,18 +2,20 @@
 
 A small Clawd who stands on the message box in the Claude desktop app and acts out what Claude is doing. Your colours, fonts and panels stay exactly as they are.
 
-![Clawd thinks, types in a terminal, edits code beside three helpers, sends one a paper plane, writes a reply and celebrates](docs/response.gif)
+![Clawd thinks, edits code, writes a reply, works beside three helpers, sends one a paper plane and celebrates](docs/response.gif)
+
+<sub>His real size next to the message box. The pictures further down are enlarged.</sub>
 
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
 ## Install
 
-**In the desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd`, then choose **Add plugin**.
+**In the desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyindev/busy-clawd`, then choose **Add plugin**.
 
 **From a command line:**
 
 ```
-claude plugin install busy-clawd --marketplace samyin999/busy-clawd
+claude plugin install busy-clawd --marketplace samyindev/busy-clawd
 ```
 
 **To update him**, run these two, then restart Claude:
