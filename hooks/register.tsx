@@ -276,8 +276,10 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const isReport = e.origin.kind === 'task-notification'
     // Out of usage, or with the conversation being compacted, he has no hands free for a letter.
-    const isLetter = (e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))) && !isSpent && compactions.size === 0
-    if (e.turnId === undefined) [isCarryingOn, isByLetter] = [isReport, isLetter]
+    const isFromSession = e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))
+    const isLetter = isFromSession && !isSpent && compactions.size === 0
+    // A note from an agent of his own is still the same job, however it was handed in.
+    if (e.turnId === undefined) [isCarryingOn, isByLetter] = [isReport || (e.origin.kind === 'peer' && !isFromSession), isLetter]
     if (isReport) for (const [, id = '', , status = ''] of e.text.matchAll(ENDED)) end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)

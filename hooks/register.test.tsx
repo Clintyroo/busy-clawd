@@ -858,8 +858,8 @@ test('he thinks on his feet after a message, but stays at his desk when an agent
   const clock = engine(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
   const last = (): [Act | undefined, number | undefined] => [seen.at(-1)?.act, seen.at(-1)?.computer]
-  const respond = async (kind: 'composer' | 'bridge' | 'sdk' | 'task-notification', turnId: string): Promise<void> => {
-    await $.prompt.submit({ text: 'hi', origin: { kind } } as Parameters<typeof $.prompt.submit>[0])
+  const respond = async (kind: 'composer' | 'bridge' | 'sdk' | 'task-notification' | 'peer', turnId: string, text = 'hi'): Promise<void> => {
+    await $.prompt.submit({ text, origin: { kind } } as Parameters<typeof $.prompt.submit>[0])
     await $.turn.start({ text: 'hi', turnId })
   }
   await respond('sdk', 't1')
@@ -874,6 +874,11 @@ test('he thinks on his feet after a message, but stays at his desk when an agent
   await respond('task-notification', 't2')
   expect(last()).toEqual(['think', desk])
   await $.turn.complete({ turnId: 't2', ...ended })
+  // An agent may also hand in its report as a message of its own.
+  await clock.advance(A_WHILE)
+  await respond('peer', 't3', '<agent-message from="a1">hi</agent-message>')
+  expect(last()).toEqual(['think', desk])
+  await $.turn.complete({ turnId: 't3', ...ended })
   // A new message, from this app or a phone, starts afresh.
   for (const kind of ['composer', 'bridge', 'sdk'] as const) {
     const before = last()[1]
