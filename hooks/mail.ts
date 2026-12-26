@@ -41,7 +41,7 @@ const plane = (x: number, y: number, rows: readonly string[]): void => {
  * is for an agent that isn't up: it goes down behind the message box. `fallen` is how far it has dropped there if it was
  * cut short, from 0 to 1.
  */
-export type Plane = { to: number; t: number; flies: number; from: readonly [number, number]; isDiving: boolean; fallen?: number }
+export type Plane = { to: number; t: number; flies: number; from: readonly [number, number]; isDiving: boolean; fallen?: number; place?: number }
 /** It comes up beside him and draws back a little, and then it goes. */
 const LETS_GO = 4
 /** A moment longer for each helper it passes over. */

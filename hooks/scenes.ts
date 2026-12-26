@@ -721,7 +721,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   staged?.front?.()
   if (planes.length > 0) {
     paint.origin = paint.drop = 0
-    within(0, 0, his + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, helpers.find(({ id }) => id === plane.to)?.place ?? 0, room)))
+    within(0, 0, his + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, plane.place ?? helpers.find(({ id }) => id === plane.to)?.place ?? 0, room)))
   }
 
   return paint.parts

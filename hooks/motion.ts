@@ -111,7 +111,7 @@ const blink = (eyes: Lids): void => {
  * message stays down until it gets there.
  */
 export type Mini = Helper & { from: number; to: number; risen: number; walked: number; ducked: number; lids: Lids; awaits?: boolean }
-export const newMini = (id: number, place: number): Mini => ({ id, age: 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, lids: lids() })
+export const newMini = (id: number, place: number): Mini => ({ id, age: 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, isHidden: true, lids: lids() })
 export type Live = {
   doing: Doing
   wanted: Scene
@@ -273,7 +273,7 @@ export const begin = (doing: Doing): Live => {
   if (scene === 'spent') live.cap = live.cocoa = 1
   if (live.press !== undefined) live.press.up = live.press.sat = 1
   if (doing.shell === 'running' && isOnFeet(live)) live.leftOn = { risen: RISE, ducked: 0, age: 0, how: doing.shell }
-  live.helpers = doing.helpers.map((id, i) => ({ ...newMini(id, i), risen: RISE }))
+  live.helpers = doing.helpers.map((id, i) => ({ ...newMini(id, i), risen: RISE, isHidden: false }))
 
   return live
 }
@@ -388,7 +388,7 @@ export const tick = (live: Live, isWatched = true): void => {
   // His screen and his hands only move on while he works, so they hold still while he thinks and then carry on.
   const isWorking = isScreenAct(live.scene)
   if (isWorking && live.finishing === undefined && live.stop === undefined && live.shown !== undefined) live.shown.t += 1
-  moveHands(live, isWorking)
+  moveHands(live, isWorking && live.show === undefined)
 
   if (live.scene === 'done' && live.wanted === 'done' && live.since >= DONE_FOR) live.wanted = 'idle'
   if ((live.scene === 'pause' || live.scene === 'lost') && live.wanted === live.scene && live.since >= PAUSE_FOR) live.wanted = 'idle'
@@ -515,14 +515,14 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   live.helpers = live.helpers.filter(helper => (helper.leaving ?? 0) < leavesIn(helper) || (helper.risen > 0 && helper.ducked < DUCK && !isStill))
   live.helpers.forEach((helper, i) => {
     const before = live.helpers[i - 1]
-    // Nobody comes up only to give out.
-    if (helper.cut !== undefined && helper.place > room - 1) helper.risen = 0
+    // Whoever there is no room for is out of sight, and pops up once there is. Nobody comes up only to give out.
+    if (helper.place > room - 1) helper.risen = 0
 
     if (isStill) Object.assign(helper, { place: i, from: i, to: i, walked: WALK, risen: i < room ? RISE : 0 })
     else if (helper.risen === 0) {
       // Out of sight until there is a place free, then up into it, just after the one before.
       Object.assign(helper, { place: i, from: i, to: i })
-      if (i < room && helper.cut === undefined && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
+      if (i < room && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
     } else {
       if (helper.risen < RISE) helper.risen += 1
       if (helper.to !== i) Object.assign(helper, { from: helper.place, to: i, walked: 0 })

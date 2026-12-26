@@ -19,6 +19,8 @@ const LATE = 8
 const AWAY = 14
 /** How many frames a plane takes to drop. */
 const FALL = 9
+/** How far a plane may swerve in a frame, in places. */
+const GLIDE = 0.12
 /** How long everything stands still for it when nothing may move. */
 const STILL = 20
 /** The moment to draw a show at. */
@@ -40,6 +42,8 @@ const arrive = (live: Live, room: number, id: number | undefined, how: Reading['
   const helper = helperOf(live, id)
   if (helper === undefined || !canSee(live, room, id)) return
   helper.reads ??= { how, age: 0, t }
+  // One that had finished takes its leave again from the start, once it has read it.
+  if (helper.leaving !== undefined && helper.ducked === 0) helper.leaving = 0
   delete helper.awaits
 }
 /** Whether a message is on its way to a helper. */
@@ -84,13 +88,16 @@ const readOn = ({ helpers }: Live, isStill: boolean): void =>
 const flyOn = (live: Live, room: number): void => {
   live.planes = live.planes.filter(plane => {
     plane.t += FRAME
+    // Whom it is for may be somewhere else all at once, but it only ever glides there.
+    const at = helperOf(live, plane.to)?.place ?? plane.place ?? 0
+    plane.place = plane.place === undefined ? at : plane.place + Math.max(-GLIDE, Math.min(GLIDE, at - plane.place))
     if (plane.fallen === undefined && !canSee(live, room, plane.to)) plane.fallen = 0
     if (plane.fallen !== undefined) return (plane.fallen += 1 / FALL) < 1
     // It sees one coming in, and stops what it is doing.
     if (!plane.isDiving && plane.t >= landsAt(plane) - 1.5) {
       arrive(live, room, plane.to, 'page')
       const reads = helperOf(live, plane.to)?.reads
-      if (reads?.how === 'page' && reads.age === 0) reads.age = plane.t - opensAt(plane)
+      if (reads?.how === 'page' && reads.age === 0) reads.age = reads.t = plane.t - opensAt(plane)
     }
     if (plane.t < opensAt(plane)) return true
     arrive(live, room, plane.to, 'page')
@@ -107,7 +114,7 @@ const throwOne = (live: Live, show: Show, to: number): void => {
 }
 const callOne = (live: Live, room: number, show: Show, to: number): void => {
   live.post.waiting.shift()
-  Object.assign(show, { age: 0, to, isSeen: canSee(live, room, to), isSent: false, keys: live.beat })
+  Object.assign(show, { age: 0, t: 0, to, isSeen: canSee(live, room, to), isSent: false, keys: live.beat })
 }
 /**
  * He begins with the first that waits. The two ways take turns, but without a mini to be seen it can only be a call. A
@@ -206,7 +213,7 @@ const cutShort = (live: Live): void => {
   const spare = LATE + (isDone ? Math.max(0, LINGER - lingered) : 0)
   if (show !== undefined && show.isOver !== true) {
     const lasts = isDone && show.way === 'call' && show.isSeen === true && show.isSent !== true ? ARRIVES + READS.face : lastsFor(show) + (show.way === 'plane' ? 0 : COVER * FRAME)
-    if (lasts - show.age > spare) show.away = 0
+    if (lasts - show.age > spare) show.away ??= 0
   }
   planes.forEach(plane => {
     if (!isDone || opensAt(plane) + READS.page - plane.t > spare) plane.fallen ??= 0

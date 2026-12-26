@@ -101,7 +101,7 @@ Each response gets one of five computers at random, and he keeps it until the wo
 <details>
 <summary><b>The small print</b></summary>
 
-- **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one.
+- **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one, up to about 15.
 - **Messages** play for about three seconds, and then his work goes on from where it was. Only one that went through is shown, and he puts it away early if something else comes up. If several letters come at once, one is shown, and none while he is out of usage or compacting. If there is no room to see a mini, its face on his screen has to do.
 - **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
 - **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.

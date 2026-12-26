@@ -5,24 +5,27 @@ import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { deliver } from './post'
-import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { frame, HEIGHT, HELPER_WIDTH, JUMP, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 
 type Props = Doing & { room: number }
 
 const draw = (live: Live, room: number, isStill: boolean): Part[] => {
   const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
-  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.cut !== undefined && { leaving: 3 }) })) : typing(live)
+  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: helper.cut === undefined ? JUMP : 3 }) })) : typing(live)
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room }, dropOf(live), idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
 const lives = new WeakMap<object, { live: Live; room: number }>()
 
-const Clawd: ClientModule<Props, Part[]> = ({ room, ...doing }, surface) => {
+/** What was last drawn, and for how many helpers there was room then. */
+type Drawn = { parts: Part[]; room: number }
+
+const Clawd: ClientModule<Props, Drawn> = ({ room, ...doing }, surface) => {
   const { Box } = surface.elements
   let mine = lives.get(surface)
 
@@ -51,14 +54,14 @@ const Clawd: ClientModule<Props, Part[]> = ({ room, ...doing }, surface) => {
 
       if (key !== drawn) {
         drawn = key
-        surface.setState(parts)
+        surface.setState({ parts, room: fresh.room })
       }
     })
     surface.onPointer(event => press(live, fresh.room, event, () => draw(live, fresh.room, surface.isMotionReduced)))
   } else hear(mine.live, doing)
 
   // A resize moves his own left edge, so what was drawn for the old width is no use.
-  const parts = surface.state === undefined || mine.room !== room ? draw(mine.live, room, false) : surface.state
+  const parts = surface.state?.room === room ? surface.state.parts : draw(mine.live, room, surface.isMotionReduced)
   mine.room = room
   const width = WIDTH + room * HELPER_WIDTH
 
