@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Act, Cut, Doing, OwnWork, ScreenAct, Shell } from '../types'
+import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell } from '../types'
 import { actForTool } from './acts'
 import { PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -55,6 +55,23 @@ const cut = new Map<number, Cut>()
 const REMEMBERED = 24
 const HOW_CUT: Readonly<Record<string, Cut>> = { error: 'failed', refusal: 'failed', failed: 'failed', aborted: 'stopped', killed: 'stopped' }
 
+/** The latest messages, and how many of them are kept. */
+let mail: readonly Mail[] = []
+const KEPT = 8
+/** How many messages are on their way out, and the agents that began to work meanwhile. One that is woken by a message is only seen once that is. */
+let sending = 0
+const woken = new Set<string>()
+/** Whether the next response answers a letter from another session. */
+let isByLetter = false
+/**
+ * What Claude Code puts around a message that another session's Claude wrote. A note from an agent of his own comes in the
+ * same way but for this first word, which is all that is looked at.
+ */
+const LETTER = /^[^<]*<cross-session-message\b/
+/** The desktop app's own tool for writing to another session, which says at the end of its answer whether that got there. */
+const TO_SESSION = 'mcp__ccd_session_mgmt__send_message'
+const NOT_THERE = /\(delivery: undelivered\b/
+
 /** Set while a wait goes on: for a failed request to go through after all, or to be sure that something has arrived. */
 type Timer = ReturnType<EngineInterface['clock']['after']>
 let failing: Timer | undefined
@@ -99,11 +116,12 @@ const now = (): Doing => ({
   act: actNow(),
   task,
   computer,
-  helpers: [...working].map(id => numbers.get(id) ?? 0),
+  helpers: [...working].filter(id => !woken.has(id)).map(id => numbers.get(id) ?? 0),
   born,
   ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
   ...(shell !== undefined && { shell }),
   ...(isCompacted !== undefined && { isCompacted }),
+  ...(mail.length > 0 && { mail }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
@@ -128,8 +146,15 @@ function show($: EngineInterface, act: Act | undefined): void {
   tell($)
 }
 
+const numberOf = (id: string): number => {
+  const number = numbers.get(id) ?? born++
+  numbers.set(id, number)
+
+  return number
+}
 const join = (id: string): void => {
-  if (!numbers.has(id)) numbers.set(id, born++)
+  numberOf(id)
+  if (sending > 0 && !working.has(id)) woken.add(id)
   working.add(id)
   cut.delete(numbers.get(id) ?? -1)
   // With anyone working for him he is at his desk, whatever he was doing when they started.
@@ -151,6 +176,25 @@ async function recount($: EngineInterface): Promise<void> {
     else if (status !== 'pending') leave(id, HOW_CUT[status])
   }
   tell($)
+}
+
+/** A message has gone out or come in. He sits down to it, and from then on he thinks at his desk. */
+function post($: EngineInterface, way: Mail['way'], to?: number): void {
+  if (isInTurn) {
+    mail = [...mail, { id: (mail.at(-1)?.id ?? 0) + 1, way, ...(to !== undefined && { to }) }].slice(-KEPT)
+    isAtDesk = true
+    if (main === 'ponder') main = 'think'
+  }
+  tell($)
+}
+/** A message of his went through, to one of his own agents or, if none goes by that id or name, to another session. Without `to` it didn't. */
+async function sent($: EngineInterface, to?: string): Promise<void> {
+  const agents = to === undefined ? [] : await $.agent.list().catch(() => [])
+  const mine = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)
+  sending -= 1
+  if (sending === 0) woken.clear()
+  if (to === undefined) tell($)
+  else post($, 'out', mine && numberOf(mine.id))
 }
 
 /** Nothing more to wait for: something has arrived, or the response is over. */
@@ -217,6 +261,7 @@ export const register: Register = on => {
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
     computer = last.computer
+    mail = last.mail ?? []
     // What an older version left there may still be the bars, which are no work of his.
     task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
     born = Math.max(born, last.born)
@@ -228,12 +273,31 @@ export const register: Register = on => {
   })
 
   // Comes just before the response it starts. Only who sent it matters here, not what it says.
-  on('prompt.submit', ($, e, next) => {
+  on('prompt.submit', async ($, e, next) => {
     const isReport = e.origin.kind === 'task-notification'
-    if (e.turnId === undefined) isCarryingOn = isReport
+    // Out of usage, or with the conversation being compacted, he has no hands free for a letter.
+    const isLetter = (e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))) && !isSpent && compactions.size === 0
+    if (e.turnId === undefined) [isCarryingOn, isByLetter] = [isReport, isLetter]
     if (isReport) for (const [, id = '', , status = ''] of e.text.matchAll(ENDED)) end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
+    if (!isLetter || e.turnId === undefined) return next(e)
+    const done = await next(e)
+    if (done.drop === undefined) post($, 'in')
 
-    return next(e)
+    return done
+  })
+
+  // Only the main conversation's own, and only once it has gone through. Nothing here is waited on before it goes, or after.
+  on('session.send', async ($, e, next) => {
+    if (e.agentId !== undefined || e.origin.kind !== 'model') return next(e)
+    sending += 1
+    let isSent = false
+    try {
+      const done = await next(e)
+      isSent = done.isDelivered
+      return done
+    } finally {
+      void sent($, isSent ? e.to : undefined)
+    }
   })
 
   // Claude Code keeps an empty row for every request that failed and is about to be tried again. No other row comes here.
@@ -293,6 +357,8 @@ export const register: Register = on => {
       compactions.clear()
       // The next message takes his nightcap off, but an agent reporting back doesn't: not before Claude has answered it.
       if (!isCarryingOn) isSpent = false
+      const hasLetter = isByLetter
+      isByLetter = false
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
       // same job.
@@ -302,7 +368,10 @@ export const register: Register = on => {
         computer = (computer + 1 + Math.floor(Math.random() * (COMPUTERS - 1))) % COMPUTERS
       }
       isCarryingOn = false
-      show($, thinking())
+      main = thinking()
+      // A letter he reads at that computer, rather than think about it on his feet.
+      if (hasLetter) post($, 'in')
+      else tell($)
       void recount($).catch(() => undefined)
     } else {
       join(e.agentId)
@@ -356,6 +425,7 @@ export const register: Register = on => {
       const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id } = Object(done.result) as { [key: string]: unknown }
       if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) leaveRunning($, [backgroundTaskId])
       if (e.tool === 'TaskStop' && typeof task_id === 'string') end($, task_id, 'stopped')
+      if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) post($, 'out')
 
       return done
     } finally {

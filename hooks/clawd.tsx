@@ -4,6 +4,7 @@ import type { Doing } from '../types'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 
@@ -37,6 +38,7 @@ const Clawd: ClientModule<Props, Part[]> = ({ room, ...doing }, surface) => {
       const isStill = surface.isMotionReduced
       // He only passes the time while there is someone to see it, and motion is welcome.
       if (frames === 0) tick(live, surface.isWindowFocused && !isStill)
+      deliver(live, fresh.room, isStill)
       move(live, fresh.room, isStill)
       step(live, isStill)
       // Between ticks there is only something new to draw while someone is on the move.

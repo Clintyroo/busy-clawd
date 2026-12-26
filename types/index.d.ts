@@ -9,11 +9,14 @@ export type Act = 'idle' | 'ponder' | 'think' | 'pause' | 'lost' | 'spent' | 'co
 export type Cut = 'failed' | 'stopped'
 /** The commands he left running in the background, as one: still going, or how the last of them ended. */
 export type Shell = 'running' | 'completed' | Cut
+/** A message between this conversation and someone else: to the agent of his own that has this number, or else a letter to or from another session. */
+export type Mail = { id: number; way: 'out' | 'in'; to?: number }
 /**
  * What he is doing, the last work he did himself (which is what he thinks over), which of the five computers he has
  * for this response, and a number for each agent now working for him, oldest first. `born` counts every agent so far,
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
- * run in the background. `isCompacted` says whether the last compaction worked. An older version may have left them out.
+ * run in the background. `isCompacted` says whether the last compaction worked, and `mail` has the latest messages, oldest first. An older version
+ * may have left them out.
  */
 export type Doing = {
   act: Act
@@ -24,6 +27,7 @@ export type Doing = {
   cut?: readonly { id: number; how: Cut }[]
   shell?: Shell
   isCompacted?: boolean
+  mail?: readonly Mail[]
 }
 
 declare module 'claude-code' {

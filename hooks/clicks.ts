@@ -120,8 +120,8 @@ const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
 const greetMini = (live: Live, helper: Live['helpers'][number]): void => {
   const { minis } = of(live)
   const mini = minis.get(helper.id) ?? { rested: 0 }
-  // Not one that is off, or still on its way up.
-  if (mini.hello !== undefined || helper.leaving !== undefined || (helper.drop ?? 0) !== 0) return
+  // Not one that is off, still on its way up or reading a message.
+  if (mini.hello !== undefined || helper.leaving !== undefined || helper.reads !== undefined || (helper.drop ?? 0) !== 0) return
   const at = restOfMini(helper.id, helper.age - mini.rested)
   minis.set(helper.id, { ...mini, hello: { age: 0, lasts: WAVE, isWaving: true, at, isStopping: true } })
 }
@@ -191,7 +191,7 @@ export const step = (live: Live, isStill: boolean): void => {
       Object.assign(hello, { idle: live.idle, at: 0, isWaving: false, lasts: Math.max(SMILE, frames + TURN), letGo: { arm: armOf(hello), turn: 1, since: 0, isAll: false } })
     }
     const own = idle === undefined ? timeOf(live) : live.idle === undefined ? Number.POSITIVE_INFINITY : live.idle.t + live.part
-    const isReady = own >= at && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
+    const isReady = own >= at && live.stop === undefined && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
     const isOff = live.finishing !== undefined || live.swap !== undefined || live.scene !== scene || live.computer !== computer
     advance(him, timeOf(live), isReady, isOff, isStill)
     // His hands go on from where they stopped, once he has looked back.
@@ -203,10 +203,12 @@ export const step = (live: Live, isStill: boolean): void => {
     if (helper === undefined) return void minis.delete(id)
     const isCalm = helper.isBlinking !== true && (helper.stride ?? 0) === 0
     const isReady = helper.age - mini.rested >= (mini.hello?.at ?? 0) && (isCalm || (mini.hello?.age ?? 0) >= LONGEST_WAIT)
-    advance(mini, helper.age, isReady, helper.leaving !== undefined, isStill)
+    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined, isStill)
   })
 }
 
+/** Whether he is looking up at whoever clicked him just now. */
+export const isLookingUp = (live: Live): boolean => of(live).him.hello?.frames !== undefined
 /** Whether anyone is answering a click, and so has something new to draw every frame. */
 export const isGreeting = (live: Live): boolean => {
   const { him, minis } = of(live)
