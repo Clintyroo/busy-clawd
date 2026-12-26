@@ -16,7 +16,14 @@ A small Clawd who stands on the message box in the Claude desktop app and acts o
 claude plugin install busy-clawd --marketplace samyin999/busy-clawd
 ```
 
-To remove him: `claude plugin uninstall busy-clawd`
+**To update him**, run these two, then restart Claude:
+
+```
+claude plugin marketplace update busy-clawd
+claude plugin update busy-clawd
+```
+
+**To remove him:** `claude plugin uninstall busy-clawd`
 
 ## While Claude works
 
