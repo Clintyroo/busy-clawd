@@ -78,6 +78,8 @@ export type Live = {
   /** How far along his hands are, and whether they have stopped so he can move on. */
   beat: number
   isResting?: boolean
+  /** Whether he is to stop typing for a moment, at the next place his hands can, because someone clicked him. */
+  isLookingUp?: boolean
   /** Frames he has been finishing off, once there is something else for him to do. */
   finishing?: number
   /** Frames his thought or his snores have been coming, or have left to go. */
@@ -185,6 +187,13 @@ export const hear = (live: Live, doing: Doing): void => {
   })
 }
 
+/** Woken by a click: up, with five more quiet minutes before he next falls asleep. */
+export const wake = (live: Live): void => {
+  live.wanted = 'idle'
+  change(live)
+  live.untilIdle = IDLE_GAP
+}
+
 /** Passes the time while there is nothing to do: a small thing now and then, and none while nobody is looking. */
 const passTime = (live: Live, isWatched: boolean): void => {
   if (live.idle !== undefined) {
@@ -202,10 +211,10 @@ const passTime = (live: Live, isWatched: boolean): void => {
   }
 }
 
-/** Moves his hands on, and stops them at the first place they can once he is finishing off. */
+/** Moves his hands on, and stops them at the first place they can once he is finishing off or looking up. */
 const moveHands = (live: Live, isWorking: boolean): void => {
   if (isWorking && live.isResting !== true) live.beat += 1
-  const rest = live.finishing === undefined ? undefined : handsRest(live.scene, live.computer, live.beat)
+  const rest = live.finishing === undefined && live.isLookingUp !== true ? undefined : handsRest(live.scene, live.computer, live.beat)
   if (rest === undefined || live.isResting === true) return
   live.beat = rest
   live.isResting = true
@@ -214,7 +223,7 @@ const moveHands = (live: Live, isWorking: boolean): void => {
 const moveOn = (live: Live): void => {
   if (live.wanted === live.scene && isSameSeat(live)) {
     delete live.finishing
-    delete live.isResting
+    if (live.isLookingUp !== true) delete live.isResting
     // What he did may have been too quick to show, but it is still what he is thinking over now.
     if (live.scene === 'think' && live.cover === undefined) recall(live)
     return

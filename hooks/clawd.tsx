@@ -1,6 +1,7 @@
 import type { ClientModule } from 'claude-code'
 
 import type { Doing } from '../types'
+import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -10,7 +11,8 @@ type Props = Doing & { room: number }
 
 const draw = (live: Live, room: number, isStill: boolean): Part[] => {
   const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
-  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false })) : live.helpers
+  const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false })) : typing(live)
+  greet(live, isStill)
 
   // Held still, his hands are off the keys and nothing is on its way in or out.
   const between = isStill ? { beat: 0, isResting: true } : betweenOf(live)
@@ -38,8 +40,9 @@ const Clawd: ClientModule<Props, Part[]> = ({ room, ...doing }, surface) => {
       // He only passes the time while there is someone to see it, and motion is welcome.
       if (frames === 0) tick(live, surface.isWindowFocused && !isStill)
       move(live, fresh.room, isStill)
+      step(live, isStill)
       // Between ticks there is only something new to draw while someone is on the move.
-      if (frames !== 0 && !isMoving(live)) return
+      if (frames !== 0 && !isMoving(live) && !isGreeting(live)) return
       const parts = draw(live, fresh.room, isStill)
       const key = JSON.stringify(parts)
 
@@ -48,6 +51,7 @@ const Clawd: ClientModule<Props, Part[]> = ({ room, ...doing }, surface) => {
         surface.setState(parts)
       }
     })
+    surface.onPointer(event => press(live, fresh.room, event, () => draw(live, fresh.room, surface.isMotionReduced)))
   } else hear(mine.live, doing)
 
   // A resize moves his own left edge, so what was drawn for the old width is no use.

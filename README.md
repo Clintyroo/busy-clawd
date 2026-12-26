@@ -28,6 +28,8 @@ He picks one of five computers at random for each response and keeps it until th
 
 While he waits he blinks, and every 40 seconds or so does one of 24 small things. After five quiet minutes he falls asleep.
 
+Click him or a mini to get a smile or a wave.
+
 ![All 24 idle animations](docs/idles.gif)
 
 ## Install
@@ -86,7 +88,8 @@ claude plugin test .
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |
 | `hooks/idles.ts` | the 24 idle animations |
 | `hooks/pixels.ts` | colours, sizes and drawing |
-| `hooks/clawd.tsx` | draws each frame |
+| `hooks/clicks.ts` | how he and the minis answer a click |
+| `hooks/clawd.tsx` | draws each frame and hears clicks |
 
 ## Licence
 
