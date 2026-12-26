@@ -295,7 +295,6 @@ const blank = (x: number, y: number, w: number, h: number, t: number): void => {
 type Hands = 'type' | 'scroll' | 'try'
 type Pose = { t: number; beat: number; aside: boolean; isThinking?: boolean; isPressing?: boolean; ex?: number | undefined; ey?: number; look?: Look | undefined; lift?: number; low?: readonly [number, number]; hands: Hands | 'still'; screen: (x: number, y: number, w: number, h: number) => void }
 
-const AT_REST = [0, 0] as const
 /** Which stub is down: 0 the left, 1 the right, -1 neither. */
 const tapOf = ({ hands, beat, isPressing }: Pose): number => {
   if (hands === 'still') return isPressing === true ? 1 : -1
@@ -375,7 +374,7 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
   // Right up against a laptop, one stub on the keys.
   pose => {
     const down = tapOf(pose) === 1 ? 1 : 0
-    const { lift = 0, low: [, low] = AT_REST } = pose
+    const { lift = 0, low } = pose
     r(46, 12, 36, 30, GRAY)
     pose.screen(48, 14, 32, 25)
     r(40, 41, 44, 4, PALE)
@@ -385,7 +384,7 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
     stub(8, 35 + down - lift)
     stub(35, 35 + down)
     body(12, 27 + down, 17 - down)
-    hand(39, (down ? 38 : 35) + low)
+    hand(39, (down ? 38 : 35) + (low?.[1] ?? 0))
     watch(19, 31 + down, pose)
   },
   // Too small to reach, so he hops from key to key.
@@ -720,8 +719,10 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   }
   if (between.leftOn !== undefined) leftOn(between.leftOn)
   staged?.front?.()
-  paint.origin = paint.drop = 0
-  within(0, 0, his + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, helpers.find(({ id }) => id === plane.to)?.place ?? 0, room)))
+  if (planes.length > 0) {
+    paint.origin = paint.drop = 0
+    within(0, 0, his + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, helpers.find(({ id }) => id === plane.to)?.place ?? 0, room)))
+  }
 
   return paint.parts
 }

@@ -58,7 +58,7 @@ const HOW_CUT: Readonly<Record<string, Cut>> = { error: 'failed', refusal: 'fail
 /** The latest messages, and how many of them are kept. */
 let mail: readonly Mail[] = []
 const KEPT = 8
-/** How many messages are on their way out, and the agents that began to work meanwhile. One that is woken by a message is only seen once that is. */
+/** How many messages are on their way out, and the agents that began to work meanwhile: one of them may bring back a mini that only comes with it. */
 let sending = 0
 const woken = new Set<string>()
 /** Whether the next response answers a letter from another session. */
@@ -187,7 +187,7 @@ function post($: EngineInterface, way: Mail['way'], to?: number): void {
   }
   tell($)
 }
-/** A message of his went through, to one of his own agents or, if none goes by that id or name, to another session. Without `to` it didn't. */
+/** A message of his went through: to one of his own agents or, if none goes by that id or name, to another session. Without `to` it didn't. */
 async function sent($: EngineInterface, to?: string): Promise<void> {
   const agents = to === undefined ? [] : await $.agent.list().catch(() => [])
   const mine = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)

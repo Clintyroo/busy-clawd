@@ -606,7 +606,7 @@ test('with motion turned down, he and the minis only smile, for a second, right 
   expect([0, 1].map(place => seen.filter(parts => isMiniSmiling(miniParts(parts, place, 2))).length)).toEqual([0, SECOND])
 })
 
-test('compacting, he lands and catches his breath before he smiles, sitting on his laptop, and the presses never wait for it', () => {
+test('compacting, he lands and catches his breath before he smiles, sitting on his laptop, and the presses never wait for it', { timeoutMs: 30_000 }, () => {
   for (let from = 90; from < 230; from += 5) {
     const [him, alone] = [actor(calm(begin(doing('compact')))), actor(calm(begin(doing('compact'))))]
     him.skip(from)

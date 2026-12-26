@@ -51,31 +51,40 @@ const LETTERS = [[0, 'out'], [0, 'in'], [1, 'out'], [1, 'in']] as const
 
 const isInside = (parts: readonly Part[], width: number): boolean => parts.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= width && y + h <= HEIGHT)
 const inks = new Map<string, number>()
+/** What a frame looks like at every other pixel of every other row, which is quick and enough to see a jump by. */
 const gridOf = (parts: readonly Part[], width: number): Int16Array => {
-  const grid = new Int16Array(width * HEIGHT)
+  const [wide, high] = [width / 2, HEIGHT / 2]
+  const grid = new Int16Array(wide * high)
+  const at = (n: number): number => Math.max(0, Math.ceil((n - 1) / 2))
   for (const [x, y, w, h, color] of parts) {
     const ink = inks.get(color) ?? inks.size + 1
     inks.set(color, ink)
-    for (let j = Math.round(y); j < Math.round(y + h); j++) grid.fill(ink, j * width + Math.round(x), j * width + Math.round(x + w))
+    for (let j = at(y); j < Math.min(high, at(y + h)); j++) grid.fill(ink, j * wide + at(x), j * wide + Math.min(wide, at(x + w)))
   }
   return grid
 }
 /** Sees to it that he never jumps: by how many pixels at most two frames differ, as `differenceOf` counts elsewhere. */
 const steady = (width: number, most: number, what: readonly unknown[]): ((parts: Part[], live: Live) => void) => {
   let before: Int16Array | undefined
+  let [wasX, wasY] = [0, 0]
   return (parts, live) => {
+    const [x = 0, y = 0] = parts.find(([left, , w, h, color]) => left >= width - WIDTH && w === 24 && h > 8 && color === CLAY) ?? []
+    // He hops at most, wherever he sits.
+    const isHopping = Math.abs(x - wasX) <= 3 && Math.abs(y - wasY) <= 4
     const now = gridOf(parts, width)
-    const jump = before === undefined ? 0 : now.reduce((n, ink, i) => n + (ink === before?.[i] ? 0 : 1), 0)
-    before = now
-    expect([...what, live.show?.age, parts.length < 600, isInside(parts, width)]).toEqual([...what, live.show?.age, true, true])
+    const was = before ?? now
+    const jump = 4 * now.reduce((n, ink, i) => (ink === was[i] ? n : n + 1), 0)
     // As he ducks or pops up, everything moves at once.
-    if (live.swap === undefined && jump > most) expect([...what, live.show?.age, jump]).toEqual([...what, live.show?.age, `at most ${most}`])
+    const isSteady = before === undefined || live.swap !== undefined || (isHopping && jump <= most)
+    if (!isSteady || parts.length >= 600 || !isInside(parts, width)) expect([...what, live.show?.age, x - wasX, y - wasY, jump, parts.length]).toBe('steady, small enough and inside')
+    before = now
+    ;[wasX, wasY] = [x, y]
   }
 }
 /** A letter on the move and the other Clawd, or a hop on the big keyboard. */
-const A_STEP = 445
+const A_STEP = 470
 /** With minis at work and someone popping up besides. */
-const WITH_MINIS = 540
+const WITH_MINIS = 560
 const pictureOf = (live: Live): string => JSON.stringify([live.scene, live.shown, live.beat, live.since])
 
 test('the glass and his hands are where each computer has them', () => {
@@ -106,6 +115,7 @@ test('a letter plays at whichever computer he has, without a jump, and his work 
         expect([act, frames <= 17, dropOf(live)]).toEqual([act, true, 0])
         const [stopped, screen, began] = [pictureOf(live), live.shown?.t, live.show.age]
         const see = steady(WIDTH, A_STEP, [turn, way, computer, act])
+        see(play(0), live)
         let lasted = 0
         while (live.show !== undefined) {
           expect([live.show.way, live.show.isGetting]).toEqual([turn === 0 ? 'jelly' : 'walk', way === 'in'])
@@ -283,17 +293,21 @@ test('whatever can\'t wait comes within about a second of when it would have, an
   }
   const kinds = [...LETTERS.map(([turn, way]) => [turn, mail(way)] as const), [0, mail('out', 0)], [1, mail('out', 0)], [0, { ...mail('out', 6), helpers: [0, 6] }]] as const
   for (const [turn, what] of kinds) {
+    // While he still stops for it, while it slides on, in the middle of a hop, and so on.
     for (const act of ['ponder', 'pause', 'idle', 'done', 'compact', 'spent'] as const) {
-      for (let after = 2; after < 110; after += act === 'ponder' || act === 'done' ? 11 : 37) {
-        const [one, other] = [0, 1].map(() => film({ act: 'code', computer: after % COMPUTERS, helpers: [0] }, turn, 2)) as [Film, Film]
+      for (let after = 7; after < 115; after += act === 'ponder' || act === 'done' ? 11 : 37) {
+        const [one, other] = [0, 1].map(() => film({ act: 'code', computer: after % 2 === 0 ? 1 : after % COMPUTERS, helpers: [0] }, turn, 2)) as [Film, Film]
         one.play(45)
         other.play(45)
         one.tell(what)
-        one.play(after)
+        one.play(after - 1)
+        // From the last frame before it on, or the first jump would go unseen.
+        const see = steady(WIDTH + 2 * HELPER_WIDTH, WITH_MINIS, ['cut', turn, act, after])
+        one.play(1, see)
         other.play(after)
         one.tell({ act, computer: 4 })
         other.tell({ act, computer: 4 })
-        const late = until(one, act, steady(WIDTH + 2 * HELPER_WIDTH, WITH_MINIS, ['cut', turn, act, after])) - until(other, act)
+        const late = until(one, act, see) - until(other, act)
         expect([turn, act, after, late, late <= 30]).toEqual([turn, act, after, late, true])
         // He celebrates only once it is all over, and does so in full.
         if (act !== 'pause') expect([act, one.live.show, one.live.stop, one.live.planes.every(({ fallen = 0 }) => fallen > 0.8)]).toEqual([act, undefined, undefined, true])

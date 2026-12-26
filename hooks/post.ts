@@ -98,25 +98,28 @@ const flyOn = (live: Live, room: number): void => {
   })
 }
 
-/** The next message that is for a helper, if it is next at all. */
-const nextOf = ({ post }: Live): Mail | undefined => post.waiting.find(({ mail }) => !isLetter(mail) && mail === post.waiting[0]?.mail)?.mail
 const throwOne = (live: Live, show: Show, to: number): void => {
   const { computer, beat } = live
   const helper = helperOf(live, to)
   live.post.waiting.shift()
   show.age = 0
-  live.planes.push({ to, t: 0, flies: fliesFor(helper?.place ?? 0), from: thrownFrom(computer, computer === HOPPER && isFromRight(beat)), isDiving: helper?.awaits === true })
+  live.planes.push({ to, t: 0, flies: fliesFor(helper?.place ?? 0), from: thrownFrom(computer, computer === HOPPER && isFromRight(beat)), isDiving: helper?.awaits === true || (helper?.ducked ?? 0) > 0 })
 }
 const callOne = (live: Live, room: number, show: Show, to: number): void => {
   live.post.waiting.shift()
-  Object.assign(show, { age: 0, to, isSeen: canSee(live, room, to), isSent: false })
+  Object.assign(show, { age: 0, to, isSeen: canSee(live, room, to), isSent: false, keys: live.beat })
 }
-/** He begins with the first that waits. The two ways take turns, but without a mini to be seen it can only be a call. */
-const beginShow = (live: Live, room: number, isStill: boolean, from: number): void => {
+/**
+ * He begins with the first that waits. The two ways take turns, but without a mini to be seen it can only be a call. A
+ * letter needs a moment for his screen to be cleared, unless he is only coming up at it now.
+ */
+const beginShow = (live: Live, room: number, isStill: boolean, isComingUp: boolean): void => {
   const { waiting, turns } = live.post
   const mail = waiting[0]?.mail
   if (mail === undefined) return
-  const show: Show = { way: 'call', isGetting: mail.way === 'in', age: from, t: from, over: isStill || from === COMES ? 1 : 0 }
+  const isGetting = mail.way === 'in'
+  const age = isGetting ? COMES - (isComingUp ? 0 : 0.4) : isLetter(mail) ? -1.5 : 0
+  const show: Show = { way: 'call', isGetting, age, t: age, over: isStill || isComingUp ? 1 : 0 }
   live.show = show
   live.stop = FINISH
   if (mail.to === undefined) {
@@ -142,15 +145,13 @@ const endShow = (live: Live): void => {
   delete live.show
   delete live.stop
 }
-/** His hands while he types to a helper: on the big keyboard one hop, to the other key. */
-const type = (live: Live, show: Show): void => {
-  const from = live.beat
-  if (show.age < 0.5) return
-  if (show.age < 8.5) show.keys = from + show.age - 0.5
-  else if (show.keys !== undefined) {
-    delete show.keys
-    if (live.computer === HOPPER) live.beat = handsRest('reply', HOPPER, from + 8) ?? from
-  }
+/** His hands while he types to a helper, `by` further. On the big keyboard that is one hop, to the other key, and he always lands. */
+const type = (live: Live, show: Show, by: number): void => {
+  if (show.keys === undefined) return
+  show.keys += by
+  if (show.keys < live.beat + 8) return
+  delete show.keys
+  if (live.computer === HOPPER) live.beat = handsRest('reply', HOPPER, live.beat + 8) ?? live.beat
 }
 
 /** One frame of the message he is at. */
@@ -160,15 +161,16 @@ const playOn = (live: Live, room: number, show: Show, isStill: boolean): void =>
   if (isStill) return show.age - (show.isGetting ? COMES : 0) >= STILL ? endShow(live) : undefined
   if (show.away !== undefined) {
     show.away += 1 / AWAY
-    delete show.keys
+    type(live, show, 2 * FRAME)
     // His work comes back as the last of it goes.
     show.isOver = show.away > 0.5
     show.over = show.isOver ? 2 - 2 * show.away : Math.min(1, show.over + 1 / COVER)
     return show.away >= 1 ? endShow(live) : undefined
   }
-  const next = nextOf(live)
+  // Whom the next one is for, if that is a helper as well.
+  const next = live.post.waiting[0]?.mail.to
   if (show.way === 'plane') {
-    if (show.age >= NEXT.plane && next?.to !== undefined && canSee(live, room, next.to)) throwOne(live, show, next.to)
+    if (show.age >= NEXT.plane && next !== undefined && canSee(live, room, next)) throwOne(live, show, next)
     else if (show.age >= lastsFor(show)) endShow(live)
     return
   }
@@ -178,14 +180,14 @@ const playOn = (live: Live, room: number, show: Show, isStill: boolean): void =>
   }
   show.over = Math.min(1, show.over + 1 / COVER)
   if (show.way === 'call') {
-    if (show.isSent !== true) type(live, show)
+    type(live, show, FRAME)
     if (show.isSent !== true && show.age >= ARRIVES) {
       show.isSent = true
       arrive(live, room, show.to, 'face')
     }
-    if (show.age >= NEXT.call && next?.to !== undefined) {
+    if (show.age >= NEXT.call && next !== undefined) {
       Object.assign(show, { was: show.to })
-      return callOne(live, room, show, next.to)
+      return callOne(live, room, show, next)
     }
   }
   if (show.age < lastsFor(show)) return
@@ -235,14 +237,14 @@ export const deliver = (live: Live, room: number, isStill: boolean): void => {
   flyOn(live, room)
   if (live.show !== undefined) playOn(live, room, live.show, isStill)
   else if (post.waiting.length === 0) delete live.stop
-  else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, COMES)
+  else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, true)
   else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.off !== undefined || isLookingUp(live)) delete live.stop
   else {
     if (live.stop === undefined) {
       live.stop = 0
       moveHands(live, false)
     }
-    if (isStill || live.stop >= FINISH || isFinished(live)) beginShow(live, room, isStill, post.waiting[0]?.mail.way === 'in' ? COMES - 0.4 : isLetter(post.waiting[0]?.mail ?? { id: 0, way: 'out' }) ? -1.5 : 0)
+    if (isStill || live.stop >= FINISH || isFinished(live)) beginShow(live, room, isStill, false)
   }
   live.isMinding = live.wanted === 'done' && (live.planes.length > 0 || live.helpers.some(({ reads }) => reads !== undefined))
 }
