@@ -87,9 +87,9 @@ const STORIES: [string, Story][] = [
 ]
 const PASTIMES = IDLES.map(({ name, lasts }, idle): [string, Story] => [name, { idle, frames: lasts * 3 }])
 /** In these there is something in front of him, whatever he has on. */
-const IN_FRONT = ['Hums a tune', 'Has a coffee', 'Sneezes', 'Sweeps up']
-/** What is there with him goes by what he has on: headphones, or what comes down on him, and how far he ducks. */
-const GOES_BY_IT = ['Listens to music', 'Meets a butterfly', 'Catches a leaf on his head', 'Hides, then peeks', 'Blows a bubble']
+const IN_FRONT = ['Hums a tune', 'Has a coffee', 'Sneezes', 'Sweeps up', 'Moonwalks']
+/** What is there with him goes by what he has on: headphones, a fedora, or what comes down on him, and how far he ducks. */
+const GOES_BY_IT = ['Listens to music', 'Meets a butterfly', 'Catches a leaf on his head', 'Hides, then peeks', 'Blows a bubble', 'Moonwalks']
 
 // ---- What there is to see ----
 
@@ -243,7 +243,9 @@ const look = (): Found => {
         if (Object.keys(outfit).length > 1 || accessory === 'bird' || ON_HIS_FACE.has(accessory ?? '')) continue
         const sleeves = sleevesIn(parts)
         const rest = worn.filter(part => !sleeves.includes(part))
-        const isWhole = swap === undefined && cap === 0 && name !== 'Turns round' && rest.length > 0
+        // As he falls over, the bottom of his clothes goes out of sight as well.
+        const isDown = name === 'Trips over nothing' && body[1] > 32
+        const isWhole = swap === undefined && cap === 0 && name !== 'Turns round' && !isDown && rest.length > 0
         if (!isWhole) {
           was.delete(what)
           continue
