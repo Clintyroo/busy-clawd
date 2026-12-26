@@ -205,11 +205,15 @@ test('out of usage he switches off, puts on his nightcap, and neither celebrates
     expect(hasCap(play(1))).toBe(true)
     tell(at('ponder', { computer: 1 }))
     let frames = 0
+    let wasCapped = true
     play(20, parts => {
-      if (live.scene === 'sleep') frames += 1
-      else expect([hasCap(parts), dropOf(live)]).toEqual([false, 0])
+      if (live.scene === 'sleep') {
+        frames += 1
+        wasCapped = hasCap(parts)
+      } else expect([hasCap(parts), dropOf(live)]).toEqual([false, 0])
     })
-    expect([from, live.scene, frames <= FINISH + 3]).toEqual([from, 'ponder', true])
+    // It was out of sight already, not just gone.
+    expect([from, live.scene, wasCapped, frames <= FINISH + 3]).toEqual([from, 'ponder', false, true])
   }
 })
 
@@ -458,6 +462,10 @@ test('with something else to do he is off it within about a second, wherever he 
         const jump = differenceOf(before, parts, WIDTH)
         if (dropOf(live) === 0) expect([to, when, jump, jump <= 1.15 * A_LANDING]).toEqual([to, when, jump, true])
         if (live.scene === 'compact') frames += 1
+        // He never gets off in the air, or while it is on its way up.
+        const { p = 0, up = 0, isLeaving } = live.press ?? {}
+        const isGoing = live.scene === 'compact' && (live.swap !== undefined || (isLeaving === true && up > 0.9))
+        if (isGoing && when > 13) expect([to, when, p, (p > 1.6 && p < 10) || (p > 15.1 && p < 21)]).toEqual([to, when, p, false])
         before = parts
       })
       expect([to, when, live.scene, hasLaptop(before)]).toEqual([to, when, to, false])
