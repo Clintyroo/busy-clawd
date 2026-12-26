@@ -63,8 +63,8 @@ let arriving: Timer | undefined
 let isAsking = false
 let isStuck = false
 let failure: string | undefined
-/** One failed try is often over before anyone would notice, so he only minds when nothing has arrived this much later. */
-const HICCUP = 2000
+/** One failed try is often put right by the next, so he only minds a second in a row, or when nothing has arrived this much later. */
+const HICCUP = 8000
 /** A new try and an answer look the same as they start, but a try that failed is reported within this time. */
 const REPORTED = 500
 /** Whether his account's usage has run out, until the next message. */
@@ -154,18 +154,19 @@ const stopWaiting = (): void => {
   arriving?.cancel()
   failing = arriving = undefined
 }
+/** He can't get through. He sits down to it, and from then on he thinks at his desk. */
+function getStuck($: EngineInterface): void {
+  stopWaiting()
+  isStuck = true
+  if (main === 'ponder') main = 'think'
+  tell($)
+}
 /** A request of his has failed, and Claude Code is going to try again. */
 function tryAgain($: EngineInterface): void {
   arriving?.cancel()
   arriving = undefined
-  if (isStuck) return
-  failing ??= $.clock.after(HICCUP, () => {
-    failing = undefined
-    isStuck = true
-    // He sits down to it, and from then on he thinks at his desk.
-    if (main === 'ponder') main = 'think'
-    tell($)
-  })
+  if (failing !== undefined) getStuck($)
+  else if (!isStuck) failing = $.clock.after(HICCUP, () => getStuck($))
 }
 /** Something has arrived, so he can get through and there is usage left. */
 function getThrough($: EngineInterface): void {

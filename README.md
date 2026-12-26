@@ -19,6 +19,10 @@ A small Clawd who stands on the message box in the Claude desktop app and acts o
 | Thinking partway through | sits at his desk under a "…" bubble |
 | Running subagents | gets a mini Clawd with a laptop for each one, up to five, and carries on with his own work. While he only waits for them, his screen has a bar for every agent |
 | Finished | does two small hops with a few sparks |
+| Unable to reach its servers | tries again and again at a signal that never gets there, until it does |
+| Out of usage | switches off his screen and stands there in a nightcap with a cocoa until your next message |
+| Left with a subagent that fails or is stopped | glances over as its mini taps its dead laptop, shrugs, shuts the lid and ducks away |
+| Finished, with a command still running in the background | keeps a small terminal on beside him until it ends: a green tick, or a red cross if it failed |
 
 He finishes what he is in the middle of before he moves on to the next thing, within about half a second.
 
@@ -56,6 +60,9 @@ claude plugin uninstall busy-clawd
 
 - **Desktop app only.** He appears in local sessions in the Code tab. Nothing is drawn in the terminal or on mobile, even though you can install him from a terminal.
 - **He hides while Claude asks you something**, because the app hides that spot during questions and permission prompts.
+- **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
+- **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
+- **The small terminal** also covers commands that Claude Code moves to the background itself. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
 - **Narrow windows** show fewer minis beside him. In a very narrow one, up to two appear on his screen instead, while he waits for them.
 - **Reduced motion** is respected: he stays still.
 - Made and tested on Windows 11 with Claude Code 2.1.358. At 150% display scaling his pixels line up exactly with the screen's; at other scalings his edges may look slightly soft.
@@ -66,7 +73,10 @@ Mods run code with your permissions, so here is what this one uses:
 
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool
 - when a response starts and ends, and whether you or a finished agent started it
-- the ids and status of running subagents
+- the ids and status of subagents, and how each one ended
+- that a request to Claude failed and is being tried again, and what kind of error ended a response
+- how full your account's usage windows are, only after an error that says a limit was reached
+- the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 
 It doesn't read what you or Claude write, open any files or use the network, and it has no dependencies. It keeps only what he is doing now, in the session's own state.
 
@@ -84,6 +94,7 @@ claude plugin test .
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |
+| `hooks/cases.ts` | no connection, out of usage, a subagent that fails, a command left running |
 | `hooks/idles.ts` | the 24 idle animations |
 | `hooks/pixels.ts` | colours, sizes and drawing |
 | `hooks/clawd.tsx` | draws each frame |

@@ -532,10 +532,10 @@ test('when a request keeps failing he sits down to it, and carries on as soon as
   const { ask, fails, arrives, ends, clock, act, acts, last } = session($, on)
   const t1 = await ask()
   await fails()
-  await clock.advance(700)
-  await fails()
+  await clock.advance(600)
   expect(act()).toBe('ponder')
-  await clock.advance(1400)
+  // The second in a row.
+  await fails()
   expect(act()).toBe('stuck')
   const desk = last()?.computer
   // However long it goes on.
@@ -549,7 +549,7 @@ test('when a request keeps failing he sits down to it, and carries on as soon as
   await arrives(WRITES)
   // Lost again partway through an answer.
   await fails()
-  await clock.advance(2100)
+  await fails()
   expect([act(), last()?.task]).toEqual(['stuck', 'reply'])
   await arrives(WRITES)
   expect([act(), last()?.computer]).toEqual(['reply', desk])
@@ -604,7 +604,7 @@ test('an answer that starts with thinking nobody sees gets through as well, but 
     await fails()
     await passes(600)
     await passes(5000)
-    expect([i, told?.act]).toEqual([i, 'stuck'])
+    expect([i, told?.act]).toEqual([i, i === 0 ? 'ponder' : 'stuck'])
   }
   push(ENGINE)
   await settle()
@@ -617,29 +617,49 @@ test('an answer that starts with thinking nobody sees gets through as well, but 
 test('a short hiccup, a long silence and an agent that cannot get through do not set it off', async ($, on) => {
   const { ask, fails, arrives, clock, act, acts } = session($, on)
   await ask()
+  // Put right by the next try, which takes its time to answer.
   await fails()
-  await clock.advance(1500)
+  await clock.advance(7000)
   await arrives(THINKS)
-  await clock.advance(5000)
+  await clock.advance(20_000)
+  expect(act()).toBe('ponder')
+  // Other notes and rows don't count, whatever they say.
+  for (const [door, name] of [['notice', 'informational'], ['notice', 'compact_boundary'], ['tool-result', undefined], ['response', undefined]]) {
+    const row = { message: { type: 'user', ...(name !== undefined && { name }), content: [{ type: 'text', text: 'api_error' }] }, door, origin: { kind: 'engine' }, uuid: 'n' }
+    await $.session.append(row as never)
+    await clock.advance(20_000)
+  }
   expect(act()).toBe('ponder')
   // Ten minutes of quiet thinking.
   await clock.advance(600_000)
   await $.turn.start({ text: '', turnId: 'a', agentId: 'a' })
+  await fails('a')
   await fails('a')
   await clock.advance(60_000)
   expect([act(), acts().includes('stuck')]).toEqual(['think', false])
   // A failure noted when no request of his is out.
   await arrives()
   await fails()
-  await clock.advance(5000)
+  await fails()
+  await clock.advance(60_000)
   expect(acts().includes('stuck')).toBe(false)
+})
+
+test('one failure that nothing follows is enough after a while', async ($, on) => {
+  const { ask, fails, clock, act } = session($, on)
+  await ask()
+  await fails()
+  await clock.advance(7900)
+  expect(act()).toBe('ponder')
+  await clock.advance(200)
+  expect(act()).toBe('stuck')
 })
 
 test('when Claude Code gives up he stays at his desk with it, and a stop by hand is an interruption as ever', async ($, on) => {
   const { ask, fails, ends, clock, act, acts, last } = session($, on)
   const t1 = await ask()
   await fails()
-  await clock.advance(5000)
+  await fails()
   await ends(t1, 'error', 'server_error')
   expect([act(), acts()]).toEqual(['lost', ['ponder', 'stuck', 'lost']])
   const desk = last()?.computer
@@ -648,7 +668,8 @@ test('when Claude Code gives up he stays at his desk with it, and a stop by hand
   const t2 = await ask()
   expect([act(), last()?.computer]).toEqual(['think', desk])
   await fails()
-  await clock.advance(5000)
+  await fails()
+  expect(act()).toBe('stuck')
   await ends(t2, 'aborted')
   expect(act()).toBe('pause')
   // Overloaded, or down at the first try, before he has sat down.
@@ -836,17 +857,50 @@ test('usage runs out with agents and a command in the background: the agents fir
 })
 
 test('an agent that fails while he cannot get through changes nothing about that', async ($, on) => {
-  const { ask, fails, arrives, clock, act, last } = session($, on)
+  const { ask, fails, arrives, act, last } = session($, on)
   await ask()
   await $.turn.start({ text: '', turnId: 'a', agentId: 'a' })
   await fails()
-  await clock.advance(3000)
+  await fails()
   await $.classic.StopFailure({ error: 'server_error', agent_id: 'a' } as Parameters<typeof $.classic.StopFailure>[0])
   await $.turn.complete({ turnId: 'a', agentId: 'a', ...ended, reason: 'error' })
   await settle()
   expect([act(), last()?.cut]).toEqual(['stuck', [{ id: 0, how: 'failed' }]])
   await arrives(WRITES)
   expect(act()).toBe('reply')
+})
+
+test('all of it is really drawn on the message box, moving or not', async ($, on) => {
+  const { ask, fails, runs, ends, has, clock } = session($, on)
+  const ui = await $.ui.mount({
+    plugin: 'busy-clawd',
+    component: 'BesidePrompt',
+    requestId: 'site:beside-prompt',
+    props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} },
+    surface: 'desktop',
+  })
+  const colors = async (): Promise<unknown[]> => {
+    // The kit doesn't draw him again by itself while a reply is on its way.
+    await ui.redraw()
+    for (let i = 0; i < 40; i++) await ui.advance(100)
+    return (await ui.findAll({ type: 'Box', in: 'clawd' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
+  }
+  const number = async (color: string): Promise<number> => (await colors()).filter(other => other === color).length
+  for (const isReduced of [false, true]) {
+    await ui.setMotionReduced(isReduced)
+    const t1 = await ask()
+    await fails()
+    await fails()
+    expect([isReduced, (await number(RED)) >= 5]).toEqual([isReduced, true])
+    await runs('Bash', { backgroundTaskId: 'b1' })
+    has([{ kind: 'five_hour', percentUsed: 100 }])
+    await ends(t1, 'error', 'rate_limit')
+    // Four pieces of the cap are blue, and the prompt of the little terminal is green.
+    const now = await colors()
+    expect([isReduced, now.filter(color => color === BLUE).length, now.includes(GREEN)]).toEqual([isReduced, 4, true])
+    await clock.advance(60_000)
+  }
+  await ui.unmount()
 })
 
 for (const act of ['stuck', 'lost', 'spent'] as const) {
@@ -857,11 +911,12 @@ for (const act of ['stuck', 'lost', 'spent'] as const) {
     expect([last()?.act, last()?.shell, last()?.cut, last()?.helpers, last()?.computer]).toEqual(['idle', undefined, undefined, [], 4])
     // The request from before the reload can't be followed any more, but the next one can.
     await fails()
-    await clock.advance(5000)
+    await fails()
+    await clock.advance(20_000)
     expect(last()?.act).toBe('idle')
     await ask()
     await fails()
-    await clock.advance(5000)
+    await fails()
     expect(last()?.act).toBe('stuck')
   })
 }
