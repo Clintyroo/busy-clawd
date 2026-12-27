@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, On, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
@@ -46,6 +46,8 @@ let isCarryingOn = false
 /** When the last response ended, and whether it was cut short. */
 let endedAt = Number.NEGATIVE_INFINITY
 let wasCutShort = false
+/** Whether this response is over because someone said no to a permission. Claude Code says it ended like any other. */
+let wasToldNo = false
 /** Whether the last one was answered with agents still at work, so that he has yet to celebrate it, once they are done as well. */
 let isOwed = false
 /** How many responses ended because Claude wouldn't do what it was asked. He shakes his head at each, and then sits on as after an interruption. */
@@ -377,7 +379,7 @@ function startOver($: EngineInterface): void {
   compactions.clear()
   stopWaiting()
   streaming = failure = undefined
-  isUnsure = isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = isOwed = false
+  isUnsure = isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = wasToldNo = isOwed = false
   main = 'idle'
   // What was told is kept with the last conversation.
   told = ''
@@ -586,9 +588,26 @@ async function answerRightClick($: EngineInterface): Promise<void> {
   if (!(await openWardrobe($)) && terminal.isHere) $.ui.toast(TYPE_IT)
 }
 
+/**
+ * Comes just before the end of a response that was interrupted, and says how. Claude Code only knows it from 2.1.335 on, and
+ * before that a mod that asks for it as it loads isn't loaded at all. So it is asked for later, which an older one turns down.
+ */
+const hearInterruptions = (on: On): void => {
+  on('classic.Interrupt', ($, e, next) => {
+    if (e.agent_id === undefined && e.reason === 'permission_denied') wasToldNo = true
+
+    return next(e)
+  })
+}
+
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    try {
+      hearInterruptions(on)
+    } catch {
+      // An older one, where he can't tell a no from an answer.
+    }
     terminal.isHere = e.surface === 'terminal'
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
     await addCommand($).catch(() => undefined)
@@ -716,7 +735,7 @@ export const register: Register = on => {
       running.clear()
       streaming = undefined
       isInTurn = true
-      isOwed = wasStopped = false
+      isOwed = wasStopped = wasToldNo = false
       // Written whatever was told before: his old copy may have written since, if he was reloaded.
       told = ''
       stopWaiting()
@@ -841,7 +860,7 @@ export const register: Register = on => {
       stopWaiting()
       compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
-      wasCutShort = e.reason !== 'answer'
+      wasCutShort = e.reason !== 'answer' || wasToldNo
       isOwed = working.size > 0 && !wasCutShort
       if (e.reason === 'refusal') refusals += 1
       isStuck = false

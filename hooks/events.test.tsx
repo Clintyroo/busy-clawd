@@ -49,6 +49,7 @@ const session = ($: Engine, on: On) => {
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('tool.call', () => answers() as never)
   on('classic.Stop', () => ({}))
+  on('classic.Interrupt', () => ({}))
   on('turn.step', async function* (_, e) {
     for (const piece of pieces) yield piece as never
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null } as const
@@ -96,6 +97,16 @@ const session = ($: Engine, on: On) => {
     runs: async (tool: string, result: object = {}): Promise<void> => {
       answers = async () => ({ result })
       await $.tool.call({ tool, command: 'x' } as never)
+      await settle()
+    },
+    opens: async (): Promise<void> => {
+      await $.session.start({ cwd: 'C:/x', surface: 'desktop', isInteractive: true })
+      await settle()
+    },
+    /** Someone says no to a permission. The response is over then, and Claude Code says it ended like any other. */
+    saysNo: async (turnId: string): Promise<void> => {
+      await $.classic.Interrupt({ source: 'user', reason: 'permission_denied' })
+      await $.turn.complete({ turnId, ...ended })
       await settle()
     },
     stops: async (...tasks: { id: string; type: string; status: string }[]): Promise<void> => {
@@ -284,6 +295,59 @@ test('stopped together with his agents he stays at his desk, whichever end is he
   await ends('t2', 'aborted')
   await ends('b', 'aborted', 'b')
   expect([act(), last()?.helpers]).toEqual(['pause', []])
+})
+
+test('after a no to a permission he sits on at his desk, as when he is stopped, and doesn’t celebrate', async ($, on) => {
+  const { opens, submit, starts, runs, ends, saysNo, pass, act, last, seen } = session($, on)
+  await opens()
+  await submit('sdk')
+  await starts('t1')
+  await runs('Bash')
+  const desk = last()?.computer
+  await saysNo('t1')
+  expect([act(), last()?.computer]).toEqual(['pause', desk])
+  // What to do instead is still the same job, and that is celebrated.
+  await pass(20_000)
+  await submit('sdk')
+  await starts('t2')
+  expect([act(), last()?.computer]).toEqual(['think', desk])
+  expect(seen.some(({ act }) => act === 'done')).toBe(false)
+  await ends('t2')
+  expect(act()).toBe('done')
+  // Nor does he celebrate it later, once the agents that were at work meanwhile are done.
+  await pass(60_000)
+  await submit('sdk')
+  await starts('t3')
+  await starts('a', 'a')
+  await saysNo('t3')
+  expect(act()).toBe('team')
+  await ends('a', 'answer', 'a')
+  expect(act()).toBe('idle')
+})
+
+test('a Claude Code that doesn’t know of interruptions loads him all the same, and he does without', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: (e: object) => unknown) => unknown>()
+  let isLoading = true
+  // Before 2.1.335 a mod that asks for something unknown isn't loaded, and nothing can be asked for later on.
+  register(((event: string, ...rest: unknown[]) => {
+    if (!isLoading) throw new Error('on() is for register()')
+    hooks.set(event, rest.at(-1) as never)
+  }) as unknown as On, {} as never)
+  isLoading = false
+  expect([hooks.has('classic.Interrupt'), hooks.has('classic.Stop')]).toEqual([false, true])
+  const said: unknown[] = []
+  const $ = {
+    state: { get: async () => ({ value: undefined, version: 0 }), set: async () => ({ isSet: true, version: 1 }) },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    command: { register: async () => ({}) },
+    store: { get: async () => undefined, set: async () => undefined },
+    ui: { log: (...all: unknown[]) => void said.push(all), toast: (...all: unknown[]) => void said.push(all) },
+  } as unknown as EngineInterface
+  const start = { cwd: 'C:/x', surface: 'desktop' }
+  expect(await hooks.get('session.start')?.($, start, e => e)).toBe(start)
+  await settle()
+  expect(said).toEqual([])
 })
 
 test('a response that begins before the end of the last has been dealt with is not taken for over', async ($, on) => {
