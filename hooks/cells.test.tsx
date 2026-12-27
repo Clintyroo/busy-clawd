@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import type { Look } from '../types'
 import { ARRIVALS } from './arrivals'
-import { ACROSS, BLOCKS, cells, columnsFor, DOTS, ROWS, styleFor, STYLES } from './cells'
+import { ACROSS, BLOCKS, cells, columnsFor, ROWS, styleFor, STYLES } from './cells'
 import type { Run, Style } from './cells'
 import { CREWS } from './crews'
 import { IDLES } from './idles'
@@ -33,7 +33,7 @@ const dotsOf = (rows: readonly Run[][]): (string | undefined)[][] =>
   rows.flatMap(runs =>
     [0, 1, 2, 3].map(j =>
       runs.flatMap(({ text, color, backgroundColor }) =>
-        [...text].flatMap(one => [0, 1].map(i => ((Math.max(BLOCKS.indexOf(one), DOTS.indexOf(one)) >> (j * 2 + i)) & 1 ? color : backgroundColor))),
+        [...text].flatMap(one => [0, 1].map(i => ((BLOCKS.indexOf(one) >> (j * 2 + i)) & 1 ? color : backgroundColor))),
       ),
     ),
   )
@@ -41,18 +41,15 @@ const dotsOf = (rows: readonly Run[][]): (string | undefined)[][] =>
 const only = (...parts: Part[]): Run | undefined => cells(parts, 0, 'blocks')[0]?.[0]
 
 test('there is one character for each way to fill eight dots', () => {
-  for (const all of [BLOCKS, DOTS]) {
-    expect(new Set(all).size).toBe(256)
-    expect(all.every(one => [...one].length === 1)).toBe(true)
-  }
+  expect(new Set(BLOCKS).size).toBe(256)
+  expect(BLOCKS.every(one => [...one].length === 1)).toBe(true)
   // Unicode names them by their dots, counted along the rows: the first and last of the new ones, and some of the old.
   expect([BLOCKS[0b100], BLOCKS[0b11111110]].map(one => one?.codePointAt(0))).toEqual([0x1cd00, 0x1cde5])
   expect([0, 0x0f, 0xf0, 0x55, 0xaa, 0xa5, 0xff].map(mask => BLOCKS[mask]).join('')).toBe(' ▀▄▌▐▚█')
-  expect([0, 0b1, 0b10, 0b100, 0b1000000, 0b10000000, 0xff].map(mask => DOTS[mask]).join('')).toBe(' ⠁⠈⠂⡀⢀⣿')
 })
 
 test('every frame of every scene fills its characters, in every style, and is little enough to draw', MANY, () => {
-  const known = { blocks: new Set(BLOCKS.filter(one => !SCARCE.includes(one))), dots: new Set(DOTS), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█') }
+  const known = { blocks: new Set(BLOCKS.filter(one => !SCARCE.includes(one))), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█') }
   const helpers: Helper[] = [{ id: 0, age: 30, place: 0 }]
   const wrong: unknown[] = []
   coarsely(() => {
@@ -131,9 +128,9 @@ test('lines of writing stay apart in every style, wherever the page has scrolled
     for (let y = 0; y < 8; y++) {
       const lines = Array.from({ length: 5 }, (_, i): Part => [8, 10 + y + i * 4, 24, 2, LINE])
       const column = dotsOf(cells([[4, 8, 32, 32, PAPER], ...lines], 0, style)).map(row => row[8])
-      // From one line to the next there is always some page, or for dots a gap.
+      // From one line to the next there is always some page.
       const changes = column.filter((color, i) => color === LINE && column[i + 1] !== LINE).length
-      if (style !== 'dots') expect([style, y, changes >= 2]).toEqual([style, y, true])
+      expect([style, y, changes >= 2]).toEqual([style, y, true])
       expect([style, y, column.every(color => color === LINE)]).toEqual([style, y, false])
     }
   }
@@ -219,7 +216,7 @@ test('he is made of blocks only where they are sure to be there, and of whatever
   expect(sure.map(terminal => styleFor('auto', terminal))).toEqual(sure.map(() => 'blocks'))
   expect(unsure.map(terminal => styleFor('auto', terminal))).toEqual(unsure.map(() => 'quarters'))
   for (const terminal of [...sure, ...unsure]) expect(STYLES.map(style => styleFor(style, terminal))).toEqual([...STYLES])
-  expect([undefined, '', 'braille', 3].map(name => styleFor(name, { term: xterm }))).toEqual(['quarters', 'quarters', 'quarters', 'quarters'])
+  expect([undefined, '', 'dots', 3].map(name => styleFor(name, { term: xterm }))).toEqual(['quarters', 'quarters', 'quarters', 'quarters'])
 })
 
 const THINGS: Look[] = (['hat', 'clothes', 'accessory'] as const).flatMap(slot => Object.keys(WARDROBE[slot]).map(id => ({ [slot]: id })))
@@ -232,8 +229,7 @@ test('whatever he has on can be seen, in every style', MANY, () => {
     const bare = seen()
     for (const look of LOOKS) if (seen(look) === bare) wrong.push([style, look])
   }
-  // Eight dots only have one color between them, so there these two stay as pale as the rest of him.
-  expect(wrong).toEqual([['dots', { accessory: 'cheeks' }]])
+  expect(wrong).toEqual([])
 })
 
 test('nothing he has on his face hides an eye that would show in the app', MANY, () => {

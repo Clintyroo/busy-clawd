@@ -130,9 +130,9 @@ He does the same things there at half his size, made of nothing but text. He nee
 
 - **`/clawd` opens his wardrobe**, in the terminal and in the app. In the terminal, Tab moves, Enter picks and Esc closes.
 - **There is room for one mini**, however wide the window is. The other subagents still have their bars on his screen.
-- **He comes in three looks.** To change it, type `/config` and find **Look in the terminal**.
+- **He comes in two looks.** To change it, type `/config` and find **Look in the terminal**.
 
-![Clawd in blocks, in dots and in quarters](docs/styles.png)
+![Clawd in blocks and in quarters](docs/styles.png)
 
 `auto` picks `blocks` in Ghostty, kitty, foot and GNOME's terminal, which are sure to have them, and `quarters` anywhere else. In Windows Terminal, with the font it comes with, you can pick `blocks` yourself. If they come out as empty boxes, your font doesn't have them. To pick, he reads the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`).
 

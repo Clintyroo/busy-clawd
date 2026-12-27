@@ -122,11 +122,12 @@ export const favouritesFrom = (kept: unknown): Everyone[] =>
 
 /** Something by its name, if there is any: what was kept or sent may come from another version. */
 const find = <T,>(shelf: Named<T>, name: string | undefined): T | undefined => (name !== undefined && Object.hasOwn(shelf, name) ? shelf[name] : undefined)
-/** What `work` finds out about something, worked out once. */
+/** What `work` finds out about something, worked out once, and once more for a coarse drawing, where some of it is simpler. */
 const once = <K extends object, T>(work: (of: K) => T): ((of: K) => T) => {
-  const known = new WeakMap<K, T>()
+  const [fine, coarse] = [new WeakMap<K, T>(), new WeakMap<K, T>()]
 
   return of => {
+    const known = paint.isCoarse ? coarse : fine
     const was = known.get(of) ?? work(of)
     known.set(of, was)
 

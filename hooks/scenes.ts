@@ -550,7 +550,8 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known, tiny
   // Drawn coarsely it comes out sharpest just there, and it is too small to nod along as it types.
   paint.origin = left + INSET - (paint.isCoarse ? 1 : 0)
   paint.drop = down
-  const sitting = (): void => tiny.forEach(one => tinyAt(one, hatOf(one.id)))
+  // Drawn coarsely nothing of them could be made out. They still have their bars on his screen.
+  const sitting = (): void => (paint.isCoarse ? undefined : tiny.forEach(one => tinyAt(one, hatOf(one.id))))
   if (isCut(helper)) {
     gaveOut(helper.leaving ?? 0, cut === 'failed', color, isBlinking === true, on)
     return sitting()

@@ -91,9 +91,11 @@ const EACH_WAY = 19
 export const shakeAt = (t: number): number => -Math.sin((t / EACH_WAY) * Math.PI * 2) * ease(t, 0, 5) * (1 - 0.35 * ease(t, 10, 26)) * (1 - ease(t, SHAKES - 13, SHAKES))
 /**
  * How that shows on him, who has no neck: his eyes go across, and the rest of him gives a little with them. At his desk he
- * looks a little toward his screen already, so there they go less far that way and further the other.
+ * looks a little toward his screen already, so there they go less far that way and further the other. Drawn coarsely it is
+ * only his eyes, and never as far as the edge of his face.
  */
-export const shaking = (turned: number, isAtDesk: boolean): { lean: number; ex: number } => ({ lean: 1.2 * turned, ex: Math.round(2.6 * turned - (isAtDesk ? 1.2 * Math.abs(turned) : 0)) })
+export const shaking = (turned: number, isAtDesk: boolean): { lean: number; ex: number } =>
+  paint.isCoarse ? { lean: 0, ex: Math.round(isAtDesk ? 4 * Math.min(0, turned) : 2 * turned) } : { lean: 1.2 * turned, ex: Math.round(2.6 * turned - (isAtDesk ? 1.2 * Math.abs(turned) : 0)) }
 
 // ---- The usage has run out ----
 

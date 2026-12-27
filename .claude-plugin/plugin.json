@@ -12,8 +12,8 @@
     "style": {
       "type": "string",
       "title": "Look in the terminal",
-      "description": "What he is made of in the terminal. Auto uses blocks where they are sure to work, and quarters anywhere else. Blocks look the most like him, dots let the terminal show through, and quarters are the simplest. If blocks come out as empty boxes, your font doesn't have them.",
-      "options": ["auto", "blocks", "dots", "quarters"],
+      "description": "What he is made of in the terminal. Auto uses blocks where they are sure to work, and quarters anywhere else. Blocks look the most like him, and quarters are simpler and a little bolder. If blocks come out as empty boxes, your font doesn't have them.",
+      "options": ["auto", "blocks", "quarters"],
       "default": "auto"
     }
   }

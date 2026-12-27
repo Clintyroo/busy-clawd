@@ -10,7 +10,7 @@ import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
-import { maybeSilly } from './thoughts'
+import { maybeSilly, sillyFor } from './thoughts'
 import { hangWardrobe, openWardrobe } from './window'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
@@ -195,12 +195,11 @@ const nameOf = ({ take }: Stage): string => `clawd-${take}`
 /** What he was last told to do, and which silly thing he is to do in this think, if any and if it lasts. */
 let last: Act = 'idle'
 let silly: number | undefined
-/**
- * Now and then a think is a silly one. The terminal's own working word could say which: `maybeSilly(act, word)`, with the
- * `word` of `Spinner`. In the desktop app that is no such word but the name of the step, so there it is any of them.
- */
+/** The working word Claude Code shows in a terminal just now, such as `Juggling`. The desktop app has none, so there nobody looks. */
+let word: string | undefined
+/** Now and then a think is a silly one. In a terminal its working word says which, if it goes with one, and otherwise it is any of them. */
 const muse = (act: Act): void => {
-  if (act !== last) silly = act === 'think' || act === 'ponder' ? maybeSilly(act) : undefined
+  if (act !== last) silly = act === 'think' || act === 'ponder' ? maybeSilly(act, word) : undefined
   last = act
 }
 /** Before any agent has started, he is still writing out what they should do. */
@@ -244,6 +243,17 @@ function tell($: EngineInterface): void {
     told = ''
     $.clock.after(1000, () => tell($))
   })
+}
+/**
+ * Each response has a word of its own, which may only be known once he has begun to think. He does nothing silly for a while
+ * then, so there is time to change it. He is told in a moment, as nothing can be while something is being drawn.
+ */
+function hearWord($: EngineInterface, now: string): void {
+  if (now === word) return
+  word = now
+  if (silly === undefined) return
+  silly = sillyFor(last, word)
+  $.clock.after(1, () => tell($))
 }
 function show($: EngineInterface, act: Act | undefined): void {
   if (act === undefined) return
@@ -735,6 +745,13 @@ export const register: Register = (on, options) => {
     const isOpen = await openWardrobe($).catch(() => false)
 
     return isOpen ? {} : { text: NOWHERE, isTextDisplayOnly: true }
+  })
+
+  // Only the word is looked at, and Claude Code draws its line just as it would.
+  on('ui.render', { component: 'Spinner', surface: 'terminal' }, ($, e, next) => {
+    hearWord($, e.props.word)
+
+    return next(e)
   })
 
   // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.

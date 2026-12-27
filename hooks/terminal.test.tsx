@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { BLOCKS, columnsFor, DOTS, ROWS } from './cells'
+import { BLOCKS, columnsFor, ROWS } from './cells'
 import { CREWS } from './crews'
 import { CLAY, INK } from './pixels'
 
@@ -126,18 +126,18 @@ test('a press on him gets a smile, with or without the fraction of a cell, and o
   }
 })
 
-for (const [style, isOne] of [['dots', (one: string) => DOTS.includes(one)], ['quarters', (one: string) => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)]] as const) test(`he can be made of ${style} instead`, { options: { style } }, async ($, on) => {
+test('he can be made of quarters instead', { options: { style: 'quarters' } }, async ($, on) => {
   const seen = engine(on)
   await turnUp($, seen)
   const ui = await $.ui.mount(beside())
   await wait(ui, 2)
   const line = await lineOf(ui)
-  expect([...line].every(isOne)).toBe(true)
+  expect([...line].every(one => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one))).toBe(true)
   expect(line.trim().length > 0).toBe(true)
   await ui.unmount()
 })
 
-test('the app draws him as it always has, whatever he is made of in a terminal', { options: { style: 'dots' } }, async ($, on) => {
+test('the app draws him as it always has, whatever he is made of in a terminal', { options: { style: 'quarters' } }, async ($, on) => {
   const seen = engine(on)
   await turnUp($, seen)
   const ui = await $.ui.mount({ ...beside({ floatColumns: 150, floatRows: 14 }), surface: 'desktop' })

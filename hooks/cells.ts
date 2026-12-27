@@ -4,11 +4,10 @@ import type { Part } from './pixels'
 // How he is drawn in a terminal, which only has characters: his rectangles, at half their size, as rows of small blocks.
 
 /**
- * What he is made of. `blocks` are two dots across and four down to a character, and look the most like him. `dots` are
- * the same in braille, with the terminal showing in between. `quarters` are only two by two, but they are much older, so
- * nearly every font has them, and Claude Code's own welcome is drawn with them.
+ * What he is made of. `blocks` are two dots across and four down to a character, and look the most like him. `quarters` are
+ * only two by two, but they are much older, so nearly every font has them, and Claude Code's own welcome is drawn with them.
  */
-export const STYLES = ['blocks', 'dots', 'quarters'] as const
+export const STYLES = ['blocks', 'quarters'] as const
 export type Style = (typeof STYLES)[number]
 /** What a terminal says about itself: `TERM`, `TERM_PROGRAM` and `VTE_VERSION`. */
 export type Terminal = { term?: string | undefined; program?: string | undefined; vte?: string | undefined }
@@ -51,9 +50,6 @@ export const BLOCKS: readonly string[] = ALL.map(mask => String.fromCodePoint(OL
  */
 const SCARCE: Readonly<Record<number, number>> = { 0x01: 0x05, 0x02: 0x0a, 0x14: 0x15, 0x28: 0x2a, 0x40: 0x50, 0x80: 0xa0 }
 const scarce = new Map(Object.keys(SCARCE).map(mask => [BLOCKS[Number(mask)] ?? '', Number(mask)]))
-/** Braille numbers its dots down the left, down the right, and then the two at the bottom, which came later. */
-const BRAILLE = [0x01, 0x08, 0x02, 0x10, 0x04, 0x20, 0x40, 0x80] as const
-export const DOTS: readonly string[] = ALL.map(mask => (mask === 0 ? ' ' : String.fromCodePoint(BRAILLE.reduce((sum, dot, i) => sum + ((mask >> i) & 1) * dot, 0x2800))))
 
 // ---- Their colors ----
 
@@ -165,21 +161,12 @@ const blockOf = (dots: readonly Dot[], hasEye: boolean): Run => {
 
   return { text: BLOCKS[mask] ?? ' ', color, backgroundColor: back }
 }
-/** One character of dots, all in one color. Whatever is darker than the rest is a gap between them. */
-const dotOf = (dots: readonly Dot[]): Run => {
-  const lit = dots.filter(dot => dot !== undefined && !isDark(dot)) as string[]
-  const color = nearest(lit)
-  if (color === undefined) return { text: ' ' }
-
-  return { text: DOTS[maskOf(dots, one => light(one) > Math.max(...lit.map(light)) - 40)] ?? ' ', color }
-}
-
 /** Most of a frame is the same as the last, so what has been worked out is kept, up to this many characters. */
 const KEPT = 4000
 const made = new Map<string, Run>()
-const characterOf = (dots: readonly Dot[], style: Style, hasEye: boolean): Run => {
-  const key = `${style === 'dots'} ${hasEye} ${dots.join()}`
-  const one = made.get(key) ?? (style === 'dots' ? dotOf(dots) : blockOf(dots, hasEye))
+const characterOf = (dots: readonly Dot[], hasEye: boolean): Run => {
+  const key = `${hasEye} ${dots.join()}`
+  const one = made.get(key) ?? blockOf(dots, hasEye)
   if (made.size >= KEPT) made.clear()
   made.set(key, one)
 
@@ -250,8 +237,6 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
       // Halfway between two dots each eye goes toward the other, or one of them would end up on the edge of his face.
       const isSecond = isOpenEye(parts[i - 1]) && parts[i - 1]?.[1] === y
       if (isSecond) [left, right] = [Math.ceil((x + marginFor(room) - 1) / 2), Math.ceil((x + marginFor(room) + 1) / 2)]
-      // Among dots a gap of one is easily missed, so there they are twice as wide.
-      if (style === 'dots') [left, right] = isSecond ? [left - 1, right] : [left, right + 1]
     }
     if (isPeak(part, [parts[i - 1], parts[i + 1]])) [top, bottom] = [Math.round((y + h) / tall) - 1, Math.round((y + h) / tall)]
     // A frame that would end up behind its screen comes out a dot on that side, and where there is no more room the screen
@@ -282,7 +267,7 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
     const runs: Run[] = []
     for (let column = 0; column < columns; column++) {
       const at = BITS.map(i => (row * deep + Math.floor(((i >> 1) * deep) / 4)) * width + column * 2 + (i & 1))
-      const drawn = characterOf(at.map(i => dots[i]), style, at.some(i => eyes.has(i) && dots[i] === INK))
+      const drawn = characterOf(at.map(i => dots[i]), at.some(i => eyes.has(i) && dots[i] === INK))
       const mask = scarce.get(drawn.text)
       const one = mask === undefined ? drawn : { ...drawn, text: insteadOf(mask, row, column) }
       const last = runs.at(-1)

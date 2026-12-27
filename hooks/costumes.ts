@@ -108,6 +108,15 @@ const hat = (name: string, left: number, low: number, rows: readonly string[], i
 
 /** His nightcap, on a head whose top left is there: the one he puts on by himself, out of usage, and the one in his wardrobe. */
 export const nightcapOn = (x: number, y: number): void => {
+  if (paint.isCoarse) {
+    // Its white rim comes right down to his eyes, so that no character of it has more than two colors.
+    r(x + 2, y - 10, 12, 2, BLUE)
+    r(x, y - 8, 18, 2, BLUE)
+    r(x - 2, y - 6, 24, 4, BLUE)
+    r(x - 4, y - 6, 4, 8, BLUE)
+    r(x - 6, y + 2, 4, 4, PAPER)
+    return r(x - 2, y - 2, 28, 6, PAPER)
+  }
   r(x, y - 5, 22, 3, BLUE)
   r(x - 1, y - 8, 19, 3, BLUE)
   r(x + 1, y - 10, 12, 2, BLUE)
@@ -145,6 +154,27 @@ export const yearBand = (year: number): string[] => [...[...spell(NUMBERS, Strin
 /** On a mini there is only room for the last two, if they are to be read. */
 export const smallYearBand = (year: number): string[] => [...spell(SMALL_NUMBERS, String(year).slice(-2)).map(row => `..${row}...`), '.kkkkkkkkkkkk.']
 export const YEAR = yearFor(new Date())
+/** The same three wide and four high, for a coarse drawing: that is one character of `blocks` high. */
+const COARSE_NUMBERS = [
+  'ooo .o. oo. ooo o.o ooo o.. ooo ooo ooo',
+  'o.o oo. ..o .oo o.o oo. ooo ..o ooo o.o',
+  'o.o .o. .o. ..o ooo ..o o.o .o. o.o ooo',
+  'ooo ooo ooo ooo ..o oo. ooo .o. ooo ..o',
+]
+const COARSE_YEAR = picture(...spell(COARSE_NUMBERS, String(YEAR).slice(-2)).flatMap(row => Array<string>(2).fill([...row].map(dot => dot.repeat(2)).join(''))))
+/** The last two as well, on a band as high as they are, or they would come out in pieces. Where they can't be read they are only two lumps of gold. */
+const coarseYear = (x: number, y: number): void => {
+  const top = 8 * Math.round((y - 4) / 8) - 8
+  r(x, top, 24, y - top, ink('k'))
+  if (paint.isCoarsest) [4, 14].forEach(q => r(x + q, top, 6, 4, GOLD))
+  else COARSE_YEAR(x + 5, top)
+}
+const withCoarse = (one: Hat, coarse: Hat['draw']): Hat => ({ ...one, draw: orCoarse(one.draw, coarse) })
+/** Has something drawn in a simpler way where there is no room for the finer one. */
+const orCoarse =
+  <A extends readonly number[]>(draw: (...at: A) => void, coarse: (...at: A) => void) =>
+  (...at: A): void =>
+    (paint.isCoarse ? coarse : draw)(...at)
 
 export const HATS: Record<string, Hat> = {
   chef: hat(
@@ -953,7 +983,7 @@ export const HATS: Record<string, Hat> = {
     ],
     ['......kWWk', '..kWWkkWW.', 'kWWkkW....', 'kkWWkkWWkk', 'kkkkkkkkkk', 'kWWWWkWWWk', 'kkkkkkkkkk'],
   ),
-  year: hat('New Year headband', 0, 1, yearBand(YEAR), smallYearBand(YEAR).map(row => row.slice(2, 11)), { back: yearBand(YEAR).map(row => [...row].reverse().join('')) }),
+  year: withCoarse(hat('New Year headband', 0, 1, yearBand(YEAR), smallYearBand(YEAR).map(row => row.slice(2, 11)), { back: yearBand(YEAR).map(row => [...row].reverse().join('')) }), coarseYear),
   clock: hat(
     'Alarm clock',
     6,
@@ -1663,6 +1693,13 @@ const BEAK = picture('...aaaa...', '.aaaaaaaa.', 'aaaaaaaaaa', 'AAAAAAAAAA', '.A
 const HORN = picture('..........uu.', '.........u..u', 'ooWWuuWWuu..u', 'ooWWuuWWuu.u.')
 const TEDDY = picture('.TT..TT.', '.TTTTTT.', '.TiTTiT.', '.ThiihT.', '..TTTT..', '.TThhTT.', 'TTThhTTT', '.TTTTTT.', '.TT..TT.')
 const SPARKLER = picture('...a...', '.a.o.a.', '..oYo..', 'aoYWYoa', '..oYo..', '.a.o.a.', '...a...', '...y...', '...y...', '...y...')
+const COARSE_TEDDY = picture('TT..TT', 'TT..TT', 'TTTTTT', 'TTTTTT', 'TThhTT', 'TThhTT', 'TTTTTT', 'TTTTTT')
+/** Only its spark: with a stick under it, it would be a cross. */
+const coarseSparkler = (x: number, y: number): void => {
+  const thick = paint.isCoarsest ? 4 : 2
+  r(x + 2, y - thick * 3, 2, thick * 3, GOLD)
+  r(x, y - thick * 2, 6, thick, GOLD)
+}
 /** The same on either side of him, spelled out as it is on the left, `across` wide and from `up` rows under the top of his head. */
 const pair = (across: number, up: number, ...rows: readonly string[]): ((x: number, y: number) => void) => {
   const [left, right] = [picture(...rows), picture(...rows.map(row => [...row].reverse().join('')))]
@@ -1910,13 +1947,13 @@ export const ACCESSORIES: Record<string, Accessory> = {
     name: 'Teddy',
     icon: small(['TT....TT', 'TTTTTTTT', 'TTiTTiTT', 'TThiihTT', '.TTTTTT.', 'TTThhTTT', 'TTThhTTT']),
     view: [2, 24, Infinity],
-    over: (x, _, floor) => TEDDY(x - 6, floor - 9),
+    over: orCoarse((x, _, floor) => TEDDY(x - 6, floor - 9), (x, _, floor) => COARSE_TEDDY(x - 6, floor - 8)),
   },
   sparkler: {
     name: 'Sparkler',
     icon: small(['...a...', '.a.Y.a.', '..YWY..', 'aYWWWYa', '..YWY..', '.a.y.a.', '...y...']),
     view: [2, 24, Infinity],
-    over: (x, _, floor) => SPARKLER(x - 6, floor - 10),
+    over: orCoarse((x, _, floor) => SPARKLER(x - 6, floor - 10), (x, _, floor) => coarseSparkler(x - 6, floor - 4)),
   },
 }
 

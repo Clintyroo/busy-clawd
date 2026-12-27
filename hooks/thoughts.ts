@@ -137,7 +137,10 @@ const juggles: Silly = {
       const across = isBack ? 1 - u : u
       const big = 3 * size
       // Out of the bubble, over his head from hand to hand, and back into it.
-      r(mix(x + 11 + i * 5, side - 4 + across * 29, has), mix(y - 16, top + 5 - 88 * u * (1 - u), has), big, big, PALE)
+      const [a, b] = [mix(x + 11 + i * 5, side - 4 + across * 29, has), mix(y - 16, top + 5 - 88 * u * (1 - u), has)]
+      // Drawn coarsely they are a little bigger, and keep their shape on the way.
+      if (paint.isCoarse) r(2 * Math.round(a / 2), 2 * Math.round(b / 2), 4 * size, 4 * size, PALE)
+      else r(a, b, big, big, PALE)
     })
   },
 }
@@ -148,9 +151,11 @@ const THREAD: readonly (readonly [x: number, y: number, long: number, isDown?: t
   [-3, 8, 8], [5, 9, 7], [12, 10, 7], [19, 11, 8], [26, 9, 2, true], [19, 9, 7], [12, 10, 7], [5, 11, 7], [-3, 12, 8],
   [-3, 13, 2, true], [-2, 14, 8], [6, 13, 7],
 ]
-const LONG = THREAD.reduce((sum, [, , long]) => sum + long, 0)
 /** Which of those go from right to left. */
 const isLeftward = (i: number): boolean => (i >= 3 && i <= 6) || (i >= 13 && i <= 16)
+/** Drawn coarsely it is twice as thick, so it only goes round him twice, over and under his eyes. The fourth goes to the left. */
+const THICK_THREAD: typeof THREAD = [[16, -12, 6, true], [16, -6, 8], [24, -6, 8, true], [0, 0, 26], [-2, 0, 12, true], [-2, 10, 28]]
+const longOf = (thread: typeof THREAD): number => thread.reduce((sum, [, , long]) => sum + long, 0)
 const tangles: Silly = {
   name: 'Gets tangled in his thought',
   lasts: 74,
@@ -161,14 +166,15 @@ const tangles: Silly = {
     // One dot after another is pulled out into the thread.
     bubble(x, y, size, () => times(Math.round(3 * (1 - Math.min(1, out * 1.6))), i => dot(x, y, i)))
     const [side, top] = paint.head
-    let left = LONG * out * size
+    const [thread, thick] = paint.isCoarse ? [THICK_THREAD, 2] : [THREAD, 1]
+    let left = longOf(thread) * out * size
     within(-20, 0, 100, top + front, () =>
-      THREAD.forEach(([a, b, long, isDown], i) => {
+      thread.forEach(([a, b, long, isDown], i) => {
         const some = Math.min(long, left)
         left -= long
         if (some <= 0) return
-        if (isDown === true) r(side + a, top + b, 1, some, PALE)
-        else r(side + a + (isLeftward(i) ? long - some : 0), top + b, some, 1, PALE)
+        if (isDown === true) r(side + a, top + b, thick, some, PALE)
+        else r(side + a + ((paint.isCoarse ? i === 3 : isLeftward(i)) ? long - some : 0), top + b, some, thick, PALE)
       }))
   },
 }
@@ -241,6 +247,8 @@ const rains: Silly = {
       const isOnHim = at > side - 2 && at < side + 25
       const ground = isOnHim ? top - (dressed.hat?.over(at - side, at - side + 1) ?? 0) : top + 16
       const fallen = y - 10 + 34 * (u / FALLS) ** 1.6
+      // Drawn coarsely, one right under the cloud would only make that longer.
+      if (paint.isCoarse && fallen < y - 4) return
       if (fallen + 3 <= ground) r(at, fallen, 1, 3, BLUE)
       // It breaks up on his head.
       else if (isOnHim && fallen < ground + 3) [-1, 1].forEach(way => r(at + way, ground - 1, 1, 1, BLUE))
@@ -256,7 +264,7 @@ const WORDS: readonly (readonly [Silly, RegExp])[] = [
   [bonks, /^(Smooshing|Kneading|Crunching|Hashing|Befuddling|Puzzling|Flummoxing|Honking)$/i],
   [spins, /^(Flibbertigibbeting|Spinning|Swirling|Whirring|Whirlpooling|Orbiting|Twisting|Whisking|Topsy-turvying|Churning)$/i],
   [juggles, /^(Juggling|Prestidigitating|Razzle-dazzling|Razzmatazzing|Orchestrating|Choreographing|Tomfoolering|Shenaniganing)$/i],
-  [tangles, /^(Noodling|Bamboozling|Canoodling|Discombobulating|Unravelling|Reticulating|Wrangling|Finagling|Fiddle-faddling|Slithering)$/i],
+  [tangles, /^(Noodling|Bamboozling|Canoodling|Discombobulating|Unravell?ing|Reticulating|Wrangling|Finagling|Fiddle-faddling|Slithering)$/i],
   [blows, /^(Percolating|Fermenting|Leavening|Proofing|Billowing|Bloviating|Pontificating|Incubating|Hullaballooing)$/i],
   [rains, /^(Marinating|Drizzling|Precipitating|Misting|Infusing|Stewing|Simmering|Brewing|Thundering|Nebulizing)$/i],
 ]
