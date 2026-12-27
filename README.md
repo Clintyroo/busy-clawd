@@ -187,6 +187,7 @@ claude plugin test .
 |---|---|
 | `hooks/register.tsx` | follows the session and tells him what is going on |
 | `hooks/spots.tsx` | where he stands, and what his drawing is given |
+| `hooks/aside.ts` | what is left running beside him |
 | `hooks/clock.ts` | everything he waits for meanwhile, by name |
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |

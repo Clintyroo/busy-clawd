@@ -1,11 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Register } from 'claude-code'
 
-import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell } from '../types'
+import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
+import { goesOn, isForgotten, isListed, isOver, isTheirs, NOTHING_ASIDE, stateOf } from './aside'
+import type { Aside, Kind } from './aside'
 import { chosenHere } from './choices'
 import { classicNow, comeOrGo, goFirst, keepClassic } from './classic'
-import { callOff, isWaitingFor, waitFor } from './clock'
+import { callOff, isWaitingFor, keepTo, waitFor } from './clock'
 import { lookAtLastArrival, stayOn } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
@@ -179,16 +181,9 @@ let isUnsure = false
 const compactions = new Set<object>()
 let isCompacted: boolean | undefined
 
-/** His commands still running in the background, by id, and how the last of them went once none is. */
-const shells = new Set<string>()
-let shell: Shell | undefined
-/** Those that an agent left running. They are the agent's own: the note that says how one went goes to it, and never comes by here. */
-const theirs = new Set<string>()
-/** Forgets a command that never said it was over, this long after it was last known to be running. */
-const FORGETS = 'forgets his commands'
-const SURE_FOR = 2 * 60 * 60_000
-/** How long the note about one that is no longer listed may take, in milliseconds. */
-const NOTED = 10_000
+/** What is left running beside him, and what Claude Code calls it in its list. */
+let aside = NOTHING_ASIDE
+const KINDS: Readonly<Record<string, Kind>> = { shell: 'command' }
 /**
  * What Claude Code notes when something in the background ends: its id and its status are all that is read, and they
  * come before anything that anyone wrote.
@@ -224,7 +219,7 @@ const now = (): Doing => ({
   helpers: [...working].filter(id => hasMini(id) && !woken.has(id)).map(numberOf),
   born,
   ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
-  ...(shell !== undefined && { shell }),
+  ...(stateOf(aside, 'command') !== undefined && { shell: stateOf(aside, 'command') }),
   ...(isCompacted !== undefined && { isCompacted }),
   ...(mail.length > 0 && { mail }),
   ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
@@ -430,7 +425,7 @@ function getThrough($: EngineInterface): void {
   tell($)
 }
 /** Whether two more could stand beside him for a while: nobody else does, nor the little terminal. In a terminal nobody could make out what they drink. */
-const isRoomForTwo = (): boolean => !terminal.isHere && working.size === 0 && shells.size === 0
+const isRoomForTwo = (): boolean => !terminal.isHere && working.size === 0 && aside.running.length === 0
 /** Sees whether there is any usage, and tells him if that is news. */
 async function checkUsage($: EngineInterface): Promise<void> {
   if (await lookAtUsage($, () => isInTurn, isRoomForTwo())) {
@@ -459,21 +454,12 @@ async function lookAtTime($: EngineInterface): Promise<void> {
   else await waitForUsage($)
 }
 
-/** A command of his is known to be running in the background. */
-function leaveRunning($: EngineInterface, ids: readonly string[]): void {
-  ids.forEach(id => shells.add(id))
-  callOff(FORGETS)
-  if (shells.size === 0) return
-  shell = 'running'
-  waitFor($, FORGETS, SURE_FOR, () => [...shells].forEach(id => end($, id, 'stopped')))
-  tell($)
-}
-/** One of them is over. Only the last one shows how it went. */
-function end($: EngineInterface, id: string, how: Shell): void {
-  if (!shells.delete(id) || shells.size > 0) return
-  callOff(FORGETS)
-  shell = how
-  tell($)
+/** Something has changed about what is left running beside him. */
+function keepAside($: EngineInterface, now: Aside): void {
+  const isNews = now.running !== aside.running
+  aside = now
+  keepTo($, aside.waits, (_, news) => keepAside($, news.is === 'over' ? isOver(aside, news.id, news.how) : isForgotten(aside, news.kind)))
+  if (isNews) tell($)
 }
 
 /** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had: someone may have a command of their own by that name. */
@@ -573,7 +559,7 @@ export const register: Register = on => {
     else if (!isNews) isUnasked = false
     for (const [, id = '', , status = ''] of over) {
       byTheWay.delete(id)
-      end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
+      keepAside($, isOver(aside, id, status === 'completed' || status === 'failed' ? status : 'stopped'))
     }
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)
@@ -634,13 +620,11 @@ export const register: Register = on => {
   // Lists what still runs in the background at the end of a response, in case one was missed, or ended without a word.
   on('classic.Stop', ($, e, next) => {
     if (e.background_tasks !== undefined) {
-      const listed = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
-      theirs.forEach(id => listed.includes(id) || theirs.delete(id))
-      const still = listed.filter(id => !theirs.has(id))
-      // The note that says how one ended may only come after this.
-      const gone = [...shells].filter(id => !still.includes(id) && !isWaitingFor(`a note about ${id}`))
-      gone.forEach(id => waitFor($, `a note about ${id}`, NOTED, () => end($, id, 'stopped')))
-      leaveRunning($, still)
+      const all = e.background_tasks.flatMap(({ id, type, status }) => {
+        const kind = KINDS[type]
+        return kind !== undefined && (status === 'running' || status === 'pending') ? [{ id, kind }] : []
+      })
+      keepAside($, isListed(aside, all))
     }
 
     return next(e)
@@ -742,7 +726,7 @@ export const register: Register = on => {
     if (doing === undefined) {
       const done = await next(e)
       const { backgroundTaskId } = Object(done.result) as { [key: string]: unknown }
-      if (typeof backgroundTaskId === 'string') theirs.add(backgroundTaskId)
+      if (typeof backgroundTaskId === 'string') keepAside($, isTheirs(aside, backgroundTaskId))
 
       return done
     }
@@ -755,8 +739,8 @@ export const register: Register = on => {
       // All that is looked at in what a tool answers: whether it is still running in the background, by which id, or was stopped there.
       const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId } = Object(done.result) as { [key: string]: unknown }
       if (isUnasked) [backgroundTaskId, agentId, taskId].forEach(id => typeof id === 'string' && byTheWay.add(id))
-      if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) leaveRunning($, [backgroundTaskId])
-      if (e.tool === 'TaskStop' && typeof task_id === 'string') end($, task_id, 'stopped')
+      if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) keepAside($, goesOn(aside, [{ id: backgroundTaskId, kind: 'command' }]))
+      if (e.tool === 'TaskStop' && typeof task_id === 'string') keepAside($, isOver(aside, task_id, 'stopped'))
       if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) post($, 'out')
 
       return done
