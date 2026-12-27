@@ -178,12 +178,15 @@ Mods run code with your permissions, so here is the whole list:
 <summary><b>Working on him</b></summary>
 
 ```
-claude --plugin-dir .          # try your copy
-claude plugin validate .
-claude plugin test .
+claude --plugin-dir .                 # try your copy
+claude plugin validate --strict .     # does he load, and is every type right
+claude plugin test .                  # all his tests, in a few minutes
 ```
 
-GitHub runs both on Windows, Mac and Linux for every pull request. Tests take `test` from `hooks/patient.ts`, which gives them time on slow computers too.
+- **Your copy** goes before one you have installed, and has a wardrobe of its own.
+- **`--strict` matters:** without it a wrong type is only a warning, and he passes all the same.
+- **GitHub runs both** on Windows, Mac and Linux for every pull request. On a slow or busy computer some tests fail only because he was drawn too late, so what counts is what GitHub says.
+- **New tests** take `test` from `hooks/patient.ts`, which gives them time on slow computers too.
 
 | File | What's in it |
 |---|---|

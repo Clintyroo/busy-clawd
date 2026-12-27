@@ -32,8 +32,8 @@ jobs:
         run: npm install --global @anthropic-ai/claude-code
       - name: Which version
         run: claude --version
-      - name: Does he load
-        run: claude plugin validate .
+      - name: Does he load, and are the types right
+        run: claude plugin validate --strict .
       - name: All his tests
         shell: bash
         run: |
