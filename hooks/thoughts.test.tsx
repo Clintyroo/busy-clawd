@@ -9,6 +9,7 @@ import { deliver } from './post'
 import { COMPUTERS, frame, HEIGHT, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { maybeSilly, SILLIES, sillyFor } from './thoughts'
+import { THERE_IS } from './wardrobe'
 
 // What he does now and then instead of only thinking: how each goes, when it comes, and that it never keeps him.
 
@@ -110,6 +111,26 @@ test('with something else to do he puts it away within half a second, wherever h
         last = grid
       })
       expect([now, t, took <= 16, live.scene, live.silly]).toEqual([now, t, true, next, undefined])
+    }
+  }
+})
+
+test('the rain cloud is gray all over, also its two small ones beside a wide hat', MANY, () => {
+  const rains = SILLIES.findIndex(({ name }) => name === 'Gets rained on')
+  const PALE = '#c9d6ce'
+  for (const hat of [undefined, ...THERE_IS.hat]) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      const parts = frame('think', 99, computer, undefined, { helpers: [], room: 0 }, 0, undefined, false, { silly: { which: rains, t: 40, into: 1 }, outfit: { ...(hat !== undefined && { hat }) } })
+      const grid = gridOf(parts)
+      const [side = 0, top = 0] = parts.findLast(([, , w, , color]) => w === 24 && color === '#d97757') ?? []
+      const ink = inks.get(PALE)
+      // Beside his head and over it, where nothing else is that color.
+      const pale = Array.from({ length: top * 30 }, (_, i) => grid[Math.floor(i / 30) * WIDTH + side - 18 + (i % 30)]).filter(one => one === ink)
+      // Some hats have a little of that color themselves.
+      const own = frame('pause', 0, computer, undefined, { helpers: [], room: 0 }, 0, undefined, false, { isResting: true, beat: 0, outfit: { ...(hat !== undefined && { hat }) } })
+      const has = gridOf(own)
+      const its = Array.from({ length: top * 30 }, (_, i) => has[Math.floor(i / 30) * WIDTH + side - 18 + (i % 30)]).filter(one => one === ink)
+      expect([hat, computer, pale.length <= its.length]).toEqual([hat, computer, true])
     }
   }
 })
