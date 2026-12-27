@@ -42,14 +42,14 @@ const shared = <T,>(all: readonly T[], story: number, share = SHARE): T[] => all
 // ---- Played by hand, the way `clawd.tsx` does it ----
 
 /** A story: how it starts, what comes when, and when he is clicked. */
-type Story = { from?: Partial<Doing>; news?: [number, Partial<Doing>][]; click?: number; room?: number; frames: number; idle?: number; set?: Partial<Live>; wears?: Outfit }
+type Story = { from?: Partial<Doing>; news?: [number, Partial<Doing>][]; click?: number; room?: number; frames: number; idle?: number; free?: number; set?: Partial<Live>; wears?: Outfit }
 /** The same moment of a story in anything, or with nothing on. */
 type Moment = (outfit?: Outfit) => Part[]
-const play = ({ from = {}, news = [], click, room = 0, frames, idle, set = {}, wears }: Story, see: (at: Moment, live: Live, i: number) => void): void => {
+const play = ({ from = {}, news = [], click, room = 0, frames, idle, free = 0, set = {}, wears }: Story, see: (at: Moment, live: Live, i: number) => void): void => {
   let doing: Doing = { act: 'idle', task: 'code', computer: 0, helpers: [], born: 9, ...from }
   const live = Object.assign(begin(doing), set)
   live.untilIdle = Number.POSITIVE_INFINITY
-  if (idle !== undefined) live.idle = { which: idle, t: 0 }
+  if (idle !== undefined) live.idle = { which: idle, t: 0, free }
   const at: Moment = outfit => {
     const helpers = typing(live)
     greet(live, false)
@@ -288,8 +288,11 @@ test('a bird and a sparkler always stand on his arm or his laptop', MANY, none('
 test('nothing is drawn over a hat while he thinks or passes the time, and nothing of it is missing', MANY, () => {
   const wrong = new Set<string>()
   const stories = [...STORIES.filter(([name]) => name.startsWith('think')), ['ponder', { from: { act: 'ponder' }, frames: 60 }] as [string, Story], ...PASTIMES]
+  // On his way home from a trip he whistles right beside a ribbon, so that has every hat on, also with somewhere to go.
+  const TRIP = 'Trips over nothing'
+  stories.push(...PASTIMES.filter(([name]) => name === TRIP).map(([name, story]): [string, Story] => [name, { ...story, room: 5, free: 5 * HELPER_WIDTH }]))
   for (const [index, [name, story]] of stories.entries()) {
-    const worn = shared(HATS, index, 12).map(([hat, outfit]) => ({ hat, outfit, pieces: piecesOf(outfit) }))
+    const worn = shared(HATS, index, name === TRIP ? 1 : 12).map(([hat, outfit]) => ({ hat, outfit, pieces: piecesOf(outfit) }))
     play(story, (moment, { idle }) => {
       // A leaf and a butterfly come past it on their way, but lie on top of it. From behind some of them are another picture.
       const t = idle?.t ?? 0
