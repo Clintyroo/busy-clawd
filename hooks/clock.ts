@@ -37,7 +37,7 @@ export const without = (waits: Waits, ...names: readonly string[]): Waits => (na
 
 const kept = new Map<string, { wait: Wait; timer: Timer }>()
 /** Waits for all of these from now on, and for nothing else that it waited for here before. One that is still the very same goes on. */
-export function keepTo($: EngineInterface, waits: Waits, hears: (name: string, then: News) => void): void {
+export function keepTo($: EngineInterface, waits: Waits, hears: (news: News) => void): void {
   for (const [name, { wait, timer }] of kept) {
     if (waits[name] === wait) continue
     timer.cancel()
@@ -47,7 +47,7 @@ export function keepTo($: EngineInterface, waits: Waits, hears: (name: string, t
     if (kept.has(name)) continue
     const timer = $.clock.after(wait.ms, () => {
       kept.delete(name)
-      hears(name, wait.then)
+      hears(wait.then)
     })
     kept.set(name, { wait, timer })
   }
