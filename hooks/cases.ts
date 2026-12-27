@@ -1,5 +1,6 @@
 import type { Shell } from '../types'
 import type { JobKind } from './aside'
+import { DOWN } from './cells'
 import { nightcapOn } from './costumes'
 import { during, him, isIn, mug } from './idles'
 import { miniLegs, ownHat } from './minis'
@@ -227,7 +228,8 @@ export const showsEnd = (how: Shell): number => (how === 'stopped' ? 6 : 11)
 export type LeftOn = { what: JobKind; t: number; drop: number; over?: number | undefined; how: Shell; news?: number | undefined }
 export const leftOn = (one: LeftOn): void => {
   const { drop: his } = paint
-  paint.drop = one.drop
+  // In a terminal the monitor comes and goes by whole rows: halfway between two there would be three colors in a character.
+  paint.drop = one.what === 'watch' && paint.isCoarse ? Math.round(one.drop / DOWN) * DOWN : one.drop
   if (one.what === 'watch') (paint.isCoarse ? coarseMonitor : monitor)(one)
   else littleTerminal(one)
   paint.drop = his
