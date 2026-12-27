@@ -97,7 +97,7 @@ export const register: Register = on => {
     await recount($).catch(() => undefined)
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
-    // Neither is waited for: the store may be slow, and the first message waits until this is over.
+    // Not waited for: the store may be slow, and the first message waits until this is over.
     void lookAtFirst($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)

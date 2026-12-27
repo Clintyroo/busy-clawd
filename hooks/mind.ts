@@ -409,7 +409,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return withAside(mind, forgetsAll(mind.aside, news.kind))
   }
 }
-/** Takes in what has happened. The very same mind comes back if that changes nothing. */
+/** Takes in what has happened. If the very same mind comes back, nothing has changed. Another one may still know just the same. */
 export const hear = (mind: Mind, news: News, given: Given): Mind => {
   const now = takesIn(mind, news, given)
 
