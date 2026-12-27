@@ -1,12 +1,14 @@
 import type { ClientModule, ClientPointerEvent } from 'claude-code'
 
 import type { Doing, Everyone } from '../types'
-import { ACROSS, cells, columnsFor, DOWN, marginFor, ROWS } from './cells'
+import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
+import { bestUp, perched, SETTLES, slide } from './perch'
+import type { Perch } from './perch'
 import { paint } from './pixels'
 import { deliver } from './post'
 import type { Chosen } from './repertoire'
@@ -14,8 +16,8 @@ import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, W
 import type { Part } from './scenes'
 import { everyoneFrom } from './wardrobe'
 
-/** How many helpers there is room for, in a terminal what he is made of there, and whether he moves whatever was asked for. */
-type View = { room: number; style?: Style | undefined; moves?: boolean | undefined }
+/** How many helpers there is room for, in a terminal what he is made of there, whether that has no colors and how many rows he has to go up and down in, and whether he moves whatever was asked for. */
+type View = { room: number; style?: Style | undefined; isPlain?: boolean | undefined; rows?: number | undefined; moves?: boolean | undefined }
 /** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
 const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
 type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen }
@@ -32,30 +34,36 @@ const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
-const lives = new WeakMap<object, { live: Live; view: View }>()
+const lives = new WeakMap<object, { live: Live; view: View; perch?: Perch }>()
 /** What there is to see of a drawing, to tell whether anything changed. In a terminal much of it is too small to. */
-const seen = (parts: readonly Part[], { room, style }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style))
+const seen = (parts: readonly Part[], { room, style, isPlain }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style, isPlain))
+/** How many rows there are over him in a terminal, as high up as he is now. */
+const overHim = ({ rows = ROWS }: View, perch?: Perch): number => Math.max(0, rows - ROWS - (perch?.up ?? 0))
 /** A press in a terminal, where the app would report it. */
-const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent => ({
+const asInApp = (event: ClientPointerEvent, view: View, perch?: Perch): ClientPointerEvent => ({
   ...event,
-  fine: { x: ((event.fine?.x ?? event.x + 0.5) * ACROSS - marginFor(room)) / PER_COLUMN, y: ((event.fine?.y ?? event.y + 0.5) * DOWN) / PER_ROW },
+  fine: { x: ((event.fine?.x ?? event.x + 0.5) * ACROSS - marginFor(view.room)) / PER_COLUMN, y: (((event.fine?.y ?? event.y + 0.5) - overHim(view, perch)) * DOWN) / PER_ROW },
 })
 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone, arrives, most, chosen, Date.now()), view: { room, style, moves } as View }
+    const fresh: { live: Live; view: View; perch?: Perch } = { live: begin(doing, everyone, arrives, most, chosen, Date.now()), view: { room, style, isPlain, rows, moves } }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
     let drawn = ''
+    let stood = 0
+    let age = 0
     let frames = 0
+    /** How high up he does best to stand, with what is there now. */
+    const best = (): number => bestUp(surface.beneath, fresh.view.room, fresh.view.rows ?? ROWS, live.helpers.length > 0)
     const isOnTime = timekeeper(performance.now())
     surface.every(FRAME_MS, () => {
       const isLate = !isOnTime(performance.now())
@@ -69,11 +77,18 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone:
       deliver(live, fresh.view.room, isStill)
       move(live, fresh.view.room, isStill)
       step(live, isStill)
+      if (fresh.view.style !== undefined) {
+        age += 1
+        if (fresh.perch === undefined || age <= SETTLES) fresh.perch = perched(best())
+        else slide(fresh.perch, best(), isStill)
+      }
       if (isLate) return
       // Between ticks there is only something new to draw while someone is on the move.
-      if (frames !== 0 && !isMoving(live) && !isGreeting(live)) return
+      const up = fresh.perch?.up ?? 0
+      if (frames !== 0 && !isMoving(live) && !isGreeting(live) && up === stood) return
       const parts = draw(live, fresh.view, isStill)
-      const key = seen(parts, fresh.view)
+      const key = `${up} ${seen(parts, fresh.view)}`
+      stood = up
 
       if (key !== drawn) {
         drawn = key
@@ -84,7 +99,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone:
       press(
         live,
         fresh.view.room,
-        fresh.view.style === undefined ? event : asInApp(event, fresh.view),
+        fresh.view.style === undefined ? event : asInApp(event, fresh.view, fresh.perch),
         () => draw(live, fresh.view, holdsStill(surface, fresh.view)),
         () => surface.post({ wardrobe: true }),
       ),
@@ -98,16 +113,16 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone:
   }
 
   // A resize moves his own left edge, so what was drawn for the old width is no use.
-  mine.view = { room, style, moves }
+  mine.view = { room, style, isPlain, rows, moves }
   const last = surface.state
   const parts = last?.view.room === room && last.view.style === style ? last.parts : draw(mine.live, mine.view, holdsStill(surface, mine.view))
 
   if (style !== undefined) {
     return (
-      <Box flexDirection="column" width={columnsFor(room)} height={ROWS}>
-        {cells(parts, room, style).map(row => (
+      <Box flexDirection="column" width={columnsFor(room)} height={Math.max(ROWS, rows ?? ROWS)} paddingTop={overHim(mine.view, mine.perch)}>
+        {cells(parts, room, style, isPlain).map(row => (
           <Box height={1}>
-            {row.map(({ text, ...colors }) => (
+            {row.map(inked).map(({ text, ...colors }) => (
               <Text {...colors}>{text}</Text>
             ))}
           </Box>

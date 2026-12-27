@@ -4,16 +4,17 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import { ARRIVALS, nextArrival } from './arrivals'
-import { columnsFor, ROWS } from './cells'
+import { columnsFor } from './cells'
 import { chosenHere, chosenNow, lookAtChoices } from './choices'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { lookAtMovement, movementNow } from './movement'
+import { LOWER, rowsFor } from './perch'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
-import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
+import { FROM_RIGHT, NO_PLACE, NOWHERE, READ_OUT, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { chooseAgain, hasUsage, hasWaited, isAtComputer, isOutdated, isTime, lookAtLast, lookAtUsage, spentNow, takeUp, waitsFor } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
@@ -839,7 +840,11 @@ export const register: Register = (on, options) => {
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
   on('command.run', { command: 'clawd' }, async ($, e, next) => {
     if (!hasCommand) return next(e)
-    if (terminal.isHere && !e.presentation.isFullscreen) return { text: NO_PLACE, isTextDisplayOnly: true }
+    if (terminal.isHere && !e.presentation.isFullscreen) {
+      const { isScreenReader } = await $.session.info().catch(() => ({ isScreenReader: false }))
+
+      return { text: isScreenReader === true ? READ_OUT : NO_PLACE, isTextDisplayOnly: true }
+    }
     const isOpen = await openWardrobe($).catch(() => false)
 
     return isOpen ? {} : { text: NOWHERE, isTextDisplayOnly: true }
@@ -868,8 +873,9 @@ export const register: Register = (on, options) => {
     const { Box, Client } = $.ui.resolve(e)
     const isTerminal = e.surface === 'terminal'
     const { floatColumns, floatRows, maxColumns } = e.props
-    const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
-    if (room === undefined) return next(e)
+    const room = isTerminal ? roomInTerminal(floatColumns) : roomFor(floatColumns, maxColumns)
+    const rows = isTerminal ? rowsFor(floatRows) : HEIGHT / PER_ROW
+    if (room === undefined || rows === undefined) return next(e)
     const kept = await read($, crew)
     const doing = kept === START ? latest : kept
     const [everyone, movement] = await Promise.all([wornNow($), movementNow($)])
@@ -879,13 +885,12 @@ export const register: Register = (on, options) => {
     // Something else was ticked, or he can't do it any more. Nothing can be told while something is being drawn.
     if (await isOutdated($, isRoomForTwo()).catch(() => false)) $.clock.after(1, () => void changeOver($).catch(() => undefined))
     const columns = isTerminal ? columnsFor(room) : (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
-    const rows = isTerminal ? ROWS : HEIGHT / PER_ROW
 
     // He stands on the message box's top edge, near its right end, at every window size.
     return (
       <Box width={0} height={0}>
-        <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+        <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={isTerminal ? -LOWER : 0} width={columns} height={rows}>
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { rows, style: await styleHere($), ...(terminal.isPlain && { isPlain: true }) }) }} />
         </Box>
       </Box>
     )

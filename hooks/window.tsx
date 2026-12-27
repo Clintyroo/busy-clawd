@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look, Shown } from '../types'
-import { cells } from './cells'
+import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
 import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
@@ -188,7 +188,7 @@ const inCharacters = (look: Look, who: number, style: Style): Run[][] => {
   const parts = who === 0 ? standing(look) : miniStanding(look, who, 18)
   Object.assign(paint, { isCoarse: false, isCoarsest: false })
 
-  return cells(parts, 0, style).slice(1)
+  return cells(parts, 0, style, terminal.isPlain).slice(1)
 }
 
 type Picture = { source: string; width: number; height: number }
@@ -423,7 +423,7 @@ export function hangWardrobe(on: On): void {
           {top}
           {rows.map(row => (
             <Box height={1}>
-              {row.map(({ text, ...colors }) => (
+              {row.map(inked).map(({ text, ...colors }) => (
                 <Text {...colors}>{text}</Text>
               ))}
             </Box>

@@ -6,7 +6,7 @@ import { ACROSS, BLOCKS, cells, columnsFor, ROWS, styleFor, STYLES } from './cel
 import type { Run, Style } from './cells'
 import { CREWS } from './crews'
 import { IDLES } from './idles'
-import { CLAY, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
+import { CLAY, drawnBy, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
 import { COMPUTERS, frame, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
 import { SILLIES } from './thoughts'
@@ -200,7 +200,7 @@ test('a dot in a corner is still there without the characters that are only that
 
 test('he is made of blocks only where they are sure to be there, and of whatever was picked anywhere', () => {
   const xterm = 'xterm-256color'
-  const sure = [{ term: 'xterm-kitty' }, { term: 'xterm-ghostty' }, { term: xterm, program: 'ghostty' }, { term: 'foot' }, { term: 'foot-extra' }, { term: xterm, vte: '7800' }, { term: xterm, vte: '8203' }]
+  const sure = [{ term: 'xterm-ghostty' }, { term: xterm, program: 'ghostty' }, { term: xterm, vte: '7800' }, { term: xterm, vte: '8203' }]
   const unsure = [
     {},
     { term: xterm },
@@ -209,6 +209,10 @@ test('he is made of blocks only where they are sure to be there, and of whatever
     { term: xterm, program: 'iTerm.app' },
     { term: xterm, program: 'WezTerm' },
     { term: xterm, vte: '7600' },
+    // These draw them since kitty 0.40 and foot 1.20, but neither says which it is, and a lot of Linux still has an older one.
+    { term: 'xterm-kitty' },
+    { term: 'foot' },
+    { term: 'foot-extra' },
     // Started from GNOME's, which leaves its number behind.
     { term: xterm, program: 'vscode', vte: '8203' },
     { term: 'alacritty', vte: '8203' },
@@ -373,4 +377,14 @@ test('he is up against the right-hand side, where nothing of him is cut off, wit
     const dots = dotsOf(cells([[room * HELPER_WIDTH + WIDTH - 2, 0, 2, 2, GOLD]], room, 'quarters'))
     expect([room, dots[0]?.at(-1)]).toEqual([room, GOLD])
   }
+})
+
+test('the fur of his Santa hat is to be seen on a white background too', () => {
+  Object.assign(paint, { isCoarse: true })
+  const colors = drawnBy(() => WARDROBE.hat.santa?.draw(0, 24)).map(([, , , , color]) => color)
+  Object.assign(paint, { isCoarse: false })
+  const greens = colors.map(color => parseInt(color.slice(3, 5), 16))
+  // Light still, but not as light as paper, in 256 colors either.
+  expect(greens.some(green => green > 200)).toBe(true)
+  expect(greens.every(green => Math.round((green / 255) * 5) < 5)).toBe(true)
 })

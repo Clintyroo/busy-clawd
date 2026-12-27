@@ -3,9 +3,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing } from '../types'
-import { BLOCKS, columnsFor, ROWS } from './cells'
+import { BLOCKS, columnsFor, NIGHT, ROWS } from './cells'
 import { CREWS } from './crews'
-import { CLAY, INK } from './pixels'
+import { CLAY } from './pixels'
 import { sillyFor } from './thoughts'
 
 // The whole of him in a terminal: where he stands, what he is made of, what he hears, and his wardrobe.
@@ -19,6 +19,8 @@ const beside = ({ floatColumns = 40, floatRows = 8 } = {}) =>
     surface: 'terminal',
   }) as const
 const GHOSTTY = { TERM: 'xterm-ghostty' }
+/** With as much room as Claude Code gives him in most windows, he has three rows more to go up in. Until he does he stands at the bottom of them. */
+const HIGH = ROWS + 3
 const engine = (on: On, variables: Record<string, string> = GHOSTTY, isPlaced = true): { opened: unknown[]; commands: unknown[]; toasts: unknown[]; clock: ReturnType<typeof mock.clock> } => {
   const [opened, commands, toasts]: [unknown[], unknown[], unknown[]] = [[], [], []]
   const clock = mock.clock(on, { now: 1_000_000 })
@@ -57,7 +59,7 @@ type Drawn = { find: (query: { type: 'Client' }) => Promise<unknown>; findAll: (
 const textsOf = async (ui: Drawn) => ui.findAll({ type: 'Text', in: 'clawd-0' })
 /** Everything he is made of, in one line, and only what has his eyes in it. */
 const lineOf = async (ui: Drawn): Promise<string> => (await textsOf(ui)).map(({ text }) => text).join('')
-const lookOf = async (ui: Drawn): Promise<string> => JSON.stringify((await textsOf(ui)).filter(({ props }) => props.color === INK || props.backgroundColor === INK).map(({ text, props }) => [text, props.color]))
+const lookOf = async (ui: Drawn): Promise<string> => JSON.stringify((await textsOf(ui)).filter(({ props }) => props.color === NIGHT || props.backgroundColor === NIGHT).map(({ text, props }) => [text, props.color]))
 
 test('in a terminal he is nothing but characters, as wide and as high as he says', async ($, on) => {
   const seen = engine(on)
@@ -70,13 +72,13 @@ test('in a terminal he is nothing but characters, as wide and as high as he says
   expect((await textsOf(ui)).some(({ props }) => props.color === CLAY || props.backgroundColor === CLAY)).toBe(true)
   // Whatever he doesn't cover shows what is behind it.
   expect((await ui.findAll({ type: 'Box', in: 'clawd-0' })).some(({ props }) => 'backgroundColor' in props)).toBe(false)
-  expect((await ui.find({ type: 'Client' }))?.props).toMatchObject({ width: columnsFor(1), height: ROWS })
+  expect((await ui.find({ type: 'Client' }))?.props).toMatchObject({ width: columnsFor(1), height: HIGH })
   await ui.unmount()
 })
 
 test('without room for him he stays away, and with less room his mini does', async ($, on) => {
   engine(on)
-  for (const [room, columns] of [[{ floatRows: 5 }, undefined], [{ floatColumns: 26 }, undefined], [{ floatColumns: 27 }, columnsFor(0)], [{ floatColumns: 36 }, columnsFor(0)], [{ floatColumns: 37 }, columnsFor(1)]] as const) {
+  for (const [room, columns] of [[{ floatRows: 4 }, undefined], [{ floatRows: 5 }, columnsFor(1)], [{ floatColumns: 26 }, undefined], [{ floatColumns: 27 }, columnsFor(0)], [{ floatColumns: 36 }, columnsFor(0)], [{ floatColumns: 37 }, columnsFor(1)]] as const) {
     const ui = await $.ui.mount(beside(room))
     expect([room, (await ui.find({ type: 'Client' }))?.props.width]).toEqual([room, columns])
     expect(await ui.keepsBeneath()).toBe(columns === undefined)
@@ -114,7 +116,7 @@ test('he follows a response there too, with a mini beside him while an agent wor
 test('a press on him gets a smile, with or without the fraction of a cell, and one beside him nothing', async ($, on) => {
   const { clock } = engine(on)
   await turnUp($, { clock })
-  for (const [x, y, isHim, fine] of [[19, 4, true, undefined], [19, 4, true, { x: 19.4, y: 4.6 }], [30, 1, false, undefined], [2, 4, false, undefined]] as const) {
+  for (const [x, y, isHim, fine] of [[19, 7, true, undefined], [19, 7, true, { x: 19.4, y: 7.6 }], [30, 4, false, undefined], [2, 7, false, undefined]] as const) {
     const ui = await $.ui.mount(beside())
     await ui.advance(100)
     const before = await lookOf(ui)
@@ -164,6 +166,32 @@ for (const [variables, isOne] of [[GHOSTTY, (one: string) => BLOCKS.includes(one
     await ui.unmount()
   })
 
+for (const [variables, isPlain] of [[{ NO_COLOR: '1' }, true], [{ TERM: 'dumb' }, true], [{ FORCE_COLOR: '0' }, true], [{ NO_COLOR: '1', FORCE_COLOR: '1' }, false], [{ NO_COLOR: '' }, false]] as const)
+  test(`${isPlain ? 'without' : 'with'} colors in ${JSON.stringify(variables)} there is all of him to see`, async ($, on) => {
+    const seen = engine(on, { TERM: 'xterm-256color', ...variables })
+    await turnUp($, seen)
+    const ui = await $.ui.mount(beside())
+    await wait(ui, 2)
+    const texts = await textsOf(ui)
+    expect(texts.some(({ props }) => 'color' in props || 'backgroundColor' in props)).toBe(!isPlain)
+    // The middle of him is solid and his eyes are not. A color behind a space is nothing at all without colors.
+    const him = [...(await lineOf(ui))].join('')
+    expect(/█[▌▐▙▟▛▜█]{3,}/.test(him)).toBe(isPlain)
+    await ui.unmount()
+  })
+
+test('his ink stays black in a terminal of 256 colors, which has six steps for each of red, green and blue', async ($, on) => {
+  const seen = engine(on)
+  await turnUp($, seen)
+  const ui = await $.ui.mount(beside())
+  await wait(ui, 2)
+  const colors = new Set((await textsOf(ui)).flatMap(({ props }) => [props.color, props.backgroundColor]).filter(color => color !== undefined))
+  const dark = [...colors].filter(color => [1, 3, 5].every(i => parseInt(String(color).slice(i, i + 2), 16) < 48))
+  expect(dark.length > 0).toBe(true)
+  expect(dark.filter(color => [1, 3, 5].some(i => Math.round((parseInt(String(color).slice(i, i + 2), 16) / 255) * 5) > 0))).toEqual([])
+  await ui.unmount()
+})
+
 test('however wide the terminal is he asks for no more than it lets him have, with one mini', async ($, on) => {
   engine(on)
   // What Claude Code says at 80, 100, 120 and 160 columns.
@@ -171,8 +199,8 @@ test('however wide the terminal is he asks for no more than it lets him have, wi
     const ui = await $.ui.mount({ ...beside(), props: { ...beside().props, maxColumns } })
     const boxes = await ui.findAll({ type: 'Box' })
     const his = boxes.find(({ props }) => props.position === 'absolute')?.props
-    expect([maxColumns, his]).toEqual([maxColumns, expect.objectContaining({ anchor: 'above', right: 3, bottom: 0, width: columnsFor(1), height: ROWS })])
-    // His own cell takes nothing from the message box, and he only ever stands above it.
+    expect([maxColumns, his]).toEqual([maxColumns, expect.objectContaining({ anchor: 'above', right: 3, bottom: -1, width: columnsFor(1), height: HIGH })])
+    // His own cell takes nothing from the message box, and he only ever stands above it: the row under what is his by rights is empty.
     expect(boxes.some(({ props }) => props.width === 0 && props.height === 0)).toBe(true)
     expect(3 + columnsFor(1) <= 40).toBe(true)
     await ui.unmount()
@@ -255,6 +283,16 @@ test('where nothing can be opened it says so', async ($, on) => {
   expect((await $.command.run(typed(false))).text).toContain('can’t be opened here')
 })
 
+test('read out loud there is nothing of him in either layout, so it says that instead', async ($, on) => {
+  const { opened } = engine(on)
+  on('session.info', () => ({ value: { transcriptPath: '', isScreenReader: true } }))
+  await $.session.start(START)
+  const { text } = await $.command.run(typed(false))
+  expect(text).toContain('screen reader')
+  expect(text).not.toContain('/tui')
+  expect(opened).toEqual([])
+})
+
 test('a right-click on him opens it as well, and one beside him does not', async ($, on) => {
   const seen = engine(on)
   const { opened } = seen
@@ -262,10 +300,10 @@ test('a right-click on him opens it as well, and one beside him does not', async
   await $.session.start(START)
   const ui = await $.ui.mount(beside())
   await wait(ui, 2)
-  await ui.pointer({ type: 'down', x: 30, y: 1, button: 'right' })
+  await ui.pointer({ type: 'down', x: 30, y: 4, button: 'right' })
   await ui.advance(100)
   expect(opened).toEqual([])
-  await ui.pointer({ type: 'down', x: 19, y: 4, button: 'right' })
+  await ui.pointer({ type: 'down', x: 19, y: 7, button: 'right' })
   await ui.advance(100)
   expect(opened).toHaveLength(1)
   await ui.unmount()
