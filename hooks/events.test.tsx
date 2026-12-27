@@ -1,9 +1,10 @@
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { actForTool } from './acts'
+import { register } from './register'
 
 // What he makes of odd orders and odd moments: things that end late, twice, between responses or without a word.
 
@@ -316,6 +317,54 @@ test('while he cannot be told of anything he tries again once a second, however 
   refuse(false)
   await pass(1000)
   expect(act()).toBe('done')
+})
+
+test('`/clear` does not have him begin afresh for a moment, with agents at work and after a refusal', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  const held = new Map<string, { value: unknown; version: number }>()
+  const $ = {
+    state: {
+      get: async ({ key }: { key: string }) => held.get(key) ?? { value: undefined, version: 0 },
+      set: async ({ key }: { key: string }, value: unknown) => {
+        const version = (held.get(key)?.version ?? 0) + 1
+        held.set(key, { value: JSON.parse(JSON.stringify(value)), version })
+        return { isSet: true, version }
+      },
+    },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [{ id: 'a', status: 'running' }] },
+    store: { get: async () => ({}), set: async () => undefined },
+    ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
+  } as unknown as EngineInterface
+  const raise = async (event: string, e: object, beneath: () => unknown = () => ({})): Promise<unknown> => {
+    const done = await hooks.get(event)?.($, e, beneath)
+    await settle()
+    return done
+  }
+  /** What he is told when he is drawn. */
+  const drawn = async (): Promise<unknown> => {
+    let found: unknown
+    JSON.stringify(await raise('ui.render', { surface: 'desktop', component: 'BesidePrompt', props: { floatColumns: 150, maxColumns: 12 } }), (_, value: unknown) => {
+      if (Array.isArray((value as Doing | undefined)?.helpers)) found = value
+      return value
+    })
+    return found
+  }
+  await raise('turn.start', { turnId: 't1', text: '' })
+  await raise('turn.start', { turnId: 'a1', text: '', agentId: 'a' })
+  await raise('turn.complete', { turnId: 't1', ...ended, reason: 'refusal' })
+  const before = await drawn()
+  expect(before).toMatchObject({ act: 'team', refusals: 1 })
+  // Claude Code forgets what was held for the last conversation, and has him drawn again at once.
+  let meanwhile: unknown
+  await raise('session.load', { messages: [] }, async () => {
+    held.clear()
+    meanwhile = await drawn()
+    return { id: 'new' }
+  })
+  expect([meanwhile, await drawn()]).toEqual([before, before])
+  await raise('turn.complete', { turnId: 'a1', ...ended, agentId: 'a' })
 })
 
 test('what a tool is called for is not a word inside another word', () => {

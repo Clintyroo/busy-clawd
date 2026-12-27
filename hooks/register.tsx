@@ -232,6 +232,8 @@ const now = (): Doing => ({
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
 let retelling: Timer | undefined
+/** What he was last told. `/clear` takes it out of `$.state`, and he is drawn again before anything new is there. */
+let latest = START
 function tell($: EngineInterface): void {
   const act = actNow()
   if (isScreenAct(act)) {
@@ -240,9 +242,11 @@ function tell($: EngineInterface): void {
   } else if (act === 'lost') isAtDesk = true
   else if (act === 'spent') isAtDesk = false
   muse(act)
-  const news = JSON.stringify(now())
+  const doing = now()
+  const news = JSON.stringify(doing)
   if (news === told) return
   told = news
+  latest = doing
   // Read as it is written, so whichever write lands last holds the latest.
   void update($, crew, () => now()).catch(() => {
     told = ''
@@ -806,6 +810,8 @@ export const register: Register = (on, options) => {
     const { floatColumns, floatRows, maxColumns } = e.props
     const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
     if (room === undefined) return next(e)
+    const kept = await read($, crew)
+    const doing = kept === START ? latest : kept
     const everyone = await wornNow($)
     const most = await companyNow($)
     const way = await arrives($)
@@ -816,7 +822,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
         </Box>
       </Box>
     )
