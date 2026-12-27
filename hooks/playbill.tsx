@@ -13,6 +13,7 @@ import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, computerAt, frame } from './scenes'
 import type { Scene } from './scenes'
 import { SPENT } from './spent'
+import { terminal } from './terminal'
 import { SILLY } from './thoughts'
 
 /**
@@ -80,6 +81,8 @@ export async function playbill($: EngineInterface, open: readonly string[], turn
 
   return SHELVES.filter(isChoice).map(shelf => foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver))
 }
+/** What it is called here. In a terminal it says so of one that he only does in the app. */
+const nameHere = ({ name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : name)
 function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Fold {
   const { kind } = shelf
   const { id, title, when, turns } = kind
@@ -94,7 +97,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
     when,
     count: `${ticked.length} of ${turns.length}`,
     isOpen,
-    ...(isSingle && { always: only.name }),
+    ...(isSingle && { always: nameHere(only) }),
     ...(only === undefined ? { note: kind.without ?? '' } : isSingle && kind.mayBeNone !== true && { note: 'One always stays ticked.' }),
     fold: { key: `kind-${id}`, label: title, press: async () => void (await turnOver(id)) },
     all: does('all', turns.some(({ isExtra }) => isExtra === true) ? 'As it came' : 'All', now => asItCame(kind, now)),
@@ -103,7 +106,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
       const isOn = ticked.includes(turn)
 
       return {
-        name: turn.name,
+        name: nameHere(turn),
         isOn,
         isOnly: isSingle && isOn,
         which,

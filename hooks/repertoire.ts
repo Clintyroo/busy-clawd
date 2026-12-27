@@ -5,9 +5,9 @@
  * One of the things he can do at such a moment. `id` is what people's choices are kept by, so it never changes and is never
  * used again for something else; `name` is what the window calls it, and may. With `isExtra` it waits to be ticked. `share` is
  * how often it comes up beside the others, which have 1. `still` is the moment of it that the window has a picture of, if not
- * right in the middle.
+ * right in the middle. In a terminal he is too small for one with `isInApp`, and does another instead.
  */
-export type Turn = { id: string; name: string; isExtra?: boolean; share?: number; still?: number }
+export type Turn = { id: string; name: string; isExtra?: boolean; share?: number; still?: number; isInApp?: boolean }
 /**
  * A kind of moment. With `mayBeNone` he does nothing special if nothing is ticked, which is what `without` says, and otherwise
  * one always stays ticked.

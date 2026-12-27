@@ -13,6 +13,8 @@ import { drawPlaybill, listPlaybill, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
+import { frame } from './scenes'
+import { keepMaterial, materialNow, MATERIALS } from './style'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
@@ -182,14 +184,16 @@ const miniStanding = (look: Look, who: number, origin = 0): readonly Part[] => {
   return paint.parts
 }
 const miniIn = (look: Look, who: number): Figure => once(`mini/${idOf(look) === NOTHING ? who : idOf(look)}`, () => figureOf(miniStanding(look, who), 7))
-/** Whoever is being dressed, in characters, for a terminal, where this very window can be in front of him. Nothing of him reaches the top row. */
-const inCharacters = (look: Look, who: number, style: Style): Run[][] => {
+/** What is drawn, in characters, for a terminal. Nothing of him reaches the top row. */
+const inCharacters = (draw: () => readonly Part[], style: Style): Run[][] => {
   Object.assign(paint, { isCoarse: true, isCoarsest: style === 'quarters' })
-  const parts = who === 0 ? standing(look) : miniStanding(look, who, 18)
+  const parts = draw()
   Object.assign(paint, { isCoarse: false, isCoarsest: false })
 
   return cells(parts, 0, style, terminal.isPlain).slice(1)
 }
+/** Him at a computer, which looks quite different made of one thing or the other. Just standing there he may not. */
+const atWork = (): readonly Part[] => frame('code', 45, 0, { act: 'code', t: 45 }, undefined, 0, undefined, false, { isResting: true })
 
 type Picture = { source: string; width: number; height: number }
 /** Part of a drawing, in his pixels from the middle of his feet, and how large each of those is on the screen. */
@@ -323,6 +327,9 @@ const BESIDE = 'Minis beside him'
 /** What it says by whether he always moves, and what that means, where there is room to say so. */
 const MOVES = 'Movement'
 const EVEN_SO = 'Always: even if animations are off'
+/** What it says by what he is made of, which only a terminal asks, and what to do if that looks wrong. */
+const MADE_OF = 'Look in the terminal'
+const EMPTY_BOXES = 'Empty boxes? Pick Quarters.'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -376,6 +383,7 @@ export function hangWardrobe(on: On): void {
       const { isFocused, placement } = e.props
       const isTerminal = e.surface === 'terminal'
       const isInline = isTerminal && placement === 'inline'
+      const material = isTerminal ? await materialNow($) : 'auto'
       const keepOrUndress = (
         <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
@@ -384,8 +392,15 @@ export function hangWardrobe(on: On): void {
           {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
         </Box>
       )
-      // Beside the chat it is in front of him, and there is room to show him. Above the message box he stands on top of it.
-      const rows = isTerminal && placement === 'dock' ? inCharacters(look, who, await styleHere($)) : []
+      // Beside the chat it is in front of him, and there is room to show whom it dresses, or what he is made of. Above the message box he stands on top of it.
+      const rows = isTerminal && placement === 'dock' ? inCharacters(isActing ? atWork : () => (who === 0 ? standing(look) : miniStanding(look, who, 18)), await styleHere($)) : []
+      const picture = rows.map(row => (
+        <Box height={1}>
+          {row.map(inked).map(({ text, ...colors }) => (
+            <Text {...colors}>{text}</Text>
+          ))}
+        </Box>
+      ))
       const top = (
         <Box flexDirection="column">
           {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
@@ -413,6 +428,16 @@ export function hangWardrobe(on: On): void {
               ))}
             </Box>
             {!isInline && <Text dimColor>{EVEN_SO}</Text>}
+            {isTerminal && (
+              <Box flexWrap="wrap" columnGap={2}>
+                <Text>{MADE_OF}:</Text>
+                {MATERIALS.map(([id, title]) => (
+                  <Button key={`style-${id}`} plain label={mark(title, id === material)} onPress={() => keepMaterial($, id)} />
+                ))}
+              </Box>
+            )}
+            {isTerminal && !isInline && <Text dimColor>{EMPTY_BOXES}</Text>}
+            {picture}
             {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
           </Box>
         )
@@ -421,13 +446,7 @@ export function hangWardrobe(on: On): void {
       return (
         <Box flexDirection="column">
           {top}
-          {rows.map(row => (
-            <Box height={1}>
-              {row.map(inked).map(({ text, ...colors }) => (
-                <Text {...colors}>{text}</Text>
-              ))}
-            </Box>
-          ))}
+          {picture}
           <Box flexWrap="wrap" columnGap={2} marginTop={rows.length > 0 ? 1 : 0}>
             {SEATS.map(one => (
               <Button key={`who-${one}`} plain label={mark(titleOf(one), one === who)} onPress={show({ who: one })} />

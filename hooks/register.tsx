@@ -14,6 +14,7 @@ import { LOWER, rowsFor } from './perch'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { lookAtMaterial } from './style'
 import { FROM_RIGHT, NO_PLACE, NOWHERE, READ_OUT, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { chooseAgain, hasUsage, hasWaited, isAtComputer, isOutdated, isTime, lookAtLast, lookAtUsage, spentNow, takeUp, waitsFor } from './usage'
@@ -375,6 +376,7 @@ function startOver($: EngineInterface): void {
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
   void lookAtMovement($).catch(() => undefined)
+  if (terminal.isHere) void lookAtMaterial($).catch(() => undefined)
   void lookAtChoices($).catch(() => undefined)
   void recount($).catch(() => tell($))
   // Another conversation has no more usage than the last had. But there may be some again since then.
@@ -557,9 +559,7 @@ async function answerRightClick($: EngineInterface): Promise<void> {
 }
 
 // No theme is set, so every color, panel and font stays the app's own.
-export const register: Register = (on, options) => {
-  terminal.picked = options.style
-
+export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     terminal.isHere = e.surface === 'terminal'
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
@@ -583,6 +583,7 @@ export const register: Register = (on, options) => {
     void lookAfterReload($).catch(() => undefined)
     void lookAtCompany($).catch(() => undefined)
     void lookAtMovement($).catch(() => undefined)
+    if (terminal.isHere) void lookAtMaterial($).catch(() => undefined)
     void lookAtChoices($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
@@ -714,6 +715,7 @@ export const register: Register = (on, options) => {
       void lookAgain($).catch(() => undefined)
       void lookAtCompany($).catch(() => undefined)
       void lookAtMovement($).catch(() => undefined)
+      if (terminal.isHere) void lookAtMaterial($).catch(() => undefined)
       void lookAtChoices($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
