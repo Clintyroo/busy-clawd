@@ -10,6 +10,7 @@ import { fitting, paint } from './pixels'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
+import { TINY_HOPS } from './tiny'
 import { everyoneFrom } from './wardrobe'
 
 /** How many helpers there is room for, and in a terminal what he is made of there. */
@@ -24,7 +25,7 @@ const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false, ...(one.leaving !== undefined && { leaving: TINY_HOPS }) })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
