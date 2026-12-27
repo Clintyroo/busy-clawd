@@ -532,7 +532,9 @@ const ARRIVES_FOR = 2000
 let arrival: number | null | undefined
 /** How he is to turn up, if he hasn't yet. */
 async function arrives($: EngineInterface, chosen: Chosen): Promise<number | undefined> {
-  if ((await read($, isHere)) || hasArrived) return undefined
+  // Loaded afresh he only has that to go by, and `/clear` takes it.
+  if (await read($, isHere)) hasArrived = true
+  if (hasArrived) return undefined
   if (arrival === undefined) {
     arrival = nextArrival(lastArrival, chosen) ?? null
     if (arrival !== null) void $.store.set(LAST_ARRIVAL, ARRIVALS[arrival]?.id).catch(() => undefined)

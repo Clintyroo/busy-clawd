@@ -336,6 +336,25 @@ test('while he cannot be told of anything he tries again once a second, however 
   expect(act()).toBe('done')
 })
 
+test('loaded afresh while he is there, he does not turn up again at the next `/clear` either', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  // All that is left of the time before is what the engine holds for this conversation.
+  const held = new Map<string, unknown>([['isHere', true]])
+  const $ = {
+    state: { get: async ({ key }: { key: string }) => ({ value: held.get(key), version: 0 }), set: async ({ key }: { key: string }, value: unknown) => (held.set(key, value), { isSet: true, version: 1 }) },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => ({}), set: async () => undefined },
+    ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
+  } as unknown as EngineInterface
+  const isArriving = async (): Promise<boolean> => JSON.stringify(await hooks.get('ui.render')?.($, { surface: 'desktop', component: 'BesidePrompt', props: { floatColumns: 150, maxColumns: 12 } }, () => undefined)).includes('"arrives"')
+  expect(await isArriving()).toBe(false)
+  await hooks.get('session.load')?.($, { messages: [] }, () => (held.clear(), { id: 'new' }))
+  await settle()
+  expect(await isArriving()).toBe(false)
+})
+
 test('`/clear` does not have him begin afresh for a moment, with agents at work and after a refusal', async () => {
   const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
   register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
