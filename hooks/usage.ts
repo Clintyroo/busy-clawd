@@ -10,7 +10,7 @@ import { isTwelve, SPENT } from './spent'
 
 /**
  * Whether the account is out of usage, what he does meanwhile, and when to look whether there is some again. The timer for
- * that is in `register.tsx`, which also tells him.
+ * that is in `lookups.ts`, which also tells him.
  */
 
 /** Out of usage this is there, until the next message or until there is usage again. `before` is the last time. */
