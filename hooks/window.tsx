@@ -8,7 +8,7 @@ import { forgetLook, saveLook, wearOn, wornNow } from './closet'
 import { CREWS } from './crews'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
-import { ownHat, worn } from './minis'
+import { miniLegs, ownHat, worn } from './minis'
 import { styleHere, terminal } from './terminal'
 import { dress, sew, WARDROBE } from './wardrobe'
 
@@ -150,7 +150,7 @@ const himIn = (look: Look): Figure => once(idOf(look), () => figureOf(standing(l
 const miniStanding = (look: Look, who: number, origin = 0): readonly Part[] => {
   Object.assign(paint, { parts: [], origin, drop: 0, isBlinking: false, window: undefined, into: 1, lean: 0, shrug: 0, turned: 0 })
   const has = worn(look)
-  ;[2, 4, 9, 11].forEach(x => r(x, 45, 1, 3, CLAY))
+  miniLegs(0)
   ;[0, 12].forEach(x => {
     // Its left arm only just shows, and drawn coarsely its right one wouldn't.
     r(x > 0 && paint.isCoarse ? 13 : x, 41, 2, 2, CLAY)

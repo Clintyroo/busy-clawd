@@ -1,6 +1,6 @@
 import type { Shell } from '../types'
 import { during, him, isIn, mug } from './idles'
-import { ownHat } from './minis'
+import { miniLegs, ownHat } from './minis'
 import type { Worn } from './minis'
 import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, edge, eyes, GOLD, GRAY, HAND, hand, INK, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
 import type { Look, Part } from './pixels'
@@ -171,7 +171,7 @@ export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: 
     const size = v > 0.6 ? 1 : 2
     if (v > 0 && v < 1) r(27 + i * 2 + Math.sin(v * 5) * 1.5, 30 - v * 9, size, size, LINE)
   })
-  ;[2, 4, 9, 11].forEach(q => r(q + nudge, 45, 1, 3, CLAY))
+  miniLegs(nudge)
   ;[
     [0, top + 4 - 3 * shrug],
     [12, top + 4 - (isReaching ? 3 : 3 * shrug)],

@@ -120,6 +120,22 @@ A different one each time a session starts, or is switched on again. The lift, t
 
 They keep it on in all your sessions, and after a restart.
 
+## In the terminal
+
+![In a terminal, Clawd thinks, runs a command, edits code beside a mini, sends it a paper plane, writes a reply and celebrates](docs/terminal.gif)
+
+He does the same things there at half his size, made of nothing but text. He needs Claude Code's fullscreen layout: if you don't see him, type `/tui fullscreen`.
+
+- **`/clawd` opens his wardrobe**, in the terminal and in the app. In the terminal, Tab moves, Enter picks and Esc closes.
+- **There is room for one mini**, however wide the window is. The other subagents still have their bars on his screen.
+- **He comes in three looks.** To change it, type `/config` and find **Look in the terminal**.
+
+![Clawd in blocks, in dots and in quarters](docs/styles.png)
+
+`auto` picks `blocks` in Ghostty, kitty, foot and GNOME's terminal, which are sure to have them, and `quarters` anywhere else. In Windows Terminal, with the font it comes with, you can pick `blocks` yourself. If they come out as empty boxes, your font doesn't have them. To pick, he reads the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`).
+
+The first version for the terminal was made by azidancorp.
+
 ## Good to know
 
 - **Desktop app only:** he appears in local sessions in the Code tab, not in the terminal or on mobile.

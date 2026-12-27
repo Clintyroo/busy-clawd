@@ -5,7 +5,7 @@ import type { LeftOn, Press } from './cases'
 import { IDLES, isIn } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
 import type { Known, Plane, Reading, Show, Staged } from './mail'
-import { ownHat, worn } from './minis'
+import { miniLegs, ownHat, worn } from './minis'
 import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
 import { dress, sew } from './wardrobe'
@@ -594,7 +594,7 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
   }
   // Only the helper jumps, not its laptop.
   paint.drop = down - up
-  ;[2, 4, 9, 11].forEach((q, i) => r(q, 45, 1, 3 - (stride > 0 && i % 2 === stride - 1 ? 1 : 0), CLAY))
+  miniLegs(0, stride)
   /** Draws something, and answers which pieces that took. */
   const pieces = (draw: () => void): number[] => {
     const { length } = paint.parts

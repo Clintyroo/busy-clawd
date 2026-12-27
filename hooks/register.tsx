@@ -404,7 +404,8 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     terminal.isHere = e.surface === 'terminal'
-    void addCommand($).catch(() => undefined)
+    // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
+    await addCommand($).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
     void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
