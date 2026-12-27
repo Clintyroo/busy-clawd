@@ -6,7 +6,7 @@ import { IDLES, isIn } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
 import type { Known, Plane, Reading, Show, Staged } from './mail'
 import { ownHat, worn } from './minis'
-import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
+import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
 import { dress, sew } from './wardrobe'
 
@@ -201,13 +201,14 @@ const SCREENS: Record<ScreenAct, Screen> = {
     r(x + 2, y + 1, w - 4, 2, PAPER)
     if (p < 30) r(x, y + 4, (w * p) / 30, 1, CLAY)
   },
-  /** A bar for every agent, those with no room beside him too. In a very narrow window, a call with up to two instead. */
+  /** A bar for every agent, those that aren't beside him too. In a very narrow window, a call with up to two instead. */
   team(x, y, w, h, t, crew) {
-    const { helpers, room } = crew
+    const { helpers, room, most: allowed = MOST_HELPERS } = crew
     if (helpers.length === 0) return blank(x, y, w, h, t)
     r(x, y, w, h, INK)
 
-    if (room > 0) {
+    // Where he isn't to have them all about, their faces have no place on his screen either.
+    if (room > 0 || allowed < MOST_HELPERS) {
       // One column of bars while they fit, then two, then three.
       const most = Math.floor((h - 1) / 4)
       const across = Math.min(3, Math.ceil(helpers.length / most))
@@ -616,8 +617,8 @@ export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(S
 
 /** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. `free` is how far there was to wander when he began. */
 export type Idle = { which: number; t: number; into?: number; free?: number }
-/** Every agent at work, and how many of them there is room for beside him. */
-export type Crew = { helpers: readonly Helper[]; room: number }
+/** Every agent at work, how many of them there is room for beside him, and the most he may have there, if he is to have fewer. */
+export type Crew = { helpers: readonly Helper[]; room: number; most?: number }
 const ALONE: Crew = { helpers: [], room: 0 }
 
 /** Where he is between one thing and the next. Left out, he is right in the middle of the one he is at. */
@@ -657,7 +658,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const { helpers, room } = crew
   const { cover, aloft = 1, isResting = false, leaving = 0, off = 0, cap = 1, cocoa = 1, show, planes = [] } = between
   const his = room * HELPER_WIDTH
-  helpers.filter(({ place, isHidden }) => place <= room - 1 && isHidden !== true).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper, knownBy(crew, helper.id)))
+  const isBeside = ({ place, isHidden }: Helper): boolean => place <= room - 1 && isHidden !== true
+  helpers.filter(isBeside).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper, knownBy(crew, helper.id)))
   paint.origin = his + LEFT
   paint.drop = down
   dress(between.outfit, between.cap)
@@ -685,7 +687,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const attending = ({ ex, ey, isAside: aside, look, lift, low }: Staged): Partial<Pose> => ({ ex, ey, aside, look, lift, low, hands: show?.keys === undefined ? 'still' : 'type' })
 
   // He glances across when the work of one beside him comes to nothing.
-  const isCalled = helpers.some(helper => isCut(helper) && helper.place <= room - 1 && helper.isHidden !== true && isIn(helper.leaving ?? 0, ...NOTICED))
+  const isCalled = helpers.some(helper => isCut(helper) && isBeside(helper) && isIn(helper.leaving ?? 0, ...NOTICED))
 
   const thoughtAt = (beat: number, at: number, size: number): void => thought(computer === HOPPER && isFromRight(beat) ? 8 : 0, pick(HEADS, computer), at, size)
 
@@ -713,7 +715,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       isPressing: off > 0 && off < 0.4,
       ex: tries?.ex,
       look: tries?.look,
-      aside: isCalled || (scene === 'team' && room > 0 && helpers.length > 0 && t % 70 > 44),
+      aside: isCalled || (scene === 'team' && helpers.some(isBeside) && t % 70 > 44),
       screen: covering((x, y, w, h) => SCREENS[scene](x, y, w, h, shown?.t ?? t, crew)),
       ...(staged && attending(staged)),
     })

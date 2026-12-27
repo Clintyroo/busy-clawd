@@ -3,6 +3,7 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look, Shown } from '../types'
 import { forgetLook, saveLook, wearOn, wornNow } from './closet'
+import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
@@ -10,8 +11,8 @@ import { ownHat, worn } from './minis'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
- * His wardrobe, a pane beside the chat: the whole team as it is now, and under that everything there is to put on, for all
- * of them or for the one who is selected.
+ * His wardrobe, a pane beside the chat: the whole team as it is now, how many of the minis may be about, and under that
+ * everything there is to put on, for all of them or for the one who is selected.
  */
 
 const PANE = 'wardrobe'
@@ -266,6 +267,8 @@ const linesOf = (name: string, width: number): string[] => {
 
   return at === undefined ? [name] : [name.slice(0, at), name.slice(at + 1)]
 }
+/** What it says by how many minis there may be. */
+const BESIDE = 'Minis beside him'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -287,6 +290,7 @@ export function hangWardrobe(on: On): void {
     const now = await wornNow($)
     const favourites = await read($, saved)
     const view = await read($, shown)
+    const most = await companyNow($)
     const { tab, who, part } = view
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
@@ -320,6 +324,12 @@ export function hangWardrobe(on: On): void {
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
           {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
           {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
+          <Box flexWrap="wrap" columnGap={2}>
+            <Text>{BESIDE}:</Text>
+            {COMPANY.map(([many, title]) => (
+              <Button key={`company-${many}`} plain label={mark(title, many === most)} onPress={() => keepCompany($, many)} />
+            ))}
+          </Box>
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
               <Button key={`tab-${id}`} plain label={mark(title, id === tab)} onPress={show({ tab: id })} />
@@ -391,6 +401,18 @@ export function hangWardrobe(on: On): void {
               <Button key="undress-all" plain dimColor label="Undress everyone" onPress={() => wearOn($, NOBODY)} />
             </Box>
           )}
+        </Box>
+        <Box marginTop={0.7} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
+          <Text size="footnote" dimColor>
+            {BESIDE}
+          </Text>
+          {COMPANY.map(([many, title]) => (
+            <Button key={`company-${many}`} plain label={`${BESIDE}: ${title}${many === most ? ', chosen' : ''}`} onPress={() => keepCompany($, many)}>
+              <Text size="footnote" dimColor={many !== most} weight={many === most ? 'medium' : 'regular'}>
+                {title}
+              </Text>
+            </Button>
+          ))}
         </Box>
         <Box marginTop={1.5} marginBottom={1.5} flexWrap="wrap" justifyContent="center" gap={0.25}>
           {TABS.map(([id, title]) => (

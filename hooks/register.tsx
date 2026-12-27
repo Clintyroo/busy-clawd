@@ -5,6 +5,7 @@ import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '..
 import { actForTool, FOLLOWED, TO_SESSION } from './acts'
 import { nextArrival } from './arrivals'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
+import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import { hangWardrobe, openWardrobe } from './window'
@@ -258,6 +259,7 @@ function startOver($: EngineInterface): void {
   told = ''
   void comeBack($).catch(() => undefined)
   void lookAgain($).catch(() => undefined)
+  void lookAtCompany($).catch(() => undefined)
   void recount($).catch(() => tell($))
 }
 
@@ -402,6 +404,7 @@ export const register: Register = on => {
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
     await lookAfterReload($).catch(() => undefined)
+    void lookAtCompany($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
 
@@ -521,6 +524,7 @@ export const register: Register = on => {
       if (comingBack === undefined) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
       void lookAgain($).catch(() => undefined)
+      void lookAtCompany($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')
@@ -649,6 +653,7 @@ export const register: Register = on => {
     const { Box, Client } = $.ui.resolve(e)
     const room = roomFor(e.props.floatColumns, e.props.maxColumns)
     const everyone = await wornNow($)
+    const most = await companyNow($)
     const way = await arrives($)
     const columns = (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
     const rows = HEIGHT / PER_ROW
@@ -657,7 +662,7 @@ export const register: Register = on => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={3} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }) }} />
         </Box>
       </Box>
     )

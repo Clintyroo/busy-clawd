@@ -120,6 +120,8 @@ A different one each time a session starts, or is switched on again. The lift, t
 
 They keep it on in all your sessions, and after a restart.
 
+**Too many minis?** In the same window, **Minis beside him** can be up to five, one or none. The others duck away at once, and his screen still has a bar for each agent.
+
 ## Good to know
 
 - **Desktop app only:** he appears in local sessions in the Code tab, not in the terminal or on mobile.
@@ -134,7 +136,7 @@ They keep it on in all your sessions, and after a restart.
 <summary><b>The small print</b></summary>
 
 - **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one, up to about 15.
-- **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If there is no room to see a mini, its face on his screen has to do.
+- **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If a mini isn't beside him, for want of room or because you want fewer, its face on his screen has to do.
 - **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
 - **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
 - **The small terminal** also covers commands that Claude Code moves to the background itself. It ends with a green tick, or a red cross if the command failed. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
@@ -145,7 +147,7 @@ They keep it on in all your sessions, and after a restart.
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, your favourites, and which way he last turned up are the only things kept between sessions, in Claude Code's own store for mods.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, your favourites, how many minis he may have beside him, and which way he last turned up are the only things kept between sessions, in Claude Code's own store for mods.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -160,7 +162,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are, only after an error that says a limit was reached
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. He saves the names of those things, and the number of the way he last turned up, and looks up nothing else
+- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, and the number of the way he last turned up, and looks up nothing else
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 
 </details>
@@ -192,6 +194,7 @@ claude plugin test .
 | `hooks/crews.ts` | who wears what in each team |
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/closet.ts` | what everyone has on, and keeping it |
+| `hooks/company.ts` | how many minis he may have beside him |
 | `hooks/window.tsx` | the wardrobe's window |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
 

@@ -2,7 +2,7 @@ import type { Mail } from '../types'
 import { isLookingUp } from './clicks'
 import { ARRIVES, changesHands, COMES, fliesFor, isLetter, landsAt, lastsFor, LEAST_READ, NEXT, opens, opensAt, READING_STILL, READS, stillAt, thrownFrom } from './mail'
 import type { Reading, Show } from './mail'
-import { change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
+import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
 import type { Live, Mini } from './motion'
 import { handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
 
@@ -33,11 +33,11 @@ const setMoment = (show: Show, isStill: boolean): void => {
 const mustGo = (live: Live): boolean => seatOf(live.wanted, 0) === -1 || !isSameSeat(live) || live.wanted === 'pause' || live.wanted === 'lost'
 const isForSession = (mail: Mail): boolean => mail.to === undefined
 const helperOf = (live: Live, id: number | undefined): Mini | undefined => live.helpers.find(helper => helper.id === id)
-/** Whether there is room for a helper to be seen, now or once it comes up. */
+/** Whether a helper can be seen beside him, now or once it comes up. */
 const canSee = (live: Live, room: number, id: number | undefined): boolean => {
   const at = live.helpers.findIndex(helper => helper.id === id)
 
-  return at >= 0 && at < room
+  return at >= 0 && at < besideHim(live, room)
 }
 
 /** A message gets to a helper, which pops up with it if it had left. */

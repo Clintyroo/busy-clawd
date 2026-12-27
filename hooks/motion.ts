@@ -5,7 +5,7 @@ import type { LeftOn, Press } from './cases'
 import { holdsWork, isReading } from './mail'
 import type { Plane, Reading, Show } from './mail'
 import { IDLES, OWN } from './idles'
-import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, restOf } from './scenes'
+import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
@@ -153,6 +153,8 @@ export type Live = {
   /** The last screen, while the next comes down over it, and for how many frames it has. */
   cover?: { from: Shown | undefined; for: number }
   helpers: Mini[]
+  /** How many of them may stand beside him at most, however much room there is. */
+  most: number
   lids: Lids
   /** What he has on, what everyone is to have on, and whether he is about to change or changing. */
   outfit: Look
@@ -293,7 +295,7 @@ export const change = (live: Live): void => {
 }
 
 /** Everyone already in place, for when he is first drawn. */
-export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number): Live => {
+export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
   const wanted = doing.act === 'done' ? 'idle' : doing.act
   // Once he has arrived he gets on with whatever there is to do.
@@ -302,7 +304,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, turns: { plane: seen % 2 === 0, jelly: seen % 2 === 0 } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], lids: lids(), outfit: everyone.him, wants: everyone, post, mailed: 0, planes: [], untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], most, lids: lids(), outfit: everyone.him, wants: everyone, post, mailed: 0, planes: [], untilIdle: FIRST_IDLE, lately: [] }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -311,7 +313,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   if (scene === 'spent') live.cap = live.cocoa = 1
   if (live.press !== undefined) live.press.up = live.press.sat = 1
   if (doing.shell === 'running' && isOnFeet(live)) live.leftOn = { risen: RISE, ducked: 0, age: 0, how: doing.shell }
-  doing.helpers.forEach(id => live.helpers.push({ ...newMini(live, id), risen: RISE, isHidden: false }))
+  doing.helpers.forEach((id, i) => live.helpers.push({ ...newMini(live, id), ...(i < most && { risen: RISE, isHidden: false }) }))
 
   return live
 }
@@ -578,7 +580,7 @@ const dressMini = (live: Live, helper: Mini, isStill: boolean): void => {
   if (helper.changing === undefined && isSameLook(helper.wears, wants)) return
   const isBusy = isWithMessage(helper) || isExpecting(live, helper.id)
   if (helper.changing === undefined) {
-    if (helper.risen < RISE || helper.leaving !== undefined || isBusy) return
+    if (helper.risen < RISE || helper.ducked > 0 || helper.leaving !== undefined || isBusy) return
     helper.changing = 0
   }
   helper.changing += 1
@@ -588,6 +590,22 @@ const dressMini = (live: Live, helper: Mini, isStill: boolean): void => {
     if (helper.leaving !== undefined && !isBusy) Object.assign(helper, { leaving: leavesIn(helper), ducked: DUCK })
   }
   if (helper.changing >= DUCK + RISE) delete helper.changing
+}
+
+/** How many helpers there are to be seen beside him: as many as fit, and as he may have. */
+export const besideHim = ({ most }: Live, room: number): number => Math.min(room, most)
+/**
+ * Whether a helper that still has work goes down all the same, because he is to have fewer beside him. They go from the
+ * outside in, each a little after the one before, and never with a message in their hands. Once on its way down it goes all
+ * the way, and comes up again if it may.
+ */
+const isSentOff = ({ helpers, most }: Live, helper: Mini, i: number): boolean => {
+  if (helper.leaving !== undefined || isWithMessage(helper)) return false
+  if (helper.ducked > 0) return true
+  const next = helpers[i + 1]
+  const isNextFirst = next !== undefined && next.risen > 0 && next.ducked < APART && next.leaving === undefined && !isWithMessage(next)
+
+  return i >= most && helper.risen >= RISE && helper.changing === undefined && !isNextFirst
 }
 
 /** One frame of moving about. With motion turned down, everyone is simply where they are going. */
@@ -640,13 +658,14 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     // Whoever there is no room for is out of sight, and pops up once there is. Nobody comes up only to give out.
     if (helper.place > room - 1) helper.risen = 0
     dressMini(live, helper, isStill)
+    const isWelcome = i < besideHim(live, room)
 
-    if (isStill) Object.assign(helper, { place: i, from: i, to: i, walked: WALK, risen: i < room ? RISE : 0 })
+    if (isStill) Object.assign(helper, { place: i, from: i, to: i, walked: WALK, risen: isWelcome ? RISE : 0, ...(helper.leaving === undefined && { ducked: 0 }) })
     else if (helper.risen === 0) {
       // Out of sight until there is a place free, then up into it, just after the one before.
       Object.assign(helper, { place: i, from: i, to: i })
       // Nor under him, if he is standing there.
-      if (i < room && !isAway(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
+      if (isWelcome && !isAway(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
     } else {
       if (helper.risen < RISE) helper.risen += 1
       if (helper.to !== i) Object.assign(helper, { from: helper.place, to: i, walked: 0 })
@@ -655,6 +674,9 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
         helper.place = helper.walked === WALK ? i : helper.from + (i - helper.from) * stroll(helper.walked / WALK)
       }
       if ((helper.leaving ?? 0) >= leavesIn(helper)) helper.ducked += helper.cut === undefined ? 1 : SLOWLY
+      else if (isSentOff(live, helper, i)) helper.ducked += 1
+      // Out of sight it goes on with its work, and its bar on his screen with it.
+      if (helper.ducked >= DUCK && helper.leaving === undefined) Object.assign(helper, { risen: 0, ducked: 0 })
     }
     helper.isHidden = helper.risen === 0
     const height = isSameLook(helper.wears, NOTHING) ? HELPER_HEIGHT : DRESSED_HEIGHT
@@ -681,7 +703,7 @@ export const isMoving = (live: Live): boolean =>
   isGesturing(live.scene, live.since) ||
   (live.leftOn !== undefined && (live.leftOn.risen < RISE || live.leftOn.ducked > 0 || live.leftOn.over !== undefined)) ||
   live.idle !== undefined ||
-  live.helpers.some(({ risen, walked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
+  live.helpers.some(({ risen, walked, ducked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || ducked > 0 || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
 /** What he is passing the time with, drawn as finely as his jump. Once he is putting it away it goes no further. */
 export const idleOf = ({ idle, part }: Live): Idle | undefined =>
   idle && (idle.away === undefined ? { which: idle.which, t: idle.t + part, free: idle.free ?? 0 } : { which: idle.which, t: idle.t, free: idle.free ?? 0, into: 1 - stroll(idle.away / PUT_AWAY) })

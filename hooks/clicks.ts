@@ -209,7 +209,7 @@ export const step = (live: Live, isStill: boolean): void => {
     if (helper === undefined) return void minis.delete(id)
     const isCalm = helper.isBlinking !== true && (helper.stride ?? 0) === 0
     const isReady = helper.age - mini.rested >= (mini.hello?.at ?? 0) && (isCalm || (mini.hello?.age ?? 0) >= LONGEST_WAIT)
-    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined, isStill)
+    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined || helper.ducked > 0, isStill)
   })
 }
 
