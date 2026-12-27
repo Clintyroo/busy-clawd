@@ -86,6 +86,7 @@ const STORIES: [string, Story][] = [
   ['a laptop comes up under him, and goes', { news: [[5, { act: 'compact' }], [150, { act: 'idle', isCompacted: true }]], frames: 330 }],
   ['out of usage, and back', { news: [[5, { act: 'spent' }], [90, { act: 'idle' }]], frames: 140 }],
   ['a command still runs', { from: { shell: 'running' }, frames: 40 }],
+  ['a watch has news and ends', { from: { watch: 'running' }, news: [[20, { news: 1 }], [60, { watch: 'completed' }]], frames: 110 }],
   ...COMPUTERS.map((computer): [string, Story] => [`he won't do it at ${computer}`, { from: { act: 'reply', computer }, news: [[10, { act: 'pause', refusals: 1 }]], frames: 90 }]),
   ...SILLIES.flatMap(({ name, lasts, isAtDesk }, which) => {
     const silly = (act: 'think' | 'ponder', computer = 0): Story => ({ from: { act, computer, silly: which }, frames: lasts * 3 + 6, set: { silly: { which, t: 0 } } })

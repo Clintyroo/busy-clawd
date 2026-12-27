@@ -199,6 +199,13 @@ test('what is left running beside him goes on until the last is over, however he
   expect(doingOf(after(...BUSY, { is: 'theirs', id: 'z' }, { is: 'listed', all: [{ id: 'z', kind: 'command' }] })).shell).toBe(undefined)
   // Another conversation changes nothing about it.
   expect(doingOf(from(two, 'startsOver')).shell).toBe('running')
+  // A watch goes by itself, and only its news is counted.
+  const watches = from(two, { is: 'leftRunning', one: { id: 'm', kind: 'watch' } })
+  const { shell: its, watch } = doingOf(from(watches, { is: 'over', id: 'm', how: 'completed' }))
+  expect([its, watch, waits(watches)]).toEqual(['running', 'completed', ['forgets every command', 'forgets every watch']])
+  expect(doingOf(from(watches, 'startsOver')).watch).toBe('running')
+  const note = { is: 'asked', by: 'note', over: [], isOngoing: true, isMeanwhile: false } as const
+  expect([doingOf(from(two, note)).news, doingOf(from(watches, note, note)).news, doingOf(from(watches, { ...note, isMeanwhile: true })).news]).toEqual([undefined, 2, undefined])
 })
 
 test('loaded afresh he picks up where he was', () => {
@@ -250,7 +257,8 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
     () => ({ is: 'letter', way: one(['in', 'out']) }),
     () => command(id),
     () => ({ is: 'theirs', id }),
-    () => ({ is: 'listed', all: random() < 0.5 ? [] : [{ id, kind: 'command' }] }),
+    () => ({ is: 'leftRunning', one: { id, kind: 'watch' } }),
+    () => ({ is: 'listed', all: random() < 0.5 ? [] : [{ id, kind: one(['command', 'watch']) }] }),
     () => ({ is: 'over', id, how: one(['completed', 'failed', 'stopped']) }),
     () => ({ is: 'started', ids: [id] }),
     () => ({ is: 'word', word: one(['Juggling', 'Thinking', '']) }),
