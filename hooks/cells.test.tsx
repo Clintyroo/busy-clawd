@@ -200,7 +200,7 @@ test('a dot in a corner is still there without the characters that are only that
 
 test('he is made of blocks only where they are sure to be there, and of whatever was picked anywhere', () => {
   const xterm = 'xterm-256color'
-  const sure = [{ term: 'xterm-kitty' }, { term: 'xterm-ghostty' }, { term: xterm, program: 'ghostty' }, { term: 'foot' }, { term: 'foot-extra' }, { term: xterm, vte: '7800' }, { term: xterm, vte: '8203' }]
+  const sure = [{ term: 'xterm-ghostty' }, { term: xterm, program: 'ghostty' }, { term: xterm, vte: '7800' }, { term: xterm, vte: '8203' }]
   const unsure = [
     {},
     { term: xterm },
@@ -209,6 +209,10 @@ test('he is made of blocks only where they are sure to be there, and of whatever
     { term: xterm, program: 'iTerm.app' },
     { term: xterm, program: 'WezTerm' },
     { term: xterm, vte: '7600' },
+    // These draw them since kitty 0.40 and foot 1.20, but neither says which it is, and a lot of Linux still has an older one.
+    { term: 'xterm-kitty' },
+    { term: 'foot' },
+    { term: 'foot-extra' },
     // Started from GNOME's, which leaves its number behind.
     { term: xterm, program: 'vscode', vte: '8203' },
     { term: 'alacritty', vte: '8203' },
