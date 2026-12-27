@@ -43,8 +43,9 @@ const world = (random: () => number, isMessy: boolean, hasPicked: boolean) => {
     if (isMessy) for (let i = Math.floor(random() * 12); i > 0; i--) await Promise.resolve()
   }
   const agents = new Map<string, string>()
+  let isMended = false
   const maybeFails = (): void => {
-    if (isMessy && random() < 0.01) throw new Error('the host said no')
+    if (isMessy && !isMended && random() < 0.01) throw new Error('the host said no')
   }
   const $ = {
     state: {
@@ -115,6 +116,7 @@ const world = (random: () => number, isMessy: boolean, hasPicked: boolean) => {
     $, raise, pick, random, agents, wrong, trace, hooks,
     crew: () => kept.get('crew')?.value as Doing | undefined,
     stage: () => kept.get('stage')?.value as Stage | undefined,
+    mend: () => void (isMended = true),
     timers: () => waits.length,
     most: () => most,
     has: (percent: number) => void (usage = percent),
@@ -331,6 +333,7 @@ for (const isMessy of [false, true]) {
       await now.pass(600_000)
       if (isMessy) {
         // One more, with nothing going wrong any more, puts everything right.
+        now.mend()
         await raise('prompt.submit', { text: 'hi', origin: { kind: 'sdk' } })
         await raise('turn.start', { turnId: 'last', text: '' })
         await raise('turn.complete', { turnId: 'last', reason: 'answer', answer: '' })
