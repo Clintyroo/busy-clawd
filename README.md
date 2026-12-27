@@ -185,7 +185,8 @@ claude plugin test .
 
 | File | What's in it |
 |---|---|
-| `hooks/register.tsx` | follows the session and places him on the message box |
+| `hooks/register.tsx` | follows the session and tells him what is going on |
+| `hooks/spots.tsx` | where he stands, and what his drawing is given |
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |
@@ -195,6 +196,8 @@ claude plugin test .
 | `hooks/idles.ts` | the 26 idles |
 | `hooks/thoughts.ts` | his thought bubble, and the six silly things he does with it |
 | `hooks/arrivals.ts` | the nine ways he turns up |
+| `hooks/entrance.ts` | which of them it is, and that it is only once |
+| `hooks/falls.ts` | what he does when the app takes his drawing away |
 | `hooks/pixels.ts` | colours, sizes and drawing |
 | `hooks/clicks.ts` | how he and the minis answer a click |
 | `hooks/wardrobe.ts` | everything there is to wear, and how it goes on him |

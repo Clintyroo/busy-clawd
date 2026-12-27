@@ -1,40 +1,26 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Register } from 'claude-code'
 
-import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
+import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
-import { ARRIVALS, nextArrival } from './arrivals'
-import { columnsFor, ROWS } from './cells'
-import { chosenHere, chosenNow, lookAtChoices } from './choices'
-import { classicNow, comeOrGo, goFirst, keepClassic, lookAtClassic, visitNow } from './classic'
-import { lookAfterReload, lookAgain, wornNow } from './closet'
-import { companyNow, lookAtCompany } from './company'
+import { chosenHere, lookAtChoices } from './choices'
+import { classicNow, comeOrGo, goFirst, keepClassic, lookAtClassic } from './classic'
+import { lookAfterReload, lookAgain } from './closet'
+import { lookAtCompany } from './company'
+import { lookAtLastArrival, stayOn } from './entrance'
+import { comeBack, fall, isComingBack } from './falls'
 import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
-import { lookAtMovement, movementNow } from './movement'
-import { LOWER, rowsFor } from './perch'
+import { lookAtMovement } from './movement'
 import { isTicked, pickPlace } from './repertoire'
-import type { Chosen } from './repertoire'
-import { COMPUTER, computerAt, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { COMPUTER, computerAt, isScreenAct } from './scenes'
+import { abovePrompt, besidePrompt, hisRowLast, isReadOut, START } from './spots'
 import { lookAtMaterial } from './style'
-import { COMES, FROM_RIGHT, NO_PLACE, NOWHERE, READ_OUT, roomInClassic, roomInTerminal, STAYS_AWAY, styleHere, terminal, TYPE_IT } from './terminal'
+import { COMES, NO_PLACE, NOWHERE, READ_OUT, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { chooseAgain, hasUsage, hasWaited, isAtComputer, isOutdated, isTime, lookAtLast, lookAtUsage, spentNow, takeUp, waitsFor } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
 
-const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
 const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
-const FIRST: Stage = { take: 0, isOff: false }
-const stage = atom({ plugin: 'busy-clawd', key: 'stage' } as const, FIRST)
-
-/** Columns kept free at the message box's left end, where the app says `5 subagents working`. */
-const WORDS = 30
-/** How many helpers fit to his left without coming near those words. */
-const roomFor = (floatColumns: number, gutter: number): number => {
-  const messageBox = floatColumns - 2 * gutter - 3
-  const free = messageBox - WORDS - WIDTH / PER_COLUMN - 2
-
-  return Math.max(0, Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / PER_COLUMN))))
-}
 
 /** What the main conversation is doing; `team` only while it waits on its agents with nothing of its own to do. */
 let main: Act = 'idle'
@@ -214,22 +200,6 @@ const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<sta
 /** The top of a note that only has news of something that goes on, such as a new line from a watch: there is no status in it. */
 const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)*?\s*<summary>/
 
-/**
- * The app takes his drawing away when it is too slow to load or to answer, such as on a very busy computer, and leaves an
- * error in its place. He steps out instead, and comes back after this long, in milliseconds: longer each time it goes wrong
- * again, up to the last of these. After so many times in a row he waits for the next message.
- */
-const COMES_BACK = [1500, 4000, 10_000, 30_000, 60_000] as const
-const MOST_FALLS = 15
-/** After this long without any trouble, the next time counts as the first again. */
-const WELL = 3 * 60_000
-let falls = 0
-let fellAt = Number.NEGATIVE_INFINITY
-let comingBack: Timer | undefined
-/** Whether he is away until then. More than one window may say that he failed, all at once. */
-let isAway = false
-const nameOf = ({ take }: Stage): string => `clawd-${take}`
-
 /** What he was last told to do, and which silly thing he is to do in this think, if any and if it lasts. */
 let last: Act = 'idle'
 let silly: number | undefined
@@ -399,7 +369,7 @@ function startOver($: EngineInterface): void {
   main = 'idle'
   // What was told is kept with the last conversation.
   told = ''
-  if (hasArrived) void settleIn($).catch(() => undefined)
+  void stayOn($).catch(() => undefined)
   void comeBack($).catch(() => undefined)
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
@@ -524,59 +494,6 @@ function end($: EngineInterface, id: string, how: Shell): void {
   tell($)
 }
 
-/** Puts him back, in a new frame. */
-async function comeBack($: EngineInterface): Promise<void> {
-  comingBack?.cancel()
-  comingBack = undefined
-  isAway = false
-  if (!(await read($, stage)).isOff) return
-  await update($, stage, ({ take }) => ({ take: take + 1, isOff: false }))
-}
-/** Takes him out of the picture, and brings him back in a while. */
-async function stepOut($: EngineInterface): Promise<void> {
-  isAway = true
-  const at = await $.clock.now()
-  if (at - fellAt > WELL) falls = 0
-  fellAt = at
-  const wait = falls < MOST_FALLS ? (COMES_BACK[falls] ?? COMES_BACK[4]) : undefined
-  falls += 1
-  comingBack?.cancel()
-  comingBack = wait === undefined ? undefined : $.clock.after(wait, () => void comeBack($).catch(() => undefined))
-  await update($, stage, ({ take }) => ({ take, isOff: true }))
-}
-
-/**
- * Whether he has turned up since this process started. The engine keeps it while he is reloaded, but forgets it when another
- * conversation takes this one's place, so he knows it himself as well, and tells it again then.
- */
-const isHere = atom({ plugin: 'busy-clawd', key: 'isHere' } as const, false)
-let hasArrived = false
-async function settleIn($: EngineInterface): Promise<void> {
-  hasArrived = true
-  await update($, isHere, () => true)
-}
-/** The `id` of the way he turned up last, in any session, kept so that the next is another. He never waits for it. */
-const LAST_ARRIVAL = 'arrival'
-let lastArrival: unknown
-/** For how long after he is first drawn, in milliseconds, drawing him afresh still has him arrive. */
-const ARRIVES_FOR = 2000
-/** Its place in the list, and `null` if he is simply to be there. */
-let arrival: number | null | undefined
-/** How he is to turn up, if he hasn't yet. */
-async function arrives($: EngineInterface, chosen: Chosen): Promise<number | undefined> {
-  // Loaded afresh he only has that to go by, and `/clear` takes it.
-  if (await read($, isHere)) hasArrived = true
-  if (hasArrived) return undefined
-  if (arrival === undefined) {
-    arrival = nextArrival(lastArrival, chosen) ?? null
-    if (arrival !== null) void $.store.set(LAST_ARRIVAL, ARRIVALS[arrival]?.id).catch(() => undefined)
-    // What was drawn is kept and shown again, so it is drawn once more without this.
-    $.clock.after(ARRIVES_FOR, () => void settleIn($).catch(() => undefined))
-  }
-
-  return arrival ?? undefined
-}
-
 /** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had: someone may have a command of their own by that name. */
 let hasCommand = false
 async function addCommand($: EngineInterface): Promise<void> {
@@ -584,12 +501,6 @@ async function addCommand($: EngineInterface): Promise<void> {
   hasCommand = true
 }
 
-/** Whether what is on the screen is read out loud, where a drawing would only be in the way. */
-async function isReadOut($: EngineInterface): Promise<boolean> {
-  const { isScreenReader } = await $.session.info().catch(() => ({ isScreenReader: false }))
-
-  return isScreenReader === true
-}
 /** What `/clawd` answers in the classic layout. Nothing, if it is to open his wardrobe: that is of no use where he never comes. */
 async function answerInClassic($: EngineInterface, typed: string): Promise<string | undefined> {
   if (await isReadOut($)) return READ_OUT
@@ -628,7 +539,7 @@ export const register: Register = on => {
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
     await addCommand($).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
-    void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
+    void lookAtLastArrival($).catch(() => undefined)
     void lookAtLast($).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
@@ -790,7 +701,7 @@ export const register: Register = on => {
         computer = anotherComputer()
       }
       isCarryingOn = false
-      if (comingBack === undefined) void comeBack($).catch(() => undefined)
+      if (!isComingBack()) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
       void lookAgain($).catch(() => undefined)
       void lookAtCompany($).catch(() => undefined)
@@ -945,70 +856,26 @@ export const register: Register = on => {
 
   // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.
   on('ui.fault', async ($, e, next) => {
-    const now = await read($, stage)
-    if (!isAway && !now.isOff && e.element === nameOf(now)) await stepOut($)
+    await fall($, e.element)
 
     return next(e)
   })
 
-  // The band above the message box is the only place in a terminal's classic layout. Anywhere else he has a better one.
-  on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
-    terminal.isClassic = e.viewport?.isFullscreen === false
-    if (!terminal.isClassic) return next(e)
+  on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => (await abovePrompt($, e, () => latest)) ?? next(e))
 
-    const [now, here, picked] = await Promise.all([read($, stage), visitNow($), classicNow($)])
-    const room = roomInClassic(e.props.bodyColumns, e.props.maxRows)
-    if (now.isOff || here === 'gone' || picked === 'off' || e.props.hasSurvey || room === undefined || (await isReadOut($))) return next(e)
-    const { Box, Client } = $.ui.resolve(e)
-    const kept = await read($, crew)
-    const doing = kept === START ? latest : kept
-    const [everyone, movement, most, chosen] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($)])
-    const columns = columnsFor(room)
-
-    return (
-      <Box width={e.props.bodyColumns} height={ROWS} justifyContent="flex-end">
-        <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={ROWS} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), style: await styleHere($), ...(terminal.isPlain && { isPlain: true }), isUp: here === 'here' }} />
-      </Box>
-    )
-  })
-
-  // Other mods may have rows there as well. They go above him, as he is to stand on the message box.
+  // Other mods may have rows there as well. They go above him.
   on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, ($, e, next) => {
-    const isHis = ({ plugin }: { plugin: string }): boolean => plugin === 'busy-clawd'
-    const { rows } = e.props
-    if (!terminal.isClassic || !rows.slice(0, -1).some(isHis)) return next(e)
+    const rows = hisRowLast(e.props.rows)
 
-    return next({ ...e, props: { ...e.props, rows: [...rows.filter(row => !isHis(row)), ...rows.filter(isHis)] } })
+    return next(rows === undefined ? e : { ...e, props: { ...e.props, rows } })
   })
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'desktop' && e.surface !== 'terminal') return next(e)
+    const drawn = await besidePrompt($, e, () => latest, async () => {
+      // Something else was ticked, or he can't do it any more. Nothing can be told while something is being drawn.
+      if (await isOutdated($, isRoomForTwo()).catch(() => false)) $.clock.after(1, () => void changeOver($).catch(() => undefined))
+    })
 
-    const now = await read($, stage)
-    if (now.isOff) return next(e)
-    const { Box, Client } = $.ui.resolve(e)
-    const isTerminal = e.surface === 'terminal'
-    const { floatColumns, floatRows, maxColumns } = e.props
-    const room = isTerminal ? roomInTerminal(floatColumns) : roomFor(floatColumns, maxColumns)
-    const rows = isTerminal ? rowsFor(floatRows) : HEIGHT / PER_ROW
-    if (room === undefined || rows === undefined) return next(e)
-    const kept = await read($, crew)
-    const doing = kept === START ? latest : kept
-    const [everyone, movement] = await Promise.all([wornNow($), movementNow($)])
-    const most = await companyNow($)
-    const chosen = await chosenNow($)
-    const way = await arrives($, chosen)
-    // Something else was ticked, or he can't do it any more. Nothing can be told while something is being drawn.
-    if (await isOutdated($, isRoomForTwo()).catch(() => false)) $.clock.after(1, () => void changeOver($).catch(() => undefined))
-    const columns = isTerminal ? columnsFor(room) : (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
-
-    // He stands on the message box's top edge, near its right end, at every window size.
-    return (
-      <Box width={0} height={0}>
-        <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={isTerminal ? -LOWER : 0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { rows, style: await styleHere($), ...(terminal.isPlain && { isPlain: true }) }) }} />
-        </Box>
-      </Box>
-    )
+    return drawn ?? next(e)
   })
 }
