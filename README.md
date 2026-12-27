@@ -244,7 +244,26 @@ claude plugin test .
 | out of usage | `SPENT` in `spent.ts` |
 | idles | `IDLES` in `idles.ts` |
 
-Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`.
+Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`. One for out of usage is a scene of its own, so it also needs its place in `sceneOf` in `motion.ts`, in `scenes.ts` and in `RESTING` in `playbill.tsx`.
+
+**Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a line in `FIRST` there. The type check then asks for a line in `TELLS` in `head.ts`. Last comes how it looks, in `motion.ts` and `scenes.ts`. If he looks at anything new for it, add that to "Exactly what he uses" above.
+
+```ts
+// news.ts
+| { is: 'fills'; percent: number }
+// register.tsx
+on('session.measure', ($, e, next) => {
+  if (e.context.percent !== undefined) report($, { is: 'fills', percent: e.context.percent })
+
+  return next(e)
+})
+// mind.ts, with `fill?: number` in `Mind` and in `Doing`: first in `takesIn`, then in `doingOf`
+case 'fills':
+  return news.percent === mind.fill ? mind : { ...mind, fill: news.percent }
+...(mind.fill !== undefined && { fill: mind.fill }),
+// head.ts, in `TELLS`
+fills: 'told',
+```
 
 </details>
 
