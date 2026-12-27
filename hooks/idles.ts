@@ -155,15 +155,15 @@ const twinkle = (x: number, y: number, isBig: boolean): void => {
   r(x, y - 2, 1, 2, GOLD)
   r(x, y + 1, 1, 2, GOLD)
 }
-/** Black, but light enough to show on black. */
-const FELT = '#4a4a52'
+/** Black, but light enough to show on black, or his hat comes apart where its band is. */
+const [FELT, BAND] = ['#4a4a52', '#34343c']
 /** A fedora on a head whose top left is there, pinched at the front, its brim a little over his forehead. */
 const fedora = (x: number, y: number): void => {
   r(x + 5, y - 7, 6, 1, FELT)
   r(x + 13, y - 7, 6, 1, FELT)
   r(x + 4, y - 6, 16, 5, FELT)
-  r(x + 11, y - 6, 2, 1, INK)
-  r(x + 4, y - 3, 16, 2, INK)
+  r(x + 11, y - 6, 2, 1, BAND)
+  r(x + 4, y - 3, 16, 2, BAND)
   r(x - 2, y - 1, 28, 2, FELT)
   put(x - 2, y - 1, 6, 0.5, GRAY)
   put(x + 20, y - 1, 6, 0.5, GRAY)
