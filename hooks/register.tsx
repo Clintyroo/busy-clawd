@@ -5,6 +5,7 @@ import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import { chosenHere } from './choices'
 import { classicNow, comeOrGo, goFirst, keepClassic } from './classic'
+import { callOff, isWaitingFor, waitFor } from './clock'
 import { lookAtLastArrival, stayOn } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
@@ -110,7 +111,7 @@ const seat = (id: string): void => {
 }
 /** Which of the five looks each agent goes by, by its number, and those whose helper may still be there though they have no work. */
 const looks = new Map<number, number>()
-const lingering = new Map<number, Timer>()
+const lingering = new Set<number>()
 /** About how long a helper takes to leave: one that is done, one whose work came to nothing, and one that only came for a message. In milliseconds. */
 const LEAVES = 1700
 const GIVES_OUT = 3200
@@ -123,19 +124,20 @@ const giveLook = (number: number): void => {
   const looksOf = (all: readonly number[]): number[] => all.map(other => looks.get(other) ?? 0)
   // The latest last, and those that are long gone are forgotten.
   looks.delete(number)
-  looks.set(number, nextLook(looksOf(atWork), looksOf([...lingering.keys()].filter(other => !atWork.includes(other))), had))
+  looks.set(number, nextLook(looksOf(atWork), looksOf([...lingering].filter(other => !atWork.includes(other))), had))
   const gone = [...looks.keys()].filter(other => other !== number && !lingering.has(other) && !atWork.includes(other))
   gone.slice(0, Math.max(0, gone.length - REMEMBERED)).forEach(other => looks.delete(other))
 }
 const stopLingering = (number: number): void => {
-  lingering.get(number)?.cancel()
+  callOff(`${number} lingers`)
   lingering.delete(number)
 }
 /** Its helper is still there for a while, and so its look is taken. Only the last few can matter. */
 function linger($: EngineInterface, number: number, ms: number): void {
   stopLingering(number)
-  lingering.set(number, $.clock.after(ms, () => lingering.delete(number)))
-  if (lingering.size > LOOKS) stopLingering([...lingering.keys()][0] ?? number)
+  lingering.add(number)
+  waitFor($, `${number} lingers`, ms, () => lingering.delete(number))
+  if (lingering.size > LOOKS) stopLingering([...lingering][0] ?? number)
 }
 /** How many starts and ends of each were heard. */
 const heard = new Map<string, number>()
@@ -161,10 +163,8 @@ const LETTER = /^[^<]*<cross-session-message\b/
 /** What `TO_SESSION` says at the end of its answer when the message didn't get there. */
 const NOT_THERE = /\(delivery: undelivered\b/
 
-/** Set while a wait goes on: for a failed request to go through after all, or to be sure that something has arrived. */
-type Timer = ReturnType<EngineInterface['clock']['after']>
-let failing: Timer | undefined
-let arriving: Timer | undefined
+/** What he waits for: a failed request to go through after all, and to be sure that something has arrived. */
+const [FAILING, ARRIVING] = ['a try failed', 'something arrives'] as const
 /** Whether a request of his is out, whether he can't get through with it, and what Claude Code said ended the response. */
 let isAsking = false
 let isStuck = false
@@ -185,7 +185,7 @@ let shell: Shell | undefined
 /** Those that an agent left running. They are the agent's own: the note that says how one went goes to it, and never comes by here. */
 const theirs = new Set<string>()
 /** Forgets a command that never said it was over, this long after it was last known to be running. */
-let forgetting: Timer | undefined
+const FORGETS = 'forgets his commands'
 const SURE_FOR = 2 * 60 * 60_000
 /** How long the note about one that is no longer listed may take, in milliseconds. */
 const NOTED = 10_000
@@ -236,7 +236,7 @@ const now = (): Doing => ({
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
-let retelling: Timer | undefined
+const TELLS_AGAIN = 'tells him again'
 /** What he was last told. `/clear` takes it out of `$.state`, and he is drawn again before anything new is there. */
 let latest = START
 function tell($: EngineInterface): void {
@@ -263,8 +263,7 @@ function tell($: EngineInterface): void {
   void update($, crew, tellNow).catch(() => {
     told = ''
     // Once for all that was missed, or each of them would go on trying by itself for as long as it can't be written.
-    retelling?.cancel()
-    retelling = $.clock.after(1000, () => tell($))
+    waitFor($, TELLS_AGAIN, 1000, () => tell($))
   })
 }
 /**
@@ -276,7 +275,7 @@ function hearWord($: EngineInterface, now: string): void {
   word = now
   if (silly === undefined) return
   silly = sillyFor(last, word, chosenHere())
-  $.clock.after(1, () => tell($))
+  waitFor($, 'tells him the word', 1, () => tell($))
 }
 function show($: EngineInterface, act: Act | undefined): void {
   if (act === undefined) return
@@ -355,7 +354,7 @@ function startOver($: EngineInterface): void {
   running.clear()
   working.clear()
   ;[parents, sitsWith, starters, unplaced].forEach(all => all.clear())
-  ;[...lingering.keys()].forEach(stopLingering)
+  ;[...lingering].forEach(stopLingering)
   heard.clear()
   byTheWay.clear()
   cut.clear()
@@ -405,9 +404,8 @@ async function sent($: EngineInterface, to?: string): Promise<void> {
 
 /** Nothing more to wait for: something has arrived, or the response is over. */
 const stopWaiting = (): void => {
-  failing?.cancel()
-  arriving?.cancel()
-  failing = arriving = undefined
+  callOff(FAILING)
+  callOff(ARRIVING)
 }
 /** He can't get through. He sits down to it, and from then on he thinks at his desk. */
 function getStuck($: EngineInterface): void {
@@ -418,10 +416,9 @@ function getStuck($: EngineInterface): void {
 }
 /** A request of his has failed, and Claude Code is going to try again. */
 function tryAgain($: EngineInterface): void {
-  arriving?.cancel()
-  arriving = undefined
-  if (failing !== undefined) getStuck($)
-  else if (!isStuck) failing = $.clock.after(HICCUP, () => getStuck($))
+  callOff(ARRIVING)
+  if (isWaitingFor(FAILING)) getStuck($)
+  else if (!isStuck) waitFor($, FAILING, HICCUP, () => getStuck($))
 }
 /** Something has arrived, so he can get through and there is usage left. */
 function getThrough($: EngineInterface): void {
@@ -448,17 +445,14 @@ async function changeOver($: EngineInterface): Promise<void> {
   if (await chooseAgain($, isRoomForTwo())) tell($)
 }
 /** Until there is usage again he looks at the clock now and then, and once it is time he only gets up if there really is some. */
-let waking: Timer | undefined
+const WAKING = 'there may be usage again'
 async function waitForUsage($: EngineInterface): Promise<void> {
   const wait = await waitsFor($)
-  waking?.cancel()
-  waking =
-    wait === undefined
-      ? undefined
-      : $.clock.after(wait, () => {
-          hasWaited(wait)
-          void lookAtTime($).catch(() => undefined)
-        })
+  if (wait === undefined) return callOff(WAKING)
+  waitFor($, WAKING, wait, () => {
+    hasWaited(wait)
+    void lookAtTime($).catch(() => undefined)
+  })
 }
 async function lookAtTime($: EngineInterface): Promise<void> {
   if (await isTime($)) await checkUsage($).catch(() => waitForUsage($))
@@ -468,20 +462,16 @@ async function lookAtTime($: EngineInterface): Promise<void> {
 /** A command of his is known to be running in the background. */
 function leaveRunning($: EngineInterface, ids: readonly string[]): void {
   ids.forEach(id => shells.add(id))
-  forgetting?.cancel()
-  forgetting = undefined
+  callOff(FORGETS)
   if (shells.size === 0) return
   shell = 'running'
-  forgetting = $.clock.after(SURE_FOR, () => {
-    ;[...shells].forEach(id => end($, id, 'stopped'))
-  })
+  waitFor($, FORGETS, SURE_FOR, () => [...shells].forEach(id => end($, id, 'stopped')))
   tell($)
 }
 /** One of them is over. Only the last one shows how it went. */
 function end($: EngineInterface, id: string, how: Shell): void {
   if (!shells.delete(id) || shells.size > 0) return
-  forgetting?.cancel()
-  forgetting = undefined
+  callOff(FORGETS)
   shell = how
   tell($)
 }
@@ -648,8 +638,8 @@ export const register: Register = on => {
       theirs.forEach(id => listed.includes(id) || theirs.delete(id))
       const still = listed.filter(id => !theirs.has(id))
       // The note that says how one ended may only come after this.
-      const gone = [...shells].filter(id => !still.includes(id))
-      if (gone.length > 0) $.clock.after(NOTED, () => gone.forEach(id => end($, id, 'stopped')))
+      const gone = [...shells].filter(id => !still.includes(id) && !isWaitingFor(`a note about ${id}`))
+      gone.forEach(id => waitFor($, `a note about ${id}`, NOTED, () => end($, id, 'stopped')))
       leaveRunning($, still)
     }
 
@@ -721,7 +711,7 @@ export const register: Register = on => {
       for await (const piece of next(e)) {
         if (isHis && isInTurn) {
           if (piece.kind !== 'engine') getThrough($)
-          else if (isStuck || spentNow() !== undefined || isUnsure || failing !== undefined) arriving ??= $.clock.after(REPORTED, () => getThrough($))
+          else if ((isStuck || spentNow() !== undefined || isUnsure || isWaitingFor(FAILING)) && !isWaitingFor(ARRIVING)) waitFor($, ARRIVING, REPORTED, () => getThrough($))
           const act = piece.kind === 'thinking' ? thinking() : piece.kind === 'text' ? 'reply' : piece.kind === 'tool' ? actForTool(piece.name) : undefined
           if (act !== undefined) {
             // Calling an agent starts with writing out what it should do, whoever else is at work already.
