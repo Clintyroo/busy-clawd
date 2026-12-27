@@ -138,6 +138,7 @@ They keep it on in all your sessions, and after a restart.
 - **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one, up to about 15.
 - **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If a mini isn't beside him, for want of room or because you want fewer, its face on his screen has to do.
 - **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
+- **If Claude won't do something,** he shakes his head, once and kindly. Then he stays at his desk for half a minute, as he does when you interrupt, or stands about if he hadn't sat down yet.
 - **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
 - **The small terminal** also covers commands that Claude Code moves to the background itself. It ends with a green tick, or a red cross if the command failed. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
 - **Compacting** shows for `/compact`, for the compaction Claude Code does by itself, and for one a mod asks for, but not for a subagent's own. With something else to do he is off the laptop within about a second.
@@ -155,7 +156,7 @@ He sees **what kind** of thing Claude is doing, never what you or Claude write. 
 Mods run code with your permissions, so here is the whole list:
 
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
-- when a response starts and ends, and whether you or a finished agent started it
+- when a response starts and ends, whether you or a finished agent started it, and whether it was answered, refused or cut short
 - the ids and status of subagents, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
@@ -182,7 +183,7 @@ claude plugin test .
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |
-| `hooks/cases.ts` | no connection, out of usage, a subagent that fails, a command left running, compacting |
+| `hooks/cases.ts` | no connection, a refusal, out of usage, a subagent that fails, a command left running, compacting |
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
 | `hooks/idles.ts` | the 26 idles |

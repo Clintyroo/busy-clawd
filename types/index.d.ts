@@ -16,8 +16,8 @@ export type Mail = { id: number; way: 'out' | 'in'; to?: number }
  * for this response, and a number for each agent now working for him, oldest first. `born` counts every agent so far,
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
  * run in the background. `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
- * oldest first. `looks` says which of the five looks each of the latest agents goes by. An older version may have left them
- * out.
+ * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
+ * wouldn't do something. An older version may have left them out.
  */
 export type Doing = {
   act: Act
@@ -30,6 +30,7 @@ export type Doing = {
   isCompacted?: boolean
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]
+  refusals?: number
 }
 
 /** What someone has on: a thing in each slot, by the name it has in `wardrobe.ts`, or nothing in it. */

@@ -1,6 +1,6 @@
 import { arrive } from './arrivals'
 import type { Act, Cut, Look, ScreenAct } from '../types'
-import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, signal, signalRest, TRY, trying } from './cases'
+import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, shaking, signal, signalRest, TRY, trying } from './cases'
 import type { LeftOn, Press } from './cases'
 import { IDLES, isIn } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
@@ -641,6 +641,8 @@ export type Between = {
   /** The message he is at, which plays over it all, and the planes in the air. */
   show?: Show | undefined
   planes?: readonly Plane[]
+  /** How far his head is turned as he shakes it, from -1 to 1. */
+  shake?: number | undefined
   /** What he has on. */
   outfit?: Look
   /** How he is turning up, and how many frames into it he is. */
@@ -691,6 +693,9 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
 
   const thoughtAt = (beat: number, at: number, size: number): void => thought(computer === HOPPER && isFromRight(beat) ? 8 : 0, pick(HEADS, computer), at, size)
 
+  const no = between.shake === undefined ? undefined : shaking(between.shake, scene !== 'idle')
+  const refusing = no && { aside: false, ex: no.ex }
+  paint.lean = no?.lean ?? 0
   if (scene === 'think' || scene === 'pause' || scene === 'lost') {
     const beat = hisBeat ?? 0
     pick(AT_COMPUTER, computer)({
@@ -701,12 +706,13 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       isPressing: off > 0 && off < 0.4,
       isThinking: scene === 'think',
       screen: covering((x, y, w, h) => resting(x, y, w, h, shown)),
+      ...refusing,
       ...(staged && attending(staged)),
     })
     if (scene === 'think') thoughtAt(beat, t, aloft)
   } else if (isScreenAct(scene)) {
     const tries = scene === 'stuck' ? trying(t, shown?.t ?? t, leaving) : undefined
-    paint.lean = tries?.lean ?? 0
+    paint.lean += tries?.lean ?? 0
     paint.shrug = tries?.shrug ?? 0
     pick(AT_COMPUTER, computer)({
       t,
@@ -717,9 +723,9 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       look: tries?.look,
       aside: isCalled || (scene === 'team' && helpers.some(isBeside) && t % 70 > 44),
       screen: covering((x, y, w, h) => SCREENS[scene](x, y, w, h, shown?.t ?? t, crew)),
+      ...refusing,
       ...(staged && attending(staged)),
     })
-    paint.lean = 0
     paint.shrug = 0
   } else if (scene === 'ponder') {
     // On his feet with no computer yet, looking up at the thought and now and then away.
@@ -763,7 +769,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     // He looks across at a helper whose work comes to nothing, and at the command he left running once it is over.
     const { over, how } = between.leftOn ?? {}
     const isGlad = over !== undefined && over > 5 && how === 'completed'
-    if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', isCalled ? -3 : isGlad ? 1 : over !== undefined ? 3 : 0)
+    if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', no !== undefined ? no.ex + no.lean : isCalled ? -3 : isGlad ? 1 : over !== undefined ? 3 : 0)
     else {
       paint.into = idle.into ?? 1
       // In a window that has become narrower there is less of it.
@@ -771,6 +777,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       paint.into = 1
     }
   }
+  paint.lean = 0
   // Over a letter that takes him long.
   if (staged?.thought !== undefined) thoughtAt(hisBeat ?? 0, staged.thought.t, staged.thought.size)
   sew()

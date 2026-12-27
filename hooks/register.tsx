@@ -35,6 +35,8 @@ let isCarryingOn = false
 /** When the last response ended, and whether it was cut short. */
 let endedAt = Number.NEGATIVE_INFINITY
 let wasCutShort = false
+/** How many responses ended because Claude wouldn't do what it was asked. He shakes his head at each, and then sits on as after an interruption. */
+let refusals = 0
 /** A new response this soon after the last one was already waiting to cut in, in milliseconds: nobody types that fast. */
 const CUTS_IN = 2500
 /** Whether a new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after. */
@@ -178,6 +180,7 @@ const now = (): Doing => ({
   ...(isCompacted !== undefined && { isCompacted }),
   ...(mail.length > 0 && { mail }),
   ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
+  ...(refusals > 0 && { refusals }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
@@ -397,6 +400,7 @@ export const register: Register = on => {
     const last = await read($, crew)
     computer = last.computer
     mail = last.mail ?? []
+    refusals = Math.max(refusals, last.refusals ?? 0)
     // What an older version left there may still be the bars, which are no work of his.
     task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
     born = Math.max(born, last.born)
@@ -610,6 +614,7 @@ export const register: Register = on => {
       compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
       wasCutShort = e.reason !== 'answer'
+      if (e.reason === 'refusal') refusals += 1
       isStuck = false
       // With agents still at work he stays to keep an eye on them.
       show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
