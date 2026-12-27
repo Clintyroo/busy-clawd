@@ -22,7 +22,7 @@ const BY_KIND: readonly (readonly [RegExp, Act])[] = [
   [/SendMessage$|start_session|send_message/, 'reply'],
   [/^(Bash|PowerShell|Monitor|KillShell|TaskStop)$|terminal/, 'command'],
   [/^(Edit|MultiEdit|Write|NotebookEdit)$|show_widget|publish_|edit_version|(write|edit|create)_file/, 'code'],
-  // Whole words only: there is a `read` in a thread and in a spreadsheet, and a `list` in a playlist.
+  // Only where a word begins: there is a `read` in a thread and in a spreadsheet, and a `list` in a playlist.
   [/^(Read|Grep|Glob|LSP|ToolSearch|Skill)$|(?<![a-z])(read|search|list|get|find|query|fetch|view|status)|(Read|Search|List|Get|Find|Query|Fetch|View|Status)/, 'read'],
   [/(?<![a-z])(reply|comment)/, 'reply'],
 ]
