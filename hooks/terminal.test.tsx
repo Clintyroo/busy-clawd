@@ -266,6 +266,16 @@ test('where nothing can be opened it says so', async ($, on) => {
   expect((await $.command.run(typed(false))).text).toContain('can’t be opened here')
 })
 
+test('read out loud there is nothing of him in either layout, so it says that instead', async ($, on) => {
+  const { opened } = engine(on)
+  on('session.info', () => ({ value: { transcriptPath: '', isScreenReader: true } }))
+  await $.session.start(START)
+  const { text } = await $.command.run(typed(false))
+  expect(text).toContain('screen reader')
+  expect(text).not.toContain('/tui')
+  expect(opened).toEqual([])
+})
+
 test('a right-click on him opens it as well, and one beside him does not', async ($, on) => {
   const seen = engine(on)
   const { opened } = seen

@@ -36,7 +36,8 @@ export const roomInTerminal = (floatColumns: number): number | undefined => {
   return free < 0 ? undefined : Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / ACROSS)))
 }
 
-/** What `/clawd` says if there is no place for him, and if nothing can be opened at all, and what a right-click says if only that one doesn't open it. */
+/** What `/clawd` says if there is no place for him, or not even in the other layout as everything is read out, and if nothing can be opened at all, and what a right-click says if only that one doesn't open it. */
 export const NO_PLACE = 'Clawd only fits in the fullscreen layout. Type /tui fullscreen to turn it on.'
+export const READ_OUT = 'Clawd is only a drawing, so he isn’t there in screen reader mode.'
 export const TYPE_IT = 'Type /clawd to open Clawd’s wardrobe'
 export const NOWHERE = 'Clawd’s wardrobe can’t be opened here. He is in the desktop app, and in a terminal’s fullscreen layout.'

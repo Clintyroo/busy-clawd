@@ -14,7 +14,7 @@ import { LOWER, rowsFor } from './perch'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
-import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
+import { FROM_RIGHT, NO_PLACE, NOWHERE, READ_OUT, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { chooseAgain, hasUsage, hasWaited, isAtComputer, isOutdated, isTime, lookAtLast, lookAtUsage, spentNow, takeUp, waitsFor } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
@@ -818,7 +818,11 @@ export const register: Register = (on, options) => {
 
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
   on('command.run', { command: 'clawd' }, async ($, e) => {
-    if (terminal.isHere && !e.presentation.isFullscreen) return { text: NO_PLACE, isTextDisplayOnly: true }
+    if (terminal.isHere && !e.presentation.isFullscreen) {
+      const { isScreenReader } = await $.session.info().catch(() => ({ isScreenReader: false }))
+
+      return { text: isScreenReader === true ? READ_OUT : NO_PLACE, isTextDisplayOnly: true }
+    }
     const isOpen = await openWardrobe($).catch(() => false)
 
     return isOpen ? {} : { text: NOWHERE, isTextDisplayOnly: true }
