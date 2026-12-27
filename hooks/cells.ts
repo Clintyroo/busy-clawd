@@ -199,8 +199,11 @@ const LID = '#7c4b3a'
  */
 export const marginFor = (room: number): number => columnsFor(room) * ACROSS - WIDTH - room * HELPER_WIDTH
 
-/** His rectangles, as rows of characters. */
-export const cells = (parts: readonly Part[], room: number, style: Style): Run[][] => {
+/** One character without colors: what is as light as he is, and not the dark in between, such as his eyes. */
+const plainOf = (dots: readonly Dot[]): Run => ({ text: BLOCKS[maskOf(dots, one => !isDark(one))] ?? ' ' })
+
+/** His rectangles, as rows of characters. `isPlain` is for a terminal without colors, where a color behind a character would be lost. */
+export const cells = (parts: readonly Part[], room: number, style: Style, isPlain = false): Run[][] => {
   const columns = columnsFor(room)
   const width = columns * 2
   /** How many dots a character is deep, and how many of his pixels each of them is. */
@@ -268,7 +271,8 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
     const runs: Run[] = []
     for (let column = 0; column < columns; column++) {
       const at = BITS.map(i => (row * deep + Math.floor(((i >> 1) * deep) / 4)) * width + column * 2 + (i & 1))
-      const drawn = characterOf(at.map(i => dots[i]), at.some(i => eyes.has(i) && dots[i] === INK))
+      const its = at.map(i => dots[i])
+      const drawn = isPlain ? plainOf(its) : characterOf(its, at.some(i => eyes.has(i) && dots[i] === INK))
       const mask = scarce.get(drawn.text)
       const one = mask === undefined ? drawn : { ...drawn, text: insteadOf(mask, row, column) }
       const last = runs.at(-1)

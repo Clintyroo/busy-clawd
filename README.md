@@ -164,7 +164,7 @@ Mods run code with your permissions, so here is the whole list:
 - what you picked in the wardrobe. He saves the names of those things, how many minis there may be, and the number of the way he last turned up, and looks up nothing else
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
-- in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, and the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`)
+- in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), and whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`)
 
 </details>
 

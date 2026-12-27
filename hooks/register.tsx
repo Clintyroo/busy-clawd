@@ -802,7 +802,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($), ...(terminal.isPlain && { isPlain: true }) }) }} />
         </Box>
       </Box>
     )

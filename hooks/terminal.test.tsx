@@ -164,6 +164,20 @@ for (const [variables, isOne] of [[GHOSTTY, (one: string) => BLOCKS.includes(one
     await ui.unmount()
   })
 
+for (const [variables, isPlain] of [[{ NO_COLOR: '1' }, true], [{ TERM: 'dumb' }, true], [{ FORCE_COLOR: '0' }, true], [{ NO_COLOR: '1', FORCE_COLOR: '1' }, false], [{ NO_COLOR: '' }, false]] as const)
+  test(`${isPlain ? 'without' : 'with'} colors in ${JSON.stringify(variables)} there is all of him to see`, async ($, on) => {
+    const seen = engine(on, { TERM: 'xterm-256color', ...variables })
+    await turnUp($, seen)
+    const ui = await $.ui.mount(beside())
+    await wait(ui, 2)
+    const texts = await textsOf(ui)
+    expect(texts.some(({ props }) => 'color' in props || 'backgroundColor' in props)).toBe(!isPlain)
+    // The middle of him is solid and his eyes are not. A color behind a space is nothing at all without colors.
+    const him = [...(await lineOf(ui))].join('')
+    expect(/█[▌▐▙▟▛▜█]{3,}/.test(him)).toBe(isPlain)
+    await ui.unmount()
+  })
+
 test('however wide the terminal is he asks for no more than it lets him have, with one mini', async ($, on) => {
   engine(on)
   // What Claude Code says at 80, 100, 120 and 160 columns.

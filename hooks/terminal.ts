@@ -4,14 +4,18 @@ import { ACROSS, columnsFor, ROWS, styleFor } from './cells'
 import type { Style } from './cells'
 import { HELPER_WIDTH, MOST_HELPERS } from './pixels'
 
-/** What he knows about the terminal he is in, if he is in one: what the setting says he should be made of, and what that comes to. */
-export const terminal: { isHere: boolean; picked?: unknown; style?: Style } = { isHere: false }
+/** What he knows about the terminal he is in, if he is in one: what the setting says he should be made of, what that comes to, and whether it shows no colors. */
+export const terminal: { isHere: boolean; picked?: unknown; style?: Style; isPlain: boolean } = { isHere: false, isPlain: false }
+/** Whether Claude Code leaves out all colors: it goes by the same three. */
+const hasNoColors = (term: string | undefined, no: string | undefined, force: string | undefined): boolean =>
+  force ? /^(0|false)$/.test(force) : Boolean(no) || term === 'dumb'
 
 /** What he is made of here, worked out when he is first drawn. */
 export async function styleHere($: EngineInterface): Promise<Style> {
   if (terminal.style !== undefined) return terminal.style
   try {
-    const [term, program, vte] = await Promise.all([$.env.get('TERM'), $.env.get('TERM_PROGRAM'), $.env.get('VTE_VERSION')])
+    const [term, program, vte, no, force] = await Promise.all([$.env.get('TERM'), $.env.get('TERM_PROGRAM'), $.env.get('VTE_VERSION'), $.env.get('NO_COLOR'), $.env.get('FORCE_COLOR')])
+    terminal.isPlain = hasNoColors(term, no, force)
     terminal.style = styleFor(terminal.picked, { term, program, vte })
   } catch {
     terminal.style = styleFor(terminal.picked)
