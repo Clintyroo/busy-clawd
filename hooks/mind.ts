@@ -1,5 +1,5 @@
 import type { Act, Doing, Mail, OwnWork } from '../types'
-import { addsTheirs, endsOne, forgetsAll, goesByList, goesOn, NOTHING_ASIDE, stateOf } from './aside'
+import { addsTheirs, endsOne, forgetsAll, goesByList, NOTHING_ASIDE, startsOne, stateOf } from './aside'
 import type { Aside } from './aside'
 import type { Waits } from './clock'
 import { asks, begins, ends, getsStuck, getsThrough, isLost, mayGetThrough, OPEN_LINE, stopsAsking, triesAgain } from './line'
@@ -403,7 +403,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
 
     // ---- What is left running beside him ----
     case 'leftRunning':
-      return withAside(mind, goesOn(mind.aside, [news.one]))
+      return withAside(mind, startsOne(mind.aside, news.one, news.lasts))
     case 'theirs':
       return withAside(mind, addsTheirs(mind.aside, news.id))
     case 'listed':

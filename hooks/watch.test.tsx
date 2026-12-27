@@ -344,6 +344,25 @@ test('when its time is up it only has news once more, and then it is off the lis
   expect(watch()).toBe('stopped')
 })
 
+test('one that is stopped by hand, which nobody tells him, is over for him once its time is up', async ($, on) => {
+  const { begins, runs, ends, watch, pass } = session($, on)
+  await begins()
+  await runs('Monitor', started('m1'))
+  await ends('m1')
+  await pass(299_000)
+  expect(watch()).toBe('running')
+  await pass(12_000)
+  expect(watch()).toBe('stopped')
+  // The time of one that is over already changes nothing about the next, and one without a time goes on.
+  await begins()
+  await runs('Monitor', started('m2'))
+  await runs('TaskStop', { message: '', task_id: 'm2', task_type: 'local_bash' })
+  await runs('Monitor', started('m3', { timeoutMs: 0, persistent: true }))
+  await ends('m3')
+  await pass(60 * 60_000)
+  expect(watch()).toBe('running')
+})
+
 test('a monitor of an agent is none of his, and one that nobody told him of is on the list', async ($, on) => {
   const { begins, runs, ends, watch, pass, seen } = session($, on)
   await begins()
