@@ -323,7 +323,6 @@ const SIDES = [
 const NARROW = 65
 const CLEAR = '#00000000'
 
-/** Draws the window whenever it is open. */
 /** The first Claude Code whose buttons can have pictures in them. An older one would draw nothing at all. */
 const PICTURES = [2, 1, 337] as const
 async function hasPictures($: EngineInterface): Promise<boolean> {
@@ -335,6 +334,7 @@ async function hasPictures($: EngineInterface): Promise<boolean> {
   return one !== major ? one > major : two !== minor ? two > minor : three >= patch
 }
 
+/** Draws the window whenever it is open. */
 export function hangWardrobe(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const now = await wornNow($)

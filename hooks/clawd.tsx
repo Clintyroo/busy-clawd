@@ -39,9 +39,9 @@ const RISES = 6
 /** All of it this much further down, but for what is behind the message box then. */
 const lower = (parts: Part[], by: number): Part[] => (by === 0 ? parts : parts.flatMap(([x, y, w, h, color]): Part[] => (y + by < HEIGHT ? [[x, y + by, w, Math.min(h, HEIGHT - y - by), color]] : [])))
 
-/** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
 /** In the fullscreen layout he has a `perch`, and in the classic one he is so many of his pixels too `low`: never both. */
 type Life = { live: Live; view: View; perch?: Perch; low: number }
+/** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
 const lives = new WeakMap<object, Life>()
 /** What there is to see of a drawing, to tell whether anything changed. In a terminal much of it is too small to. */
 const seen = (parts: readonly Part[], { room, style, isPlain }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style, isPlain))

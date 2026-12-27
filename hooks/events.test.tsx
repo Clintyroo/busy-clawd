@@ -747,6 +747,18 @@ test('what a tool is called for is not a word inside another word', () => {
   expect(wrong.map(([tool]) => [tool, actForTool(tool)])).toEqual(wrong)
 })
 
+test('a tool that changes something is not reading, whatever it is changed in, and what a connector is called says nothing', () => {
+  const wrong: [string, Act | undefined][] = [
+    ['mcp__trello__add_to_list', 'command'], ['mcp__jira__update_status', 'command'], ['mcp__gmail__mark_as_read', 'command'], ['mcp__notion__createView', 'command'],
+    ['mcp__search-console__submit_sitemap', 'command'], ['mcp__list-manager__run', 'command'], ['mcp__comments__run', 'command'],
+    ['mcp__trello__get_list', 'read'], ['mcp__notion__notion-search', 'read'], ['mcp__slack__slack_read_channel', 'read'], ['mcp__docs__batch_get', 'read'], ['mcp__db__postgres_query', 'read'],
+    ['mcp__x__get_update_status', 'read'], ['mcp__x__searchThreads', 'read'], ['mcp__github__list_comments', 'read'], ['mcp__x__delete_comment', 'reply'],
+    ['Read', 'read'], ['Glob', 'read'], ['LSP', 'read'], ['ToolSearch', 'read'], ['Skill', 'read'],
+    ['Artifact', 'code'], ['SendUserFile', 'reply'], ['PushNotification', 'reply'],
+  ]
+  expect(wrong.map(([tool]) => [tool, actForTool(tool)])).toEqual(wrong)
+})
+
 test('what his agents are called is only looked at when a message goes to one', async () => {
   let looks = 0
   const agent = {

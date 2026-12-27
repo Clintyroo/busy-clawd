@@ -19,17 +19,32 @@ const BY_KIND: readonly (readonly [RegExp, Act])[] = [
   [/^Web|Claude_Browser|chrome|browser|web_?(search|fetch)/i, 'web'],
   [/^(Agent|Task|Workflow)$/, 'team'],
   // Over in a moment, so he is writing a message rather than waiting on anyone.
-  [/SendMessage$|start_session|send_message/, 'reply'],
+  [/SendMessage$|^(SendUserFile|PushNotification)$|start_session|send_message/, 'reply'],
   [/^(Bash|PowerShell|Monitor|KillShell|TaskStop)$|terminal/, 'command'],
-  [/^(Edit|MultiEdit|Write|NotebookEdit)$|show_widget|publish_|edit_version|(write|edit|create)_file/, 'code'],
-  // Only where a word begins: there is a `read` in a thread and in a spreadsheet, and a `list` in a playlist.
-  [/^(Read|Grep|Glob|LSP|ToolSearch|Skill)$|(?<![a-z])(read|search|list|get|find|query|fetch|view|status)|(Read|Search|List|Get|Find|Query|Fetch|View|Status)/, 'read'],
-  [/(?<![a-z])(reply|comment)/, 'reply'],
+  [/^(Edit|MultiEdit|Write|NotebookEdit|Artifact)$|show_widget|publish_|edit_version|(write|edit|create)_file/, 'code'],
+  [/^(Grep|Glob|LSP|Skill)$/, 'read'],
 ]
+
+/**
+ * For all others the first word of the tool's own name that is one of these. What the connector is called says nothing,
+ * and in `add_to_list` something is added: the list is only where to. Those that change something have to be the whole word:
+ * there is a `post` in postgres.
+ */
+const BY_WORD: readonly (readonly [RegExp, Act])[] = [
+  [/^(add|append|archive|assign|cancel|clear|close|copy|create|delete|disable|edit|enable|insert|mark|merge|move|new|post|put|remove|rename|replace|reset|save|send|set|share|submit|trash|update|upload|write)$/, 'command'],
+  [/^(read|search|list|get|find|query|fetch|view|status)/, 'read'],
+]
+const wordsOf = (tool: string): readonly string[] => tool.replace(/^mcp__.+?__/, '').replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z]+/)
 
 /** What to act out for a tool, by its name alone; `undefined` to carry on as he was. */
 export const actForTool = (tool: string): Act | undefined => {
   if (QUIET.test(tool)) return undefined
 
-  return BY_KIND.find(([pattern]) => pattern.test(tool))?.[1] ?? 'command'
+  const known = BY_KIND.find(([pattern]) => pattern.test(tool))
+  if (known !== undefined) return known[1]
+  const words = wordsOf(tool)
+  // A reply or a comment is written, unless they are only being read.
+  const act = words.flatMap(word => BY_WORD.find(([pattern]) => pattern.test(word))?.[1] ?? []).at(0) ?? 'command'
+
+  return act === 'command' && words.some(word => /^(reply|comment)/.test(word)) ? 'reply' : act
 }
