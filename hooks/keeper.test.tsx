@@ -10,6 +10,7 @@ import type { Access } from './keeper'
 import { materialNow } from './style'
 import { movementNow } from './movement'
 import { lookAtFirst, lookAtPicked, settingsNow } from './settings'
+import { terminal } from './terminal'
 import { NOBODY } from './wardrobe'
 
 // The one way that everything is kept: what becomes of something picked when the store is slow or broken, after `/clear` and
@@ -74,6 +75,9 @@ const rest = async (): Promise<void> => {
 }
 const SUIT = { ...NOBODY, him: { clothes: 'suit' } }
 const HAT = { ...NOBODY, him: { hat: 'crown' } }
+
+// In a terminal, where every setting is asked.
+terminal.isHere = true
 
 // He is as after a reload only in this first one: what he knows by himself is there for as long as this file runs.
 test('nothing that was picked just before a reload is lost, whatever it is, though the store does not have it yet', async () => {
@@ -146,6 +150,22 @@ test('every setting in the list is taken over from another session, and each of 
   expect(await chosen(false)).toEqual(['company-1', 'movement-always'])
   const keys = (await settingsNow($, true)).flatMap(({ choices }) => choices.map(({ key }) => key))
   expect(new Set(keys).size).toBe(keys.length)
+})
+
+test('what he is made of in a terminal is only looked up there', async () => {
+  const { $ } = session()
+  const asked: string[] = []
+  const store = { ...$.store, get: (key: string) => (asked.push(key), Promise.resolve(undefined)) }
+  try {
+    for (const isHere of [false, true]) {
+      terminal.isHere = isHere
+      asked.length = 0
+      await lookAtPicked({ ...$, store } as unknown as EngineInterface)
+      expect([isHere, asked.includes('style'), asked.includes('company')]).toEqual([isHere, isHere, true])
+    }
+  } finally {
+    terminal.isHere = true
+  }
 })
 
 // ---- One keeper after the other ----

@@ -18,17 +18,18 @@ import { chooseAgain, countWait, isOutdated, isTime, lookAtUsage, spentNow, wait
 
 /** How Claude Code says that an agent didn't finish. */
 export const HOW_CUT: Readonly<Record<string, Cut>> = { error: 'failed', refusal: 'failed', failed: 'failed', aborted: 'stopped', killed: 'stopped' }
-async function listed($: EngineInterface): Promise<Listed[]> {
+/** What they are called is only looked at if one of them is to be found by it. */
+async function listed($: EngineInterface, isByName = false): Promise<Listed[]> {
   const agents = await $.agent.list()
 
-  return agents.map(({ id, name, parentId, status, taskStatus }) => ({
-    id,
-    name,
-    parent: parentId,
+  return agents.map(one => {
+    const { id, parentId, status, taskStatus } = one
     // One that waits, such as for an agent of its own, is still in the middle of its turn. Or that is over, and it only
     // waits for something it left running, such as a server.
-    is: status === 'running' || (status === 'waiting' && taskStatus !== 'completed') ? 'working' : status === 'pending' ? 'notYet' : (HOW_CUT[status] ?? 'done'),
-  }))
+    const isAtWork = status === 'running' || (status === 'waiting' && taskStatus !== 'completed')
+
+    return { id, ...(isByName && { name: one.name }), parent: parentId, is: isAtWork ? 'working' : status === 'pending' ? 'notYet' : (HOW_CUT[status] ?? 'done') }
+  })
 }
 /** An agent begins to work. If somebody has to look up who started it, he is told once that is known. It takes no time to speak of, and nothing waits for it. */
 export async function welcome($: EngineInterface, id: string): Promise<void> {
@@ -42,7 +43,7 @@ export async function recount($: EngineInterface): Promise<void> {
 }
 /** A message is there: to one of his own agents or, if none goes by that id or name, to another session. Without `to` it came to nothing. */
 export async function sent($: EngineInterface, to?: string): Promise<void> {
-  report($, { is: 'sent', to, all: to === undefined ? [] : await listed($).catch(() => []) })
+  report($, { is: 'sent', to, all: to === undefined ? [] : await listed($, true).catch(() => []) })
 }
 
 // ---- Usage ----

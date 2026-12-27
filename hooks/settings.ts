@@ -67,7 +67,8 @@ function settings($: EngineInterface): readonly AnySetting[] {
       options: MATERIALS,
       now: () => materialNow($),
       keep: which => keepMaterial($, which),
-      look: () => lookAtMaterial($),
+      // Nothing in the app goes by it.
+      look: () => (terminal.isHere ? lookAtMaterial($) : Promise.resolve()),
     }),
     settingOf({
       id: 'classic',

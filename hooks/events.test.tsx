@@ -4,6 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { actForTool } from './acts'
+import { recount, sent, welcome } from './lookups'
 import { register } from './register'
 
 // What he makes of odd orders and odd moments: things that end late, twice, between responses or without a word.
@@ -744,4 +745,26 @@ test('what a tool is called for is not a word inside another word', () => {
     ['mcp__calendar__list_events', 'read'], ['mcp__drive__getFileMetadata', 'read'], ['ReadMcpResourceTool', 'read'], ['mcp__chrome-devtools__click', 'web'],
   ]
   expect(wrong.map(([tool]) => [tool, actForTool(tool)])).toEqual(wrong)
+})
+
+test('what his agents are called is only looked at when a message goes to one', async () => {
+  let looks = 0
+  const agent = {
+    id: 'a',
+    status: 'running',
+    get name() {
+      looks += 1
+      return 'Ann'
+    },
+  }
+  const $ = {
+    agent: { list: async () => [agent] },
+    state: { get: async () => ({ value: undefined, version: 0 }), set: async () => ({ isSet: true, version: 1 }) },
+    clock: { after: () => ({ cancel: () => undefined }) },
+  } as unknown as EngineInterface
+  await welcome($, 'a')
+  await recount($)
+  expect(looks).toBe(0)
+  await sent($, 'Ann')
+  expect(looks).toBe(1)
 })
