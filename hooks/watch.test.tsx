@@ -220,6 +220,23 @@ test('in a terminal it is a screen with someone in it too, and each character ke
   }
 })
 
+test('in a terminal it is just as whole on its way up and down', () => {
+  for (const style of ['blocks', 'quarters'] as const) {
+    const rowsAt = (drop: number): string[] => {
+      Object.assign(paint, { isCoarse: true, isCoarsest: style === 'quarters' })
+      const parts = frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { leftOn: { what: 'watch', t: 60, drop, how: 'running' } })
+      Object.assign(paint, { isCoarse: false, isCoarsest: false })
+      return cells(its(parts.map(([x, ...rest]) => [x + 2, ...rest] as const)).map(([x, ...rest]) => [x - 2, ...rest] as const), 0, style).map(row => JSON.stringify(row))
+    }
+    const [whole, empty] = [rowsAt(0), rowsAt(48)[0] ?? '']
+    // It goes a little too far as it comes up.
+    for (let drop = -3; drop <= 32; drop += 0.5) {
+      const down = Math.abs(Math.round(drop / 8))
+      expect([style, drop, rowsAt(drop)]).toEqual([style, drop, [...Array.from({ length: down }, () => empty), ...whole.slice(0, whole.length - down)]])
+    }
+  }
+})
+
 // ---- What he hears of it ----
 
 const settle = async (): Promise<void> => {
@@ -325,6 +342,25 @@ test('when its time is up it only has news once more, and then it is off the lis
   await ends()
   await pass(10_000)
   expect(watch()).toBe('stopped')
+})
+
+test('one that is stopped by hand, which nobody tells him, is over for him once its time is up', async ($, on) => {
+  const { begins, runs, ends, watch, pass } = session($, on)
+  await begins()
+  await runs('Monitor', started('m1'))
+  await ends('m1')
+  await pass(299_000)
+  expect(watch()).toBe('running')
+  await pass(12_000)
+  expect(watch()).toBe('stopped')
+  // The time of one that is over already changes nothing about the next, and one without a time goes on.
+  await begins()
+  await runs('Monitor', started('m2'))
+  await runs('TaskStop', { message: '', task_id: 'm2', task_type: 'local_bash' })
+  await runs('Monitor', started('m3', { timeoutMs: 0, persistent: true }))
+  await ends('m3')
+  await pass(60 * 60_000)
+  expect(watch()).toBe('running')
 })
 
 test('a monitor of an agent is none of his, and one that nobody told him of is on the list', async ($, on) => {

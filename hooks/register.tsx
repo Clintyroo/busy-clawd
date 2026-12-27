@@ -240,11 +240,11 @@ export const register: Register = on => {
 
     try {
       const done = await next(e)
-      // All that is looked at in what a tool answers: whether it is still running in the background, by which id, or was stopped there.
-      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId, endsWithFinalResponse } = Object(done.result) as { [key: string]: unknown }
+      // All that is looked at in what a tool answers: whether it is still running in the background, by which id and for how long at most, or was stopped there.
+      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId, timeoutMs, endsWithFinalResponse } = Object(done.result) as { [key: string]: unknown }
       report($, { is: 'started', ids: [backgroundTaskId, agentId, taskId].filter(id => typeof id === 'string') })
       if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: backgroundTaskId, kind: 'command' } })
-      if (e.tool === 'Monitor' && typeof taskId === 'string' && endsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: taskId, kind: 'watch' } })
+      if (e.tool === 'Monitor' && typeof taskId === 'string' && endsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: taskId, kind: 'watch' }, ...(typeof timeoutMs === 'number' && timeoutMs > 0 && { lasts: timeoutMs }) })
       if (e.tool === 'TaskStop' && typeof task_id === 'string') report($, { is: 'over', id: task_id, how: 'stopped' })
       if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) report($, { is: 'letter', way: 'out' })
 

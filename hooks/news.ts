@@ -73,7 +73,8 @@ export type News =
   | { is: 'letter'; way: Mail['way'] }
 
   // ---- What is left running beside him ----
-  | { is: 'leftRunning'; one: Running }
+  /** Something was left running, for so many milliseconds at most if that is known. */
+  | { is: 'leftRunning'; one: Running; lasts?: number }
   /** An agent left it running, not he. */
   | { is: 'theirs'; id: string }
   /** All that still runs, whoever left it. */
