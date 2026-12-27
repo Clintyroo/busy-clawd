@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look as Outfit, Spent } from '../types'
+import { STILL_BAR } from './bar'
 import { cells } from './cells'
 import { greet, press, step } from './clicks'
 import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
@@ -348,5 +349,15 @@ test('in a terminal they read in both styles: a page, a clock without digits, an
     } finally {
       Object.assign(paint, { isCoarse: false, isCoarsest: false })
     }
+  }
+})
+
+test('nothing is over the eyes of the two at the bar while they only sit there', () => {
+  const parts = frame('bar', STILL_BAR, 0, undefined, undefined, 0, undefined, false, { guests: [{}, {}] })
+  for (const left of [-9, 43]) {
+    // Two of them, one by two, and whatever is drawn after them is somewhere else.
+    const eyes = parts.filter(([x, y, w, h, color]) => color === INK && w === 1 && h === 2 && y === 35 && x > LEFT + left && x < LEFT + left + 14)
+    const over = eyes.flatMap(eye => parts.slice(parts.indexOf(eye) + 1).filter(([x, y, w, h]) => x < eye[0] + 1 && x + w > eye[0] && y < eye[1] + 2 && y + h > eye[1]))
+    expect([left, eyes.length, over]).toEqual([left, 2, []])
   }
 })
