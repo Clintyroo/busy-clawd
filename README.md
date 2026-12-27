@@ -132,7 +132,7 @@ Until you pick something, he wears a Santa hat from 1 to 30 December.
 He does the same things there at half his size, made of nothing but text, with room for one mini.
 
 - **He needs the fullscreen layout,** because the classic one has no spot for a mod beside the message box. If you don't see him, type `/tui fullscreen`.
-- **He looks odd?** Type `/config` and change **Look in the terminal**: `blocks` is finer, and `quarters` works with nearly every font.
+- **He looks odd?** Type `/clawd`, pick **Animations** and change **Look in the terminal**: **Blocks** is finer, and **Quarters** works with nearly every font.
 - **It's new.** He was tested on Windows. If something is off in your terminal, please [open an issue](https://github.com/samyin999/busy-clawd/issues) and say which one you use.
 
 ## Good to know
@@ -165,7 +165,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are and when they start over: after an error that says a limit was reached, and while he waits, when that time comes, after `/clear`, a reload or a message you stopped. Until then he follows your computer's clock, and whether it counts to 12 or 24
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else
+- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, and the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`)
@@ -210,6 +210,7 @@ claude plugin test .
 | `hooks/choices.ts` | keeping what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
 | `hooks/movement.ts` | whether he moves even if animations are turned off |
+| `hooks/style.ts` | what he is made of in a terminal |
 | `hooks/spent.ts`, `nap.ts`, `bar.ts`, `usage.ts` | out of usage: the three things he does, the clock, and waking up |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
 | `hooks/cells.ts` | turns a frame into characters for the terminal |

@@ -98,6 +98,8 @@ export type Shown = {
 }
 /** Whether he holds still when less motion is asked for, as the system does, or always moves. */
 export type Movement = 'system' | 'always'
+/** What he is to be made of in a terminal, or `auto` for whatever goes with that. */
+export type Material = 'auto' | 'blocks' | 'quarters'
 /** Which try at drawing him this is, and whether he is away because the last one failed. */
 export type Stage = { take: number; isOff: boolean }
 
@@ -113,6 +115,7 @@ declare module 'claude-code' {
       isHere: boolean
       company: number | null
       movement: Movement | null
+      style: Material | null
       /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
       choices: { readonly [what: string]: boolean } | null
       schedule: Held | null

@@ -3,18 +3,21 @@ import type { EngineInterface } from 'claude-code'
 import { ACROSS, columnsFor, ROWS, styleFor } from './cells'
 import type { Style } from './cells'
 import { HELPER_WIDTH, MOST_HELPERS } from './pixels'
+import { materialNow } from './style'
 
-/** What he knows about the terminal he is in, if he is in one: what the setting says he should be made of, and what that comes to. */
-export const terminal: { isHere: boolean; picked?: unknown; style?: Style } = { isHere: false }
+/** What he knows about the terminal he is in, if he is in one: what goes with it best. */
+export const terminal: { isHere: boolean; style?: Style } = { isHere: false }
 
-/** What he is made of here, worked out when he is first drawn. */
+/** What he is made of here: what was picked, or else what goes with this terminal, which is only looked up once. */
 export async function styleHere($: EngineInterface): Promise<Style> {
+  const picked = await materialNow($)
+  if (picked !== 'auto') return picked
   if (terminal.style !== undefined) return terminal.style
   try {
     const [term, program, vte] = await Promise.all([$.env.get('TERM'), $.env.get('TERM_PROGRAM'), $.env.get('VTE_VERSION')])
-    terminal.style = styleFor(terminal.picked, { term, program, vte })
+    terminal.style = styleFor(picked, { term, program, vte })
   } catch {
-    terminal.style = styleFor(terminal.picked)
+    terminal.style = styleFor(picked)
   }
 
   return terminal.style
