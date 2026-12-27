@@ -191,7 +191,7 @@ test('a message, something else to wear, and motion turned down in the middle of
 
 // ---- Which one, and how often ----
 
-const nameOf = (which: number): string => SILLIES[which]?.name ?? 'none'
+const nameOf = (which = -1): string => SILLIES[which]?.name ?? 'none'
 
 test('a working word of the terminal gets the one that goes with it, and any other word, or none, just any', () => {
   const wanted = { Flibbertigibbeting: 'Spins', Smooshing: 'Bonks', Bamboozling: 'Gets tangled', Noodling: 'Gets tangled', Juggling: 'Juggles', Marinating: 'Gets rained on', Percolating: 'Blows it up' }

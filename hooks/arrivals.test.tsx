@@ -36,7 +36,7 @@ const LOOKS: Look[] = [
 
 test('every one is short, stays inside his space whatever he has on, and ends with him just standing there', MANY, () => {
   expect(each.filter(({ lasts }) => lasts > 60)).toEqual([])
-  expect(ARRIVALS.filter(({ isLong, lasts }) => isLong !== true && lasts > 52)).toEqual([])
+  expect(ARRIVALS.filter(({ share, lasts }) => share === undefined && lasts > 52)).toEqual([])
   for (const { name, which, lasts } of each) {
     for (const look of LOOKS) {
       const pictures = play(begin(doing('idle'), alone(look), which), lasts)
@@ -134,16 +134,16 @@ test('it is never the same as the last time, all of them come round, and a long 
   let last: number | undefined
   let long = 0
   for (let i = 0; i < 12_000; i++) {
-    const next = nextArrival(last)
+    const next: number = nextArrival(last) ?? -1
     expect(next === last || ARRIVALS[next] === undefined).toBe(false)
     times[next] = (times[next] ?? 0) + 1
-    if (ARRIVALS[next]?.isLong === true) long += 1
+    if (ARRIVALS[next]?.share !== undefined) long += 1
     last = next
   }
   expect(times.every(n => n > 400)).toBe(true)
   expect(Math.abs(long / 12_000 - 1 / 6) < 0.02).toBe(true)
   // Whatever was kept.
-  for (const kept of [null, 'x', -3, 400, {}]) expect(ARRIVALS[nextArrival(kept)] !== undefined).toBe(true)
+  for (const kept of [null, 'x', -3, 400, {}]) expect(ARRIVALS[nextArrival(kept) ?? -1] !== undefined).toBe(true)
 })
 
 const engine = (on: On, kept: Map<string, unknown>): { clock: ReturnType<typeof mock.clock> } => {
@@ -160,6 +160,7 @@ const engine = (on: On, kept: Map<string, unknown>): { clock: ReturnType<typeof 
 const spot = { plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} }, surface: 'desktop' } as const
 
 test('he arrives the first time he is drawn after his session was started, and not when he is drawn again later or reloaded', async ($, on) => {
+  // By its place in the list, as an older version kept it.
   const kept = new Map<string, unknown>([['arrival', 2]])
   const { clock } = engine(on, kept)
   const arrives = async (): Promise<unknown> => {
@@ -172,7 +173,8 @@ test('he arrives the first time he is drawn after his session was started, and n
   // Started long before it is looked at, as sessions in the background are.
   await clock.advance(60_000)
   const first = await arrives()
-  expect([typeof first, first === 2, kept.get('arrival')]).toEqual(['number', false, first])
+  const { id } = ARRIVALS[Number(first)] ?? {}
+  expect([typeof first, first === 2, typeof id, kept.get('arrival')]).toEqual(['number', false, 'string', id])
   // The same again if he is drawn afresh right away, and by then he is there.
   await clock.advance(500)
   expect(await arrives()).toBe(first)
@@ -181,7 +183,7 @@ test('he arrives the first time he is drawn after his session was started, and n
   // His code is loaded again: the session is still the same.
   await $.session.start({ cwd: 'C:/x', surface: 'desktop', isInteractive: true })
   expect(await arrives()).toBe(undefined)
-  expect(kept.get('arrival')).toBe(first)
+  expect(kept.get('arrival')).toBe(id)
 })
 
 test('he arrives as well when nothing can be kept', async ($, on) => {

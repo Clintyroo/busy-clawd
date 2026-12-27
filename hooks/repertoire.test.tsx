@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { chosenFrom, isTicked, pick, tick, tickedOf, tickOnly } from './repertoire'
+import { asItCame, chosenFrom, isTicked, pick, tick, tickedOf, tickNone, tickOnly } from './repertoire'
 import type { Kind } from './repertoire'
 
 const NAP: Kind = { id: 'spent', title: 'Out of usage', when: '', turns: [{ id: 'slump', name: 'Slump' }, { id: 'nightcap', name: 'Nightcap' }, { id: 'bar', name: 'Bar', isExtra: true }] }
@@ -39,4 +39,38 @@ test('rubbish that was kept is no choice', () => {
   expect(chosenFrom(null)).toEqual({})
   expect(chosenFrom([true])).toEqual({})
   expect(chosenFrom({ 'spent/bar': true, x: 'yes', 'later/thing': false })).toEqual({ 'spent/bar': true, 'later/thing': false })
+})
+
+/** The same kinds as a later version may have them, with one more. */
+const later = (kind: Kind): Kind => ({ ...kind, turns: [...kind.turns, { id: 'new', name: 'New' }] })
+test('something new is there for everyone, but not for whoever wanted only one of them, or none', () => {
+  const ticked = (kind: Kind, chosen: Parameters<typeof tickedOf>[1]): string[] => tickedOf(later(kind), chosen).map(({ id }) => id)
+  expect(ticked(NAP, {})).toEqual(['slump', 'nightcap', 'new'])
+  expect(ticked(NAP, tick(NAP, slump, {}))).toEqual(['nightcap', 'new'])
+  expect(ticked(NAP, tickOnly(NAP, slump, {}))).toEqual(['slump'])
+  expect(ticked(IDLE, tickNone(IDLE, {}))).toEqual([])
+  // More of them ticked by hand after that are still only those.
+  expect(ticked(NAP, tick(NAP, nightcap, tickOnly(NAP, bar, {})))).toEqual(['nightcap', 'bar'])
+})
+test('a kind can be put back as it came, by itself or one tick after another, and the others stay as they are', () => {
+  const both = tickOnly(IDLE, IDLE.turns[0] as Kind['turns'][0], tickOnly(NAP, bar, { 'later/thing': false }))
+  expect(asItCame(NAP, both)).toEqual({ 'later/thing': false, 'idle/*': false, 'idle/a': true })
+  const back = [slump, nightcap, bar].reduce((all, turn) => tick(NAP, turn, all), tickOnly(NAP, bar, {}))
+  expect(back).toEqual({})
+  // One of these has to stay, so there is no having none.
+  expect(tickNone(NAP, {})).toEqual({})
+})
+test('if two sessions each unticked the other’s last, he does the first there is, and that is what is ticked', () => {
+  const neither = { 'spent/slump': false, 'spent/nightcap': false }
+  expect([tickedOf(NAP, neither).map(({ id }) => id), pick(NAP, neither)?.id]).toEqual([['slump'], 'slump'])
+  expect(tickedOf(NAP, tick(NAP, slump, neither)).map(({ id }) => id)).toEqual(['slump'])
+})
+test('a rare one stays as rare whichever was the last', () => {
+  const kind: Kind = { id: 'k', title: '', when: '', turns: [{ id: 'a', name: '' }, { id: 'b', name: '' }, { id: 'c', name: '' }, { id: 'x', name: '', share: 0.5 }, { id: 'y', name: '', share: 0.5 }] }
+  const many = 4000
+  for (const last of [undefined, 'a', 'x']) {
+    const rare = Array.from({ length: many }, (_, i) => pick(kind, {}, last, undefined, () => (i + 0.5) / many)?.id ?? '').filter(id => id === 'x' || id === 'y')
+    expect([last, rare.length]).toEqual([last, many / 4])
+    expect([last, rare.includes('x')]).toEqual([last, last !== 'x'])
+  }
 })

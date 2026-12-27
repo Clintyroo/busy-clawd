@@ -3,12 +3,15 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
-import { nextArrival } from './arrivals'
+import { ARRIVALS, nextArrival } from './arrivals'
 import { columnsFor, ROWS } from './cells'
+import { chosenHere, chosenNow, lookAtChoices } from './choices'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
-import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { isTicked, pickPlace } from './repertoire'
+import type { Chosen } from './repertoire'
+import { COMPUTER, computerAt, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { hangWardrobe, openWardrobe } from './window'
@@ -47,10 +50,19 @@ const CUTS_IN = 2500
 /** Whether a new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after. */
 const isInterrupting = (now: number): boolean => now - endedAt < (wasCutShort ? PAUSE_FOR * 100 : CUTS_IN)
 const thinking = (): Act => (isAtDesk ? 'think' : 'ponder')
+/** He sits down. If the computer he was to have has been unticked while he was on his feet, he has another. */
+const sitDown = (): void => {
+  if (!isAtDesk && !isTicked(COMPUTER, computerAt(computer), chosenHere())) computer = anotherComputer()
+  isAtDesk = true
+}
 /** The last work he did himself, kept from one response to the next. Watching his agents isn't any. */
 let task: OwnWork | null = START.task
 let computer = START.computer
 let born = START.born
+/** The one he had for the last response. */
+let before = START.computer
+/** One of those that are ticked, and never the same as the last time if there is another. */
+const anotherComputer = (): number => pickPlace(COMPUTER, chosenHere(), computerAt(before).id) ?? before
 /** The main conversation's tools that are still running, as far as he knows, oldest first, and what it is writing or thinking meanwhile. */
 const running = new Map<string, Act>()
 let streaming: Act | undefined
@@ -201,7 +213,7 @@ let silly: number | undefined
 let word: string | undefined
 /** Now and then a think is a silly one. In a terminal its working word says which, if it goes with one, and otherwise it is any of them. */
 const muse = (act: Act): void => {
-  if (act !== last) silly = act === 'think' || act === 'ponder' ? maybeSilly(act, word) : undefined
+  if (act !== last) silly = act === 'think' || act === 'ponder' ? maybeSilly(act, word, chosenHere()) : undefined
   last = act
 }
 /** Before any agent has started, he is still writing out what they should do. */
@@ -233,8 +245,8 @@ function tell($: EngineInterface): void {
   const act = actNow()
   if (isScreenAct(act)) {
     if (act !== 'team' && act !== 'stuck') task = act
-    isAtDesk = true
-  } else if (act === 'lost') isAtDesk = true
+    sitDown()
+  } else if (act === 'lost') sitDown()
   else if (act === 'spent') isAtDesk = false
   muse(act)
   const news = JSON.stringify(now())
@@ -254,7 +266,7 @@ function hearWord($: EngineInterface, now: string): void {
   if (now === word) return
   word = now
   if (silly === undefined) return
-  silly = sillyFor(last, word)
+  silly = sillyFor(last, word, chosenHere())
   $.clock.after(1, () => tell($))
 }
 function show($: EngineInterface, act: Act | undefined): void {
@@ -279,7 +291,7 @@ const join = (id: string): void => {
   stopLingering(number)
   cut.delete(numbers.get(id) ?? -1)
   // With anyone working for him he is at his desk, whatever he was doing when they started.
-  isAtDesk = true
+  sitDown()
   if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
   else if (main === 'ponder') main = 'think'
 }
@@ -346,6 +358,7 @@ function startOver($: EngineInterface): void {
   void comeBack($).catch(() => undefined)
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
+  void lookAtChoices($).catch(() => undefined)
   void recount($).catch(() => tell($))
   // Another conversation has no more usage than the last had. But there may be some again since then.
   if (isSpent) void checkUsage($).catch(() => undefined)
@@ -355,7 +368,7 @@ function startOver($: EngineInterface): void {
 function post($: EngineInterface, way: Mail['way'], to?: number): void {
   if (isInTurn) {
     mail = [...mail, { id: (mail.at(-1)?.id ?? 0) + 1, way, ...(to !== undefined && { to }) }].slice(-KEPT)
-    isAtDesk = true
+    sitDown()
     if (main === 'ponder') main = 'think'
   }
   tell($)
@@ -472,23 +485,24 @@ async function settleIn($: EngineInterface): Promise<void> {
   hasArrived = true
   await update($, isHere, () => true)
 }
-/** The way he turned up last, in any session, kept so that the next is another. He never waits for it. */
+/** The `id` of the way he turned up last, in any session, kept so that the next is another. He never waits for it. */
 const LAST_ARRIVAL = 'arrival'
 let lastArrival: unknown
 /** For how long after he is first drawn, in milliseconds, drawing him afresh still has him arrive. */
 const ARRIVES_FOR = 2000
-let arrival: number | undefined
+/** Its place in the list, and `null` if he is simply to be there. */
+let arrival: number | null | undefined
 /** How he is to turn up, if he hasn't yet. */
-async function arrives($: EngineInterface): Promise<number | undefined> {
+async function arrives($: EngineInterface, chosen: Chosen): Promise<number | undefined> {
   if ((await read($, isHere)) || hasArrived) return undefined
   if (arrival === undefined) {
-    arrival = nextArrival(lastArrival)
-    void $.store.set(LAST_ARRIVAL, arrival).catch(() => undefined)
+    arrival = nextArrival(lastArrival, chosen) ?? null
+    if (arrival !== null) void $.store.set(LAST_ARRIVAL, ARRIVALS[arrival]?.id).catch(() => undefined)
     // What was drawn is kept and shown again, so it is drawn once more without this.
     $.clock.after(ARRIVES_FOR, () => void settleIn($).catch(() => undefined))
   }
 
-  return arrival
+  return arrival ?? undefined
 }
 
 /** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had. */
@@ -513,7 +527,7 @@ export const register: Register = (on, options) => {
     void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
-    computer = last.computer
+    computer = before = last.computer
     mail = last.mail ?? []
     refusals = Math.max(refusals, last.refusals ?? 0)
     // What an older version left there may still be the bars, which are no work of his.
@@ -524,6 +538,7 @@ export const register: Register = (on, options) => {
     await comeBack($).catch(() => undefined)
     await lookAfterReload($).catch(() => undefined)
     void lookAtCompany($).catch(() => undefined)
+    void lookAtChoices($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
 
@@ -635,16 +650,18 @@ export const register: Register = (on, options) => {
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
       // same job.
-      if (working.size > 0) isAtDesk = true
+      if (working.size > 0) sitDown()
       else if (!isCarryingOn && !(isAtDesk && isInterrupting(await $.clock.now()))) {
         isAtDesk = false
-        computer = (computer + 1 + Math.floor(Math.random() * (COMPUTERS - 1))) % COMPUTERS
+        before = computer
+        computer = anotherComputer()
       }
       isCarryingOn = false
       if (comingBack === undefined) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
       void lookAgain($).catch(() => undefined)
       void lookAtCompany($).catch(() => undefined)
+      void lookAtChoices($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')
@@ -794,7 +811,8 @@ export const register: Register = (on, options) => {
     if (room === undefined) return next(e)
     const everyone = await wornNow($)
     const most = await companyNow($)
-    const way = await arrives($)
+    const chosen = await chosenNow($)
+    const way = await arrives($, chosen)
     const columns = isTerminal ? columnsFor(room) : (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
     const rows = isTerminal ? ROWS : HEIGHT / PER_ROW
 
@@ -802,7 +820,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(Object.keys(chosen).length > 0 && { chosen }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
         </Box>
       </Box>
     )

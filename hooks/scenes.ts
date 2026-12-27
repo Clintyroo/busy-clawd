@@ -4,17 +4,18 @@ import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, N
 import type { LeftOn, Press } from './cases'
 import { him, IDLES, isIn, turnedFace, turning } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
-import type { Known, Plane, Reading, Show, Staged } from './mail'
+import type { Known, Place, Plane, Reading, Show, Staged } from './mail'
 import { miniLegs, ownHat, worn } from './minis'
 import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
+import type { Kind, Turn } from './repertoire'
 import { SILLIES, thought } from './thoughts'
 import type { Daft } from './thoughts'
 import { tinyAt } from './tiny'
 import type { Tiny } from './tiny'
 import { dress, sew } from './wardrobe'
 
-export { COMPUTERS, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
+export { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
 export type { Part } from './pixels'
 export type Scene = Act | 'sleep'
 
@@ -318,8 +319,7 @@ const tapOf = ({ hands, beat, isPressing }: Pose): number => {
 
   return beat % 30 < 24 ? Math.floor(beat / 2) % 2 : -1
 }
-/** The computer he is too small for, so he hops between two keys: for how long, and how long until he starts again. */
-export const HOPPER = 1
+/** On the computer he is too small for he hops between two keys: for how long, and how long until he starts again. */
 const HOPS = { type: [48, 60], scroll: [16, 64], try: [16, TRY] } as const
 /** Whether that hop starts from the right-hand key. He hops there and back, and rests on the left one. */
 export const isFromRight = (beat: number): boolean => Math.floor(beat / 8) % 2 === 1
@@ -372,9 +372,16 @@ const SPARK = [
   '....#....',
 ] as const
 
-const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
-  // Right up against a laptop, one stub on the keys.
-  pose => {
+type Draw = (pose: Pose) => void
+/**
+ * One of them. `head` is where the top of his head is there, for his thought to sit above, `front` how far down from that his
+ * front shows, and `place` where everything is that a message has to do with.
+ */
+export type Computer = Turn & { head: number; front: number; place: Place; draw: Draw }
+const computer = (about: Omit<Computer, 'draw'>, draw: Draw): Computer => ({ ...about, draw })
+const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
+  // Right up against it, one stub on the keys.
+  computer({ id: 'laptop', name: 'Laptop', head: 27, front: 16, place: { glass: [48, 14, 32, 25], middle: 24, eyes: 31, stub: [8, 35], side: [37, 25], pass: [31, 35], hands: [undefined, [39, 35]] } }, pose => {
     const down = tapOf(pose) === 1 ? 1 : 0
     const { lift = 0, low } = pose
     r(46, 12, 36, 30, GRAY)
@@ -388,9 +395,9 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
     body(12, 27 + down, 17 - down)
     hand(39, (down ? 38 : 35) + (low?.[1] ?? 0))
     watch(19, 31 + down, pose)
-  },
+  }),
   // Too small to reach, so he hops from key to key.
-  pose => {
+  computer({ id: 'giant', name: 'Giant keyboard', head: 20, front: 16, place: { glass: [46, 8, 34, 28], middle: 18, eyes: 24, stub: [2, 28], side: [33, 21], pass: [29, 29], hands: [undefined, undefined] } }, pose => {
     const [lasts, again] = pose.hands === 'still' ? [0, Infinity] : HOPS[pose.hands]
     const beat = pose.beat % again
     const isHopping = beat < lasts
@@ -414,9 +421,9 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
     stub(x + 23, 28 - height - lift, true)
     body(x, 20 - height)
     watch(x + 7, 24 - height, pose)
-  },
-  // Behind a keyboard, both stubs going, glancing across at the monitor.
-  pose => {
+  }),
+  // Behind it, both stubs going, glancing across at the monitor.
+  computer({ id: 'big', name: 'Big keyboard', head: 23, front: 16, place: { glass: [48, 6, 32, 26], middle: 24, eyes: 27, stub: [8, 32], side: [37, 20], pass: [35, 22], hands: [[8, 36], [36, 36]] } }, pose => {
     const tap = tapOf(pose)
     const down = tap === 1 ? 1 : 0
     const { lift = 0, low } = pose
@@ -430,9 +437,9 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
     keys(7, 43, 9, 4)
     hand(8 - lift / 3, (tap === 0 ? 39 : 36) - lift * 2 + (low?.[0] ?? 0))
     hand(36, (tap === 1 ? 39 : 36) + (low?.[1] ?? 0))
-  },
+  }),
   // Sitting on the floor with just his toes out, the keyboard pulled in close.
-  pose => {
+  computer({ id: 'small', name: 'Small keyboard', head: 28, front: 16, place: { glass: [48, 6, 32, 26], middle: 22, eyes: 32, stub: [6, 36], side: [36, 21], pass: [34, 22], hands: [undefined, [36, 37]] } }, pose => {
     const down = tapOf(pose) === 1 ? 1 : 0
     monitor(pose)
     stub(6, 36 + down - (pose.lift ?? 0))
@@ -444,9 +451,9 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
     r(34, 44, 16, 4, PALE)
     keys(36, 45, 5, 3)
     hand(36, (down ? 40 : 37) + (pose.low?.[1] ?? 0))
-  },
-  // Facing out behind a laptop, his work in a window beside him.
-  pose => {
+  }),
+  // Facing out behind it, his work in a window beside him.
+  computer({ id: 'behind', name: 'Behind the laptop', head: 20, front: 12, place: { glass: [44, 6, 36, 24], middle: 22, eyes: 24, stub: [3, 28], side: [35, 18], pass: [31, 20], hands: [[2, 41], [38, 41]] } }, pose => {
     const tap = tapOf(pose)
     const down = tap === 1 ? 1 : 0
     const { lift = 0, low } = pose
@@ -471,11 +478,13 @@ const AT_COMPUTER: readonly [Draw, ...Draw[]] = [
     r(2, 45, 40, 3, GRAY)
     hand(2 + lift * 0.8, (tap === 0 ? 38 : 41) - lift * 2.6 + (low?.[0] ?? 0))
     hand(38, (tap === 1 ? 38 : 41) + (low?.[1] ?? 0))
-  },
+  }),
 ]
-type Draw = (pose: Pose) => void
-/** Where the top of his head is at each computer, for his thought to sit above. */
-const HEADS: readonly [number, ...number[]] = [27, 20, 23, 28, 20]
+export const COMPUTER: Kind<Computer> = { id: 'computer', title: 'At the computer', when: 'One for each answer, until it is done', turns: COMPUTER_LIST }
+export const COMPUTERS = COMPUTER_LIST.length
+export const computerAt = (place: number): Computer => pick(COMPUTER_LIST, place)
+/** The one he is too small for. */
+export const HOPPER = COMPUTER_LIST.findIndex(({ id }) => id === 'giant')
 
 // ---- Everything else he does ----
 
@@ -502,6 +511,33 @@ const stand = (look: Eyes, glance = 0, arms = 0, squash = 0): void => {
   body(12, 28 + squash, 16 - squash)
   eyes(16 + glance, 32 + squash, look, 14)
 }
+
+// ---- How he celebrates ----
+
+/** A small celebration, `lasts` tenths of a second. After that he only stands there and smiles, as he does without one. */
+export type Cheer = Turn & { lasts: number; draw: (t: number) => void }
+const smiles = (t: number, arms = 0, squash = 0): void => stand(t < 23 ? 'happy' : 'open', 0, arms, squash)
+const hopsTwice = (t: number): void => {
+  const { up, squash } = jumpAt(t, 7)
+  // A few small sparks off the top of the first hop, gone in under a second.
+  if (t >= SPARKS[0] && t < SPARKS[1]) {
+    const u = (t - SPARKS[0]) / (SPARKS[1] - SPARKS[0])
+    const spread = 1 - (1 - u) ** 2
+    const sparks = [[-20, -8, GOLD], [-11, -15, GREEN], [0, -18, PALE], [11, -15, RED], [20, -8, GOLD]] as const
+    sparks.forEach(([dx, dy, color]) => r(23 + dx * spread, 28 + dy * spread, u > 0.7 ? 1 : 2, u > 0.7 ? 1 : 2, color))
+  }
+  paint.drop -= up
+  smiles(t, Math.min(4, up), Math.round(squash))
+}
+export const CHEER: Kind<Cheer> = {
+  id: 'done',
+  title: 'Finished',
+  when: 'Once an answer is done',
+  mayBeNone: true,
+  without: 'He only smiles.',
+  turns: [{ id: 'hops', name: 'Hops twice', lasts: JUMP, still: 6, draw: hopsTwice }],
+}
+
 /** A letter drifting up, which comes in a row at a time and goes the same way: all its rows but those before `first` and after `last`. */
 const letterZ = (x: number, y: number, isBig: boolean, first: number, last: number): void => {
   const rows = isBig ? ['####', '..#.', '.#..', '####'] : ['###', '.#.', '###']
@@ -666,6 +702,8 @@ export type Between = {
   outfit?: Look
   /** How he is turning up, and how many frames into it he is. */
   arriving?: { which: number; t: number } | undefined
+  /** Which way he celebrates, or one there isn't if he only smiles. */
+  cheer?: number
 }
 
 /**
@@ -703,14 +741,14 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   }
 
   const hisBeat = show?.keys ?? between.beat
-  const staged = show && stage(show, computer, computer === HOPPER && isFromRight(hisBeat ?? 0), id => knownBy(crew, id))
+  const staged = show && stage(show, computerAt(computer).place, computer === HOPPER && isFromRight(hisBeat ?? 0), id => knownBy(crew, id))
   /** While he is at a message he has eyes and hands for nothing else. */
   const attending = ({ ex, ey, isAside: aside, look, lift, low }: Staged): Partial<Pose> => ({ ex, ey, aside, look, lift, low, hands: show?.keys === undefined ? 'still' : 'type' })
 
   // He glances across when the work of one beside him comes to nothing.
   const isCalled = helpers.some(helper => isCut(helper) && isBeside(helper) && isIn(helper.leaving ?? 0, ...NOTICED))
 
-  const thoughtAt = (beat: number, at: number, size: number): void => thought(computer === HOPPER && isFromRight(beat) ? 8 : 0, pick(HEADS, computer), at, size)
+  const thoughtAt = (beat: number, at: number, size: number): void => thought(computer === HOPPER && isFromRight(beat) ? 8 : 0, computerAt(computer).head, at, size)
   const silly = between.silly && SILLIES[between.silly.which]
   const { t: into = 0, into: still = 1 } = between.silly ?? {}
   /** How he is meanwhile, on the way back from it to looking where he otherwise would. */
@@ -728,7 +766,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     const beat = hisBeat ?? 0
     const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
     if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
-    pick(AT_COMPUTER, computer)({
+    computerAt(computer).draw({
       t,
       beat,
       hands: 'still',
@@ -742,13 +780,13 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...(staged && attending(staged)),
     })
     Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0] })
-    if (silly !== undefined) silly.draw(into, { x: computer === HOPPER && isFromRight(beat) ? 8 : 0, y: pick(HEADS, computer), size: aloft, front: computer === 4 ? 12 : 16, into: still, plain: t })
+    if (silly !== undefined) silly.draw(into, { x: computer === HOPPER && isFromRight(beat) ? 8 : 0, y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
     else if (scene === 'think') thoughtAt(beat, t, aloft)
   } else if (isScreenAct(scene)) {
     const tries = scene === 'stuck' ? trying(t, shown?.t ?? t, leaving) : undefined
     paint.lean += tries?.lean ?? 0
     paint.shrug = tries?.shrug ?? 0
-    pick(AT_COMPUTER, computer)({
+    computerAt(computer).draw({
       t,
       beat: hisBeat ?? t,
       hands: isResting ? 'still' : handsFor(scene),
@@ -775,16 +813,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       silly.draw(into, { x: 0, y: 28, size: aloft, front: 16, into: still, plain: t })
     }
   } else if (scene === 'done') {
-    const { up, squash } = jumpAt(t, 7)
-    // A few small sparks off the top of the first hop, gone in under a second.
-    if (t >= SPARKS[0] && t < SPARKS[1]) {
-      const u = (t - SPARKS[0]) / (SPARKS[1] - SPARKS[0])
-      const spread = 1 - (1 - u) ** 2
-      const sparks = [[-20, -8, GOLD], [-11, -15, GREEN], [0, -18, PALE], [11, -15, RED], [20, -8, GOLD]] as const
-      sparks.forEach(([dx, dy, color]) => r(23 + dx * spread, 28 + dy * spread, u > 0.7 ? 1 : 2, u > 0.7 ? 1 : 2, color))
-    }
-    paint.drop = down - up
-    stand(t < 23 ? 'happy' : 'open', 0, Math.min(4, up), Math.round(squash))
+    ;(CHEER.turns[between.cheer ?? 0]?.draw ?? smiles)(t)
   } else if (scene === 'sleep') {
     const breath = t % 30 < 15 ? 0 : 1
     legs(12, 44)

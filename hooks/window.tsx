@@ -8,6 +8,7 @@ import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, worn
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
 import { drawLines, drawPlanner, listLines, listPlanner, planner } from './planner'
+import { drawPlaybill, listPlaybill, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
@@ -16,8 +17,9 @@ import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
- * His wardrobe, a pane beside the chat: the whole team as it is now, how many of the minis may be about, and under that
- * everything there is to put on, for all of them or for the one who is selected.
+ * His wardrobe, a pane beside the chat. It has two sides. One is what they wear: the whole team as it is now, and under that
+ * everything there is to put on, for all of them or for the one who is selected. The other is what he does: how many of the
+ * minis may be about, and a tick for each of his animations.
  */
 
 const PANE = 'wardrobe'
@@ -111,14 +113,14 @@ type Figure = { shapes: string; wide: number; high: number }
  * What was drawn, in as few shapes as there are: one for each color, of only what shows of it. Everything is drawn in halves
  * of his pixels, so that is what it is worked out in.
  */
-const figureOf = (parts: readonly Part[], feet = FEET_X): Figure => {
-  const [across, down] = [REACH * 4, TALL * 2]
+const figureOf = (parts: readonly Part[], feet = FEET_X, reach = REACH, tall = TALL): Figure => {
+  const [across, down] = [reach * 4, tall * 2]
   const inks = ['']
   const dots = new Uint8Array(across * down)
   for (const [x, y, w, h, color] of parts) {
     let ink = inks.indexOf(color)
     if (ink === -1) ink = inks.push(color) - 1
-    const [left, top] = [(x - feet + REACH) * 2, (y - FEET_Y + TALL) * 2]
+    const [left, top] = [(x - feet + reach) * 2, (y - FEET_Y + tall) * 2]
     const [from, to, end] = [Math.max(0, left), Math.min(across, left + w * 2), Math.min(down, top + h * 2)]
     if (from < to) for (let j = Math.max(0, top); j < end; j++) dots.fill(ink, j * across + from, j * across + to)
   }
@@ -130,12 +132,12 @@ const figureOf = (parts: readonly Part[], feet = FEET_X): Figure => {
     for (let i = 0, end = 0; j < down && i < across; i = end) {
       const ink = dots[j * across + i] ?? 0
       for (end = i + 1; end < across && dots[j * across + end] === ink; ) end += 1
-      const run = (i * 256 + end) * 256 + ink
+      const run = (i * 1024 + end) * 256 + ink
       if (ink > 0) here.set(run, above.get(run) ?? j)
     }
     above.forEach((from, run) => {
-      const [left, wide] = [run >> 16, ((run >> 8) & 255) - (run >> 16)]
-      if (!here.has(run)) shapes[run & 255] += `M${left - REACH * 2} ${from - TALL * 2}h${wide}v${j - from}h-${wide}z`
+      const [left, wide] = [run >> 18, ((run >> 8) & 1023) - (run >> 18)]
+      if (!here.has(run)) shapes[run & 255] += `M${left - reach * 2} ${from - tall * 2}h${wide}v${j - from}h-${wide}z`
     })
     above = here
   }
@@ -212,6 +214,13 @@ const alone = (who: number, look: Look, [x, top, w, down]: View, size: number): 
   const by = (wide * scale > w / 2 || high * scale > -y ? FURTHER : 1) / scale
 
   return svgOf(shapes, [x * by, y * by, w * by, h * by], size / by)
+}
+
+/** Part of any other drawing, by where it is in that. */
+const pictureOf = (key: string, draw: () => readonly Part[], [x, y, w, h]: View, size: number): Picture => {
+  const middle = x + w / 2
+
+  return svgOf(once(`act/${key}`, () => figureOf(draw(), middle, Math.ceil(w / 2), FEET_Y)).shapes, [-w / 2, y - FEET_Y, w, h], size)
 }
 
 /** All six: him, and his minis in front of him. */
@@ -303,6 +312,11 @@ const linesOf = (name: string, width: number): string[] => {
 
   return at === undefined ? [name] : [name.slice(0, at), name.slice(at + 1)]
 }
+/** The two sides, and what is asked for by each. */
+const SIDES = [
+  ['outfits', 'Outfits', false],
+  ['animations', 'Animations', true],
+] as const
 /** What it says by how many minis there may be. */
 const BESIDE = 'Minis beside him'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
@@ -327,7 +341,7 @@ export function hangWardrobe(on: On): void {
     const favourites = await read($, saved)
     const view = await read($, shown)
     const most = await companyNow($)
-    const { tab, who, part } = view
+    const { tab, who, part, isActing = false } = view
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
     const names = namesOf(look).join(', ') || 'nothing on'
@@ -343,6 +357,8 @@ export function hangWardrobe(on: On): void {
     const isPlanning = tab === 'schedule'
     const plans = await planner($, now, favourites, nameOf)
     const none = 'None yet. Dress them up and press ☆ Save this look.'
+    const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
+    const folds = isActing ? await playbill($, view.open ?? [], turnOver) : []
 
     // They aren't drawn anywhere else, so there it is only lists.
     if (e.surface !== 'desktop' || !(await hasPictures($))) {
@@ -360,10 +376,34 @@ export function hangWardrobe(on: On): void {
       )
       // Beside the chat it is in front of him, and there is room to show him. Above the message box he stands on top of it.
       const rows = isTerminal && placement === 'dock' ? inCharacters(look, who, await styleHere($)) : []
+      const top = (
+        <Box flexDirection="column">
+          {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
+          <Box flexWrap="wrap" columnGap={2} marginBottom={rows.length > 0 && !isActing ? 0 : 1}>
+            {SIDES.map(([id, title, isIt]) => (
+              <Button key={`side-${id}`} plain label={mark(title, isIt === isActing)} onPress={show({ isActing: isIt })} />
+            ))}
+          </Box>
+        </Box>
+      )
+      if (isActing) {
+        return (
+          <Box flexDirection="column">
+            {top}
+            <Box flexWrap="wrap" columnGap={2}>
+              <Text>{isTerminal ? `${BESIDE} (one fits here)` : BESIDE}:</Text>
+              {COMPANY.map(([many, title]) => (
+                <Button key={`company-${many}`} plain label={mark(title, many === most)} onPress={() => keepCompany($, many)} />
+              ))}
+            </Box>
+            {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
+          </Box>
+        )
+      }
 
       return (
         <Box flexDirection="column">
-          {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
+          {top}
           {rows.map(row => (
             <Box height={1}>
               {row.map(({ text, ...colors }) => (
@@ -381,12 +421,6 @@ export function hangWardrobe(on: On): void {
           </Text>
           {plans.lines.length > 0 && listLines({ Box, Button, Text }, plans)}
           {!isTerminal && keepOrUndress}
-          <Box flexWrap="wrap" columnGap={2}>
-            <Text>{isTerminal ? `${BESIDE} (one fits here)` : BESIDE}:</Text>
-            {COMPANY.map(([many, title]) => (
-              <Button key={`company-${many}`} plain label={mark(title, many === most)} onPress={() => keepCompany($, many)} />
-            ))}
-          </Box>
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
               <Button key={`tab-${id}`} plain label={mark(title, id === tab)} onPress={show({ tab: id })} />
@@ -444,8 +478,45 @@ export function hangWardrobe(on: On): void {
       )
     }
 
+    const sides = (
+      <Box marginBottom={1} justifyContent="center">
+        <Box borderStyle="round" borderColor="subtle" columnGap={0.25}>
+          {SIDES.map(([id, title, isIt]) => (
+            <Button key={`side-${id}`} plain label={isIt === isActing ? `${title}, showing` : title} onPress={show({ isActing: isIt })}>
+              <Box borderStyle="round" borderColor={isIt === isActing ? 'claude' : CLEAR} paddingX={2} paddingY={0.15}>
+                <Text weight="medium" dimColor={isIt !== isActing}>
+                  {title}
+                </Text>
+              </Box>
+            </Button>
+          ))}
+        </Box>
+      </Box>
+    )
+    if (isActing) {
+      return (
+        <Box flexDirection="column">
+          {sides}
+          <Box marginBottom={1} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
+            <Text size="footnote" dimColor>
+              {BESIDE}
+            </Text>
+            {COMPANY.map(([many, title]) => (
+              <Button key={`company-${many}`} plain label={`${BESIDE}: ${title}${many === most ? ', chosen' : ''}`} onPress={() => keepCompany($, many)}>
+                <Text size="footnote" dimColor={many !== most} weight={many === most ? 'medium' : 'regular'}>
+                  {title}
+                </Text>
+              </Button>
+            ))}
+          </Box>
+          {drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
+        </Box>
+      )
+    }
+
     return (
       <Box flexDirection="column">
+        {sides}
         <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end" rowGap={0.5}>
           {person(0)}
           <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end">{SEATS.slice(1).map(person)}</Box>
@@ -465,18 +536,6 @@ export function hangWardrobe(on: On): void {
               <Button key="undress-all" plain dimColor label="Undress everyone" onPress={() => wearOn($, NOBODY)} />
             </Box>
           )}
-        </Box>
-        <Box marginTop={0.7} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
-          <Text size="footnote" dimColor>
-            {BESIDE}
-          </Text>
-          {COMPANY.map(([many, title]) => (
-            <Button key={`company-${many}`} plain label={`${BESIDE}: ${title}${many === most ? ', chosen' : ''}`} onPress={() => keepCompany($, many)}>
-              <Text size="footnote" dimColor={many !== most} weight={many === most ? 'medium' : 'regular'}>
-                {title}
-              </Text>
-            </Button>
-          ))}
         </Box>
         <Box marginTop={1.5} marginBottom={1.5} flexWrap="wrap" justifyContent="center" gap={0.25}>
           {TABS.map(([id, title]) => (

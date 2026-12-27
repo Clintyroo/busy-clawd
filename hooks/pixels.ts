@@ -15,7 +15,6 @@ export const INSET = 2
 /** The most who stand beside him. Every agent still has its bar on his screen. */
 export const MOST_HELPERS = 5
 export const HEIGHT = 48
-export const COMPUTERS = 5
 
 export const CLAY = '#d97757'
 export const HAND = '#bf5f3e'
