@@ -4,7 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import type { Everyone, Look, Shown } from '../types'
 import { cells } from './cells'
 import type { Run, Style } from './cells'
-import { forgetLook, isSameEveryone, pickedNow, saveLook, wearOn, wornNow } from './closet'
+import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
 import { drawLines, drawPlanner, listLines, listPlanner, planner } from './planner'
@@ -12,7 +12,7 @@ import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, 
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
 import { styleHere, terminal } from './terminal'
-import { dressOver } from './timetable'
+import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
@@ -38,14 +38,17 @@ const NOBODY: Everyone = { him: {}, minis: [{}, {}, {}, {}, {}] }
 const saved = atom({ plugin: 'busy-clawd', key: 'favourites' } as const, [] as readonly Everyone[])
 /**
  * Has them wear something else, worked out from what they have on by then and not from what was drawn. A single thing that is
- * put on over a scheduled look goes again with that look, and isn't added to what was picked before.
+ * put on over a scheduled look goes again with that look, and isn't added to what was picked before. The hat of the season,
+ * which nobody picked, goes with the first thing that is picked or taken off, unless that is this very hat.
  */
 async function change($: EngineInterface, how: (now: Everyone) => Everyone, isThing = false): Promise<void> {
-  const [now, own] = await Promise.all([wornNow($), pickedNow($)])
+  const [now, own, scheduled] = await Promise.all([wornNow($), pickedNow($), scheduledNow($)])
   const next = how(now)
+  if (own.isUnpicked === true && scheduled === undefined) return wearOn($, next.him.hat === SEASONAL.him.hat ? how(own) : next)
   const isOwn = (who: number): boolean => idOf(lookOf(now, who)) === idOf(lookOf(own, who))
   const picked = isThing ? SEATS.reduce((all, who) => (isOwn(who) ? withLook(all, who, lookOf(next, who)) : all), own) : how(own)
-  if (isSameEveryone(picked, own) && !isSameEveryone(picked, next)) await dressOver($, next)
+  const isChoice = !isSameEveryone(picked, own) || (own.isUnpicked === true && !isThing)
+  if (!isChoice && !isSameEveryone(picked, next)) await dressOver($, next)
   else await wearOn($, picked, next)
 }
 

@@ -1,8 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Change, Everyone, Unkept } from '../types'
-import { dressOver, lookAtSchedule, scheduledNow } from './timetable'
+import type { Change, Everyone, Picked, Unkept } from '../types'
+import { isInSeason } from './schedule'
+import { dressOver, followSeason, lookAtSchedule, scheduledNow } from './timetable'
 import { everyoneFrom, favouritesFrom, isSameEveryone, NOBODY } from './wardrobe'
 
 export { everyoneFrom, isSameEveryone } from './wardrobe'
@@ -14,12 +15,15 @@ export { everyoneFrom, isSameEveryone } from './wardrobe'
  */
 
 /** Until it has been looked up here, there is nothing. */
-export const closet = atom({ plugin: 'busy-clawd', key: 'outfit' } as const, null as Everyone | null)
+export const closet = atom({ plugin: 'busy-clawd', key: 'outfit' } as const, null as Picked | null)
 export const favourites = atom({ plugin: 'busy-clawd', key: 'favourites' } as const, [] as readonly Everyone[])
 /** Held by the engine as well, so that a reload loses nothing. */
 const unkeptThere = atom({ plugin: 'busy-clawd', key: 'unkept' } as const, null as Unkept | null)
 const WORN = 'outfit'
 const SAVED = 'favourites'
+/** What there is until the first pick of all, and what he has on in December then. That was nobody's choice, so it is kept nowhere. */
+const UNPICKED: Picked = { ...NOBODY, isUnpicked: true }
+export const SEASONAL: Everyone = { ...NOBODY, him: { hat: 'santa' } }
 
 let unkept: Unkept = { changes: [] }
 /** What was last picked here, and the favourites as the store last had them. */
@@ -89,6 +93,7 @@ export async function wearOn($: EngineInterface, everyone: Everyone, now = every
   await Promise.all([update($, closet, () => picked), update($, unkeptThere, () => unkept)]).catch(() => undefined)
   void putAway($).catch(() => undefined)
   await dressOver($, everyoneFrom(now)).catch(() => undefined)
+  await followSeason($, false).catch(() => undefined)
 }
 async function changeFavourites($: EngineInterface, is: Change['is'], given: Everyone): Promise<void> {
   const everyone = everyoneFrom(given)
@@ -109,10 +114,12 @@ export async function forgetLook($: EngineInterface, everyone: Everyone): Promis
 }
 
 /** What was last picked, in this session or another, unless the store can't say. */
-async function lookUp($: EngineInterface): Promise<Everyone | undefined> {
+async function lookUp($: EngineInterface): Promise<Picked | undefined> {
   if (unkept.worn !== undefined) return picked
   try {
-    return everyoneFrom(await $.store.get(WORN))
+    const worn = await $.store.get(WORN)
+
+    return worn === undefined ? UNPICKED : everyoneFrom(worn)
   } catch {
     return undefined
   }
@@ -125,14 +132,15 @@ async function lookUpFavourites($: EngineInterface): Promise<readonly Everyone[]
   }
 }
 /** What was picked for everyone, whatever they wear for now. */
-export async function pickedNow($: EngineInterface): Promise<Everyone> {
+export async function pickedNow($: EngineInterface): Promise<Picked> {
   return (await read($, closet)) ?? (await lookUp($)) ?? NOBODY
 }
-/** What to draw everyone in: what is scheduled now, or else what was picked. */
+/** What to draw everyone in: what is scheduled now, or else what was picked, or else what goes with the season. */
 export async function wornNow($: EngineInterface): Promise<Everyone> {
-  const [scheduled, own] = await Promise.all([scheduledNow($).catch(() => undefined), pickedNow($)])
+  const [scheduled, { isUnpicked, ...own }] = await Promise.all([scheduledNow($).catch(() => undefined), pickedNow($)])
+  if (scheduled !== undefined || isUnpicked !== true) return scheduled ?? own
 
-  return scheduled ?? own
+  return isInSeason(await $.clock.now()) ? SEASONAL : own
 }
 
 /** Takes over what was last picked and saved, in this session or another. If there is no telling, it stays as it is. */
@@ -145,9 +153,10 @@ export async function lookAgain($: EngineInterface): Promise<void> {
   if (saved !== undefined && turns === before[1]) known = saved
   await showFavourites($).catch(() => undefined)
   const now = await read($, closet)
-  const next = worn ?? now ?? NOBODY
-  if (now === null || !isSameEveryone(everyoneFrom(now), next)) await update($, closet, latest => (picks === before[0] ? next : latest))
+  const next: Picked = worn ?? now ?? NOBODY
+  if (now === null || now.isUnpicked !== next.isUnpicked || !isSameEveryone(everyoneFrom(now), next)) await update($, closet, latest => (picks === before[0] ? next : latest))
   await looked
+  if (picks === before[0]) await followSeason($, next.isUnpicked === true).catch(() => undefined)
 }
 /** The same after a reload: what was picked just before it may not have been put away yet. */
 export async function lookAfterReload($: EngineInterface): Promise<void> {
