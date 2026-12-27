@@ -98,7 +98,8 @@ export const atTheBar = (moment: Moment, [first, second]: readonly [Look, Look],
   paint.into = w
   him({ look: his > 0.6 ? 'shut' : isHappy ? 'happy' : 'open', ex: isIn(p, 34, 46) ? -2 : isIn(p, 56, 68) ? 2 : 0, right: Math.max(his, 4 * cheers) })
   paint.into = 1
-  ;([[-9, first, GOLD, its, 10], [44, second, GREEN, other, 14]] as const).forEach(([x, look, hat, sips, from], i) => {
+  // The right one is a little away from its glass, or that would be over one of its eyes all evening.
+  ;([[-9, first, GOLD, its, 10], [43, second, GREEN, other, 14]] as const).forEach(([x, look, hat, sips, from], i) => {
     const up = upBy(moment, from, LEAVES_BAR + 2 + i * 2)
     if (up <= 0) return
     lowered(26 * (1 - up), () => {
@@ -127,7 +128,7 @@ export const atTheBar = (moment: Moment, [first, second]: readonly [Look, Look],
     glass((x, y) => {
       cocktail(BLUE, 5)(x, y)
       r(x + 1, y - 2, 2, 2, HAND)
-    }, 56, 51, other, 0)
+    }, 56, 50, other, 0)
   })
   if (shown !== undefined) board(shown, rung)
 }

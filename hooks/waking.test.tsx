@@ -236,6 +236,26 @@ test('something else to wear is put on down behind the message box, and he sleep
   }
 })
 
+test('the two at the bar change down there as well, also if he has nothing else to put on himself', () => {
+  for (const him of [{}, { hat: 'top' }]) {
+    const { live, play } = film(out({ how: 'bar' }))
+    let before = play(60)
+    live.wants = everyoneFrom({ him, minis: [{ hat: 'wizard' }, { clothes: 'suit' }, {}, {}, {}] })
+    let downs = 0
+    play(90, parts => {
+      if (dropOf(live) === HEIGHT) downs += 1
+      // Nothing of it shows before they are down.
+      if (downs === 0 && dropOf(live) === 0) expect(differ(before, parts) < 60).toBe(true)
+      before = parts
+    })
+    expect([him, downs, live.scene, live.guests, live.isChanging]).toEqual([him, 1, 'bar', [{ hat: 'wizard' }, { clothes: 'suit' }], undefined])
+  }
+  // What the others wear is no reason to go down.
+  const { live, play } = film(out({ how: 'bar' }))
+  play(60)
+  live.wants = everyoneFrom({ him: {}, minis: [{}, {}, { hat: 'wizard' }, {}, {}] })
+  play(90, () => expect(live.swap).toBe(undefined))
+})
 
 test('if something else is ticked meanwhile he changes over as from one scene to the next', MANY, () => {
   for (const [how, more] of WAYS) {
@@ -281,6 +301,19 @@ test('a compaction, an agent and a message for one get him up, and afterwards he
   expect(live.scene).toBe('nap')
 })
 
+test('a letter, or a message to an agent, that comes while he sleeps only plays once he is up and at his work', MANY, () => {
+  for (const computer of ALL) {
+    for (const mail of [{ id: 1, way: 'in' }, { id: 1, way: 'out' }, { id: 1, way: 'out', to: 0 }] as const) {
+      const { live, tell, play } = film(out({}, { computer }), { room: 1 })
+      play(60)
+      tell(doing(mail.way === 'in' ? 'think' : 'reply', { computer, mail: [mail], helpers: [0] }))
+      const during = new Set<Scene>()
+      play(150, (_, { scene, show }) => void (show !== undefined && during.add(scene)))
+      expect([computer, mail, [...during]]).toEqual([computer, mail, [mail.way === 'in' ? 'think' : 'reply']])
+    }
+  }
+})
+
 test('a command still running keeps its little terminal on behind the clock on the message box, not at his desk', () => {
   const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')
   for (const [how, more] of WAYS) {
@@ -296,6 +329,11 @@ test('a command still running keeps its little terminal on behind the clock on t
     play(60, now => void (green = Math.max(green, dotsOf(now).filter(color => color === '#5fd38a').length / 4)))
     expect([how, green > 14, live.leftOn, live.scene]).toEqual([how, true, undefined, how === 'nightcap' ? 'spent' : 'flop'])
   }
+  // One that is on already makes room for the board at the bar.
+  const { live, tell, play } = film(doing('idle', { shell: 'running' }))
+  expect(hasTerminal(play(60))).toBe(true)
+  tell(out({ how: 'bar' }, { shell: 'running' }))
+  expect([hasTerminal(play(200)), live.scene, live.clock > 0]).toEqual([false, 'bar', true])
 })
 
 test('told to move after all he goes on from the picture he was held still in, wherever that found him', () => {
