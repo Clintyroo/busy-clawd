@@ -12,11 +12,13 @@ import { lookAtLastArrival, stayOn } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { asks, begins, ends, getsThrough, isAnswered, isLost, isStuck, mayGetThrough, OPEN_LINE, triesAgain } from './line'
 import type { Line } from './line'
-import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
+import { DUCK, FRAME_MS, LINGER, PAUSE_FOR } from './motion'
 import { isTicked, pickPlace } from './repertoire'
 import { COMPUTER, computerAt, isScreenAct } from './scenes'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut, START } from './spots'
+import { areCounted, hasBegun, hasEnded, hasLeft, hasSent, helpersOf, isPlaced, isUnplaced, NOBODY, reads, sends, startsAgents, startsOver, tinyOf } from './team'
+import type { Listed, Team } from './team'
 import { COMES, NO_PLACE, NOWHERE, READ_OUT, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import type { News } from './news'
 import { maybeSilly, sillyFor } from './thoughts'
@@ -67,9 +69,6 @@ const sitDown = (): void => {
 /** The last work he did himself, kept from one response to the next. Watching his agents isn't any. */
 let task: OwnWork | null = START.task
 let computer = START.computer
-let born = START.born
-/** Whether the last of his agents that ended was stopped. */
-let wasStopped = false
 /** The one he had for the last response. */
 let before = START.computer
 /** One of those that are ticked, and never the same as the last time if there is another. */
@@ -81,83 +80,15 @@ let streaming: Act | undefined
 const whatIsLeft = (): Act => {
   const tools = [...running.values()]
 
-  return tools.findLast(act => act !== 'team') ?? streaming ?? tools.at(-1) ?? (isInTurn ? thinking() : working.size > 0 ? 'team' : 'idle')
+  return tools.findLast(act => act !== 'team') ?? streaming ?? tools.at(-1) ?? (isInTurn ? thinking() : team.working.length > 0 ? 'team' : 'idle')
 }
-/** The agents now working, and the number each was given, which it keeps if it is woken again. */
-const working = new Set<string>()
-const numbers = new Map<string, number>()
-/**
- * Which agent started each of them, if it wasn't Claude himself, and the one each of those sits with: a tiny one on the
- * laptop of its mini. Nobody has to look that up until one of them is known to start agents: those are the `starters`.
- * `unplaced` are agents that only just began, for as long as it takes to look.
- */
-const parents = new Map<string, string | undefined>()
-const sitsWith = new Map<string, string>()
-const starters = new Set<string>()
-const unplaced = new Set<string>()
-/** Whether an agent at work has a mini of its own. */
-const hasMini = (id: string): boolean => working.has(id) && !sitsWith.has(id) && !unplaced.has(id)
-/** The nearest of those it comes from that has a mini, if any is still at work. */
-const hostOf = (id: string): string | undefined => {
-  const been = new Set([id])
-  for (let from = parents.get(id); from !== undefined && !been.has(from); from = parents.get(from)) {
-    if (hasMini(from)) return from
-    been.add(from)
-  }
-  return undefined
-}
-/** Gives an agent its place: with the mini of the one that started it, or else a mini of its own. */
-const seat = (id: string): void => {
-  const host = hostOf(id)
-  if (host !== undefined) return void sitsWith.set(id, host)
-  // Its look goes by who else is there, so it isn't one of them yet.
-  giveLook(numberOf(id))
-  sitsWith.delete(id)
-}
-/** Which of the five looks each agent goes by, by its number, and those whose helper may still be there though they have no work. */
-const looks = new Map<number, number>()
-const lingering = new Set<number>()
-/** About how long a helper takes to leave: one that is done, one whose work came to nothing, and one that only came for a message. In milliseconds. */
-const LEAVES = 1700
-const GIVES_OUT = 3200
-const VISITS = 6000
-/** Gives an agent the look it had, or else the first that nobody there has. It keeps it for as long as it is there. */
-const giveLook = (number: number): void => {
-  const atWork = [...working].filter(hasMini).map(id => numbers.get(id) ?? 0)
-  const had = looks.get(number)
-  if (had !== undefined && (atWork.includes(number) || lingering.has(number))) return
-  const looksOf = (all: readonly number[]): number[] => all.map(other => looks.get(other) ?? 0)
-  // The latest last, and those that are long gone are forgotten.
-  looks.delete(number)
-  looks.set(number, nextLook(looksOf(atWork), looksOf([...lingering].filter(other => !atWork.includes(other))), had))
-  const gone = [...looks.keys()].filter(other => other !== number && !lingering.has(other) && !atWork.includes(other))
-  gone.slice(0, Math.max(0, gone.length - REMEMBERED)).forEach(other => looks.delete(other))
-}
-const stopLingering = (number: number): void => {
-  callOff(`${number} lingers`)
-  lingering.delete(number)
-}
-/** Its helper is still there for a while, and so its look is taken. Only the last few can matter. */
-function linger($: EngineInterface, number: number, ms: number): void {
-  stopLingering(number)
-  lingering.add(number)
-  waitFor($, `${number} lingers`, ms, () => lingering.delete(number))
-  if (lingering.size > LOOKS) stopLingering([...lingering][0] ?? number)
-}
-/** How many starts and ends of each were heard. */
-const heard = new Map<string, number>()
-const hears = (id: string): void => void heard.set(id, (heard.get(id) ?? 0) + 1)
-/** The latest of them that didn't finish, by number, and how each ended. The older ones are long out of sight. */
-const cut = new Map<number, Cut>()
-const REMEMBERED = 24
+/** The agents that work for him, and how Claude Code says that one ended. */
+let team = NOBODY
 const HOW_CUT: Readonly<Record<string, Cut>> = { error: 'failed', refusal: 'failed', failed: 'failed', aborted: 'stopped', killed: 'stopped' }
 
 /** The latest messages, and how many of them are kept. */
 let mail: readonly Mail[] = []
 const KEPT = 8
-/** How many messages are on their way out, and the agents that began to work meanwhile: one of them may bring back a mini that only comes with it. */
-let sending = 0
-const woken = new Set<string>()
 /** Whether the next response answers a letter from another session. */
 let isByLetter = false
 /**
@@ -198,10 +129,10 @@ const muse = (act: Act): void => {
 /** Before any agent has started, he is still writing out what they should do. */
 const actNow = (): Act => {
   if (compactions.size > 0) return 'compact'
-  if (line.spent !== undefined && working.size === 0) return 'spent'
+  if (line.spent !== undefined && team.working.length === 0) return 'spent'
   if (line.isStuck) return 'stuck'
 
-  return main === 'team' && working.size === 0 ? 'reply' : main
+  return main === 'team' && team.working.length === 0 ? 'reply' : main
 }
 /** Which copy of him this is. Loaded afresh there is a new one, while the last is still in the middle of what it went round. */
 let copy = 0
@@ -209,18 +140,18 @@ const now = (): Doing => ({
   act: actNow(),
   task,
   computer,
-  helpers: [...working].filter(id => hasMini(id) && !woken.has(id)).map(numberOf),
-  born,
-  ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
+  helpers: helpersOf(team),
+  born: team.born,
+  ...(team.cut.length > 0 && { cut: team.cut }),
   ...(stateOf(aside, 'command') !== undefined && { shell: stateOf(aside, 'command') }),
   ...(isCompacted !== undefined && { isCompacted }),
   ...(mail.length > 0 && { mail }),
-  ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
+  ...(team.looks.length > 0 && { looks: team.looks }),
   ...(refusals > 0 && { refusals }),
   ...(silly !== undefined && { silly }),
   ...(line.spent !== undefined && { spent: line.spent }),
   ...(copy > 0 && { copy }),
-  ...(sitsWith.size > 0 && { tiny: [...sitsWith].map(([id, host]) => ({ id: numberOf(id), of: numberOf(host) })) }),
+  ...(tinyOf(team).length > 0 && { tiny: tinyOf(team) }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
@@ -228,7 +159,7 @@ const TELLS_AGAIN = 'tells him again'
 /** What he was last told. `/clear` takes it out of `$.state`, and he is drawn again before anything new is there. */
 let latest = START
 function tell($: EngineInterface): void {
-  if (terminal.isClassic) void comeOrGo($, isInTurn || working.size > 0 || compactions.size > 0, wasCutShort || wasStopped).catch(() => undefined)
+  if (terminal.isClassic) void comeOrGo($, isInTurn || team.working.length > 0 || compactions.size > 0, wasCutShort || team.ended === 'stopped').catch(() => undefined)
   const act = actNow()
   if (isScreenAct(act)) {
     if (act !== 'team' && act !== 'stuck') task = act
@@ -274,81 +205,53 @@ function show($: EngineInterface, act: Act | undefined): void {
   tell($)
 }
 
-const numberOf = (id: string): number => {
-  const number = numbers.get(id) ?? born++
-  numbers.set(id, number)
-
-  return number
+/** Something has changed about his agents. */
+function keepTeam($: EngineInterface, now: Team): void {
+  const was = team
+  team = now
+  keepWaits($)
+  const isAnyoneNew = now.working.some(({ id }) => !was.working.some(one => one.id === id))
+  if (isAnyoneNew) {
+    // With anyone working for him he is at his desk, whatever he was doing when they started.
+    sitDown()
+    if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
+    else if (main === 'ponder') main = 'think'
+  } else if (was.working.length > 0 && now.working.length === 0 && main === 'team') {
+    const isAllWell = isOwed && now.ended === 'done' && compactions.size === 0
+    isOwed &&= isInTurn
+    main = isInTurn ? thinking() : isAllWell ? 'done' : isUnasked || (now.ended === 'stopped' && wasCutShort) ? 'pause' : 'idle'
+  }
 }
-const join = (id: string): void => {
-  const number = numberOf(id)
-  if (sending > 0 && !working.has(id)) woken.add(id)
-  if (starters.size === 0) parents.set(id, parents.get(id))
-  if (!parents.has(id)) unplaced.add(id)
-  else if (!working.has(id)) seat(id)
-  working.add(id)
-  stopLingering(number)
-  cut.delete(numbers.get(id) ?? -1)
-  // With anyone working for him he is at his desk, whatever he was doing when they started.
-  sitDown()
-  if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
-  else if (main === 'ponder') main = 'think'
-}
-const leave = ($: EngineInterface, id: string, how?: Cut): void => {
-  const isMini = hasMini(id)
-  if (!working.delete(id)) return
-  if (isMini) linger($, numbers.get(id) ?? 0, how === undefined ? LEAVES : GIVES_OUT)
-  sitsWith.delete(id)
-  unplaced.delete(id)
-  // Those that sat with it and are still at work find another place.
-  ;[...sitsWith].filter(([, host]) => host === id).forEach(([other]) => seat(other))
-  if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
-  wasStopped = how === 'stopped'
-  if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
-  if (working.size > 0 || main !== 'team') return
-  const isAllWell = isOwed && how === undefined && compactions.size === 0
-  isOwed &&= isInTurn
-  main = isInTurn ? thinking() : isAllWell ? 'done' : isUnasked || (how === 'stopped' && wasCutShort) ? 'pause' : 'idle'
+/** All of his agents, as the session lists them. */
+async function listed($: EngineInterface): Promise<Listed[]> {
+  return (await $.agent.list()).map(({ id, name, parentId, status, taskStatus }) => ({
+    id,
+    ...(name !== undefined && { name }),
+    ...(parentId !== undefined && { parent: parentId }),
+    // One that waits, such as for an agent of its own, is still in the middle of its turn. Or that is over, and it only
+    // waits for something it left running, such as a server.
+    is: status === 'running' || (status === 'waiting' && taskStatus !== 'completed') ? 'working' : status === 'pending' ? 'waiting' : (HOW_CUT[status] ?? 'done'),
+  }))
 }
 /** Looks up who started an agent, and gives it its place. It takes no time to speak of, and nothing waits for it. */
 async function place($: EngineInterface, id: string): Promise<void> {
-  const agents = await $.agent.list().catch(() => [])
-  agents.forEach(one => parents.set(one.id, one.parentId))
-  // One that isn't there is taken to be Claude's own.
-  if (!parents.has(id)) parents.set(id, undefined)
-  if (unplaced.has(id)) seat(id)
-  unplaced.delete(id)
+  const all = await listed($).catch(() => [])
+  keepTeam($, isPlaced(team, id, all))
   tell($)
 }
 /** Checks the count against the session's own list, for an agent that ended without a word or was already running. */
 async function recount($: EngineInterface): Promise<void> {
-  const before = new Map(heard)
-  const agents = await $.agent.list()
-  agents.forEach(({ id, parentId }) => parents.set(id, parentId))
-  for (const { id, status, taskStatus } of agents) {
-    // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
-    if (heard.get(id) !== before.get(id)) continue
-    // One that waits, such as for an agent of its own, is still in the middle of its turn. Or that is over, and it only
-    // waits for something it left running, such as a server.
-    if (status === 'running' || (status === 'waiting' && taskStatus !== 'completed')) {
-      if (heard.has(id)) continue
-      // It may be in the middle of starting one.
-      starters.add(id)
-      join(id)
-    } else if (status !== 'pending') leave($, id, HOW_CUT[status])
-  }
+  const asOf = team.heard
+  const all = await listed($)
+  keepTeam($, areCounted(team, all, asOf))
   tell($)
 }
 
 /** Another conversation has taken this one's place: nothing of the last one goes on, but for agents that are on its list as well. */
 function startOver($: EngineInterface): void {
   running.clear()
-  working.clear()
-  ;[parents, sitsWith, starters, unplaced].forEach(all => all.clear())
-  ;[...lingering].forEach(stopLingering)
-  heard.clear()
+  team = startsOver(team)
   byTheWay.clear()
-  cut.clear()
   compactions.clear()
   line = { ...OPEN_LINE, ...(line.spent !== undefined && { spent: line.spent }) }
   keepWaits($)
@@ -376,21 +279,11 @@ function post($: EngineInterface, way: Mail['way'], to?: number): void {
 }
 /** A message of his went through: to one of his own agents or, if none goes by that id or name, to another session. Without `to` it didn't. */
 async function sent($: EngineInterface, to?: string): Promise<void> {
-  const agents = to === undefined ? [] : await $.agent.list().catch(() => [])
-  const whom = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)
-  agents.forEach(({ id, parentId }) => parents.set(id, parentId))
-  // For an agent of an agent it goes to the mini that one sits with.
-  const host = whom && (hasMini(whom.id) ? undefined : (sitsWith.get(whom.id) ?? hostOf(whom.id)))
-  const mine = agents.find(({ id }) => id === host) ?? whom
-  sending -= 1
-  if (sending === 0) woken.clear()
+  const all = to === undefined ? [] : await listed($).catch(() => [])
+  keepTeam($, hasSent(team))
   if (to === undefined) return tell($)
-  const number = mine && numberOf(mine.id)
-  // One that has no work comes back for a moment, to read it.
-  if (number !== undefined && !working.has(mine?.id ?? '')) {
-    giveLook(number)
-    linger($, number, VISITS)
-  }
+  const [now, number] = reads(team, to, all)
+  keepTeam($, now)
   post($, 'out', number)
 }
 
@@ -407,13 +300,13 @@ function keepLine($: EngineInterface, now: Line): void {
   if (was.isStuck !== line.isStuck || was.spent !== line.spent) tell($)
 }
 /** Whether two more could stand beside him for a while: nobody else does, nor the little terminal. In a terminal nobody could make out what they drink. */
-const isRoomForTwo = (): boolean => !terminal.isHere && working.size === 0 && aside.running.length === 0
+const isRoomForTwo = (): boolean => !terminal.isHere && team.working.length === 0 && aside.running.length === 0
 /** Sees whether there is any usage, and tells him if that is news. */
 async function checkUsage($: EngineInterface): Promise<void> {
   if (await lookAtUsage($, () => isInTurn, isRoomForTwo())) {
     line = { ...line, spent: spentNow() }
     // Whatever the last response left him with is long over once he is up again.
-    if (!isInTurn && working.size === 0) main = 'idle'
+    if (!isInTurn && team.working.length === 0) main = 'idle'
     tell($)
   }
   await waitForUsage($)
@@ -448,7 +341,7 @@ function keepAside($: EngineInterface, now: Aside): void {
 }
 /** All that he waits for, and what becomes of it. */
 function keepWaits($: EngineInterface): void {
-  keepTo($, { ...line.waits, ...aside.waits }, news => hear($, news))
+  keepTo($, { ...line.waits, ...team.waits, ...aside.waits }, news => hear($, news))
 }
 function hear($: EngineInterface, news: News): void {
   switch (news.is) {
@@ -456,6 +349,8 @@ function hear($: EngineInterface, news: News): void {
       return keepLine($, isStuck(line))
     case 'through':
       return keepLine($, getsThrough(line))
+    case 'left':
+      return keepTeam($, hasLeft(team, news.number))
     case 'over':
       return keepAside($, isOver(aside, news.id, news.how))
     case 'forgotten':
@@ -518,7 +413,7 @@ export const register: Register = on => {
     refusals = Math.max(refusals, last.refusals ?? 0)
     // What an older version left there may still be the bars, which are no work of his.
     task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
-    born = Math.max(born, last.born)
+    team = { ...team, born: Math.max(team.born, last.born) }
     await recount($).catch(() => undefined)
     if (last.spent !== undefined) {
       takeUp(last.spent)
@@ -575,7 +470,7 @@ export const register: Register = on => {
   // Only the main conversation's own, and only once it has gone through. Nothing here is waited on before it goes, or after.
   on('session.send', async ($, e, next) => {
     if (e.agentId !== undefined || e.origin.kind !== 'model') return next(e)
-    sending += 1
+    keepTeam($, sends(team))
     let isSent = false
     try {
       const done = await next(e)
@@ -641,7 +536,9 @@ export const register: Register = on => {
       isInTurn = true
       isUnasked = isByItself
       isOwed &&= isUnasked
-      wasStopped = wasToldNo = false
+      wasToldNo = false
+      const { ended: _, ...others } = team
+      team = others
       // Written whatever was told before: his old copy may have written since, if he was reloaded.
       told = ''
       line = begins(line, !isCarryingOn)
@@ -654,7 +551,7 @@ export const register: Register = on => {
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
       // same job. With no message to think about on his feet he sits down at once, unless he is out of usage and asleep.
-      if (working.size > 0 || (isUnasked && line.spent === undefined)) sitDown()
+      if (team.working.length > 0 || (isUnasked && line.spent === undefined)) sitDown()
       else if (!isCarryingOn && !(isAtDesk && isInterrupting(await $.clock.now()))) {
         isAtDesk = false
         before = computer
@@ -670,9 +567,8 @@ export const register: Register = on => {
       else tell($)
       void recount($).catch(() => undefined)
     } else {
-      hears(e.agentId)
-      join(e.agentId)
-      if (unplaced.has(e.agentId)) void place($, e.agentId)
+      keepTeam($, hasBegun(team, e.agentId))
+      if (isUnplaced(team, e.agentId)) void place($, e.agentId)
       else tell($)
     }
 
@@ -719,7 +615,7 @@ export const register: Register = on => {
   on('tool.call', { tool: FOLLOWED }, async ($, e, next) => {
     const doing = e.agentId === undefined ? actForTool(e.tool) : undefined
     // From now on it matters who starts an agent.
-    if (e.agentId !== undefined && STARTS_AGENTS.test(e.tool)) starters.add(e.agentId)
+    if (e.agentId !== undefined && STARTS_AGENTS.test(e.tool)) team = startsAgents(team)
 
     if (doing === undefined) {
       const done = await next(e)
@@ -758,18 +654,17 @@ export const register: Register = on => {
       const neverGotThrough = e.reason === 'error' && isLost(line)
       wasCutShort = e.reason !== 'answer' || wasToldNo
       const isAllWell = !wasCutShort && (!isUnasked || isOwed)
-      isOwed = working.size > 0 && isAllWell
+      isOwed = team.working.length > 0 && isAllWell
       if (e.reason === 'refusal') refusals += 1
       line = ends(line, wasCutShort)
       keepWaits($)
       // With agents still at work he stays to keep an eye on them. After mere news he sits on for a while, as there may be more.
-      show($, working.size > 0 ? 'team' : isAllWell ? 'done' : neverGotThrough ? 'lost' : isAtDesk ? 'pause' : 'idle')
+      show($, team.working.length > 0 ? 'team' : isAllWell ? 'done' : neverGotThrough ? 'lost' : isAtDesk ? 'pause' : 'idle')
       endedAt = await $.clock.now()
       if (line.isUnsure) void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
     } else {
-      hears(e.agentId)
-      leave($, e.agentId, HOW_CUT[e.reason])
+      keepTeam($, hasEnded(team, e.agentId, HOW_CUT[e.reason]))
       tell($)
     }
 

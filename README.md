@@ -187,6 +187,7 @@ claude plugin test .
 |---|---|
 | `hooks/register.tsx` | follows the session and tells him what is going on |
 | `hooks/spots.tsx` | where he stands, and what his drawing is given |
+| `hooks/team.ts` | his agents: who is there, where each sits, how each ends |
 | `hooks/line.ts` | whether he gets through to Claude |
 | `hooks/aside.ts` | what is left running beside him |
 | `hooks/clock.ts` | everything he waits for meanwhile, by name |
