@@ -5,7 +5,7 @@ import type { Everyone, Look, Shown } from '../types'
 import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
 import { CLASSIC, classicNow, keepClassic } from './classic'
-import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
+import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
 import { keepMovement, MOVEMENT, movementNow } from './movement'
@@ -41,7 +41,6 @@ export async function openWardrobe($: EngineInterface): Promise<boolean> {
 // ---- What they have on ----
 
 const NOBODY: Everyone = { him: {}, minis: [{}, {}, {}, {}, {}] }
-const saved = atom({ plugin: 'busy-clawd', key: 'favourites' } as const, [] as readonly Everyone[])
 /**
  * Has them wear something else, worked out from what they have on by then and not from what was drawn. A single thing that is
  * put on over a scheduled look goes again with that look, and isn't added to what was picked before. The hat of the season,
@@ -352,7 +351,7 @@ async function hasPictures($: EngineInterface): Promise<boolean> {
 export function hangWardrobe(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const now = await wornNow($)
-    const favourites = await read($, saved)
+    const favourites = await favouritesNow($)
     const view = await read($, shown)
     const most = await companyNow($)
     const movement = await movementNow($)
