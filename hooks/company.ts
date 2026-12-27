@@ -44,7 +44,11 @@ export async function companyNow($: EngineInterface): Promise<number> {
 }
 /** Takes over what was last picked, in this session or another. If there is no telling, it stays as it is. */
 export async function lookAtCompany($: EngineInterface): Promise<void> {
-  if (unkept !== undefined) return putAway($)
+  if (unkept !== undefined) {
+    // `/clear` takes it out of `$.state`, and until it is in the store only he knows of it.
+    if ((await read($, company)) !== unkept) await update($, company, latest => unkept ?? latest)
+    return putAway($)
+  }
   const before = picks
   const many = companyFrom(await $.store.get(KEPT))
   // Something picked meanwhile is newer than what was looked up.

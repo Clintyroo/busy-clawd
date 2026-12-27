@@ -179,6 +179,8 @@ let isCompacted: boolean | undefined
 /** His commands still running in the background, by id, and how the last of them went once none is. */
 const shells = new Set<string>()
 let shell: Shell | undefined
+/** Those that an agent left running. They are the agent's own: the note that says how one went goes to it, and never comes by here. */
+const theirs = new Set<string>()
 /** Forgets a command that never said it was over, this long after it was last known to be running. */
 let forgetting: Timer | undefined
 const SURE_FOR = 2 * 60 * 60_000
@@ -242,6 +244,9 @@ const now = (): Doing => ({
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
+let retelling: Timer | undefined
+/** What he was last told. `/clear` takes it out of `$.state`, and he is drawn again before anything new is there. */
+let latest = START
 function tell($: EngineInterface): void {
   const act = actNow()
   if (isScreenAct(act)) {
@@ -254,13 +259,17 @@ function tell($: EngineInterface): void {
     isAtDesk = false
   }
   muse(act)
-  const news = JSON.stringify(now())
+  const doing = now()
+  const news = JSON.stringify(doing)
   if (news === told) return
   told = news
+  latest = doing
   // Read as it is written, so whichever write lands last holds the latest.
   void update($, crew, () => now()).catch(() => {
     told = ''
-    $.clock.after(1000, () => tell($))
+    // Once for all that was missed, or each of them would go on trying by itself for as long as it can't be written.
+    retelling?.cancel()
+    retelling = $.clock.after(1000, () => tell($))
   })
 }
 /**
@@ -330,11 +339,12 @@ async function recount($: EngineInterface): Promise<void> {
   const before = new Map(heard)
   const agents = await $.agent.list()
   agents.forEach(({ id, parentId }) => parents.set(id, parentId))
-  for (const { id, status } of agents) {
+  for (const { id, status, taskStatus } of agents) {
     // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
     if (heard.get(id) !== before.get(id)) continue
-    // One that waits, such as for an agent of its own, is still in the middle of its turn.
-    if (status === 'running' || status === 'waiting') {
+    // One that waits, such as for an agent of its own, is still in the middle of its turn. Or that is over, and it only
+    // waits for something it left running, such as a server.
+    if (status === 'running' || (status === 'waiting' && taskStatus !== 'completed')) {
       if (heard.has(id)) continue
       // It may be in the middle of starting one.
       starters.add(id)
@@ -566,7 +576,8 @@ export const register: Register = (on, options) => {
     if (last.spent !== undefined) takeUp(last.spent)
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
-    await lookAfterReload($).catch(() => undefined)
+    // Neither is waited for: the store may be slow, and the first message waits until this is over.
+    void lookAfterReload($).catch(() => undefined)
     void lookAtCompany($).catch(() => undefined)
     void lookAtMovement($).catch(() => undefined)
     void lookAtChoices($).catch(() => undefined)
@@ -654,7 +665,9 @@ export const register: Register = (on, options) => {
   // Lists what still runs in the background at the end of a response, in case one was missed, or ended without a word.
   on('classic.Stop', ($, e, next) => {
     if (e.background_tasks !== undefined) {
-      const still = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
+      const listed = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
+      theirs.forEach(id => listed.includes(id) || theirs.delete(id))
+      const still = listed.filter(id => !theirs.has(id))
       // The note that says how one ended may only come after this.
       const gone = [...shells].filter(id => !still.includes(id))
       if (gone.length > 0) $.clock.after(NOTED, () => gone.forEach(id => end($, id, 'stopped')))
@@ -757,7 +770,13 @@ export const register: Register = (on, options) => {
     // From now on it matters who starts an agent.
     if (e.agentId !== undefined && STARTS_AGENTS.test(e.tool)) starters.add(e.agentId)
 
-    if (doing === undefined) return next(e)
+    if (doing === undefined) {
+      const done = await next(e)
+      const { backgroundTaskId } = Object(done.result) as { [key: string]: unknown }
+      if (typeof backgroundTaskId === 'string') theirs.add(backgroundTaskId)
+
+      return done
+    }
     running.set(e.tool_use_id, doing)
     // Waiting on an agent never comes before something he is doing himself.
     show($, doing === 'team' ? whatIsLeft() : doing)
@@ -848,6 +867,8 @@ export const register: Register = (on, options) => {
     const { floatColumns, floatRows, maxColumns } = e.props
     const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
     if (room === undefined) return next(e)
+    const kept = await read($, crew)
+    const doing = kept === START ? latest : kept
     const [everyone, movement] = await Promise.all([wornNow($), movementNow($)])
     const most = await companyNow($)
     const chosen = await chosenNow($)
@@ -861,7 +882,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
         </Box>
       </Box>
     )
