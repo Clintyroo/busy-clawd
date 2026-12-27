@@ -113,9 +113,9 @@ A different one each time a session starts, or is switched on again. The lift, t
 
 <p align="center"><img src="docs/wardrobe.png" width="560" alt="The wardrobe: Clawd and his minis as pirates, and under them a row of tabs and all the teams"></p>
 
-- **Teams** dress all six of them at once: a pirate captain with his sailors, Dr Clawd with his nurses, a queen bee with her workers. There are 19.
+- **Teams** dress all six of them at once: a pirate captain with his sailors, Dr Clawd with his nurses, a queen bee with her workers. There are 21.
 - **Sets** are one team member's whole outfit, for whoever you pick at the top.
-- **Hats, clothes and accessories:** about 120 of them, one of each kind at a time, for him or for any mini. Click something again to take it off.
+- **Hats, clothes and accessories:** about 130 of them, one of each kind at a time, for him or for any mini. Click something again to take it off.
 - **Favourites:** put a look together, press the star, and it is one click away.
 
 They keep it on in all your sessions, and after a restart.

@@ -270,6 +270,13 @@ const trip = (t: number, free: number): void => {
   const flail = isStumbling ? 3 * wave(t, 2.5) * over : 0
   // It never happened. He looks to see whether anyone saw, has a word with the floor, and whistles all the way home.
   const ex = isIn(t, 1, TRIPS) ? -3 : isIn(t, 54, 60) ? -3 : isIn(t, 61, 67) ? 3 : isIn(t, 69, 75) ? 3 : isIn(t, GOES_HOME - 1, 107) ? 3 : 0
+  // The notes come up behind him, or they would go over the ribbon of a headband.
+  if (t >= GOES_HOME) {
+    ;[80, 91].forEach((from, i) => {
+      const u = t - from
+      if (u > 0 && u < 14 && paint.into > 0.5) note(41 + dx * paint.into + i * 2 + wave(u, 9), 29 - u * 0.7, u > 1.5 && u < 12.5 && paint.into === 1)
+    })
+  }
   him({
     dx,
     ex,
@@ -289,12 +296,6 @@ const trip = (t: number, free: number): void => {
     const u = (t - LANDS) / 6
     const size = u > 0.6 ? 1 : 2
     ;([[-1, 5, 3], [-1, 9, 7], [1, 5, 4], [1, 9, 8]] as const).forEach(([side, out, up]) => r(24 + dx + side * (19 + out * u * 0.4) - (side < 0 ? size : 0), 45 - up * Math.sin(u * 2.4), size, size, LINE))
-  }
-  if (t >= GOES_HOME) {
-    ;[80, 91].forEach((from, i) => {
-      const u = t - from
-      if (u > 0 && u < 14 && paint.into > 0.5) note(41 + dx * paint.into + i * 2 + wave(u, 9), 29 - u * 0.7, u > 1.5 && u < 12.5 && paint.into === 1)
-    })
   }
 }
 
