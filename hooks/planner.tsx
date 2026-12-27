@@ -36,6 +36,14 @@ const OFFERED = ['sleepover', 'newYear'] as const
 const whenOf = ({ from, to, days, dates, which }: Usual): When => ({ from, to, days, ...(which === 'dates' && dates !== undefined && { dates }) })
 /** A number no other has, in any session. */
 const newId = (now: number): string => `${now.toString(36)}-${Math.floor(Math.random() * 36 ** 6).toString(36)}`
+/** The ready-made ones have the same all session long: one that is pressed twice is still only one. */
+const offered = new Map<string, string>()
+const offeredId = (crew: string, now: number): string => {
+  const id = offered.get(crew) ?? newId(now)
+  offered.set(crew, id)
+
+  return id
+}
 
 // ---- What there is on it ----
 
@@ -110,7 +118,7 @@ export async function planner($: EngineInterface, everyone: Everyone, favourites
     ...(now === undefined ? { lines: [] } : goingOn($, now, nameOf)),
     offers: table.entries.length > 0 ? [] : OFFERED.flatMap(crew => offerOf($, crew)),
     rows: table.entries.map(entry => rowOf($, entry, now, nameOf)),
-    ...(table.entries.length < MOST_ENTRIES && { add: { key: 'plan-add', label: '+ Add', press: () => open($, { ...EVENING, isPicking: true }, firstLook()) } }),
+    ...(table.entries.length < MOST_ENTRIES && { add: { key: 'plan-add', label: '+ Add', press: async () => open($, { ...EVENING, id: newId(await $.clock.now()), isPicking: true }, firstLook()) } }),
     ...(current?.isPicking === true && { looks: looksOf($, everyone, favourites, named) }),
     ...(current?.isPicking === false && current.look !== undefined && { form: formOf($, current, current.look, table.entries, nameOf(current.look)) }),
   }
@@ -159,7 +167,7 @@ function offerOf($: EngineInterface, crew: string): Planner['offers'] {
   const { name, him, minis } = team
   const [everyone, when] = [{ him, minis }, whenOf(usualOf(crew))]
   const press = async (): Promise<void> => {
-    await planEntry($, { is: 'put', entry: { ...when, id: newId(await $.clock.now()), isOn: true, everyone, crew } })
+    await planEntry($, { is: 'put', entry: { ...when, id: offeredId(crew, await $.clock.now()), isOn: true, everyone, crew } })
     void stayAt($, 'plan-add')
   }
 
