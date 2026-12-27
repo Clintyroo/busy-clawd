@@ -2,9 +2,11 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import type { Doing } from '../types'
 import { BLOCKS, columnsFor, ROWS } from './cells'
 import { CREWS } from './crews'
 import { CLAY, INK } from './pixels'
+import { sillyFor } from './thoughts'
 
 // The whole of him in a terminal: where he stands, what he is made of, what he hears, and his wardrobe.
 
@@ -331,5 +333,97 @@ test('without the variables, or without a way to add a command, he is there all 
   const ui = await $.ui.mount(beside())
   await wait(ui, 2)
   expect((await lineOf(ui)).trim().length > 0).toBe(true)
+  await ui.unmount()
+})
+
+/** Has Claude Code draw its line with such a working word, and gives back what of it came through to where that is done. */
+const spinner = (word: string, surface: 'terminal' | 'desktop' = 'terminal') =>
+  ({ plugin: 'busy-clawd', component: 'Spinner', requestId: 's1', props: { word, message: null, suffix: '…', mode: 'thinking' }, surface }) as const
+/** Everything he is told, and one short think after another until one of them is a silly one. */
+const thinks = ($: Engine, on: On) => {
+  const told: Doing[] = []
+  on('state.get', { key: 'crew' }, () => ({ value: { value: told.at(-1), version: told.length } }))
+  on('state.set', { key: 'crew' }, (_, e) => {
+    told.push(e.value as Doing)
+    return { value: { isSet: true, version: told.length } }
+  })
+  let turns = 0
+
+  return async (before: () => Promise<void>, after: () => Promise<void>): Promise<number | undefined> => {
+    for (let i = 0; i < 200; i++) {
+      const turnId = `t${turns++}`
+      await before()
+      await $.turn.start({ text: 'Hello', turnId })
+      await after()
+      const silly = told.at(-1)?.silly
+      await $.turn.complete({ turnId, answer: 'x', durationMs: 1, isAborted: false, reason: 'answer' })
+      if (silly !== undefined) return silly
+    }
+    return undefined
+  }
+}
+
+test('the working word there says which silly thing he does, whether it is known before he thinks or after', { timeoutMs: 30_000 }, async ($, on) => {
+  const seen = engine(on)
+  const lines: unknown[] = []
+  on('ui.render', { component: 'Spinner' }, ($, e) => {
+    lines.push(e.props)
+    const { Text } = $.ui.resolve(e)
+    return <Text>{e.props.word}</Text>
+  })
+  const think = thinks($, on)
+  const show = (word: string) => async (): Promise<void> => {
+    await (await $.ui.mount(spinner(word))).unmount()
+    await seen.clock.advance(5)
+  }
+  const nothing = async (): Promise<void> => undefined
+  for (const word of ['Noodling', 'Percolating', 'Juggling', 'Marinating']) {
+    expect([word, await think(show(word), nothing)]).toEqual([word, sillyFor('think', word)])
+    // One that comes late counts from then on, whatever the last one was.
+    expect([word, await think(show('Spinning'), show(word))]).toEqual([word, sillyFor('think', word)])
+  }
+  // Claude Code draws its line just as it would.
+  expect(lines[0]).toEqual(spinner('Noodling').props)
+  // In the app there is the name of a step instead, and nobody looks at it.
+  await show('Percolating')()
+  const app = await $.ui.mount(spinner('Noodling', 'desktop'))
+  await app.unmount()
+  expect(await think(nothing, nothing)).toBe(sillyFor('think', 'Percolating'))
+})
+
+test('in the schedule the keys stay where they are of use, though what was pressed may be gone', async ($, on) => {
+  const seen = engine(on)
+  const focused: unknown[] = []
+  on('ui.focus', { plugin: 'busy-clawd' }, (_, e) => {
+    focused.push(e.element)
+    return {}
+  })
+  await turnUp($, seen)
+  await $.session.start(START)
+  const ui = await $.ui.mount(pane('dock'))
+  const press = async (key: string): Promise<unknown> => {
+    const last = focused.length
+    await ui.press({ key })
+    // Not at once: a terminal would still have what was there before.
+    expect([key, focused.length]).toEqual([key, last])
+    await seen.clock.advance(200)
+    return focused.slice(last)
+  }
+  const keyOf = async (start: string): Promise<string> => (await ui.findAll({ type: 'Button' })).find(({ key }) => key?.startsWith(start))?.key ?? `nothing like ${start}`
+  await press('tab-schedule')
+  expect(await press('plan-offer-sleepover')).toEqual(['plan-add'])
+  const flip = await keyOf('plan-on-')
+  expect([await press(flip), await press(flip)]).toEqual([[flip], [flip]])
+  expect(await press(await keyOf('plan-remove-'))).toEqual(['plan-add'])
+  // All day, so that it is on whatever the time is.
+  expect(await press('plan-add')).toEqual(['look-now'])
+  expect(await press('look-pirates')).toEqual(['plan-save'])
+  await press('plan-hours-0-48')
+  expect(await press('plan-save')).toEqual(['plan-add'])
+  const undo = (await keyOf('plan-on-')).replace('plan-on-', 'plan-unskip-')
+  expect([await press('plan-skip'), await press(undo)]).toEqual([[undo], ['plan-skip']])
+  await press('tab-hat')
+  await press('hat-crown')
+  expect(await press('plan-back')).toEqual(['plan-skip'])
   await ui.unmount()
 })

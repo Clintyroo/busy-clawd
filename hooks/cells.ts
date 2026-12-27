@@ -128,9 +128,9 @@ const groupsOf = (mask: number): number[] => {
  * whatever is on top gives its own, such as a leaf on his head: there is plenty of him to see. Anything small that floats by
  * is better left out than in the wrong color.
  */
-const openBlock = (dots: readonly Dot[]): Run => {
-  // An eye at the edge of a small face would be gone, or a dot of his thought, so they are left open.
-  const shown = dots.includes(CLAY) || dots.includes(PALE) ? dots.map(dot => (dot === INK ? undefined : dot)) : dots
+const openBlock = (dots: readonly Dot[], hasEye: boolean): Run => {
+  // An eye at the edge of his face would be gone, under the rim of a hat as well, or a dot of his thought, so they are left open.
+  const shown = hasEye || dots.includes(CLAY) || dots.includes(PALE) ? dots.map(dot => (dot === INK ? undefined : dot)) : dots
   const colorOf = (group: number): string | undefined => {
     const its = shown.map((dot, i) => (((group >> i) & 1) === 1 ? dot : undefined))
     const lit = its.map(dot => (dot === undefined || isDark(dot) ? undefined : dot))
@@ -149,7 +149,7 @@ const openBlock = (dots: readonly Dot[]): Run => {
 }
 /** One character, which has two colors at most. An open eye in it is always one of them, whatever he has on his face. */
 const blockOf = (dots: readonly Dot[], hasEye: boolean): Run => {
-  if (dots.includes(undefined)) return openBlock(dots)
+  if (dots.includes(undefined)) return openBlock(dots, hasEye)
   const filled = dots as string[]
   const around = hasEye ? nearest(filled.filter(color => color !== INK)) : undefined
   const two = around === undefined ? nearestTwo(filled) : ([around, INK] as const)

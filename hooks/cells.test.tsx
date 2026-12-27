@@ -9,6 +9,7 @@ import { IDLES } from './idles'
 import { CLAY, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
 import { COMPUTERS, frame, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
+import { SILLIES } from './thoughts'
 import { WARDROBE } from './wardrobe'
 
 // How he comes out as characters, in a terminal.
@@ -232,18 +233,25 @@ test('whatever he has on can be seen, in every style', MANY, () => {
   expect(wrong).toEqual([])
 })
 
+/** Where he has an eye with nothing over it that can't be seen once he is in characters. */
+const hiddenEyes = (parts: readonly Part[], style: Style): number[] => {
+  const dots = dotsOf(cells(parts, 0, style))
+
+  return parts.flatMap(([x, y, w, h, color], i) => {
+    if (color !== INK || w !== 2 || h !== 4 || parts.slice(i + 1).some(([left, top, wide, high]) => left < x + w && x < left + wide && top < y + h && y < top + high)) return []
+    // Dark, or open to the dark behind him, somewhere right where it is.
+    const isThere = [0, 1].some(a => [0, 1].some(b => ([INK, undefined] as unknown[]).includes(dots[Math.floor(y / 2) + b]?.[Math.floor(x / 2) + a])))
+
+    return isThere ? [] : [x]
+  })
+}
+
 test('nothing he has on his face hides an eye that would show in the app', MANY, () => {
   const wrong: unknown[] = []
   for (const style of ['blocks', 'quarters'] as const) {
     for (const look of LOOKS) {
       const parts = coarsely(() => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { outfit: look }), style)
-      const dots = dotsOf(cells(parts, 0, style))
-      parts.forEach(([x, y, w, h, color], i) => {
-        if (color !== INK || w !== 2 || h !== 4 || parts.slice(i + 1).some(([left, top, wide, high]) => left < x + w && x < left + wide && top < y + h && y < top + high)) return
-        // Dark, or open to the dark behind him, somewhere right where it is.
-        const isThere = [0, 1].some(a => [0, 1].some(b => ([INK, undefined] as unknown[]).includes(dots[Math.floor(y / 2) + b]?.[Math.floor(x / 2) + a])))
-        if (!isThere) wrong.push([style, look, x])
-      })
+      hiddenEyes(parts, style).forEach(x => wrong.push([style, look, x]))
     }
   }
   expect(wrong).toEqual([])
@@ -305,6 +313,59 @@ test('every way he turns up can be seen in every style, and ends with him just s
     }
   }
   expect(wrong).toEqual([])
+})
+
+test('every silly thing he does as he thinks can be seen in every style, begins and ends with his plain thought, and leaves him his eyes', MANY, () => {
+  const wrong: unknown[] = []
+  for (const style of STYLES) {
+    for (const outfit of [undefined, CREWS.sleepover?.him, CREWS.newYear?.him]) {
+      const partsOf = (which: number, t: number): Part[] =>
+        coarsely(() => frame('think', 40, 0, { act: 'code', t: 20 }, undefined, 0, undefined, false, { ...(outfit && { outfit }), silly: { which, t, into: 1 } }), style)
+      const draw = (which: number, t: number): Run[][] => cells(partsOf(which, t), 0, style)
+      // The dots over his head come and go, and a bonk puts another in its place.
+      const himself = (rows: Run[][]): string => JSON.stringify(dotsOf(rows).slice(12))
+      SILLIES.forEach(({ name, lasts }, which) => {
+        const looks = Array.from({ length: Math.floor(lasts) }, (_, t) => JSON.stringify(draw(which, t)))
+        if (new Set(looks).size < 6) wrong.push([style, name, new Set(looks).size])
+        if (himself(draw(which, 0)) !== himself(draw(which, lasts))) wrong.push([style, name, 'does not end as it began'])
+        looks.forEach((_, t) => hiddenEyes(partsOf(which, t), style).forEach(x => wrong.push([style, name, t, x])))
+      })
+    }
+  }
+  expect(wrong).toEqual([])
+})
+
+test('as he shakes his head both his eyes go to either side of his face, and stay in it', () => {
+  coarsely(() => {
+    for (const style of STYLES) {
+      for (const [scene, computer] of [['idle', 0], ['pause', 2], ['pause', 4]] as const) {
+        const places = [-1, -0.6, 0, 0.6, 1].map(shake => {
+          const dots = dotsOf(cells(frame(scene, 5, computer, undefined, undefined, 0, undefined, false, { shake }), 0, style))
+          // With some of his face on either side of each.
+          const eyes = new Set(dots.flatMap(row => row.flatMap((color, i) => (color === INK && i > row.indexOf(CLAY) && i < row.lastIndexOf(CLAY) && row.includes(CLAY) ? [i] : []))))
+          expect([style, scene, computer, shake, eyes.size]).toEqual([style, scene, computer, shake, 2])
+          return Math.min(...eyes)
+        })
+        expect([style, scene, computer, new Set(places).size > 1]).toEqual([style, scene, computer, true])
+      }
+    }
+  })
+})
+
+test('the agents of an agent are left out, as nothing of them could be made out, but they have their bars', () => {
+  const tiny = [0, 1].map(seat => ({ id: 8 + seat, of: 0, age: 30, seat }))
+  const draw = (more: { tiny?: typeof tiny } = {}): Part[] => coarsely(() => frame('team', 60, 0, undefined, { helpers: [{ id: 0, age: 30, place: 0 }], room: 1, ...more }))
+  // What stands on the laptop of his mini is in the space of that, to the left of him.
+  const beside = (parts: readonly Part[]): Part[] => parts.filter(([x]) => x < HELPER_WIDTH)
+  expect(beside(draw({ tiny }))).toEqual(beside(draw()))
+  expect(draw({ tiny }).length > draw().length).toBe(true)
+})
+
+test('the numbers of the year can be read off his band in blocks', () => {
+  const rows = cells(coarsely(() => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { outfit: { hat: 'year' } })), 0, 'blocks')
+  const gold = dotsOf(rows).flatMap(row => (row.includes(GOLD) ? [row.map(one => (one === GOLD ? 'o' : '.')).join('').replace(/^\.+|\.+$/g, '')] : []))
+  // Four rows of dots, with a gap between the two numbers in every one of them.
+  expect([gold.length, gold.every(row => /o\.+o/.test(row))]).toEqual([4, true])
 })
 
 test('he is up against the right-hand side, where nothing of him is cut off, with and without a mini', () => {
