@@ -183,6 +183,8 @@ claude plugin validate .
 claude plugin test .
 ```
 
+GitHub runs both on Windows, Mac and Linux for every pull request.
+
 | File | What's in it |
 |---|---|
 | `hooks/mind.ts` | what he knows, what he makes of whatever happens, and which of it wins: **start here** |
