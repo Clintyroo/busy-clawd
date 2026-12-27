@@ -507,9 +507,11 @@ async function arrives($: EngineInterface, chosen: Chosen): Promise<number | und
   return arrival ?? undefined
 }
 
-/** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had. */
+/** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had: someone may have a command of their own by that name. */
+let hasCommand = false
 async function addCommand($: EngineInterface): Promise<void> {
   await $.command.register({ name: 'clawd', description: 'Open Clawd’s wardrobe', immediate: true })
+  hasCommand = true
 }
 
 /** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
@@ -781,7 +783,8 @@ export const register: Register = (on, options) => {
   })
 
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
-  on('command.run', { command: 'clawd' }, async ($, e) => {
+  on('command.run', { command: 'clawd' }, async ($, e, next) => {
+    if (!hasCommand) return next(e)
     if (terminal.isHere && !e.presentation.isFullscreen) return { text: NO_PLACE, isTextDisplayOnly: true }
     const isOpen = await openWardrobe($).catch(() => false)
 

@@ -232,6 +232,23 @@ test('in the app it opens the same window as a right-click on him, and takes no 
   await ui.unmount()
 })
 
+test('a `/clawd` that is somebody else’s does what it always did', async ($, on) => {
+  const opened: unknown[] = []
+  mock.clock(on, { now: 1_000_000 })
+  mock.store(on)
+  on('agent.list', () => ({ value: [] }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ deny: 'there is one already' }))
+  on('command.run', () => ({ text: 'Theirs' }))
+  on('ui.open', (_, e) => {
+    opened.push(e)
+    return { value: { isPlaced: true } }
+  })
+  await $.session.start(START)
+  for (const isFullscreen of [true, false]) expect((await $.command.run(typed(isFullscreen))).text).toBe('Theirs')
+  expect(opened).toEqual([])
+})
+
 test('where nothing can be opened it says so', async ($, on) => {
   engine(on, {}, false)
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
