@@ -102,6 +102,12 @@ const nearestTwo = (colors: readonly string[]): readonly [string, string] | unde
 
 /** Some neighbouring characters of the same colors. Without a background, what he stands in front of shows through. */
 export type Run = { text: string; color?: string; backgroundColor?: string }
+/**
+ * His ink as a terminal gets it, a hair darker. One with only 256 colors, such as Apple's or tmux, would make it a light gray
+ * and the same as anything else that is dark, so his eyes were pale and some of his screens empty.
+ */
+export const NIGHT = '#191918'
+export const inked = (run: Run): Run => ({ ...run, ...(run.color === INK && { color: NIGHT }), ...(run.backgroundColor === INK && { backgroundColor: NIGHT }) })
 type Dot = string | undefined
 
 const maskOf = (dots: readonly Dot[], isIn: (color: string) => boolean): number => dots.reduce((sum, dot, i) => sum + (dot !== undefined && isIn(dot) ? 1 << i : 0), 0)

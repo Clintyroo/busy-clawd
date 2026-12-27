@@ -1,7 +1,7 @@
 import type { ClientModule, ClientPointerEvent } from 'claude-code'
 
 import type { Doing, Everyone } from '../types'
-import { ACROSS, cells, columnsFor, DOWN, marginFor, ROWS } from './cells'
+import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, putsOffArriving, stillOf, tick, timekeeper, timeOf } from './motion'
@@ -99,7 +99,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, most, everyon
       <Box flexDirection="column" width={columnsFor(room)} height={ROWS}>
         {cells(parts, room, style, isPlain).map(row => (
           <Box height={1}>
-            {row.map(({ text, ...colors }) => (
+            {row.map(inked).map(({ text, ...colors }) => (
               <Text {...colors}>{text}</Text>
             ))}
           </Box>
