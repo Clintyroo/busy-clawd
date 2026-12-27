@@ -84,6 +84,8 @@ export async function choose($: EngineInterface, pick: Pick): Promise<void> {
 }
 /** Takes over what was last picked, in this session or another. If there is no telling, it stays as it is. */
 export async function lookAtChoices($: EngineInterface): Promise<void> {
+  // After a reload there is still what the session had, and that counts until the store has answered.
+  if (!isKnown) await chosenNow($)
   void putAway($).catch(() => undefined)
   const before = turns
   const value = await $.store.get(KEPT)

@@ -2,7 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import type { Doing } from '../types'
-import { companyFrom, keepCompany } from './company'
+import { companyFrom, companyNow, keepCompany, lookAtCompany } from './company'
 import { begin, betweenOf, DUCK, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { CLAY, INK, INSET, LEFT } from './pixels'
@@ -294,4 +294,77 @@ test('something picked while he looks at a slow store is not undone by what it s
   answers.forEach(answer => answer())
   await rest()
   expect(held.get('company')?.value).toBe(0)
+})
+
+test('what was picked still counts after `/clear`, though the store cannot take it yet', async () => {
+  const held = new Map<string, { value: unknown; version: number }>()
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  const $ = {
+    state: {
+      get: async ({ key }: { key: string }) => held.get(key) ?? { value: undefined, version: 0 },
+      set: async ({ key }: { key: string }, value: unknown) => {
+        const version = (held.get(key)?.version ?? 0) + 1
+        held.set(key, { value, version })
+        return { isSet: true, version }
+      },
+    },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => undefined, set: async () => Promise.reject(new Error('its lock was never free')) },
+  } as unknown as EngineInterface
+  const rest = async (): Promise<void> => {
+    for (let i = 0; i < 200; i++) await Promise.resolve()
+  }
+  await keepCompany($, 1)
+  await rest()
+  // What was held for the conversation goes with it.
+  await hooks.get('session.load')?.($, { messages: [] }, () => (held.clear(), { id: 'new' }))
+  await rest()
+  expect(held.get('company')?.value).toBe(1)
+})
+
+test('what can not be written counts in the next conversation as well', async () => {
+  const held = new Map<string, { value: unknown; version: number }>()
+  const is = { broken: true }
+  const kept: unknown[] = []
+  const $ = {
+    state: {
+      get: async ({ key }: { key: string }) => held.get(key) ?? { value: undefined, version: 0 },
+      set: async ({ key }: { key: string }, value: unknown) => {
+        const version = (held.get(key)?.version ?? 0) + 1
+        held.set(key, { value, version })
+        return { isSet: true, version }
+      },
+    },
+    store: {
+      get: async () => kept.at(-1),
+      set: async (_: string, value: unknown) => {
+        if (is.broken) throw new Error('its lock was never free')
+        kept.push(value)
+      },
+    },
+  } as unknown as EngineInterface
+  await keepCompany($, 0)
+  // `/clear` forgets what was held for this conversation.
+  held.clear()
+  await lookAtCompany($).catch(() => undefined)
+  expect([await companyNow($), kept]).toEqual([0, []])
+  is.broken = false
+  await lookAtCompany($)
+  expect([await companyNow($), kept]).toEqual([0, [0]])
+})
+
+test('with five minis he is drawn whatever they all wear, however much there is to it', { timeoutMs: 30_000 }, async ($, on) => {
+  const look = { hat: 'ball', clothes: 'lab', accessory: 'glasses' }
+  engine(on, new Map<string, unknown>([['outfit', { him: look, minis: [look, look, look, look, look] }]]))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  const him = await $.ui.mount(beside)
+  for (const id of ['a', 'b', 'c', 'd', 'e']) await $.turn.start({ text: '', turnId: id, agentId: id })
+  await him.advance(4000)
+  const boxes = await him.findAll({ type: 'Box', in: 'clawd-0' })
+  expect(boxes.filter(({ props }) => props.backgroundColor === CLAY && Math.abs(Number(props.width) - 12 / (16 / 3)) < 0.01)).toHaveLength(5)
+  expect(boxes.length > 500).toBe(true)
+  await him.unmount()
 })

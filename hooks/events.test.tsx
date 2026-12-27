@@ -1,9 +1,10 @@
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { actForTool } from './acts'
+import { register } from './register'
 
 // What he makes of odd orders and odd moments: things that end late, twice, between responses or without a word.
 
@@ -13,7 +14,7 @@ const settle = async (): Promise<void> => {
 }
 type Piece = { kind: string; [key: string]: unknown }
 const WRITES: Piece = { kind: 'text', index: 1, text: 'Hello' }
-type Listed = { id: string; status: string }
+type Listed = { id: string; status: string; taskStatus?: string }
 
 const session = ($: Engine, on: On) => {
   const seen: Doing[] = []
@@ -23,6 +24,8 @@ const session = ($: Engine, on: On) => {
   let answers: () => Promise<object> = async () => ({ result: {} })
   let pieces: readonly Piece[] = []
   let clockIsSlow: Promise<void> | undefined
+  let isRefused = false
+  let tries = 0
   on('clock.now', async () => {
     await clockIsSlow
     return { value: now }
@@ -33,6 +36,8 @@ const session = ($: Engine, on: On) => {
   })
   on('state.get', { key: 'crew' }, () => ({ value: { value: seen.at(-1), version: seen.length } }))
   on('state.set', { key: 'crew' }, (_, e) => {
+    tries += 1
+    if (isRefused) return { deny: 'not now' } as never
     seen.push(e.value as Doing)
     return { value: { isSet: true, version: seen.length } }
   })
@@ -55,6 +60,8 @@ const session = ($: Engine, on: On) => {
     act: (): Act | undefined => seen.at(-1)?.act,
     lists: (by: typeof list) => void (list = by),
     answer: (by: typeof answers) => void (answers = by),
+    refuse: (is: boolean) => void (isRefused = is),
+    tries: () => tries,
     slowClock: (until: Promise<void> | undefined) => void (clockIsSlow = until),
     pass: async (ms: number): Promise<void> => {
       const until = now + ms
@@ -148,6 +155,23 @@ test('an agent that waits for one of its own is still at work', async ($, on) =>
   expect([last()?.act, last()?.helpers]).toEqual(['team', [0]])
   await ends('a', 'answer', 'a')
   expect([last()?.act, last()?.helpers]).toEqual(['done', []])
+})
+
+test('an agent whose turn is over is not at work, whatever it left running', async ($, on) => {
+  const { submit, starts, ends, lists, act, last } = session($, on)
+  // As Claude Code lists one that started a server. After `/clear` or a reload he has heard nothing of it yet.
+  lists(async () => [{ id: 'server', status: 'waiting', taskStatus: 'completed' }])
+  await submit('sdk')
+  await starts('t1')
+  await ends('t1')
+  expect([act(), last()?.helpers]).toEqual(['done', []])
+  // One that is still in the middle of it is.
+  lists(async () => [{ id: 'middle', status: 'waiting', taskStatus: 'running' }])
+  await submit('sdk')
+  await starts('t2')
+  await ends('t2')
+  expect([act(), last()?.helpers.length]).toEqual(['team', 1])
+  await ends('middle', 'answer', 'middle')
 })
 
 test('an answer that was over before his agents is celebrated as the last of them finishes, if that went well', async ($, on) => {
@@ -295,6 +319,127 @@ test('a tool he does not follow shows by its name alone, until Claude goes on', 
   expect(act()).toBe('web')
   await steps('t1')
   expect(act()).toBe('think')
+})
+
+test('while he cannot be told of anything he tries again once a second, however much was missed', async ($, on) => {
+  const { submit, starts, runs, ends, pass, refuse, tries, act } = session($, on)
+  await submit('sdk')
+  await starts('t1')
+  refuse(true)
+  for (let i = 0; i < 20; i++) await runs('Bash')
+  await ends('t1')
+  const before = tries()
+  await pass(10_000)
+  expect(tries() - before <= 10).toBe(true)
+  refuse(false)
+  await pass(1000)
+  expect(act()).toBe('done')
+})
+
+test('loaded afresh while he is there, he does not turn up again at the next `/clear` either', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  // All that is left of the time before is what the engine holds for this conversation.
+  const held = new Map<string, unknown>([['isHere', true]])
+  const $ = {
+    state: { get: async ({ key }: { key: string }) => ({ value: held.get(key), version: 0 }), set: async ({ key }: { key: string }, value: unknown) => (held.set(key, value), { isSet: true, version: 1 }) },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => ({}), set: async () => undefined },
+    ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
+  } as unknown as EngineInterface
+  const isArriving = async (): Promise<boolean> => JSON.stringify(await hooks.get('ui.render')?.($, { surface: 'desktop', component: 'BesidePrompt', props: { floatColumns: 150, maxColumns: 12 } }, () => undefined)).includes('"arrives"')
+  expect(await isArriving()).toBe(false)
+  await hooks.get('session.load')?.($, { messages: [] }, () => (held.clear(), { id: 'new' }))
+  await settle()
+  expect(await isArriving()).toBe(false)
+})
+
+test('`/clear` does not have him begin afresh for a moment, with agents at work and after a refusal', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  const held = new Map<string, { value: unknown; version: number }>()
+  const $ = {
+    state: {
+      get: async ({ key }: { key: string }) => held.get(key) ?? { value: undefined, version: 0 },
+      set: async ({ key }: { key: string }, value: unknown) => {
+        const version = (held.get(key)?.version ?? 0) + 1
+        held.set(key, { value: JSON.parse(JSON.stringify(value)), version })
+        return { isSet: true, version }
+      },
+    },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [{ id: 'a', status: 'running' }] },
+    store: { get: async () => ({}), set: async () => undefined },
+    ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
+  } as unknown as EngineInterface
+  const raise = async (event: string, e: object, beneath: () => unknown = () => ({})): Promise<unknown> => {
+    const done = await hooks.get(event)?.($, e, beneath)
+    await settle()
+    return done
+  }
+  /** What he is told when he is drawn. */
+  const drawn = async (): Promise<unknown> => {
+    let found: unknown
+    JSON.stringify(await raise('ui.render', { surface: 'desktop', component: 'BesidePrompt', props: { floatColumns: 150, maxColumns: 12 } }), (_, value: unknown) => {
+      if (Array.isArray((value as Doing | undefined)?.helpers)) found = value
+      return value
+    })
+    return found
+  }
+  await raise('turn.start', { turnId: 't1', text: '' })
+  await raise('turn.start', { turnId: 'a1', text: '', agentId: 'a' })
+  await raise('turn.complete', { turnId: 't1', ...ended, reason: 'refusal' })
+  const before = await drawn()
+  expect(before).toMatchObject({ act: 'team', refusals: 1 })
+  // Claude Code forgets what was held for the last conversation, and has him drawn again at once.
+  let meanwhile: unknown
+  await raise('session.load', { messages: [] }, async () => {
+    held.clear()
+    meanwhile = await drawn()
+    return { id: 'new' }
+  })
+  expect([meanwhile, await drawn()]).toEqual([before, before])
+  await raise('turn.complete', { turnId: 'a1', ...ended, agentId: 'a' })
+})
+
+test('once he has been loaded afresh, the copy that is still in the middle of an answer says what that is at, and nothing else', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  let crew: Doing | undefined
+  const $ = {
+    state: { get: async ({ key }: { key: string }) => ({ value: key === 'crew' ? crew : undefined, version: 0 }), set: async ({ key }: { key: string }, value: Doing) => (key === 'crew' && (crew = value), { isSet: true, version: 1 }) },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => ({}), set: async () => undefined },
+  } as unknown as EngineInterface
+  const raise = async (event: string, e: object): Promise<void> => {
+    await hooks.get(event)?.($, e, () => ({}))
+    await settle()
+  }
+  await raise('turn.start', { turnId: 't1', text: '' })
+  await raise('turn.start', { turnId: 'a1', text: '', agentId: 'old' })
+  const answer = hooks.get('turn.step')?.($, { turnId: 't1' }, async function* () {
+    yield { kind: 'tool', id: 'x', name: 'Read' }
+    yield { kind: 'tool', id: 'y', name: 'Edit' }
+  } as never) as AsyncGenerator
+  await answer.next()
+  await settle()
+  expect([crew?.act, crew?.helpers.length]).toEqual(['read', 1])
+  // The new copy knows better who is at work by now, and has other numbers for them.
+  const newer: Doing = { act: 'team', task: 'read', computer: 3, helpers: [7, 8], born: 9, copy: 1 }
+  crew = newer
+  await answer.next()
+  await settle()
+  expect(crew).toEqual({ ...newer, act: 'code', task: 'code' })
+  // From then on only that one hears how it goes on.
+  crew = newer
+  await answer.next()
+  await settle()
+  expect(crew).toEqual(newer)
+  crew = undefined
+  await raise('turn.complete', { turnId: 'a1', ...ended, agentId: 'old' })
+  await raise('turn.complete', { turnId: 't1', ...ended })
 })
 
 test('what a tool is called for is not a word inside another word', () => {

@@ -1,6 +1,6 @@
 import type { Everyone, Look } from '../types'
 import { ACCESSORIES, CLOTHES, HATS, lineAround, lined } from './costumes'
-import { CLAY, drawnBy, dressed, edge, half, HEIGHT, LINE, paint, PAPER, put, r, RED, times, within } from './pixels'
+import { CLAY, cutFor, drawnBy, dressed, edge, half, HEIGHT, LINE, paint, PAPER, put, r, RED, times, within } from './pixels'
 import type { Part, View } from './pixels'
 
 /**
@@ -39,14 +39,16 @@ const sleeve = (x: number, y: number, isRight: boolean): void => r(isRight ? x +
 
 /** Draws a hat on a head whose top left is at `x` and `y`. One may be up to ten pixels high. */
 type Hat = (x: number, y: number) => void
+/** Its fur in a terminal, where there is no edge around it: white as paper it would be gone on a white background. */
+const FUR = '#d8ded8'
 /** A little Santa hat, on the side of his head. */
 const santa: Hat = (x, y) => {
   if (paint.isCoarse) {
     // Its rim lies on his head rather than around it, so that no character of it has more than two colors.
     r(x + 14, y - 8, 10, 4, RED)
     r(x + 18, y - 12, 4, 4, RED)
-    r(x + 22, y - 12, 4, 4, PAPER)
-    return r(x + 12, y - 4, 14, 4, PAPER)
+    r(x + 22, y - 12, 4, 4, FUR)
+    return r(x + 12, y - 4, 14, 4, FUR)
   }
   edge(x + 11, y - 1, 13, 2)
   r(x + 13, y - 4, 9, 3, RED)
@@ -155,12 +157,14 @@ const spanOf = once((face: Face): readonly [number, number] => {
 
   return [Math.min(...pieces.map(([x]) => x)), Math.min(6, Math.max(...pieces.map(([x, , w]) => x + w)) - APART)]
 })
+/** How far it reaches down from the top of his eyes. */
+const beardOf = once((face: Face): number => Math.max(...piecesOf((x, y) => face(x, y, APART)).map(([, y, , h]) => y + h)))
 const staysOn = (face: Face, left: number, gap: number): number => {
   if (paint.turned !== 0) return left
   const [before, after] = spanOf(face)
   const side = paint.head[0]
 
-  return Math.max(side - before, Math.min(side + 24 - gap - after, left))
+  return Math.max(side - before, Math.min(side + 24 + paint.wider - gap - after, left))
 }
 
 const hatOf = once(({ draw }: { draw: Hat }) => piecesOf(draw))
@@ -221,8 +225,12 @@ export const dress = (look: Look = NOTHING, cap = 0): void => {
     garment?.arm?.(x, y, isRight)
     if (paint.parts.length > length) sleeves.push([length, paint.parts.length - length])
   }
+  // The same turned a quarter: what is next to him is at the top then, and it is as wide as an arm is long.
+  dressed.hang = (x, y, isRight) =>
+    drawnBy(() => garment?.arm?.(20, 20, isRight)).forEach(([left, top, w, h, color]) => put(x + half((top - 20) * 1.25), y + (isRight ? left - 21 : 24 - left - w), half(h * 1.25), w, color))
   const { face, over } = extra ?? {}
   if (face !== undefined) {
+    dressed.beard = beardOf(face)
     dressed.face = (left, y, gap) => {
       // On whole pixels, as his eyes are.
       const apart = Number.isInteger(gap) ? gap : Math.round(left + gap) - Math.round(left)
@@ -244,12 +252,14 @@ export const dress = (look: Look = NOTHING, cap = 0): void => {
   // From back to front: his clothes, what is around his neck, his hat, and what is on his shoulder. What is on his face comes with his eyes.
   dressed.body = (x, y, h) => {
     const left = x + half(paint.origin)
-    shoulders = [y + COLLAR + half(paint.drop), left, left + 24]
+    shoulders = [y + COLLAR + half(paint.drop), left, left + 24 + paint.wider]
     if (paint.lid !== undefined) floor = paint.lid
-    garment?.body(x, y, h)
-    if (extra?.body !== undefined) lined(() => extra.body?.(x, y, h), line)
-    if (dressed.hat !== undefined) Object.assign(dressed.hat, { x, y })
-    draw(x, y)
+    if (garment !== undefined) cutFor(x, () => garment.body(x, y, h))
+    if (extra?.body !== undefined) cutFor(x, () => lined(() => extra.body?.(x, y, h), line))
+    // A hat keeps its size, in the middle of his head.
+    const on = x + Math.round(paint.wider / 2)
+    if (dressed.hat !== undefined) Object.assign(dressed.hat, { x: on, y })
+    draw(on, y)
     dressed.over?.()
   }
 }

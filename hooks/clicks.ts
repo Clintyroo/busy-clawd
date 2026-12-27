@@ -1,8 +1,9 @@
 import type { ClientPointerEvent } from 'claude-code'
 
 import { IDLES } from './idles'
-import { FRAMES_PER_TICK, hasMoment, isAway, timeOf, wake } from './motion'
+import { FRAMES_PER_TICK, hasMoment, isAway, isNapping, timeOf, wake } from './motion'
 import type { Live } from './motion'
+import { LIES } from './nap'
 import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, miniEyes, paint, put } from './pixels'
 import { frame, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW } from './scenes'
 import type { Idle, Part, Scene } from './scenes'
@@ -18,6 +19,9 @@ const LONGEST_WAIT = 15
 /** How long their eyes take to come round, and to go back. */
 const TURN = 3
 const SMILE = 30
+/** How long he opens one eye if he was asleep, and how long that takes. */
+const PEEK = 36
+const LID = 3
 const WAVE = 48
 /** How long the arm takes to go up or down, and each swing of it. */
 const RAISE = 9
@@ -34,6 +38,8 @@ type Hello = {
   frames?: number
   lasts: number
   isWaving: boolean
+  /** Fast asleep out of usage, he only opens one eye for a moment. */
+  isPeeking?: boolean
   /** The moment of their own movement at which they are at rest. At a computer he says so himself, and a helper stops there. */
   at: number
   isStopping?: boolean
@@ -103,13 +109,17 @@ const restOfMini = (id: number, now: number): number => {
 const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const { him } = of(live)
   // Nor once there is something else for him to do: he is finishing off already, or about to shake his head.
-  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.shake !== undefined || live.scene === 'done') return
+  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || live.scene === 'done') return
   const isAsleep = live.scene === 'sleep'
   // Work that has just come in gets him up by itself.
   if (isAsleep && live.wanted !== 'sleep') return
   if (isAsleep) wake(live)
   const { scene, computer, idle } = live
   const now = timeOf(live)
+  if (isNapping(live)) {
+    if (live.since >= LIES) him.hello = { age: 0, frames: 0, lasts: PEEK, isWaving: false, isPeeking: true, at: now, scene, computer }
+    return
+  }
   const isStanding = (scene === 'idle' || scene === 'ponder' || isAsleep) && idle === undefined
   // Off the keys, or without his cocoa until he has waved.
   if (isScreenAct(scene) || isAsleep) live.isLookingUp = true
@@ -201,7 +211,7 @@ export const step = (live: Live, isStill: boolean): void => {
     }
     const own = idle === undefined ? timeOf(live) : live.idle === undefined ? Number.POSITIVE_INFINITY : live.idle.t + live.part
     const isReady = own >= at && live.silly === undefined && live.stop === undefined && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
-    const isOff = live.finishing !== undefined || live.swap !== undefined || live.scene !== scene || live.computer !== computer
+    const isOff = live.finishing !== undefined || live.swap !== undefined || (hello.isPeeking === true && live.rung !== undefined) || live.scene !== scene || live.computer !== computer
     advance(him, timeOf(live), isReady, isOff, isStill)
     // His hands go on from where they stopped, once he has looked back.
     if (him.hello === undefined || isOff) delete live.isLookingUp
@@ -247,6 +257,13 @@ const lift = (w: number, h: number, color: string, by: number): void => {
 /** Draws his eyes on the way round to whoever clicked, or smiling at them, and his arm if he waves. */
 const drawHim = (hello: Hello, isStill: boolean, left: number, y: number, gap: number): boolean => {
   const { frames = -1, letGo, zs = [], age } = hello
+  if (hello.isPeeking === true) {
+    // Once there is something else for him, both of them open.
+    if (letGo !== undefined) return false
+    eyes(left, y, isStill || (frames >= LID && frames < PEEK - LID) ? 'peek' : 'stir', gap)
+
+    return true
+  }
   if (isStill) {
     if (frames >= 0) eyes(left, y, 'happy', gap)
 

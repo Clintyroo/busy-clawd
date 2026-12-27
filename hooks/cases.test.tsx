@@ -1074,6 +1074,28 @@ test('a command that is stopped, forgotten or not his own does not leave the ter
   expect(shell()).toBe('stopped')
 })
 
+test('a command that an agent left running is not his either once it is on the list', async ($, on) => {
+  const { ask, runs, stops, ends, clock, last } = session($, on)
+  const t1 = await ask()
+  // Its note goes to that agent, so he would never hear how it went.
+  await runs('Bash', { backgroundTaskId: 'a9' }, 'a')
+  const before = last()?.shell
+  await stops({ id: 'a9', type: 'shell', status: 'running' })
+  await ends(t1)
+  expect(last()?.shell).toBe(before)
+  // One of his own beside it still counts, and only that.
+  const t2 = await ask()
+  await runs('Bash', { backgroundTaskId: 'b9' })
+  await stops({ id: 'a9', type: 'shell', status: 'running' }, { id: 'b9', type: 'shell', status: 'running' })
+  await ends(t2)
+  expect(last()?.shell).toBe('running')
+  await ask('task-notification', report('b9', 'completed'))
+  expect(last()?.shell).toBe('completed')
+  await stops()
+  await clock.advance(10_000)
+  expect(last()?.shell).toBe('completed')
+})
+
 test('usage runs out with agents and a command in the background: the agents first, then the nightcap', async ($, on) => {
   const { ask, runs, arrives, ends, clock, act, acts, last, has } = session($, on)
   const t1 = await ask()
@@ -1092,7 +1114,10 @@ test('usage runs out with agents and a command in the background: the agents fir
   // Drawn for real, all of it at once.
   const { live, tell, play } = film({ ...at('team', { helpers: [0, 1], shell: 'running' }) }, 2)
   play(60)
-  tell({ ...at('team'), ...last() })
+  // Which of the things he does out of usage it is this time doesn't matter here.
+  const { spent } = last() ?? {}
+  if (spent === undefined) throw new Error('nobody said why')
+  tell({ ...at('team'), ...last(), spent: { ...spent, how: 'nightcap' } })
   play(80, parts => expect(isInside(parts, WIDTH + 2 * HELPER_WIDTH)).toBe(true))
   expect([live.scene, live.helpers, hasCap(play(1)), hasTerminal(play(1))]).toEqual(['spent', [], true, true])
 })
@@ -1159,7 +1184,8 @@ test('before he has sat down he compacts on his feet, and nothing keeps him on i
   expect(act()).toBe('compact')
   await end({ skip: 'limit' })
   expect(act()).toBe('spent')
-  // Lost connection first, and then a compaction that never says that it is over.
+  // Lost connection first, and then a compaction that never says that it is over. There is usage again by now.
+  has([])
   const t2 = await ask()
   await fails()
   await fails()
@@ -1171,7 +1197,7 @@ test('before he has sat down he compacts on his feet, and nothing keeps him on i
 })
 
 test('all of it is really drawn on the message box, moving or not', async ($, on) => {
-  const { ask, fails, runs, ends, has, clock } = session($, on)
+  const { ask, fails, runs, ends, has, clock, last } = session($, on)
   const ui = await $.ui.mount({
     plugin: 'busy-clawd',
     component: 'BesidePrompt',
@@ -1186,6 +1212,7 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     return (await ui.findAll({ type: 'Box', in: 'clawd-0' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
   }
   const number = async (color: string): Promise<number> => (await colors()).filter(other => other === color).length
+  const ways = new Set<string | undefined>()
   for (const isReduced of [false, true]) {
     await ui.setMotionReduced(isReduced)
     const t1 = await ask()
@@ -1195,11 +1222,16 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     await runs('Bash', { backgroundTaskId: 'b1' })
     has([{ kind: 'five_hour', percentUsed: 100 }])
     await ends(t1, 'error', 'rate_limit')
-    // Four pieces of the cap are blue, and the prompt of the little terminal is green.
+    // Four pieces of the cap are blue, and the prompt of the little terminal is green. The other time he sleeps at his desk,
+    // with a page of letters on his screen.
     const now = await colors()
-    expect([isReduced, now.filter(color => color === BLUE).length, now.includes(GREEN)]).toEqual([isReduced, 4, true])
+    const how = last()?.spent?.how
+    ways.add(how)
+    const isCapped = how === 'nightcap'
+    expect([isReduced, how, now.filter(color => color === BLUE).length, now.includes(GREEN), now.filter(color => color === DARK).length > 20]).toEqual([isReduced, how, isCapped ? 4 : 0, isCapped, !isCapped])
     await clock.advance(60_000)
   }
+  expect([...ways].sort()).toEqual(['nightcap', 'slump'])
   await ui.unmount()
 })
 

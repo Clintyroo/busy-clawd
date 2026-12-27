@@ -36,6 +36,14 @@ const OFFERED = ['sleepover', 'newYear'] as const
 const whenOf = ({ from, to, days, dates, which }: Usual): When => ({ from, to, days, ...(which === 'dates' && dates !== undefined && { dates }) })
 /** A number no other has, in any session. */
 const newId = (now: number): string => `${now.toString(36)}-${Math.floor(Math.random() * 36 ** 6).toString(36)}`
+/** The ready-made ones have the same all session long: one that is pressed twice is still only one. */
+const offered = new Map<string, string>()
+const offeredId = (crew: string, now: number): string => {
+  const id = offered.get(crew) ?? newId(now)
+  offered.set(crew, id)
+
+  return id
+}
 
 // ---- What there is on it ----
 
@@ -87,7 +95,7 @@ async function goTo($: EngineInterface, key: string): Promise<void> {
   }
 }
 /** The same only for a terminal, where some of what comes before it comes or goes with what was pressed. */
-async function stayAt($: EngineInterface, key: string): Promise<void> {
+export async function stayAt($: EngineInterface, key: string): Promise<void> {
   if (terminal.isHere) await goTo($, key)
 }
 /** Where picking a look begins. In the list `Cancel` only comes after all of them. */
@@ -110,7 +118,7 @@ export async function planner($: EngineInterface, everyone: Everyone, favourites
     ...(now === undefined ? { lines: [] } : goingOn($, now, nameOf)),
     offers: table.entries.length > 0 ? [] : OFFERED.flatMap(crew => offerOf($, crew)),
     rows: table.entries.map(entry => rowOf($, entry, now, nameOf)),
-    ...(table.entries.length < MOST_ENTRIES && { add: { key: 'plan-add', label: '+ Add', press: () => open($, { ...EVENING, isPicking: true }, firstLook()) } }),
+    ...(table.entries.length < MOST_ENTRIES && { add: { key: 'plan-add', label: '+ Add', press: async () => open($, { ...EVENING, id: newId(await $.clock.now()), isPicking: true }, firstLook()) } }),
     ...(current?.isPicking === true && { looks: looksOf($, everyone, favourites, named) }),
     ...(current?.isPicking === false && current.look !== undefined && { form: formOf($, current, current.look, table.entries, nameOf(current.look)) }),
   }
@@ -159,7 +167,7 @@ function offerOf($: EngineInterface, crew: string): Planner['offers'] {
   const { name, him, minis } = team
   const [everyone, when] = [{ him, minis }, whenOf(usualOf(crew))]
   const press = async (): Promise<void> => {
-    await planEntry($, { is: 'put', entry: { ...when, id: newId(await $.clock.now()), isOn: true, everyone, crew } })
+    await planEntry($, { is: 'put', entry: { ...when, id: offeredId(crew, await $.clock.now()), isOn: true, everyone, crew } })
     void stayAt($, 'plan-add')
   }
 
@@ -230,8 +238,9 @@ function looksOf($: EngineInterface, everyone: Everyone, favourites: readonly Ev
 }
 /** Back to the time, or to the list if there is none yet. */
 async function stopPicking($: EngineInterface): Promise<void> {
+  const hasTime = (await read($, draft))?.look !== undefined
   await update($, draft, now => (now?.look === undefined ? null : { ...now, isPicking: false }))
-  void goTo($, 'plan-add')
+  void goTo($, hasTime ? 'plan-another' : 'plan-add')
 }
 
 const WHICH = [
@@ -431,7 +440,7 @@ export const drawPlanner = ({ Box, Button, Svg, Text }: Drawn, { photoOf, cardWi
   const width = cardWidth(columns, isNarrow ? 15 : 21.6)
   const card = ({ key, label, name, everyone, press }: Look, when?: string) => (
     <Button key={key} plain label={label} onPress={press}>
-      <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={CLEAR} paddingTop={0.8} paddingBottom={0.6}>
+      <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={CLEAR} paddingX={0} paddingTop={0.8} paddingBottom={0.6}>
         <Svg {...photoOf(everyone, isNarrow ? 4 / 3 : 2)} alt="" />
         <Box flexDirection="column" alignItems="center" marginTop={0.6}>
           {linesOf(name, width).map(line => (
@@ -568,7 +577,7 @@ export const drawPlanner = ({ Box, Button, Svg, Text }: Drawn, { photoOf, cardWi
                   {when}
                   {note === undefined ? '' : ` (${note})`}
                 </Text>
-                <Box columnGap={1.5}>
+                <Box flexWrap="wrap" columnGap={1.5}>
                   {[change, remove].map(({ key, label, press }) => (
                     <Button key={key} plain dimColor label={`${label} ${name}`} onPress={press}>
                       <Text size="footnote">{label}</Text>
@@ -576,9 +585,12 @@ export const drawPlanner = ({ Box, Button, Svg, Text }: Drawn, { photoOf, cardWi
                   ))}
                 </Box>
               </Box>
-              <Button key={flip.key} plain label={flip.label} onPress={flip.press}>
-                <Svg {...switchAt(isOn)} alt="" />
-              </Button>
+              {/* Or in a narrow window it would be the switch that gives way. */}
+              <Box flexShrink={0}>
+                <Button key={flip.key} plain label={flip.label} onPress={flip.press}>
+                  <Svg {...switchAt(isOn)} alt="" />
+                </Button>
+              </Box>
             </Box>
           )
         })}

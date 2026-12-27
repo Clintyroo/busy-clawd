@@ -12,6 +12,11 @@ export type Shell = 'running' | 'completed' | Cut
 /** A message: to the agent of his own that has this number, or else a letter to or from another session. */
 export type Mail = { id: number; way: 'out' | 'in'; to?: number }
 /**
+ * Out of usage: what he does meanwhile, by its id in `SPENT`, whether he was at his computer when it ran out, since when, and
+ * when there is some again, if that is known, both in milliseconds. `isTwelve` is for a clock that begins again at noon.
+ */
+export type Spent = { how: string; isAtDesk: boolean; from: number; until?: number; isTwelve?: boolean }
+/**
  * What he is doing, the last work he did himself (which is what he thinks over), which of the five computers he has
  * for this response, and a number for each agent now working for him, oldest first. `born` counts every agent so far,
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
@@ -19,7 +24,8 @@ export type Mail = { id: number; way: 'out' | 'in'; to?: number }
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
  * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
  * mini it sits with: those aren't among the helpers. `silly` says which silly thing he is to do in
- * this think, if it lasts. An older version may have left them out.
+ * this think, if it lasts. `spent` is there while the account is out of usage. `copy` says how many times he was loaded
+ * afresh, once he was. An older version may have left them out.
  */
 export type Doing = {
   act: Act
@@ -35,6 +41,8 @@ export type Doing = {
   refusals?: number
   tiny?: readonly { id: number; of: number }[]
   silly?: number
+  spent?: Spent
+  copy?: number
 }
 
 /** What someone has on: a thing in each slot, by the name it has in `wardrobe.ts`, or nothing in it. */
@@ -77,7 +85,7 @@ export type Step =
   | { is: 'unskipped'; skip: Skipped }
 /** The schedule as the store last had it, whatever that is, and what was done to it here and is not in the store yet. */
 export type Held = { kept: unknown; steps: readonly Step[] }
-/** Something being added to the schedule in the window, or changed if it has the `id` of one: its look, which is picked first, and when it is on. `which` says how its days are picked. */
+/** Something being added to the schedule in the window, or changed if one has its `id` already: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
 /**
  * What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. With `isActing` it
@@ -95,6 +103,8 @@ export type Movement = 'system' | 'always'
 /** Whether he comes to a terminal's classic layout while Claude works, and whether he is there just now: not at all, there, or on his way down behind the message box. */
 export type Classic = 'off' | 'on'
 export type Visit = 'gone' | 'here' | 'leaving'
+/** What he is to be made of in a terminal, or `auto` for whatever goes with that. */
+export type Material = 'auto' | 'blocks' | 'quarters'
 /** Which try at drawing him this is, and whether he is away because the last one failed. */
 export type Stage = { take: number; isOff: boolean }
 
@@ -112,6 +122,7 @@ declare module 'claude-code' {
       movement: Movement | null
       classic: Classic | null
       visit: Visit
+      style: Material | null
       /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
       choices: { readonly [what: string]: boolean } | null
       schedule: Held | null

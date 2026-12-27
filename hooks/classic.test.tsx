@@ -22,11 +22,11 @@ const beside = { plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'si
 const START = { cwd: '/', surface: 'terminal', isInteractive: true } as const
 
 /** Stands in for Claude Code, with a store that can be out of order. */
-const engine = (on: On, kept = new Map<string, unknown>()) => {
+const engine = (on: On, kept = new Map<string, unknown>(), variables: Record<string, string> = { TERM: 'xterm-ghostty' }) => {
   const is = { broken: false }
   const opened: unknown[] = []
   const clock = mock.clock(on, { now: 1_000_000 })
-  mock.env(on, { TERM: 'xterm-ghostty' })
+  mock.env(on, variables)
   on('agent.list', () => ({ value: [] }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -224,6 +224,65 @@ test('the fullscreen layout has him where he always was, and nothing in the band
   expect(opened).toHaveLength(3)
   await above.unmount()
   await him.unmount()
+})
+
+test('there he only comes and goes, and in the fullscreen layout he only goes up and down: never both', async ($, on) => {
+  const { clock } = engine(on, ON())
+  await $.session.start(START)
+  const told = async (ui: Mounted): Promise<object> => (await ui.find({ type: 'Client' }))?.props.props as object
+  const above = await $.ui.mount(band())
+  await begin($)
+  await pass(above, clock, 600)
+  const here = await told(above)
+  expect(['isUp' in here, 'rows' in here, 'arrives' in here]).toEqual([true, false, false])
+  await above.unmount()
+  const him = await $.ui.mount(beside)
+  await pass(him, clock, 100)
+  const there = await told(him)
+  expect(['isUp' in there, 'rows' in there]).toEqual([false, true])
+  await him.unmount()
+})
+
+test('without colors he is solid there as well', async ($, on) => {
+  const { clock } = engine(on, ON(), { TERM: 'xterm-256color', NO_COLOR: '1' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(band())
+  await begin($)
+  await pass(ui, clock, 600)
+  const texts = await ui.findAll({ type: 'Text', in: 'clawd-0' })
+  expect(texts.some(({ props }) => 'color' in props || 'backgroundColor' in props)).toBe(false)
+  expect(/█[▌▐▙▟▛▜█]{3,}/.test(texts.map(({ text }) => text).join(''))).toBe(true)
+  await ui.unmount()
+})
+
+test('what he is made of is picked in his wardrobe there too, and counts at once', async ($, on) => {
+  const { clock } = engine(on, ON())
+  await $.session.start(START)
+  const ui = await $.ui.mount(band())
+  await begin($)
+  await pass(ui, clock, 600)
+  const isQuarters = async (): Promise<boolean> => (await ui.findAll({ type: 'Text', in: 'clawd-0' })).every(({ text }) => [...text].every(one => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)))
+  expect(await isQuarters()).toBe(false)
+  const pane = await $.ui.mount({ plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: true, bodyColumns: 90, placement: 'inline', scroll: { offset: 0, bodyRows: 12 }, view: {} }, surface: 'terminal' })
+  await pane.press({ key: 'side-animations' })
+  await pane.press({ key: 'style-quarters' })
+  await pass(ui, clock, 200)
+  expect(await isQuarters()).toBe(true)
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('where everything is read out loud he stays away, whatever was picked, and says why', async ($, on) => {
+  const { clock, kept } = engine(on, ON())
+  on('session.info', () => ({ value: { transcriptPath: '', isScreenReader: true } }))
+  await $.session.start(START)
+  const ui = await $.ui.mount(band())
+  await begin($)
+  await pass(ui, clock, 600)
+  expect([await isThere(ui), await ui.keepsBeneath()]).toEqual([false, true])
+  for (const args of ['', 'on', 'off']) expect(await type($, args)).toContain('screen reader')
+  expect(kept.get('classic')).toBe('on')
+  await ui.unmount()
 })
 
 test('`/clawd` names both ways in one line, and turns him on and off by typing', async ($, on) => {

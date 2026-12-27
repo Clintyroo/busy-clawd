@@ -15,6 +15,7 @@ import { isTicked, tick as flip, tickedOf, tickNone, tickOnly } from './repertoi
 import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, JUMP, WIDTH } from './scenes'
 import type { Part } from './scenes'
+import { SPENT } from './spent'
 import { SILLIES, SILLY, sillyFor } from './thoughts'
 
 // Which of the things he can do are ticked: what he does then, and how it is kept.
@@ -29,8 +30,9 @@ const THERE_WERE = {
   letter: ['jelly', 'walk'],
   done: ['hops'],
   idle: ['around', 'box', 'yawn', 'stretch', 'tap', 'sway', 'hum', 'wave', 'coffee', 'book', 'butterfly', 'sit', 'stroll', 'sneeze', 'balance', 'ball', 'sprout', 'music', 'leaf', 'peek', 'scratch', 'turn', 'bubble', 'sweep', 'moonwalk', 'trip'],
+  spent: ['slump', 'nightcap', 'bar'],
 }
-const KINDS: readonly Kind[] = [ARRIVE, COMPUTER, SILLY, MESSAGE, LETTER, CHEER, IDLE]
+const KINDS: readonly Kind[] = [ARRIVE, COMPUTER, SILLY, MESSAGE, LETTER, CHEER, IDLE, SPENT]
 const turnOf = <T extends Turn>(kind: Kind<T>, id: string): T => {
   const turn = kind.turns.find(one => one.id === id)
   if (turn === undefined) throw new Error(`there is no ${id}`)
@@ -342,6 +344,16 @@ const session = (store: Store) => {
 const place = (id: string): number => COMPUTER.turns.findIndex(one => one.id === id)
 
 // What he knows by himself is there for as long as this file runs, so these come one after the other.
+test('loaded afresh he goes on with what was ticked, though the store can not be read just then', async () => {
+  const here = session(stored())
+  // All that is left of the time before is what the engine holds.
+  const only = { 'computer/*': false, 'computer/small': true }
+  here.held.set('choices', { value: only, version: 3 })
+  here.is.unread = true
+  await here.start()
+  expect((await here.given()).chosen).toEqual(only)
+  expect(await here.answer()).toBe(place('small'))
+})
 test('whoever never picked anything has nothing kept, and his drawing is told nothing of it', async () => {
   const store = stored()
   const here = session(store)

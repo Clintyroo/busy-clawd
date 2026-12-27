@@ -66,7 +66,8 @@ const ticked = async (ui: Ui, kind: Kind, which: Which): Promise<string[]> => {
     return label.endsWith(', ticked') || label.startsWith('[x]') ? [turn.id] : []
   })
 }
-const idsOf = (kind: Kind): string[] => kind.turns.map(({ id }) => id)
+/** What is ticked of a kind before anyone picked anything: all of it, but for an extra. */
+const idsOf = (kind: Kind): string[] => kind.turns.filter(({ isExtra }) => isExtra !== true).map(({ id }) => id)
 
 for (const which of WINDOWS) {
   test(`${which}: every kind is there folded, says how many are ticked, and unfolds to all there is of it`, MANY, async ($, on) => {
@@ -77,7 +78,7 @@ for (const which of WINDOWS) {
     expect(folded.some(key => /^(tick|only|all|none)-/.test(key))).toBe(false)
     for (const kind of kinds) {
       const label = async (): Promise<string> => labelOf((await ui.find({ key: `kind-${kind.id}` })) ?? ({ props: {} } as FoundElement))
-      expect(await label()).toContain(`${kind.turns.length} of ${kind.turns.length}`)
+      expect(await label()).toContain(`${idsOf(kind).length} of ${kind.turns.length}`)
       expect((await said(ui)).includes(kind.when)).toBe(true)
       await go(ui, `kind-${kind.id}`)
       expect(await ticked(ui, kind, which)).toEqual(idsOf(kind))

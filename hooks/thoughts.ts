@@ -1,6 +1,6 @@
 import type { Act } from '../types'
 import { during, isIn } from './idles'
-import { BLUE, dressed, ease, GRAY, INK, LINE, paint, PALE, pick, r, times, within } from './pixels'
+import { BLUE, dressed, ease, GRAY, INK, LEFT, LINE, paint, PALE, pick, r, times, within } from './pixels'
 import type { Look } from './pixels'
 import { isTicked, pick as choose } from './repertoire'
 import type { Chosen, Kind, Turn } from './repertoire'
@@ -255,7 +255,8 @@ const rains: Silly = {
       bubble(x, y, size, () => times(dots, i => dot(x, y, i)), color)
     }
     cloud(PALE, Math.round(3 * (1 - Math.min(1, dark * 2))))
-    within(x, y - Math.round(24 * dark), x + 36, y, () => cloud(GRAY, 0))
+    // Beside a wide hat the two small ones rise further to the left.
+    within(x - LEFT, y - Math.round(24 * dark), x + 36, y, () => cloud(GRAY, 0))
     // Called away, it lets the last of them fall.
     const now = t + FALLS * (1 - into)
     const [side, top] = paint.head

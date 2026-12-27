@@ -397,11 +397,34 @@ test('with the nightcap from his wardrobe on he never has two, and it stays put 
   // Each goes on until he has done smiling at the click.
   play({ news: [[5, { act: 'spent' }], [90, { act: 'idle' }]], frames: 140 }, see)
   play({ from: { act: 'spent' }, click: 60, frames: 160, wears: outfit }, see)
+  // Nor when his clock wakes him, and he has a stretch.
+  play({ news: [[5, { act: 'spent', spent: { how: 'nightcap', isAtDesk: false, from: 0, until: 5000 } }], [180, { act: 'idle' }]], frames: 420, wears: outfit }, see)
   for (const cap of [0, 1]) play({ set: { scene: 'sleep', wanted: 'sleep', since: 60, aloft: 6, cap }, click: 60, frames: 160, wears: outfit }, see)
   expect([wrong, caps.size > 10, caps.has(0), caps.has(1)]).toEqual([[], true, true, true])
   // It is the very same one that he puts on by himself.
   const all = (parts: readonly Part[]): string => shows(parts, 0, 0, WIDTH, HEIGHT).map(i => parts[i]?.[4]).join()
   for (const scene of ['spent', 'sleep'] as const) expect([scene, all(still(scene, outfit, { t: 60, cap: 1 })) === all(still(scene, {}, { t: 60, cap: 1 }))]).toEqual([scene, true])
+})
+
+test('in the sleepover they wear one nightcap each at most, whichever way he sleeps out of usage, and at the bar', () => {
+  const { sleepover } = CREWS
+  if (sleepover === undefined) throw new Error('there are no pyjamas')
+  const { him: outfit, minis } = sleepover
+  const his = piecesOf(only('hat', 'nightcap'))
+  const clock = { text: '16:05', gone: 0.5, up: 1 }
+  const looks: [string, Part[]][] = [
+    ...COMPUTERS.map((computer): [string, Part[]] => [`nap ${computer}`, frame('nap', 62, computer, undefined, undefined, 0, undefined, false, { outfit, clock })]),
+    ...(['flop', 'spent', 'sleep', 'bar'] as const).map((scene): [string, Part[]] => [scene, frame(scene, 62, 0, undefined, undefined, 0, undefined, false, { outfit, clock, guests: [minis[0], minis[1]] })]),
+  ]
+  for (const [scene, parts] of looks) {
+    const brims = parts.filter(([, , w, h, color]) => w === 26 && h === 3 && color === PAPER)
+    const [left = 0, top = 0] = brims[0] ?? []
+    // All of it is there, on his head.
+    const isWhole = his.every(([x, y, w, h, color]) => parts.some(part => isSame(part, [left + 1 + x, top + 2 + y, w, h, color])))
+    expect([scene, brims.length, isWhole]).toEqual([scene, 1, true])
+    // And so are his pyjamas.
+    expect([scene, parts.some(([, , w, , color]) => color === '#6aabf1' && w <= 5)]).toEqual([scene, true])
+  }
 })
 
 test('something on his shoulder is in front of his hat, his nightcap and his headphones', () => {

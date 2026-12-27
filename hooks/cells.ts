@@ -12,11 +12,12 @@ export type Style = (typeof STYLES)[number]
 /** What a terminal says about itself: `TERM`, `TERM_PROGRAM` and `VTE_VERSION`. */
 export type Terminal = { term?: string | undefined; program?: string | undefined; vte?: string | undefined }
 /**
- * Whether it is sure to have the blocks, because it draws them itself and never asks a font for them: kitty, Ghostty and
- * foot, and since 0.78 the ones made with VTE, such as GNOME's. Anywhere else they could come out as empty boxes.
+ * Whether it is sure to have the blocks, because it draws them itself and never asks a font for them: Ghostty, and since
+ * 0.78 the ones made with VTE, such as GNOME's. Anywhere else they could come out as empty boxes. So they do in a kitty
+ * before 0.40 and a foot before 1.20, such as those of Ubuntu 24.04, and neither of them says which it is.
  */
 const hasBlocks = ({ term = '', program, vte }: Terminal): boolean =>
-  /^(xterm-kitty|xterm-ghostty|foot)/.test(term) || program === 'ghostty' || (program === undefined && term.startsWith('xterm') && Number(vte) >= 7800)
+  term.startsWith('xterm-ghostty') || program === 'ghostty' || (program === undefined && term.startsWith('xterm') && Number(vte) >= 7800)
 /** The style by that name, or else the best one that is sure to look right in this terminal. */
 export const styleFor = (name: unknown, terminal: Terminal = {}): Style => STYLES.find(style => style === name) ?? (hasBlocks(terminal) ? 'blocks' : 'quarters')
 
@@ -101,6 +102,12 @@ const nearestTwo = (colors: readonly string[]): readonly [string, string] | unde
 
 /** Some neighbouring characters of the same colors. Without a background, what he stands in front of shows through. */
 export type Run = { text: string; color?: string; backgroundColor?: string }
+/**
+ * His ink as a terminal gets it, a hair darker. One with only 256 colors, such as Apple's or tmux, would make it a light gray
+ * and the same as anything else that is dark, so his eyes were pale and some of his screens empty.
+ */
+export const NIGHT = '#191918'
+export const inked = (run: Run): Run => ({ ...run, ...(run.color === INK && { color: NIGHT }), ...(run.backgroundColor === INK && { backgroundColor: NIGHT }) })
 type Dot = string | undefined
 
 const maskOf = (dots: readonly Dot[], isIn: (color: string) => boolean): number => dots.reduce((sum, dot, i) => sum + (dot !== undefined && isIn(dot) ? 1 << i : 0), 0)
@@ -198,8 +205,11 @@ const LID = '#7c4b3a'
  */
 export const marginFor = (room: number): number => columnsFor(room) * ACROSS - WIDTH - room * HELPER_WIDTH
 
-/** His rectangles, as rows of characters. */
-export const cells = (parts: readonly Part[], room: number, style: Style): Run[][] => {
+/** One character without colors: what is as light as he is, and not the dark in between, such as his eyes. */
+const plainOf = (dots: readonly Dot[]): Run => ({ text: BLOCKS[maskOf(dots, one => !isDark(one))] ?? ' ' })
+
+/** His rectangles, as rows of characters. `isPlain` is for a terminal without colors, where a color behind a character would be lost. */
+export const cells = (parts: readonly Part[], room: number, style: Style, isPlain = false): Run[][] => {
   const columns = columnsFor(room)
   const width = columns * 2
   /** How many dots a character is deep, and how many of his pixels each of them is. */
@@ -267,7 +277,8 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
     const runs: Run[] = []
     for (let column = 0; column < columns; column++) {
       const at = BITS.map(i => (row * deep + Math.floor(((i >> 1) * deep) / 4)) * width + column * 2 + (i & 1))
-      const drawn = characterOf(at.map(i => dots[i]), at.some(i => eyes.has(i) && dots[i] === INK))
+      const its = at.map(i => dots[i])
+      const drawn = isPlain ? plainOf(its) : characterOf(its, at.some(i => eyes.has(i) && dots[i] === INK))
       const mask = scarce.get(drawn.text)
       const one = mask === undefined ? drawn : { ...drawn, text: insteadOf(mask, row, column) }
       const last = runs.at(-1)

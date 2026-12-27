@@ -2,18 +2,20 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look, Shown } from '../types'
-import { cells } from './cells'
+import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
 import { CLASSIC, classicNow, keepClassic } from './classic'
 import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
 import { keepMovement, MOVEMENT, movementNow } from './movement'
-import { drawLines, drawPlanner, listLines, listPlanner, planner } from './planner'
+import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
 import { drawPlaybill, listPlaybill, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
+import { frame } from './scenes'
+import { keepMaterial, materialNow, MATERIALS } from './style'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
@@ -183,14 +185,16 @@ const miniStanding = (look: Look, who: number, origin = 0): readonly Part[] => {
   return paint.parts
 }
 const miniIn = (look: Look, who: number): Figure => once(`mini/${idOf(look) === NOTHING ? who : idOf(look)}`, () => figureOf(miniStanding(look, who), 7))
-/** Whoever is being dressed, in characters, for a terminal, where this very window can be in front of him. Nothing of him reaches the top row. */
-const inCharacters = (look: Look, who: number, style: Style): Run[][] => {
+/** What is drawn, in characters, for a terminal. Nothing of him reaches the top row. */
+const inCharacters = (draw: () => readonly Part[], style: Style): Run[][] => {
   Object.assign(paint, { isCoarse: true, isCoarsest: style === 'quarters' })
-  const parts = who === 0 ? standing(look) : miniStanding(look, who, 18)
+  const parts = draw()
   Object.assign(paint, { isCoarse: false, isCoarsest: false })
 
-  return cells(parts, 0, style).slice(1)
+  return cells(parts, 0, style, terminal.isPlain).slice(1)
 }
+/** Him at a computer, which looks quite different made of one thing or the other. Just standing there he may not. */
+const atWork = (): readonly Part[] => frame('code', 45, 0, { act: 'code', t: 45 }, undefined, 0, undefined, false, { isResting: true })
 
 type Picture = { source: string; width: number; height: number }
 /** Part of a drawing, in his pixels from the middle of his feet, and how large each of those is on the screen. */
@@ -326,6 +330,9 @@ const MOVES = 'Movement'
 const EVEN_SO = 'Always: even if animations are off'
 /** What it says in a terminal by whether he comes to its classic layout. */
 const CLASSICALLY = 'In the classic layout'
+/** What it says by what he is made of, which only a terminal asks, and what to do if that looks wrong. */
+const MADE_OF = 'Look in the terminal'
+const EMPTY_BOXES = 'Empty boxes? Pick Quarters.'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -349,7 +356,6 @@ export function hangWardrobe(on: On): void {
     const view = await read($, shown)
     const most = await companyNow($)
     const movement = await movementNow($)
-    const inClassic = await classicNow($)
     const { tab, who, part, isActing = false } = view
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
@@ -358,7 +364,11 @@ export function hangWardrobe(on: On): void {
     const isSaved = favourites.some(one => idOfAll(one) === idOfAll(now))
     const undress = `Undress ${who === 0 ? 'Clawd' : `mini ${who}`}`
     const star = isSaved ? '★ Remove from favourites' : '☆ Save this look'
-    const keepOrDrop = async (): Promise<void> => (isSaved ? forgetLook($, now) : saveLook($, now))
+    const keepOrDrop = async (): Promise<void> => {
+      await (isSaved ? forgetLook($, now) : saveLook($, now))
+      // There may be one more or one less before it now, and what comes after it is to undress.
+      void stayAt($, 'star')
+    }
     const columns = e.props.bodyColumns
     const isNarrow = columns < NARROW
     const cards = cardsOf(now, favourites, view, isNarrow ? 4 / 3 : 2)
@@ -376,15 +386,25 @@ export function hangWardrobe(on: On): void {
       const { isFocused, placement } = e.props
       const isTerminal = e.surface === 'terminal'
       const isInline = isTerminal && placement === 'inline'
+      const material = isTerminal ? await materialNow($) : 'auto'
+      const inClassic = isTerminal ? await classicNow($) : 'off'
       const keepOrUndress = (
         <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
-          {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
+          {/* In a terminal it stays when it is done, or a second Enter would undress everyone. */}
+          {(isTerminal ? isAnyoneDressed : idOf(look) !== NOTHING) && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
           {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
         </Box>
       )
-      // Beside the chat it is in front of him, and there is room to show him. Above the message box he stands on top of it.
-      const rows = isTerminal && placement === 'dock' ? inCharacters(look, who, await styleHere($)) : []
+      // Beside the chat it is in front of him, and there is room to show whom it dresses, or what he is made of. Above the message box he stands on top of it.
+      const rows = isTerminal && placement === 'dock' ? inCharacters(isActing ? atWork : () => (who === 0 ? standing(look) : miniStanding(look, who, 18)), await styleHere($)) : []
+      const picture = rows.map(row => (
+        <Box height={1}>
+          {row.map(inked).map(({ text, ...colors }) => (
+            <Text {...colors}>{text}</Text>
+          ))}
+        </Box>
+      ))
       const top = (
         <Box flexDirection="column">
           {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
@@ -414,12 +434,22 @@ export function hangWardrobe(on: On): void {
             {!isInline && <Text dimColor>{EVEN_SO}</Text>}
             {isTerminal && (
               <Box flexWrap="wrap" columnGap={2}>
+                <Text>{MADE_OF}:</Text>
+                {MATERIALS.map(([id, title]) => (
+                  <Button key={`style-${id}`} plain label={mark(title, id === material)} onPress={() => keepMaterial($, id)} />
+                ))}
+              </Box>
+            )}
+            {isTerminal && !isInline && <Text dimColor>{EMPTY_BOXES}</Text>}
+            {isTerminal && (
+              <Box flexWrap="wrap" columnGap={2}>
                 <Text>{CLASSICALLY}:</Text>
                 {CLASSIC.map(([id, title]) => (
                   <Button key={`classic-${id}`} plain label={mark(title, id === inClassic)} onPress={() => keepClassic($, id)} />
                 ))}
               </Box>
             )}
+            {picture}
             {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
           </Box>
         )
@@ -428,13 +458,7 @@ export function hangWardrobe(on: On): void {
       return (
         <Box flexDirection="column">
           {top}
-          {rows.map(row => (
-            <Box height={1}>
-              {row.map(({ text, ...colors }) => (
-                <Text {...colors}>{text}</Text>
-              ))}
-            </Box>
-          ))}
+          {picture}
           <Box flexWrap="wrap" columnGap={2} marginTop={rows.length > 0 ? 1 : 0}>
             {SEATS.map(one => (
               <Button key={`who-${one}`} plain label={mark(titleOf(one), one === who)} onPress={show({ who: one })} />
@@ -512,7 +536,7 @@ export function hangWardrobe(on: On): void {
     )
     const sides = (
       <Box marginBottom={1} justifyContent="center">
-        <Box borderStyle="round" borderColor="subtle" columnGap={0.25}>
+        <Box borderStyle="round" borderColor="subtle" padding={0} columnGap={0.25}>
           {SIDES.map(([id, title, isIt]) => (
             <Button key={`side-${id}`} plain label={isIt === isActing ? `${title}, showing` : title} onPress={show({ isActing: isIt })}>
               <Box borderStyle="round" borderColor={isIt === isActing ? 'claude' : CLEAR} paddingX={2} paddingY={0.15}>

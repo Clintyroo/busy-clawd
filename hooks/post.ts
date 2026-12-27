@@ -31,7 +31,7 @@ const setMoment = (show: Show, isStill: boolean): void => {
 }
 
 /** Whether what he is to do next takes him from his work, so that no message may keep him. */
-const mustGo = (live: Live): boolean => seatOf(live.wanted, 0) === -1 || !isSameSeat(live) || live.wanted === 'pause' || live.wanted === 'lost'
+const mustGo = (live: Live): boolean => seatOf(live.wanted, 0) === -1 || live.wanted === 'nap' || !isSameSeat(live) || live.wanted === 'pause' || live.wanted === 'lost'
 const isForSession = (mail: Mail): boolean => mail.to === undefined
 const helperOf = (live: Live, id: number | undefined): Mini | undefined => live.helpers.find(helper => helper.id === id)
 /** Whether a helper can be seen beside him, now or once it comes up. */
@@ -284,7 +284,7 @@ export const deliver = (live: Live, room: number, isStill: boolean): void => {
   flyOn(live, room)
   if (live.show !== undefined) playOn(live, room, live.show, isStill)
   else if (post.waiting.length === 0) delete live.stop
-  else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, true)
+  else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && live.scene !== 'nap' && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, true)
   else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.off !== undefined || isLookingUp(live)) delete live.stop
   else {
     if (live.stop === undefined) {

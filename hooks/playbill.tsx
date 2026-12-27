@@ -5,11 +5,15 @@ import { choose, chosenNow } from './choices'
 import { IDLE } from './idles'
 import { fliesFor, LETTER, MESSAGE, thrownFrom } from './mail'
 import type { Show } from './mail'
+import { STILL_PAGE } from './nap'
 import { CLAY, LEFT } from './pixels'
 import type { Part } from './pixels'
 import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repertoire'
 import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, computerAt, frame } from './scenes'
+import type { Scene } from './scenes'
+import { SPENT } from './spent'
+import { terminal } from './terminal'
 import { SILLY } from './thoughts'
 
 /**
@@ -43,6 +47,9 @@ const messaging = (which: number, t: number): Part[] => {
 
   return frame('code', 45, 0, WORK, { helpers: [{ id: 0, age: 60, place: 0, ...(reads && { reads }) }], room: 1 }, 0, undefined, false, { isResting: true, show: showing(id, t), planes })
 }
+/** Out of usage, with the clock as it is halfway through the wait. */
+const RESTING: readonly Scene[] = ['nap', 'spent', 'bar']
+const resting = (which: number, t: number): Part[] => frame(RESTING[which] ?? 'nap', t, 2, { act: 'zeds', t: STILL_PAGE }, undefined, 0, undefined, false, { clock: { text: '16:05', gone: 0.5, up: 1 } })
 /**
  * What there is in the window, from top to bottom. Whatever is added to the list of one of these is there by itself. A whole
  * new kind takes a line here.
@@ -55,7 +62,7 @@ export const SHELVES: readonly Shelf[] = [
   { kind: LETTER, view: AT_WORK, sizes: [2, 4 / 3], draw: (which, t) => frame('reply', 45, 2, WORK, undefined, 0, undefined, false, { isResting: true, show: showing(LETTER.turns[which]?.id ?? '', t) }) },
   { kind: CHEER, view: ALONE, sizes: [2, 2], draw: (cheer, t) => frame('done', t, 0, undefined, undefined, 0, undefined, false, { cheer }) },
   { kind: IDLE, view: [LEFT + 5, 16, 44, 32], sizes: [2, 2], draw: (which, t) => frame('idle', 0, 0, undefined, undefined, 0, { which, t }) },
-  // Out of usage goes here, once there is more than the nightcap.
+  { kind: SPENT, view: [0, 0, 96, 48], sizes: [2, 4 / 3], draw: resting },
 ]
 /** Only what there is something to choose of. */
 const isChoice = ({ kind }: Shelf): boolean => kind.turns.length > 1 || kind.mayBeNone === true
@@ -74,6 +81,8 @@ export async function playbill($: EngineInterface, open: readonly string[], turn
 
   return SHELVES.filter(isChoice).map(shelf => foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver))
 }
+/** What it is called here. In a terminal it says so of one that he only does in the app. */
+const nameHere = ({ name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : name)
 function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Fold {
   const { kind } = shelf
   const { id, title, when, turns } = kind
@@ -88,7 +97,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
     when,
     count: `${ticked.length} of ${turns.length}`,
     isOpen,
-    ...(isSingle && { always: only.name }),
+    ...(isSingle && { always: nameHere(only) }),
     ...(only === undefined ? { note: kind.without ?? '' } : isSingle && kind.mayBeNone !== true && { note: 'One always stays ticked.' }),
     fold: { key: `kind-${id}`, label: title, press: async () => void (await turnOver(id)) },
     all: does('all', turns.some(({ isExtra }) => isExtra === true) ? 'As it came' : 'All', now => asItCame(kind, now)),
@@ -97,7 +106,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
       const isOn = ticked.includes(turn)
 
       return {
-        name: turn.name,
+        name: nameHere(turn),
         isOn,
         isOnly: isSingle && isOn,
         which,
@@ -228,7 +237,7 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
                   const still = picture(shelf, which, size)
 
                   return (
-                    <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOnly ? 'claude' : CLEAR} paddingTop={0.5} paddingBottom={0.4}>
+                    <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOnly ? 'claude' : CLEAR} paddingX={0} paddingTop={0.5} paddingBottom={0.4}>
                       <Button key={flip.key} plain label={isOn ? `${name}, ticked` : name} onPress={flip.press}>
                         <Box width={width - 0.5} flexDirection="column" alignItems="center">
                           <Svg {...(isOn ? still : faded(still))} alt="" />
