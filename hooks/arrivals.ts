@@ -82,7 +82,8 @@ const comesInALift = (t: number): void => {
   lift(() => {
     r(2, 4, 44, 44, GRAY)
     r(5, 9, 38, 39, INK)
-    r(20, 5, 8, 2, t < 13 ? RED : GREEN)
+    // Drawn coarsely the light takes up all of the frame there, or it couldn't be seen.
+    r(20, paint.isCoarse ? 4 : 5, 8, paint.isCoarse ? 5 : 2, t < 13 ? RED : GREEN)
   })
   const door = Math.round(19 * (1 - open))
   // Nothing of him shows past the doors before they are open.
@@ -124,7 +125,7 @@ const sprouts = (t: number): void => {
   if (wide < 1) return
   r(23 - wide + sway, foot - tall - 1, wide, 2, MINT)
   r(25 + sway, foot - tall - 2, wide, 2, GREEN)
-  if (wide > 3) {
+  if (wide > 3 && !paint.isCoarse) {
     r(22 - wide + sway, foot - tall - 2, 2, 2, MINT)
     r(24 + wide + sway, foot - tall - 3, 2, 2, GREEN)
   }

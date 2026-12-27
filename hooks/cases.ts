@@ -153,11 +153,18 @@ export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: 
   const isReaching = isIn(u, 4, 11)
   const top = 37 + Math.round(u < 1.5 ? -1 : -shrug)
   const lid = Math.round(13 - 12 * ease(u, 17.5, 21))
-  r(17 + nudge, 45 - lid, 16, lid, GRAY)
-  if (lid > 2) r(18 + nudge, 46 - lid, 14, lid - 2, BLACK)
-  if (lid === 13 && hasFailed) sign(22 + nudge, 36, CROSS, RED)
-  r(14 + nudge, 45, 20, 2, PALE)
-  r(14 + nudge, 47, 20, 1, GRAY)
+  if (paint.isCoarse) {
+    // The frame is as red as the cross, or there would be nothing left of it where that is.
+    r(17 + nudge, 45 - lid, 16, lid + 3, lid === 13 && hasFailed ? RED : GRAY)
+    if (lid > 3) r(19 + nudge, 47 - lid, 12, lid - 3, BLACK)
+    if (lid === 13 && hasFailed && !paint.isCoarsest) [[22, 36], [26, 36], [24, 38], [22, 40], [26, 40]].forEach(([x = 0, y = 0]) => r(x + 1 + nudge, y, 2, 2, RED))
+  } else {
+    r(17 + nudge, 45 - lid, 16, lid, GRAY)
+    if (lid > 2) r(18 + nudge, 46 - lid, 14, lid - 2, BLACK)
+    if (lid === 13 && hasFailed) sign(22 + nudge, 36, CROSS, RED)
+    r(14 + nudge, 45, 20, 2, PALE)
+    r(14 + nudge, 47, 20, 1, GRAY)
+  }
   // A wisp of smoke off the top.
   if (hasFailed) [1, 4].forEach((from, i) => {
     const v = (u - from) / 9

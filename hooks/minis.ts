@@ -76,6 +76,15 @@ const SMALL_ACCESSORIES: Readonly<Record<string, SmallThing>> = {
   redNose: { face: nose('rr', 'rr') },
 }
 
+/** The color there is most of in something, and whether it comes up over the head. */
+const gistOf = (draw: () => void): { color: string; isHood: boolean } => {
+  const pieces = drawnBy(draw)
+  const areas = new Map<string, number>()
+  pieces.forEach(([, , w, h, color]) => areas.set(color, (areas.get(color) ?? 0) + w * h))
+
+  return { color: [...areas].sort(([, a], [, b]) => b - a)[0]?.[0] ?? PAPER, isHood: pieces.some(([, y]) => y < 0) }
+}
+
 // ---- Wearing it ----
 
 /** Something of this name, if there is any: what was kept or sent may come from another version. */
@@ -101,6 +110,16 @@ export const worn = (look: Look = {}): Worn | undefined => {
     },
     body: (x, top, hem) => {
       const tall = (hem - top) * 2
+      if (paint.isCoarse) {
+        // Between its eyes and its feet there is only room for the color of its clothes, all the way down its front.
+        const gist = clothesOf === undefined && smallClothes === undefined ? undefined : gistOf(() => (smallClothes === undefined ? clothesOf?.body(0, 0, 18) : smallClothes(0, 0)))
+        if (gist?.isHood === true) onMini(x, top, () => clothesOf?.body(0, 0, tall))
+        else if (gist !== undefined) r(x + 4, top + COLLAR, 4, 48 - top - COLLAR, gist.color)
+        smallThing?.body?.(x, top)
+        if (smallHat !== undefined) smallHat(x, top)
+        else onMini(x, top, () => hatOf?.draw(0, 0, 0))
+        return
+      }
       // It may be a picture on his screen, and he has a neck of his own.
       const { isTied = false } = dressed
       dressed.isTied = thing?.isTied === true
@@ -114,6 +133,8 @@ export const worn = (look: Look = {}): Worn | undefined => {
       onMini(x, top, () => thing?.over?.(0, 0, 8))
     },
     face: (eye, y) => {
+      // Its eyes are all there is room for on a face that small.
+      if (paint.isCoarse) return
       if (smallThing !== undefined) smallThing.face?.(eye, y)
       else onMini(eye, y, () => lined(() => thing?.face?.(0, 0, 14), line))
     },

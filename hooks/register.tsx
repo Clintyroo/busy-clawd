@@ -4,10 +4,11 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
 import { actForTool, FOLLOWED, TO_SESSION } from './acts'
 import { nextArrival } from './arrivals'
-import { ACROSS, columnsFor, ROWS, styleFor } from './cells'
+import { columnsFor, ROWS } from './cells'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal } from './terminal'
 import { hangWardrobe, openWardrobe } from './window'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
@@ -23,15 +24,6 @@ const roomFor = (floatColumns: number, gutter: number): number => {
   const free = messageBox - WORDS - WIDTH / PER_COLUMN - 2
 
   return Math.max(0, Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / PER_COLUMN))))
-}
-
-/** How far he stands from the right end of the message box, in columns. */
-const FROM_RIGHT = 3
-/** The same in a terminal, which keeps no words there, but lets nothing come far in from the right. Without room for him it is `undefined`. */
-const roomInTerminal = (floatColumns: number, floatRows: number): number | undefined => {
-  const free = floatColumns - FROM_RIGHT - columnsFor(0)
-
-  return free < 0 || floatRows < ROWS ? undefined : Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / ACROSS)))
 }
 
 /** What the main conversation is doing; `team` only while it waits on its agents with nothing of its own to do. */
@@ -398,9 +390,11 @@ async function arrives($: EngineInterface): Promise<number | undefined> {
 
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = (on, options) => {
-  const style = styleFor(options.style)
+  terminal.picked = options.style
 
   on('session.start', async ($, e, next) => {
+    terminal.isHere = e.surface === 'terminal'
+    void $.command.register({ name: 'clawd', description: 'Open Clawd’s wardrobe', immediate: true }).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
     void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
@@ -642,6 +636,14 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
+  on('command.run', { command: 'clawd' }, async ($, e) => {
+    if (terminal.isHere && !e.presentation.isFullscreen) return { text: NO_PLACE, isTextDisplayOnly: true }
+    const isOpen = await openWardrobe($).catch(() => false)
+
+    return isOpen ? {} : { text: NOWHERE, isTextDisplayOnly: true }
+  })
+
   // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.
   on('ui.fault', async ($, e, next) => {
     const now = await read($, stage)
@@ -659,6 +661,7 @@ export const register: Register = (on, options) => {
     const isTerminal = e.surface === 'terminal'
     const { floatColumns, floatRows, maxColumns } = e.props
     const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
+    if (isTerminal && e.viewport !== undefined) terminal.rows = e.viewport.rows
     if (room === undefined) return next(e)
     const everyone = await wornNow($)
     const way = await arrives($)
@@ -669,7 +672,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
         </Box>
       </Box>
     )

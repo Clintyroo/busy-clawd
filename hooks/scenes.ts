@@ -532,23 +532,28 @@ const letterZ = (x: number, y: number, isBig: boolean, first: number, last: numb
 
 // ---- The helpers ----
 
-/** What a helper's little screen shows: a terminal, a page or some code, 14 by 11. Drawn coarsely there is only room for two lines and an edge around them. */
-const littleScreen = (x: number, y: number, kind: number, t: number): void => {
-  const isCoarse = paint.isCoarse
-  const [rows, inset] = isCoarse ? [2, 1] : [4, 0]
-  r(x + inset, y, 14 - 2 * inset, 11, kind === 0 ? BLACK : kind === 1 ? PAPER : '#26343c')
+/** What a helper's little screen shows: a terminal, a page or some code, 14 by 11. */
+const littleScreen = (x: number, y: number, kind: number, t: number, frame: string): void => {
+  const back = kind === 0 ? BLACK : kind === 1 ? PAPER : '#26343c'
   const last = Math.floor(t / 14)
-
-  times(rows, j => {
-    const i = last + j
-    const isPrompt = kind === 0 && i % 3 === 0
-    const indent = isPrompt ? 2 : kind === 2 ? pick([0, 2, 2, 4, 2], i) : 0
-    const whole = Math.min(12 - 2 * inset - indent, pick([9, 6, 11, 4, 8, 10, 5], i))
-    const typed = j === rows - 1 ? Math.min(whole, (t % 14) * 1.1) : whole
+  const lines = (many: number, line: (i: number, j: number, indent: number, long: number) => void): void =>
+    times(many, j => {
+      const i = last + j
+      const indent = kind === 0 && i % 3 === 0 ? 2 : kind === 2 ? pick([0, 2, 2, 4, 2], i) : 0
+      const whole = Math.min(12 - indent, pick([9, 6, 11, 4, 8, 10, 5], i))
+      line(i, j, indent, j === many - 1 ? Math.min(whole, (t % 14) * 1.1) : whole)
+    })
+  if (paint.isCoarse) {
+    // Only two lines with an edge around them, and in the color of that, as there is no room for a third. Or none, if they
+    // would run into it.
+    r(x + 1, y + 1, 12, 10, back)
+    return paint.isCoarsest ? undefined : lines(2, (_, j, indent, long) => r(x + 2 + indent, y + 3 + j * 4, Math.min(long, 9 - indent), 2, frame))
+  }
+  r(x, y, 14, 11, back)
+  lines(4, (i, j, indent, long) => {
     const color = kind === 0 ? TERM_GREEN : kind === 1 ? (i % 4 === 0 ? CLAY : LINE) : pick([BLUE, PALE, GOLD, MINT, PALE], i)
-    if (isPrompt) r(x + 1, y + 1 + j * 2.5, 1, 1, GOLD)
-    if (isCoarse) r(x + 2 + indent, y + 3 + j * 4, typed, 2, color)
-    else r(x + 1 + indent, y + 1 + j * 2.5, typed, 1, color)
+    if (kind === 0 && i % 3 === 0) r(x + 1, y + 1 + j * 2.5, 1, 1, GOLD)
+    r(x + 1 + indent, y + 1 + j * 2.5, long, 1, color)
   })
 }
 /**
@@ -560,7 +565,8 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
   const leaving = cut === undefined && reads === undefined ? helper.leaving : undefined
   const { ey, isNodding } = reads === undefined ? { ey: 0, isNodding: false } : attends(reads)
   const holds = reads !== undefined && isHolding(reads)
-  paint.origin = left + INSET
+  // Drawn coarsely it comes out sharpest just there, and it is too small to nod along as it types.
+  paint.origin = left + INSET - (paint.isCoarse ? 1 : 0)
   paint.drop = down
   if (isCut(helper)) return gaveOut(helper.leaving ?? 0, cut === 'failed', color, isBlinking === true, on)
   // Each keeps its own rhythm.
@@ -569,13 +575,16 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
   const isDown = !isDone && reads === undefined && t % 26 < 19 && Math.floor(t / 2) % 2 === 1
   const { up, squash } = jumpAt(leaving ?? 0, 4)
   const give = Math.round(squash)
-  const top = 37 + (isDown || isNodding ? 1 : 0) + give
-  r(17, 32, 16, 13, on === undefined ? GRAY : color)
-  littleScreen(18, 33, id % 3, t)
-  if (reads?.how === 'face') hisFace(18, 33, reads)
+  const top = 37 + ((isDown || isNodding) && !paint.isCoarse ? 1 : 0) + give
+  const frame = on === undefined ? GRAY : color
+  r(17, 32, 16, paint.isCoarse ? 16 : 13, frame)
+  littleScreen(18, 33, id % 3, t, frame)
+  if (reads?.how === 'face') hisFace(18, 33, reads, frame)
   if (holds) heldPage(reads)
-  r(14, 45, 20, 2, PALE)
-  r(14, 47, 20, 1, GRAY)
+  if (!paint.isCoarse) {
+    r(14, 45, 20, 2, PALE)
+    r(14, 47, 20, 1, GRAY)
+  }
   // Three tiny sparks off the top of its hop, gone almost at once.
   if (isDone && leaving >= SPARKS[0] && leaving < SPARKS[1] - 1) {
     const u = (leaving - SPARKS[0]) / (SPARKS[1] - 1 - SPARKS[0])
@@ -614,7 +623,8 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
   if (clicked.mini?.(id) === true) return
   on?.face(4, top + 2 + (isDone || isNodding ? 0 : ey))
   ;[4, 4 + miniGap()].forEach(q => {
-    if (isDone) {
+    // A smile that small would only be a smudge, drawn coarsely.
+    if (isDone && !paint.isCoarse) {
       r(q - 1, top + 3, 1, 1, INK)
       r(q, top + 2, 1, 1, INK)
       r(q + 1, top + 3, 1, 1, INK)

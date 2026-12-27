@@ -270,6 +270,7 @@ const drawMini = (hello: Hello, isStill: boolean): boolean => {
   const turn = isStill ? 0 : turnOf(hello)
   const smile = (from: number): void =>
     [from, from + miniGap()].forEach(q => {
+      if (paint.isCoarse) return put(q, top + 2, 1, 2, INK)
       put(q - 1, top + 3, 1, 1, INK)
       put(q, top + 2, 1, 1, INK)
       put(q + 1, top + 3, 1, 1, INK)

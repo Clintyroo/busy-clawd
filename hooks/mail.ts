@@ -111,13 +111,18 @@ export const heldPage = ({ t }: Reading): void => {
   put(x, y, 10, high, PAPER)
   if (open > 0.6) times(3, i => put(x + 2, y + 2 + i * 2.5, i === 2 ? 4 : 6, 1, LINE))
 }
-/** His face on its little screen, 14 by 11, which slides over its work and off again. */
-export const hisFace = (x: number, y: number, { t }: Reading): void => {
+/** His face on its little screen, 14 by 11, which slides over its work and off again. Drawn coarsely it fills the screen, and only has the color of the `frame` around it. */
+export const hisFace = (x: number, y: number, { t }: Reading, frame: string): void => {
   const top = y + Math.round(11 * ease(t, 12, READS.face))
   within(x, top, x + 14, y + Math.round(11 * ease(t, 0, 1.5)), () => {
     r(x, y, 14, 11, WALL)
     // He comes in from his own side.
     const slide = Math.round(12 * (1 - ease(t, 0.5, 2.5)))
+    if (paint.isCoarse) {
+      r(x, y, 14, 11, frame)
+      r(x + 1 + slide, y + 3, 12 - slide, 8, CLAY)
+      return [3, 9].forEach(q => r(x + q + slide, y + 7, 2, 2, frame))
+    }
     r(x + 2 + slide, y + 4, 10, 7, CLAY)
     r(x + 4 + slide, y + 6, 1, 2, INK)
     r(x + 9 + slide, y + 6, 1, 2, INK)

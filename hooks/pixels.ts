@@ -43,9 +43,9 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * feet, `shrug` how far his arms are up, and `turned` how far his front has gone round to one side. `head` is where the top
  * left of him was last drawn, and `lid` the top of a laptop he sits behind. `fit` is there while something of his is drawn
  * on a mini, half as big: where on it his own left side and the top of his head come. `isCoarse` is for a drawing
- * with no room for anything finer than his pixels.
+ * with no room for anything finer than two of his pixels, and `isCoarsest` for one with no room for anything lower than four.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean } = {
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean } = {
   parts: [],
   origin: LEFT,
   drop: 0,
@@ -56,6 +56,7 @@ export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: b
   turned: 0,
   head: [0, 0],
   isCoarse: false,
+  isCoarsest: false,
 }
 /** Whether he has his back to us, and nothing on his front shows. */
 export const isBack = (): boolean => Math.abs(paint.turned) > 12

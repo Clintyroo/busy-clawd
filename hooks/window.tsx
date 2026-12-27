@@ -2,11 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look, Shown } from '../types'
+import { cells } from './cells'
+import type { Run, Style } from './cells'
 import { forgetLook, saveLook, wearOn, wornNow } from './closet'
 import { CREWS } from './crews'
-import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, paint, pick, r, RED, stub } from './pixels'
+import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniGap, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { ownHat, worn } from './minis'
+import { styleHere, terminal } from './terminal'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
@@ -15,9 +18,16 @@ import { dress, sew, WARDROBE } from './wardrobe'
  */
 
 const PANE = 'wardrobe'
-/** Opens it. Open already, it only comes to the front. */
-export async function openWardrobe($: EngineInterface): Promise<void> {
-  await $.ui.open({ id: PANE, title: 'Clawd’s wardrobe', columns: 72 })
+/** How high it is above the message box of a terminal: all of it, if that leaves him somewhere to stand. */
+const rowsLeft = (): number => Math.max(6, Math.min(12, (terminal.rows ?? 24) - 16))
+/**
+ * Opens it, and answers whether there was anywhere to. Open already, it only comes to the front. In a terminal it takes the
+ * keys, unless there is something in the message box, and Escape closes it.
+ */
+export async function openWardrobe($: EngineInterface): Promise<boolean> {
+  const { isPlaced } = await $.ui.open({ id: PANE, title: 'Clawd’s wardrobe', ...(terminal.isHere ? { columns: 40, rows: rowsLeft(), focus: true, closeOnEscape: true } : { columns: 72 }) })
+
+  return isPlaced
 }
 
 // ---- What they have on ----
@@ -137,24 +147,33 @@ const once = (key: string, draw: () => Figure): Figure => {
   return figure
 }
 const himIn = (look: Look): Figure => once(idOf(look), () => figureOf(standing(look)))
-/** A mini, standing, at its real size. */
-const miniIn = (look: Look, who: number): Figure =>
-  once(`mini/${idOf(look) === NOTHING ? who : idOf(look)}`, () => {
-    Object.assign(paint, { parts: [], origin: 0, drop: 0, isBlinking: false, window: undefined, into: 1, lean: 0, shrug: 0, turned: 0 })
-    const has = worn(look)
-    ;[2, 4, 9, 11].forEach(x => r(x, 45, 1, 3, CLAY))
-    ;[0, 12].forEach(x => {
-      r(x, 41, 2, 2, CLAY)
-      has?.arm(x, 41, x > 0)
-    })
-    r(1, 37, 12, 9, CLAY)
-    if (has === undefined) ownHat(1, 37, pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1))
-    else has.body(1, 37, 46)
-    has?.face(4, 39)
-    ;[4, 11].forEach(x => r(x, 39, 1, 2, INK))
-
-    return figureOf(paint.parts, 7)
+/** A mini, standing, at its real size, with its own left side at `origin`. */
+const miniStanding = (look: Look, who: number, origin = 0): readonly Part[] => {
+  Object.assign(paint, { parts: [], origin, drop: 0, isBlinking: false, window: undefined, into: 1, lean: 0, shrug: 0, turned: 0 })
+  const has = worn(look)
+  ;[2, 4, 9, 11].forEach(x => r(x, 45, 1, 3, CLAY))
+  ;[0, 12].forEach(x => {
+    // Its left arm only just shows, and drawn coarsely its right one wouldn't.
+    r(x > 0 && paint.isCoarse ? 13 : x, 41, 2, 2, CLAY)
+    has?.arm(x, 41, x > 0)
   })
+  r(1, 37, 12, 9, CLAY)
+  if (has === undefined) ownHat(1, 37, pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1))
+  else has.body(1, 37, 46)
+  has?.face(4, 39)
+  ;[4, 4 + miniGap()].forEach(x => r(x, 39, 1, 2, INK))
+
+  return paint.parts
+}
+const miniIn = (look: Look, who: number): Figure => once(`mini/${idOf(look) === NOTHING ? who : idOf(look)}`, () => figureOf(miniStanding(look, who), 7))
+/** Whoever is being dressed, in characters, for a terminal, where this very window can be in front of him. Nothing of him reaches the top row. */
+const inCharacters = (look: Look, who: number, style: Style): Run[][] => {
+  Object.assign(paint, { isCoarse: true, isCoarsest: style === 'quarters' })
+  const parts = who === 0 ? standing(look) : miniStanding(look, who, 18)
+  Object.assign(paint, { isCoarse: false, isCoarsest: false })
+
+  return cells(parts, 0, style).slice(1)
+}
 
 type Picture = { source: string; width: number; height: number }
 /** Part of a drawing, in his pixels from the middle of his feet, and how large each of those is on the screen. */
@@ -306,10 +325,23 @@ export function hangWardrobe(on: On): void {
     if (e.surface !== 'desktop' || !(await hasPictures($))) {
       const { Box, Button, Text } = $.ui.resolve(e)
       const mark = (name: string, isOn: boolean): string => (isOn ? `${name} (on)` : name)
+      const { isFocused, placement } = e.props
+      const isTerminal = e.surface === 'terminal'
+      const isInline = isTerminal && placement === 'inline'
+      // Beside the chat it is in front of him, and there is room to show him. Above the message box he stands on top of it.
+      const rows = isTerminal && placement === 'dock' ? inCharacters(look, who, await styleHere($)) : []
 
       return (
         <Box flexDirection="column">
-          <Box flexWrap="wrap" columnGap={2}>
+          {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
+          {rows.map(row => (
+            <Box height={1}>
+              {row.map(({ text, ...colors }) => (
+                <Text {...colors}>{text}</Text>
+              ))}
+            </Box>
+          ))}
+          <Box flexWrap="wrap" columnGap={2} marginTop={rows.length > 0 ? 1 : 0}>
             {SEATS.map(one => (
               <Button key={`who-${one}`} plain label={mark(titleOf(one), one === who)} onPress={show({ who: one })} />
             ))}
@@ -317,9 +349,11 @@ export function hangWardrobe(on: On): void {
           <Text>
             {titleOf(who)}: {names}
           </Text>
-          {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
-          {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
-          {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
+          <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })}>
+            {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
+            {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
+            {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
+          </Box>
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
               <Button key={`tab-${id}`} plain label={mark(title, id === tab)} onPress={show({ tab: id })} />
@@ -332,7 +366,7 @@ export function hangWardrobe(on: On): void {
               ))}
             </Box>
           )}
-          <Box flexDirection="column" marginTop={1}>
+          <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={1}>
             {cards.length === 0 && <Text dimColor>{none}</Text>}
             {cards.map(({ key, name, isOn, wear }) => (
               <Button key={key} plain label={mark(name, isOn)} onPress={() => change($, wear)} />

@@ -1,0 +1,36 @@
+import type { EngineInterface } from 'claude-code'
+
+import { ACROSS, columnsFor, ROWS, styleFor } from './cells'
+import type { Style } from './cells'
+import { HELPER_WIDTH, MOST_HELPERS } from './pixels'
+
+/**
+ * What he knows about the terminal he is in, if he is in one: how many rows it has, what the setting says he should be made
+ * of, and what that comes to.
+ */
+export const terminal: { isHere: boolean; rows?: number; picked?: unknown; style?: Style } = { isHere: false }
+
+/** What he is made of here, worked out when he is first drawn. */
+export async function styleHere($: EngineInterface): Promise<Style> {
+  if (terminal.style !== undefined) return terminal.style
+  const [term, program, vte] = await Promise.all([$.env.get('TERM'), $.env.get('TERM_PROGRAM'), $.env.get('VTE_VERSION')]).catch(() => [])
+  terminal.style = styleFor(terminal.picked, { term, program, vte })
+
+  return terminal.style
+}
+
+/** How far he stands from the right end of the message box, in columns. */
+export const FROM_RIGHT = 3
+/**
+ * How many helpers fit to his left. A terminal keeps no words there, but lets nothing come further in from the right than 40
+ * columns, however wide it is, and that is room for one. Without room for him it is `undefined`.
+ */
+export const roomInTerminal = (floatColumns: number, floatRows: number): number | undefined => {
+  const free = floatColumns - FROM_RIGHT - columnsFor(0)
+
+  return free < 0 || floatRows < ROWS ? undefined : Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / ACROSS)))
+}
+
+/** What `/clawd` says if there is no place for him, and if nothing can be opened at all. */
+export const NO_PLACE = 'Clawd only fits in the fullscreen layout. Type /tui fullscreen to turn it on.'
+export const NOWHERE = 'Clawd’s wardrobe can’t be opened here. He is in the desktop app, and in a terminal’s fullscreen layout.'
