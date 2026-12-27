@@ -329,6 +329,11 @@ test('a command still running keeps its little terminal on behind the clock on t
     play(60, now => void (green = Math.max(green, dotsOf(now).filter(color => color === '#5fd38a').length / 4)))
     expect([how, green > 14, live.leftOn, live.scene]).toEqual([how, true, undefined, how === 'nightcap' ? 'spent' : 'flop'])
   }
+  // One that is on already makes room for the board at the bar.
+  const { live, tell, play } = film(doing('idle', { shell: 'running' }))
+  expect(hasTerminal(play(60))).toBe(true)
+  tell(out({ how: 'bar' }, { shell: 'running' }))
+  expect([hasTerminal(play(200)), live.scene, live.clock > 0]).toEqual([false, 'bar', true])
 })
 
 test('told to move after all he goes on from the picture he was held still in, wherever that found him', () => {

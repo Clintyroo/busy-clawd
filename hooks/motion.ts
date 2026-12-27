@@ -761,7 +761,8 @@ const leaveOn = (live: Live, isStill: boolean): void => {
     delete live.ended
   }
   if (leftOn.over !== undefined) leftOn.over += 1 / FRAMES_PER_TICK
-  if (leftOn.ducked > 0 || !isOnFeet(live) || (leftOn.over ?? 0) >= showsEnd(leftOn.how)) leftOn.ducked += 1
+  // At the bar the board with the time is there.
+  if (leftOn.ducked > 0 || !isOnFeet(live) || scene === 'bar' || (leftOn.over ?? 0) >= showsEnd(leftOn.how)) leftOn.ducked += 1
   if (leftOn.ducked >= DUCK || (isStill && leftOn.ducked > 0)) delete live.leftOn
 }
 /** Tenths of a second he may be late with it: after that nobody would know what it is about. */
