@@ -6,7 +6,7 @@ import { ACROSS, BLOCKS, cells, columnsFor, ROWS, styleFor, STYLES } from './cel
 import type { Run, Style } from './cells'
 import { CREWS } from './crews'
 import { IDLES } from './idles'
-import { CLAY, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
+import { CLAY, drawnBy, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
 import { COMPUTERS, frame, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
 import { SILLIES } from './thoughts'
@@ -377,4 +377,14 @@ test('he is up against the right-hand side, where nothing of him is cut off, wit
     const dots = dotsOf(cells([[room * HELPER_WIDTH + WIDTH - 2, 0, 2, 2, GOLD]], room, 'quarters'))
     expect([room, dots[0]?.at(-1)]).toEqual([room, GOLD])
   }
+})
+
+test('the fur of his Santa hat is to be seen on a white background too', () => {
+  Object.assign(paint, { isCoarse: true })
+  const colors = drawnBy(() => WARDROBE.hat.santa?.draw(0, 24)).map(([, , , , color]) => color)
+  Object.assign(paint, { isCoarse: false })
+  const greens = colors.map(color => parseInt(color.slice(3, 5), 16))
+  // Light still, but not as light as paper, in 256 colors either.
+  expect(greens.some(green => green > 200)).toBe(true)
+  expect(greens.every(green => Math.round((green / 255) * 5) < 5)).toBe(true)
 })
