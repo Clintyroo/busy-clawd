@@ -25,7 +25,7 @@ const TOOLS = ['Bash', 'PowerShell', 'Read', 'Edit', 'Write', 'WebSearch', 'WebF
 const REASONS = ['answer', 'answer', 'answer', 'aborted', 'error', 'refusal'] as const
 const ERRORS = ['rate_limit', 'overloaded', 'server_error', 'unknown', 'billing_error']
 
-const world = (random: () => number, isMessy: boolean) => {
+const world = (random: () => number, isMessy: boolean, hasPicked: boolean) => {
   const hooks = new Map<string, Hook>()
   let follows: { tool: RegExp } | undefined
   register(((event: string, ...rest: unknown[]) => {
@@ -78,7 +78,7 @@ const world = (random: () => number, isMessy: boolean) => {
       maybeFails()
       return now
     } },
-    store: { get: async () => undefined, set: async () => undefined },
+    store: { get: async (key: string) => (key === 'outfit' && hasPicked ? {} : undefined), set: async () => undefined },
     ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
   } as unknown as EngineInterface
 
@@ -276,7 +276,8 @@ for (const isMessy of [false, true]) {
   test(`${isMessy ? 'messy' : 'orderly'} sessions, long and random, always come to rest`, { timeoutMs: 45_000 }, async () => {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 40; seed++) {
-      const now = world(generator(seed + (isMessy ? 1000 : 0)), isMessy)
+      const hasPicked = seed % 2 === 0
+      const now = world(generator(seed + (isMessy ? 1000 : 0)), isMessy, hasPicked)
       const { raise, pick, random, agents, wrong, trace } = now
       const shells = new Set<string>()
       const fail = (what: string): void => {
@@ -339,7 +340,8 @@ for (const isMessy of [false, true]) {
       if (wrong.length > 0) fail(wrong.join('; '))
       if (crew === undefined || !RESTING.includes(crew.act) || crew.helpers.length > 0 || crew.shell === 'running') fail('never comes to rest')
       if (now.stage()?.isOff === true) fail('stays away')
-      if (now.timers() > 0 || now.most() > 12) fail(`timers: ${now.timers()} left, ${now.most()} at once`)
+      // Whoever never picked anything to wear has one for the season, and that is all.
+      if (now.timers() !== (hasPicked ? 0 : 1) || now.most() > 12) fail(`timers: ${now.timers()} left, ${now.most()} at once`)
       if (JSON.stringify(crew).length > 3000) fail('grows')
     }
     expect([...seen].sort()).toEqual(['code', 'command', 'compact', 'done', 'idle', 'lost', 'pause', 'ponder', 'read', 'reply', 'spent', 'stuck', 'team', 'think', 'web'])

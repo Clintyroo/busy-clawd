@@ -42,6 +42,8 @@ export type Look = { hat?: string; clothes?: string; accessory?: string }
 /** What everyone has on: he himself, and the five looks his helpers go by. */
 export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Look] }
 /** A favourite that was saved, or taken out again. */
+/** What was picked for everyone. With `isUnpicked` nobody ever picked anything, and so there is nothing in it. */
+export type Picked = Everyone & { isUnpicked?: true }
 export type Change = { is: 'saved' | 'forgotten'; everyone: Everyone }
 /** What was picked here and is not in the store yet: what everyone wears, and changes to the favourites, the oldest first. */
 export type Unkept = { worn?: Everyone; changes: readonly Change[] }
@@ -91,7 +93,7 @@ declare module 'claude-code' {
     'busy-clawd': {
       crew: Doing
       stage: Stage
-      outfit: Everyone | null
+      outfit: Picked | null
       favourites: readonly Everyone[]
       unkept: Unkept | null
       window: Shown

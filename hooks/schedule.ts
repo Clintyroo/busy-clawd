@@ -283,6 +283,22 @@ export const dateAt = (now: number, zone: Zone = HERE): readonly [number, number
 
   return [month, date]
 }
+
+// ---- The season ----
+
+/** From the first of December until New Year's Eve, which has a look of its own, he has a hat for the season if nobody ever picked anything. */
+const SEASON = [[12, 1], [12, 31]] as const
+export const isInSeason = (now: number, zone: Zone = HERE): boolean => {
+  const [month, date] = dateAt(now, zone)
+
+  return month === SEASON[0][0] && date < SEASON[1][1]
+}
+/** When that next begins or ends. */
+export const seasonEdge = (now: number, zone: Zone = HERE): number => {
+  const { year } = dateOf(zone.at(now).day)
+
+  return Math.min(...[year, year + 1].flatMap(one => SEASON.map(([month, date]) => momentOf(zone, dayOf(one, month, date), 0))).filter(ms => ms > now))
+}
 /** A year with a 29th of February, to count days in. */
 const LEAP = 2028
 const inLeap = (day: number): readonly [number, number] => {
