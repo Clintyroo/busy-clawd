@@ -12,7 +12,13 @@ A small Clawd who stands on Claude Code's message box and acts out what Claude i
 
 **In the desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd`, then choose **Add plugin**.
 
-**From a command line:**
+**In a terminal:** type this in Claude Code, and he turns up at once.
+
+```
+/plugin install samyin999/busy-clawd
+```
+
+**From a command line,** for both:
 
 ```
 claude plugin install busy-clawd --marketplace samyin999/busy-clawd
@@ -25,7 +31,7 @@ claude plugin marketplace update busy-clawd
 claude plugin update busy-clawd
 ```
 
-**To remove him:** `claude plugin uninstall busy-clawd`. He is gone once Claude has restarted.
+**To remove him:** `claude plugin uninstall busy-clawd`. He is gone once Claude has restarted. What you picked in his wardrobe is kept, in case he comes back.
 
 Installing and updating need [Git](https://git-scm.com).
 
@@ -34,7 +40,7 @@ Installing and updating need [Git](https://git-scm.com).
 <table>
 <tr>
 <td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web and replies each have their own screen</td>
-<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or as few as you like</td>
+<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or only one, or none</td>
 <td align="center" width="33%"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Passes messages on</b><br>Paper planes to subagents, letters to other sessions</td>
 </tr>
 <tr>
@@ -184,12 +190,15 @@ Mods run code with your permissions, so here is the whole list:
 <summary><b>Working on him</b></summary>
 
 ```
-claude --plugin-dir .          # try your copy
-claude plugin validate .
-claude plugin test .
+claude --plugin-dir .                 # try your copy
+claude plugin validate --strict .     # does he load, and is every type right
+claude plugin test .                  # all his tests, in a few minutes
 ```
 
-GitHub runs both on Windows, Mac and Linux for every pull request. Tests take `test` from `hooks/patient.ts`, which gives them time on slow computers too.
+- **Your copy** goes before one you have installed, and has a wardrobe of its own.
+- **`--strict` matters:** without it a wrong type is only a warning, and he passes all the same.
+- **GitHub runs both** on Windows, Mac and Linux for every pull request. On a slow or busy computer some tests fail only because he was drawn too late, so what counts is what GitHub says.
+- **New tests** take `test` from `hooks/patient.ts`, which gives them time on slow computers too.
 
 | File | What's in it |
 |---|---|
@@ -254,7 +263,15 @@ GitHub runs both on Windows, Mac and Linux for every pull request. Tests take `t
 
 Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`. One for out of usage is a scene of its own, so it also needs its place in `sceneOf` in `motion.ts`, in `scenes.ts` and in `RESTING` in `playbill.tsx`.
 
-**Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a line in `FIRST` there. The type check then asks for a line in `TELLS` in `head.ts`. Last comes how it looks, in `motion.ts` and `scenes.ts`. If he looks at anything new for it, add that to "Exactly what he uses" above.
+To see yours, open his wardrobe in your copy, pick **Animations** and choose **Only this one** beside it. He does an idle every 40 seconds or so.
+
+Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
+
+**Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a name in `Act`, in `types/index.d.ts`, and a line in `FIRST`. `validate` then asks for a line in `TELLS` in `head.ts`.
+
+Last comes how it looks, which nothing asks for. In `motion.ts`, `live.doing` is all that he was told: hand on what his drawing needs in `betweenOf`, and in `stillOf` for when he holds still. Then draw it in `frame` in `scenes.ts`. A new `Act` has him stand there, unless `seatOf` in `motion.ts` puts him at his desk.
+
+Add your news to `anything` in `mind.test.tsx` as well, which tries all of it in any order. If he looks at anything new for it, add that to "Exactly what he uses" above.
 
 ```ts
 // news.ts
@@ -271,6 +288,10 @@ case 'fills':
 ...(mind.fill !== undefined && { fill: mind.fill }),
 // head.ts, in `TELLS`
 fills: 'told',
+// motion.ts, in `betweenOf`, with `fill?: number | undefined` in `Between` in scenes.ts
+fill: live.doing.fill,
+// scenes.ts, after `sew()` in `frame`: a pile of paper beside him, a sheet for every tenth
+if (scene === 'idle') times(Math.floor((between.fill ?? 0) / 10), i => r(-8, 46 - i * 2, 12, 2, i % 2 === 0 ? PALE : LINE))
 ```
 
 </details>
