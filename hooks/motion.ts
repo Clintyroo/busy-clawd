@@ -84,6 +84,8 @@ const DOFF = 14
 /** How far down hides the little terminal he left on, and tenths of a second he has been up from his desk before it comes. */
 const TERMINAL_HEIGHT = 26
 const LEAVES_ON = 7
+/** For how many tenths of a second it is still worth showing him how a command went that ended while he was at his desk. */
+const IS_NEWS = 100
 /** Frames the laptop he sits on takes to come up under him and to sink away, or to do so with something waiting, and he to sit down. */
 const COMES_UP = 26
 const SINKS = 30
@@ -181,6 +183,8 @@ export type Live = {
   cocoa: number
   /** The little terminal he left on: frames it has been coming up and going down, and how long it has been there. */
   leftOn?: { risen: number; ducked: number; age: number; over?: number; how: Shell }
+  /** How a command went that ended while it wasn't there, and tenths of a second since then. He has yet to be shown. */
+  ended?: { how: Shell; age: number }
   /** How far he is with pressing batches on the laptop, while the conversation is compacted. */
   press?: Press
   /** Tenths of a second he has been sitting on at his desk with the response over. */
@@ -360,6 +364,7 @@ export const hear = (live: Live, doing: Doing): void => {
   if (live.doing.act !== doing.act) live.wanted = doing.act
   if ((doing.refusals ?? 0) > live.refusals) live.shake = { age: 0, t: 0 }
   live.refusals = doing.refusals ?? 0
+  const wasRunning = live.doing.shell === 'running'
   live.doing = doing
   let behind = 0
   live.helpers.forEach(helper => {
@@ -378,7 +383,8 @@ export const hear = (live: Live, doing: Doing): void => {
     leftOn.how = doing.shell ?? 'stopped'
     if (leftOn.how === 'running') delete leftOn.over
     else leftOn.over ??= 0
-  }
+  } else if (wasRunning && (doing.shell === 'completed' || doing.shell === 'failed')) live.ended = { how: doing.shell, age: 0 }
+  if (doing.shell === 'running') delete live.ended
   doing.helpers.forEach(id => {
     if (!live.helpers.some(helper => helper.id === id)) live.helpers.push(newMini(live, id))
   })
@@ -491,6 +497,7 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
   })
   blink(live.lids)
   if (live.leftOn !== undefined) live.leftOn.age += 1
+  else if (live.ended !== undefined && ++live.ended.age > IS_NEWS) delete live.ended
   // Nothing else gets going until he is up.
   if (live.swap !== undefined || live.arriving !== undefined) return
   // While he is at a message, what he was doing stands still.
@@ -591,14 +598,22 @@ const pressOn = (live: Live, isStill: boolean): void => {
   }
   if (press.p >= ROUND) Object.assign(press, { n: press.n + 1, p: press.p - ROUND })
 }
-/** One frame of the little terminal, which is there while he is on his feet and a command of his still runs. */
+/**
+ * One frame of the little terminal, which is there while he is on his feet and a command of his still runs. It also comes
+ * up to show how one went that ended just before.
+ */
 const leaveOn = (live: Live, isStill: boolean): void => {
-  const { leftOn, doing, scene, since, swap } = live
+  const { leftOn, ended, doing, scene, since, swap } = live
   if (leftOn === undefined) {
-    if (doing.shell === 'running' && isOnFeet(live) && swap === undefined && scene !== 'ponder' && scene !== 'compact' && since >= LEAVES_ON) live.leftOn = { risen: isStill ? RISE : 0, ducked: 0, age: 0, how: doing.shell }
+    const isWanted = doing.shell === 'running' || ended !== undefined
+    if (isWanted && isOnFeet(live) && swap === undefined && scene !== 'ponder' && scene !== 'compact' && since >= LEAVES_ON) live.leftOn = { risen: isStill ? RISE : 0, ducked: 0, age: 0, how: 'running' }
     return
   }
   if (leftOn.risen < RISE) leftOn.risen += 1
+  else if (ended !== undefined && leftOn.ducked === 0) {
+    Object.assign(leftOn, { how: ended.how, over: leftOn.over ?? 0 })
+    delete live.ended
+  }
   if (leftOn.over !== undefined) leftOn.over += 1 / FRAMES_PER_TICK
   if (leftOn.ducked > 0 || !isOnFeet(live) || (leftOn.over ?? 0) >= showsEnd(leftOn.how)) leftOn.ducked += 1
   if (leftOn.ducked >= DUCK || (isStill && leftOn.ducked > 0)) delete live.leftOn

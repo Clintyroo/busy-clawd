@@ -346,6 +346,68 @@ test('a command still running keeps a little terminal on beside him, once he has
   }
 })
 
+test('a command that ends while he is at his desk shows how it went once he is up, if that is not long after', () => {
+  /** What there is to see of it from now on, for so long: its sign at its largest, and in how many frames. */
+  const shows = ({ live, play }: ReturnType<typeof film>, tenths: number): { green: number; cross: number; seen: number } => {
+    let [green, cross, seen] = [0, 0, 0]
+    play(tenths, parts => {
+      if (!hasTerminal(parts)) return
+      expect(isInside(parts, WIDTH)).toBe(true)
+      // Never beside his own computer.
+      expect(parts.some(([, , w]) => w >= 36)).toBe(false)
+      const its = parts.filter(([x]) => x > 74)
+      seen += 1
+      if (live.leftOn?.over === undefined) return
+      green = Math.max(green, count(its, GREEN))
+      cross = Math.max(cross, count(its, RED))
+    })
+    return { green, cross, seen }
+  }
+  for (const how of ['completed', 'failed'] as const) {
+    const him = film(at('command', { shell: 'running' }))
+    him.play(60)
+    him.tell(at('reply', { shell: how }))
+    him.play(40, parts => expect(hasTerminal(parts)).toBe(false))
+    him.tell(at('done', { shell: how }))
+    const { green, cross, seen } = shows(him, 80)
+    expect([how, green > 8, cross > 8, seen > 30 && seen < 75]).toEqual([how, how === 'completed', how === 'failed', true])
+    // Once is enough.
+    expect([how, him.live.leftOn, shows(him, 300).seen]).toEqual([how, undefined, 0])
+    // Off to his desk again as it is on its way up, he sees it before he sits down, and before it comes he sees it the next time.
+    for (const isThere of [true, false]) {
+      const busy = film(at('command', { shell: 'running' }))
+      busy.play(60)
+      busy.tell(at('reply', { shell: how }))
+      busy.tell(at('idle', { shell: how }))
+      for (let i = 0; i < 60 && (isThere ? busy.live.leftOn === undefined : busy.live.scene !== 'idle'); i++) busy.play(1)
+      busy.tell(at('read', { shell: how }))
+      const first = shows(busy, 30)
+      expect([how, isThere, busy.live.scene, first.green > 8 || first.cross > 8]).toEqual([how, isThere, 'read', isThere])
+      busy.tell(at('idle', { shell: how }))
+      const next = shows(busy, 60)
+      expect([how, isThere, next.green > 8, next.cross > 8]).toEqual([how, isThere, !isThere && how === 'completed', !isThere && how === 'failed'])
+    }
+  }
+  // Long after it, nobody would know what that is about. One that was only stopped has nothing to show, nor has one if another is still running.
+  for (const [how, tenths] of [['completed', 120], ['stopped', 20]] as const) {
+    const him = film(at('command', { shell: 'running' }))
+    him.play(60)
+    him.tell(at('reply', { shell: how }))
+    him.play(tenths)
+    him.tell(at('done', { shell: how }))
+    expect([how, shows(him, 200).seen]).toEqual([how, 0])
+  }
+  const him = film(at('command', { shell: 'running' }))
+  him.play(60)
+  him.tell(at('command', { shell: 'failed' }))
+  him.play(10)
+  him.tell(at('command', { shell: 'running' }))
+  him.play(10)
+  him.tell(at('done', { shell: 'running' }))
+  const { cross, seen } = shows(him, 100)
+  expect([cross, seen > 200, him.live.leftOn?.how]).toEqual([0, true, 'running'])
+})
+
 test('the little terminal sinks away on its own when he has nothing else to do, and comes back for another command', () => {
   const { live, tell, play } = film(at('idle', { shell: 'running' }))
   play(20)
