@@ -354,3 +354,17 @@ test('what can not be written counts in the next conversation as well', async ()
   await lookAtCompany($)
   expect([await companyNow($), kept]).toEqual([0, [0]])
 })
+
+test('with five minis he is drawn whatever they all wear, however much there is to it', { timeoutMs: 30_000 }, async ($, on) => {
+  const look = { hat: 'ball', clothes: 'lab', accessory: 'glasses' }
+  engine(on, new Map<string, unknown>([['outfit', { him: look, minis: [look, look, look, look, look] }]]))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  const him = await $.ui.mount(beside)
+  for (const id of ['a', 'b', 'c', 'd', 'e']) await $.turn.start({ text: '', turnId: id, agentId: id })
+  await him.advance(4000)
+  const boxes = await him.findAll({ type: 'Box', in: 'clawd-0' })
+  expect(boxes.filter(({ props }) => props.backgroundColor === CLAY && Math.abs(Number(props.width) - 12 / (16 / 3)) < 0.01)).toHaveLength(5)
+  expect(boxes.length > 500).toBe(true)
+  await him.unmount()
+})

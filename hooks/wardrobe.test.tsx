@@ -736,3 +736,41 @@ test('real right-clicks and whatever else is sent to his hooks change nothing ab
   expect((await seenIn(fresh)).some(([, y, w, h, color]) => w === 5 && h === 4 && color === CLAY && y < 33)).toBe(true)
   await fresh.unmount()
 })
+
+test('two parts that touch still do on the screen, at any scaling and wherever the message box is', MANY, async ($, on) => {
+  const kept = new Map<string, unknown>([['outfit', { him: { hat: 'wizard', clothes: 'wizard', accessory: 'beard' } }]])
+  const { clock } = engine(on, kept)
+  // He turns up first, once in a session.
+  const first = await $.ui.mount(beside(80))
+  await clock.advance(2_500)
+  await first.unmount()
+  const ui = await $.ui.mount(beside(80))
+  await ui.advance(100)
+  const boxes = (await ui.findAll({ type: 'Box', in: 'clawd-0' })).filter(({ props }) => typeof props.backgroundColor === 'string').map(({ props }) => props)
+  const parts = await seenIn(ui)
+  await ui.unmount()
+  // As the app does it: a column is 7.2 pixels wide and a row 16 high, a place counts to three decimals, and everything is cut off at a 64th.
+  const cut = (n: number): number => Math.floor(n * 64) / 64
+  const edges = (axis: 0 | 1, scale: number, offset: number): (readonly [from: number, to: number])[] =>
+    boxes.map(props => {
+      const [at, long, cell] = axis === 0 ? [props.left, props.width, 7.2] : [props.top, props.height, 16]
+      const from = offset + cut(Number(Number(at).toFixed(3)) * cell * scale)
+      return [Math.round(from), Math.round(from + cut(Number(long) * cell * scale))]
+    })
+  const apart: string[] = []
+  let touching = 0
+  for (const axis of [0, 1] as const) {
+    const other = axis === 0 ? 1 : 0
+    const pairs = parts.flatMap((one, i) =>
+      parts.flatMap((next, j) => (one[axis] + one[axis + 2 as 2 | 3] === next[axis] && one[other] < next[other] + next[other + 2 as 2 | 3] && next[other] < one[other] + one[other + 2 as 2 | 3] ? [[i, j] as const] : [])),
+    )
+    touching += pairs.length
+    for (const scale of [1, 1.25, 1.5, 1.75, 2, 2.5]) {
+      for (let offset = 0; offset < 1; offset += 1 / 16) {
+        const all = edges(axis, scale, offset)
+        pairs.forEach(([i, j]) => (all[i]?.[1] ?? 0) < (all[j]?.[0] ?? 0) && apart.push(`${scale * 100}% ${JSON.stringify(parts[i])} ${JSON.stringify(parts[j])}`))
+      }
+    }
+  }
+  expect([touching > 30, apart.slice(0, 3)]).toEqual([true, []])
+})

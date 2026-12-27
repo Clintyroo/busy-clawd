@@ -112,6 +112,29 @@ export const within = (x: number, y: number, x2: number, y2: number, draw: () =>
 }
 export const r = (x: number, y: number, w: number, h: number, color: string): void =>
   put(Math.round(x), Math.round(y), Math.round(w), Math.round(h), color)
+/** The most there may be to a drawing: the app takes up to 100,000 characters, which is a little more than these, and has him go if there are more. */
+export const MOST_PARTS = 750
+/**
+ * What is drawn of a picture there is too much of, such as five minis in the finest of clothes with a letter coming in. First
+ * all that is hidden behind the rest goes, which nobody can tell, and then the smallest pieces, if there still are too many.
+ */
+export const fitting = (parts: readonly Part[]): readonly Part[] => {
+  if (parts.length <= MOST_PARTS) return parts
+  const across = Math.ceil(Math.max(...parts.map(([x, , w]) => x + w)) * 2)
+  const taken = new Uint8Array(across * HEIGHT * 2)
+  // From the front to the back, by halves of his pixels. One that is only partly covered still lets something through.
+  const seen = [...parts].reverse().filter(([x, y, w, h]) => {
+    let shows = false
+    for (let row = Math.floor(y * 2); row < (y + h) * 2; row++) {
+      for (let at = Math.floor(x * 2); at < (x + w) * 2; at++) shows ||= taken[row * across + at] === 0
+      if (row >= y * 2 && row + 1 <= (y + h) * 2) taken.fill(1, row * across + Math.ceil(x * 2), row * across + Math.max(Math.ceil(x * 2), Math.floor((x + w) * 2)))
+    }
+    return shows
+  })
+  const kept = new Set([...seen].sort((one, other) => other[2] * other[3] - one[2] * one[3]).slice(0, MOST_PARTS))
+
+  return seen.reverse().filter(part => kept.has(part))
+}
 /** What something draws, on its own and where it stands before it is moved. */
 export const drawnBy = (draw: () => void): Part[] => {
   const { parts, origin, drop, window, fit } = paint

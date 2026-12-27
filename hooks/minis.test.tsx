@@ -5,7 +5,7 @@ import { ACCESSORIES, CLOTHES, HATS } from './costumes'
 import { CREWS } from './crews'
 import { fliesFor, landsAt, thrownFrom } from './mail'
 import type { Show } from './mail'
-import { CLAY, GOLD, GRAY, INSET } from './pixels'
+import { CLAY, fitting, GOLD, GRAY, INK, INSET, MOST_PARTS } from './pixels'
 import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
 import type { Helper, Part } from './scenes'
 
@@ -173,4 +173,25 @@ test('a paper plane flies over whatever they wear', MANY, () => {
     }
   }
   expect(wrong).toEqual([])
+})
+
+test('of a picture there is too much of, first what is hidden goes, then the smallest pieces, and the rest stays in order', () => {
+  const small = Array.from({ length: MOST_PARTS }, (_, i): Part => [i % 90, Math.floor(i / 90), 1, 1, `#${String(i).padStart(6, '0')}`])
+  expect(fitting(small)).toBe(small)
+  // One is under another, a second only half, and neither is told apart by its size.
+  const [under, half]: [Part, Part] = [[0, 20, 1, 1, CLAY], [1.5, 20, 1, 1, CLAY]]
+  const over: Part = [0, 20, 2, 1, GRAY]
+  expect(fitting([under, half, over, ...small.slice(2)])).toEqual([half, over, ...small.slice(2)])
+  const dots = [0, 1, 2].map((i): Part => [i, 30, 0.5, 0.5, GOLD])
+  expect(fitting([...small.slice(0, 5), ...dots, ...small.slice(5)])).toEqual(small)
+
+  // In the finest of clothes, with tiny ones and a plane about, it still is one the app takes, and nobody's face is gone.
+  const wears = { hat: 'ball', clothes: 'lab', accessory: 'glasses' }
+  const crew = { helpers: FIVE.map(id => ({ id, age: 40, place: id, wears })), room: MOST_HELPERS, tiny: FIVE.flatMap(of => [0, 1].map(seat => ({ id: 10 + of * 2 + seat, of, age: 40, seat }))) }
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const all = frame('think', 30, computer, { act: 'command', t: 60 }, crew, 0, undefined, false, { outfit: wears })
+    const kept = fitting(all)
+    const eyes = (parts: readonly Part[]): number => parts.filter(([, , w, h, color]) => color === INK && w * h >= 1.5).length
+    expect([all.length > MOST_PARTS, kept.length <= MOST_PARTS, eyes(kept)]).toEqual([true, true, eyes(all)])
+  }
 })

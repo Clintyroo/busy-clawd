@@ -1,5 +1,5 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look } from '../types'
 import { ACCESSORIES, CLOTHES, HATS } from './costumes'
@@ -9,7 +9,7 @@ import type { Live } from './motion'
 import { CLAY, INK, INSET } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
+import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import type { Tiny } from './tiny'
 
@@ -393,4 +393,38 @@ test('a message to one of them goes to the mini it sits with', async () => {
   await ends('p')
   await send('q')
   expect(to()).toBe('q')
+})
+
+test('with motion turned down one that is done just goes, and doesn’t hop', async ($, on) => {
+  mock.clock(on, { now: 1_000_000 })
+  on('agent.list', () => ({ value: [] }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  // He is only told of the tiny one here.
+  let has = true
+  on('state.set', { key: 'crew' }, (_, e, next) => {
+    const value = e.value as Doing
+    const [mini] = value.helpers
+    return next({ ...e, value: { ...value, ...(has && mini !== undefined && { tiny: [{ id: 91, of: mini }] }) } } as never)
+  })
+  const ui = await $.ui.mount({ plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} }, surface: 'desktop' })
+  await ui.setMotionReduced(true)
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await $.turn.start({ text: '', turnId: 'still-1', agentId: 'still-1' })
+  await ui.advance(2000)
+  /** How far up its body is, if it is there. */
+  const top = async (): Promise<number | undefined> => {
+    const one = (await ui.findAll({ type: 'Box', in: 'clawd-0' })).find(({ props }) => props.backgroundColor === '#d97757' && Math.abs(Number(props.width) - 6 / PER_COLUMN) < 0.02 && Math.abs(Number(props.height) - 5 / PER_ROW) < 0.01)
+    return one && Math.round(Number(one.props.top) * PER_ROW * 2) / 2
+  }
+  const sits = await top()
+  expect(sits).toBe(27)
+  has = false
+  await $.turn.start({ text: 'and then', turnId: 't2' })
+  const seen = new Set<number | undefined>()
+  for (let i = 0; i < 60; i++) {
+    await ui.advance(33)
+    seen.add(await top())
+  }
+  expect([...seen]).toEqual([sits, undefined])
+  await ui.unmount()
 })

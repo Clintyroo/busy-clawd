@@ -9,11 +9,12 @@ import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { bestUp, perched, SETTLES, slide } from './perch'
 import type { Perch } from './perch'
-import { paint } from './pixels'
+import { fitting, paint } from './pixels'
 import { deliver } from './post'
 import type { Chosen } from './repertoire'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
+import { TINY_HOPS } from './tiny'
 import { everyoneFrom } from './wardrobe'
 
 /** How many helpers there is room for, in a terminal what he is made of there, whether that has no colors and how many rows he has to go up and down in, and whether he moves whatever was asked for. */
@@ -30,7 +31,7 @@ const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? stillTimeOf(live) : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? stillTimeOf(live) : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false, ...(one.leaving !== undefined && { leaving: TINY_HOPS }) })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
@@ -44,6 +45,15 @@ const asInApp = (event: ClientPointerEvent, view: View, perch?: Perch): ClientPo
   ...event,
   fine: { x: ((event.fine?.x ?? event.x + 0.5) * ACROSS - marginFor(view.room)) / PER_COLUMN, y: (((event.fine?.y ?? event.y + 0.5) - overHim(view, perch)) * DOWN) / PER_ROW },
 })
+
+/** To three decimals, as the app has it: any more only make the drawing longer. */
+const short = (n: number): number => Math.round(n * 1000) / 1000
+/**
+ * How long a box is that goes from one place to another, in columns or rows, with a `hair` more. The app cuts every place and
+ * size off at a 64th of a pixel on the screen, so where one box ends just halfway and the next begins there, they would come
+ * apart by a whole one, such as at 125% scaling: his ears off his head, or a line through his hat.
+ */
+const lengthOf = (from: number, to: number, hair: number): number => short(short(to) - short(from) + hair)
 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
@@ -134,13 +144,13 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, moves, 
 
   return (
     <Box width={width / PER_COLUMN} height={HEIGHT / PER_ROW}>
-      {parts.map(([x, y, across, down, color]) => (
+      {fitting(parts).map(([x, y, across, down, color]) => (
         <Box
           position="absolute"
-          left={x / PER_COLUMN}
-          top={y / PER_ROW}
-          width={across / PER_COLUMN}
-          height={down / PER_ROW}
+          left={short(x / PER_COLUMN)}
+          top={short(y / PER_ROW)}
+          width={lengthOf(x / PER_COLUMN, (x + across) / PER_COLUMN, 0.003)}
+          height={lengthOf(y / PER_ROW, (y + down) / PER_ROW, 0.001)}
           backgroundColor={color}
         />
       ))}
