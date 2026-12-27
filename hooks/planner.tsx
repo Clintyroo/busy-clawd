@@ -439,7 +439,7 @@ export const drawPlanner = ({ Box, Button, Svg, Text }: Drawn, { photoOf, cardWi
   const width = cardWidth(columns, isNarrow ? 15 : 21.6)
   const card = ({ key, label, name, everyone, press }: Look, when?: string) => (
     <Button key={key} plain label={label} onPress={press}>
-      <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={CLEAR} paddingTop={0.8} paddingBottom={0.6}>
+      <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={CLEAR} paddingX={0} paddingTop={0.8} paddingBottom={0.6}>
         <Svg {...photoOf(everyone, isNarrow ? 4 / 3 : 2)} alt="" />
         <Box flexDirection="column" alignItems="center" marginTop={0.6}>
           {linesOf(name, width).map(line => (

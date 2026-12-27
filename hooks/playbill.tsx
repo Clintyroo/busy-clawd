@@ -228,7 +228,7 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
                   const still = picture(shelf, which, size)
 
                   return (
-                    <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOnly ? 'claude' : CLEAR} paddingTop={0.5} paddingBottom={0.4}>
+                    <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOnly ? 'claude' : CLEAR} paddingX={0} paddingTop={0.5} paddingBottom={0.4}>
                       <Button key={flip.key} plain label={isOn ? `${name}, ticked` : name} onPress={flip.press}>
                         <Box width={width - 0.5} flexDirection="column" alignItems="center">
                           <Svg {...(isOn ? still : faded(still))} alt="" />

@@ -500,7 +500,7 @@ export function hangWardrobe(on: On): void {
     )
     const sides = (
       <Box marginBottom={1} justifyContent="center">
-        <Box borderStyle="round" borderColor="subtle" columnGap={0.25}>
+        <Box borderStyle="round" borderColor="subtle" padding={0} columnGap={0.25}>
           {SIDES.map(([id, title, isIt]) => (
             <Button key={`side-${id}`} plain label={isIt === isActing ? `${title}, showing` : title} onPress={show({ isActing: isIt })}>
               <Box borderStyle="round" borderColor={isIt === isActing ? 'claude' : CLEAR} paddingX={2} paddingY={0.15}>
