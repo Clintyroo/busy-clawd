@@ -87,7 +87,7 @@ He also shows when a command is still running, when there is no connection, when
 <tr>
 <td align="center" width="33%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>A command still running</b><br>A small terminal stays on</td>
 <td align="center" width="33%"><img src="docs/offline.gif" alt="A signal on the screen never gets through"><br><b>No connection</b><br>He keeps trying</td>
-<td align="center" width="33%"><img src="docs/usage.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa</td>
+<td align="center" width="33%"><img src="docs/usage.gif" alt="Clawd is asleep with his face on the keyboard, which fills the screen with the letter z, beside a small clock"><br><b>Out of usage</b><br>Asleep on his keyboard, until the clock rings</td>
 </tr>
 <tr>
 <td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 26 small idles, every 40 seconds or so</td>
