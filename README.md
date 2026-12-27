@@ -45,7 +45,7 @@ Installing and updating need [Git](https://git-scm.com).
 </tr>
 <tr>
 <td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
-<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>26 small things to do while he waits, and then a nap</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>27 small things to do while he waits, and then a nap</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
 </tr>
 </table>
@@ -102,7 +102,7 @@ He also shows when a command or a monitor is still running, when there is no con
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 26 small idles, every 40 seconds or so</td>
+<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 27 small idles, every 40 seconds or so</td>
 <td align="center" width="33%"><img src="docs/asleep.gif" alt="Clawd sleeps standing up"><br><b>Five quiet minutes</b><br>He falls asleep</td>
 <td align="center" width="33%"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>You click him</b><br>A smile and a wave. The minis do it too</td>
 </tr>
@@ -218,7 +218,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/cases.ts` | no connection, a refusal, out of usage, a subagent that fails, a command or a monitor left running, compacting |
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
-| `hooks/idles.ts` | the 26 idles |
+| `hooks/idles.ts` | the 27 idles |
 | `hooks/thoughts.ts` | his thought bubble, and the six silly things he does with it |
 | `hooks/arrivals.ts` | the nine ways he turns up |
 | `hooks/entrance.ts` | which of them it is, and that it is only once |
