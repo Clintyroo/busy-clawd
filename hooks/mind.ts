@@ -183,13 +183,13 @@ const settles = (mind: Mind, given: Given): Mind => {
   return now
 }
 
-/** How many of each kind of moment are kept. */
+/** How many messages are kept. Of those that are only counted the last one says it all. */
 const KEPT = 8
 const happens = (mind: Mind, moment: Happening): Mind => {
   const alike = mind.moments.filter(({ is }) => is === moment.is)
   const others = mind.moments.filter(({ is }) => is !== moment.is)
 
-  return { ...mind, moments: [...others, ...[...alike, { ...moment, id: (alike.at(-1)?.id ?? 0) + 1 }].slice(-KEPT)] }
+  return { ...mind, moments: [...others, ...[...alike, { ...moment, id: (alike.at(-1)?.id ?? 0) + 1 }].slice(moment.is === 'message' ? -KEPT : -1)] }
 }
 /** A message has gone out or come in. He sits down to it. */
 const posts = (mind: Mind, given: Given, way: Mail['way'], to?: number): Mind => (mind.isInTurn ? sitsDown(happens(mind, { is: 'message', way, ...(to !== undefined && { to }) }), given) : mind)

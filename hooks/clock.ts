@@ -8,7 +8,7 @@ import type { News } from './news'
  */
 
 /** Something to wait for, in milliseconds, and what it is news of if nothing else comes first. */
-export type Wait = { ms: number; then: News }
+type Wait = { ms: number; then: News }
 export type Waits = Readonly<Record<string, Wait>>
 /** The same without some of them. */
 export const without = (waits: Waits, ...names: readonly string[]): Waits => (names.some(name => name in waits) ? Object.fromEntries(Object.entries(waits).filter(([name]) => !names.includes(name))) : waits)

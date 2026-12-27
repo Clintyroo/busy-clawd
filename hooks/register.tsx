@@ -301,7 +301,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => (await abovePrompt($, e)) ?? next(e))
 
   // Other mods may have rows there as well. They go above him.
-  on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, ($, e, next) => {
+  on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, (_, e, next) => {
     const rows = hisRowLast(e.props.rows)
 
     return next(rows === undefined ? e : { ...e, props: { ...e.props, rows } })

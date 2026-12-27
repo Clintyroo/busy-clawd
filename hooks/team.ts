@@ -54,7 +54,13 @@ export const isUnplaced = (team: Team, id: string): boolean => workOf(team, id)?
 const hasMini = (one: AtWork | undefined): one is AtWork => one !== undefined && one.with === undefined && one.isUnplaced === undefined
 /** What the drawing is told of them. */
 export const helpersOf = ({ working }: Team): number[] => working.filter(one => hasMini(one) && one.isWoken === undefined).map(({ number }) => number)
-export const tinyOf = (team: Team): NonNullable<Doing['tiny']> => team.working.flatMap(({ number, with: host }) => (host === undefined ? [] : [{ id: number, of: agentOf(team, host)?.number ?? 0 }]))
+export const tinyOf = (team: Team): NonNullable<Doing['tiny']> =>
+  team.working.flatMap(({ number, with: host }) => {
+    // Whoever it sits with is at work as long as it does.
+    const mini = host === undefined ? undefined : workOf(team, host)
+
+    return mini === undefined ? [] : [{ id: number, of: mini.number }]
+  })
 
 /** The same with something else known of one of them. */
 const known = (team: Team, id: string, more: Partial<Agent>): Team => ({
