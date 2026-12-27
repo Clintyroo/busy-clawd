@@ -34,19 +34,66 @@ export function learn($: EngineInterface, news: News): Mind {
 
   return mind
 }
-/** Nothing comes of these for him, unless he does something else because of it or there is a moment to play. */
-const QUIET: readonly News['is'][] = ['asked', 'comesUp', 'toldNo', 'failed', 'endedAt', 'answered', 'triesAgain', 'maybeThrough', 'sends', 'startsAgents', 'theirs', 'left']
-/** These he is told of whatever he was told before: if he was loaded afresh, his old copy may have written since. */
-const ANEW: readonly News['is'][] = ['begins', 'ends']
-/** And these even if they change nothing, as a new copy that knows less may have sent him away in the classic layout. */
-const AGAIN: readonly News['is'][] = ['thinks', 'writes']
+/**
+ * When he is told of each kind of news. Most of it he is `told` if it changes what he knows, and
+ * - `quiet`: only if he does something else because of it, or there is a moment to play.
+ * - `anew`: whatever he was told before. If he was loaded afresh, his old copy may have written since.
+ * - `again`: even if it changes nothing, as a new copy that knows less may have sent him away in the classic layout.
+ */
+const TELLS: Readonly<Record<News['is'], 'told' | 'quiet' | 'anew' | 'again'>> = {
+  // ---- A response ----
+  asked: 'quiet',
+  comesUp: 'quiet',
+  begins: 'anew',
+  ends: 'anew',
+  endedAt: 'quiet',
+  toldNo: 'quiet',
+  startsOver: 'told',
+  reloaded: 'told',
+  // ---- His own work ----
+  asks: 'told',
+  answered: 'quiet',
+  thinks: 'again',
+  writes: 'again',
+  tool: 'told',
+  toolOver: 'told',
+  started: 'told',
+  compacts: 'told',
+  compacted: 'told',
+  word: 'told',
+  // ---- Getting through ----
+  triesAgain: 'quiet',
+  stuck: 'told',
+  maybeThrough: 'quiet',
+  through: 'told',
+  failed: 'quiet',
+  usage: 'told',
+  // ---- His agents ----
+  agentBegan: 'told',
+  agentEnded: 'told',
+  startsAgents: 'quiet',
+  placed: 'told',
+  counted: 'told',
+  left: 'quiet',
+  // ---- Messages ----
+  sends: 'quiet',
+  sent: 'told',
+  letter: 'told',
+  // ---- What is left running beside him ----
+  leftRunning: 'told',
+  theirs: 'quiet',
+  listed: 'told',
+  over: 'told',
+  forgotten: 'told',
+}
 /** Takes in what has happened, and tells him if that is news to him. */
 export function report($: EngineInterface, news: News): Mind {
   const was = mind
+  const when = TELLS[news.is]
   learn($, news)
-  if (ANEW.includes(news.is)) told = ''
-  const isTold = !QUIET.includes(news.is) || actOf(mind) !== actOf(was) || mind.moments !== was.moments
-  if (mind === was ? AGAIN.includes(news.is) : isTold) tell($)
+  if (when === 'anew') told = ''
+  const isTold = when !== 'quiet' || actOf(mind) !== actOf(was) || mind.moments !== was.moments
+  if (mind === was ? when === 'again' : isTold) tell($)
 
   return mind
 }
