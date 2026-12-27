@@ -55,6 +55,7 @@ export const isOver = (aside: Aside, id: string, how: How): Aside => {
 export const isForgotten = (aside: Aside, kind: string): Aside => aside.running.filter(one => one.kind === kind).reduce((left, { id }) => isOver(left, id, 'stopped'), aside)
 /** The list of all that still runs, whoever started it. The note that says how one ended may only come after this. */
 export const isListed = (aside: Aside, all: readonly Running[]): Aside => {
+  if (all.length === 0 && aside.running.length === 0 && aside.theirs.length === 0) return aside
   const theirs = aside.theirs.filter(id => all.some(one => one.id === id))
   const his = all.filter(({ id }) => !theirs.includes(id))
   const gone = aside.running.filter(({ id }) => !his.some(one => one.id === id) && !(note(id) in aside.waits))
