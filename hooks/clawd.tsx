@@ -38,14 +38,14 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
   fine: { x: ((event.fine?.x ?? event.x + 0.5) * ACROSS - marginFor(room)) / PER_COLUMN, y: ((event.fine?.y ?? event.y + 0.5) * DOWN) / PER_ROW },
 })
 
-/**
- * How much bigger each box is drawn, in his own pixels. The app cuts every place and size off at a 64th of one on the screen,
- * so where one box ends just halfway and the next begins there, they would come apart by a whole one, such as at 125% scaling:
- * his ears off his head, or a line through his hat.
- */
-const HAIR = 0.04
 /** To three decimals, as the app has it: any more only make the drawing longer. */
 const short = (n: number): number => Math.round(n * 1000) / 1000
+/**
+ * How long a box is that goes from one place to another, in columns or rows, with a `hair` more. The app cuts every place and
+ * size off at a 64th of a pixel on the screen, so where one box ends just halfway and the next begins there, they would come
+ * apart by a whole one, such as at 125% scaling: his ears off his head, or a line through his hat.
+ */
+const lengthOf = (from: number, to: number, hair: number): number => short(short(to) - short(from) + hair)
 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
@@ -126,8 +126,8 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
           position="absolute"
           left={short(x / PER_COLUMN)}
           top={short(y / PER_ROW)}
-          width={short((across + HAIR) / PER_COLUMN)}
-          height={short((down + HAIR) / PER_ROW)}
+          width={lengthOf(x / PER_COLUMN, (x + across) / PER_COLUMN, 0.003)}
+          height={lengthOf(y / PER_ROW, (y + down) / PER_ROW, 0.001)}
           backgroundColor={color}
         />
       ))}
