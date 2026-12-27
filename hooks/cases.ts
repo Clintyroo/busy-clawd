@@ -6,8 +6,9 @@ import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, edge, eyes, GOLD, GR
 import type { Look, Part } from './pixels'
 
 /**
- * The times something is out of the ordinary: he can't get through to Claude, the usage has run out, a helper's work
- * comes to nothing, a command still runs after he has left his desk, and the conversation is being compacted.
+ * The times something is out of the ordinary: he can't get through to Claude, Claude won't do something, the usage has run
+ * out, a helper's work comes to nothing, a command still runs after he has left his desk, and the conversation is being
+ * compacted.
  */
 
 const BLACK = '#0c0c0c'
@@ -78,6 +79,20 @@ export const trying = (t: number, screen: number, leaving: number): { lean: numb
   ex: isAsking(t) ? -1 : screen >= THROUGH ? 0 : 2,
   look: screen >= THROUGH + 8 ? 'happy' : 'open',
 })
+
+// ---- Claude won't do it ----
+
+/** Frames he takes to shake his head, and how many are left of it if something else comes up. */
+export const SHAKES = 45
+export const STOPS_SHAKING = 8
+const EACH_WAY = 19
+/** How far his head is turned `t` frames into it, from -1 to 1: twice to either side, less and less, and he is back where he was. */
+export const shakeAt = (t: number): number => -Math.sin((t / EACH_WAY) * Math.PI * 2) * ease(t, 0, 5) * (1 - 0.35 * ease(t, 10, 26)) * (1 - ease(t, SHAKES - 13, SHAKES))
+/**
+ * How that shows on him, who has no neck: his eyes go across, and the rest of him gives a little with them. At his desk he
+ * looks a little toward his screen already, so there they go less far that way and further the other.
+ */
+export const shaking = (turned: number, isAtDesk: boolean): { lean: number; ex: number } => ({ lean: 1.2 * turned, ex: Math.round(2.6 * turned - (isAtDesk ? 1.2 * Math.abs(turned) : 0)) })
 
 // ---- The usage has run out ----
 

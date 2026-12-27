@@ -1,12 +1,15 @@
 import type { Doing, Everyone, Look, Mail, Shell } from '../types'
 import { ARRIVALS } from './arrivals'
-import { canGetOff, canLookUp, GIVES_OUT, isGesturing, LAST_PRESS, ROUND, showsEnd, sitsStill, THROUGH, TRY } from './cases'
+import { canGetOff, canLookUp, GIVES_OUT, isGesturing, LAST_PRESS, ROUND, shakeAt, SHAKES, showsEnd, sitsStill, STOPS_SHAKING, THROUGH, TRY } from './cases'
 import type { LeftOn, Press } from './cases'
 import { holdsWork, isReading } from './mail'
 import type { Plane, Reading, Show } from './mail'
 import { IDLES, OWN } from './idles'
-import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, restOf } from './scenes'
+import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
+import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
+import type { Tiny } from './tiny'
+import { SILLIES } from './thoughts'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
 /** He moves thirty times a second, and does everything else at a third of that. */
@@ -44,6 +47,9 @@ const ASLEEP_AFTER = 3000
 /** Tenths of a second until he first finds something to do, counted from the end of a response, and between one and the next. */
 const FIRST_IDLE = 40
 const IDLE_GAP = 400
+/** Tenths of a second he only thinks before he does something silly, if he is to, and after it before he does it again. */
+const FIRST_SILLY = 40
+const SILLY_GAP = 200
 /** He does this many other things before he does the same one again. */
 const REMEMBERS = 12
 
@@ -64,6 +70,8 @@ export const COVER = 6
 const HELPER_HEIGHT = 16
 const DRESSED_HEIGHT = 28
 const APART = 4
+/** Frames a tiny one takes to come up from behind its mini's laptop. */
+const TINY_RISE = 10
 /** A helper whose work came to nothing goes down more slowly, and when several do at once, each starts a little after the last. */
 const SLOWLY = 0.55
 const STAGGER = 2
@@ -124,14 +132,19 @@ export const nextLook = (stays: readonly number[], leaves: readonly number[] = [
 /**
  * A helper on the move: how far it has come up, walked and ducked, in frames, and between which places. One that `awaits` a
  * message stays down until it gets there. `changing` is how far it is with going down and coming up in something else.
+ * `isTall` is one with something on its head, or on its laptop, so that it has further to go.
  */
-export type Mini = Helper & { from: number; to: number; risen: number; walked: number; ducked: number; lids: Lids; awaits?: boolean; look: number; wears: Look; changing?: number }
-export const newMini = ({ doing, helpers, wants }: Pick<Live, 'doing' | 'helpers' | 'wants'>, id: number): Mini => {
+export type Mini = Helper & { from: number; to: number; risen: number; walked: number; ducked: number; lids: Lids; awaits?: boolean; look: number; wears: Look; changing?: number; isTall?: boolean }
+export const newMini = ({ doing, helpers, tiny, wants }: Pick<Live, 'doing' | 'helpers' | 'tiny' | 'wants'>, id: number): Mini => {
   const place = helpers.length
   const look = doing.looks?.find(one => one.id === id)?.look ?? nextLook(helpers.filter(({ leaving }) => leaving === undefined).map(({ look }) => look), helpers.filter(({ leaving }) => leaving !== undefined).map(({ look }) => look))
 
-  return { id, age: 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, isHidden: true, lids: lids(), look, wears: wants.minis[look] ?? NOTHING }
+  // One that sat with another before goes on where it was.
+  return { id, age: tiny.find(one => one.id === id)?.age ?? 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, isHidden: true, lids: lids(), look, wears: wants.minis[look] ?? NOTHING }
 }
+/** One on its mini's laptop: how far it has come up and gone down, in frames, and whether it only goes because its mini does. */
+export type Small = Tiny & { risen: number; ducked: number; lids: Lids; isSwept?: boolean }
+const newSmall = ({ id, of }: { id: number; of: number }): Small => ({ id, of, age: 0, risen: 0, ducked: 0, drop: TINY_HEIGHT, lids: lids() })
 export type Live = {
   doing: Doing
   wanted: Scene
@@ -153,6 +166,10 @@ export type Live = {
   /** The last screen, while the next comes down over it, and for how many frames it has. */
   cover?: { from: Shown | undefined; for: number }
   helpers: Mini[]
+  /** The agents of his agents, each with a place on the laptop of its mini, or waiting for one. */
+  tiny: Small[]
+  /** How many of them may stand beside him at most, however much room there is. */
+  most: number
   lids: Lids
   /** What he has on, what everyone is to have on, and whether he is about to change or changing. */
   outfit: Look
@@ -170,6 +187,12 @@ export type Live = {
   lingered: number
   /** How he is turning up, how many frames into it he is, and for how many the app hasn't kept up. */
   arriving?: { which: number; t: number; held: number }
+  /**
+   * How many times Claude wouldn't do something, as far as he knows, and his shaking his head at the last: for how many
+   * frames he has had it to do, how many he is into it, and how many he has been leaving off for something else.
+   */
+  refusals: number
+  shake?: { age: number; t: number; stops?: number }
   /** Frames into ducking down here and popping up at another seat. */
   swap?: number
   shown?: Shown
@@ -187,6 +210,9 @@ export type Live = {
   isMinding?: boolean
   /** What he is passing the time with, how many frames he has been putting it away, how long until the next, and what he did lately. */
   idle?: Idle & { away?: number }
+  /** The silly thing he does as he thinks, how long he has been at it, for how many frames he has been putting it away, and how long until the next. */
+  silly?: { which: number; t: number; away?: number }
+  untilSilly: number
   untilIdle: number
   lately: number[]
 }
@@ -204,8 +230,9 @@ const leastFor = (scene: Scene): number => {
 
   return isScreenAct(scene) ? LEAST_WORKING : 0
 }
+const hasThought = (scene: Scene): boolean => scene === 'think' || scene === 'ponder'
 /** Whether something hangs over his head, a thought or his snores, and how far it comes. */
-const hasAloft = (scene: Scene): boolean => scene === 'think' || scene === 'ponder' || scene === 'sleep'
+const hasAloft = (scene: Scene): boolean => hasThought(scene) || scene === 'sleep'
 const fullAloft = (scene: Scene): number => (hasAloft(scene) ? ALOFT : 0)
 /** Where a scene has him: at one of the computers, or -1 for standing about. */
 export const seatOf = (scene: Scene, computer: number): number => (scene === 'think' || scene === 'pause' || scene === 'lost' || isScreenAct(scene) ? computer : -1)
@@ -220,13 +247,15 @@ const isOnFeet = (live: Live): boolean => seatOf(live.scene, 0) === -1 && (live.
 const isShowingEnd = ({ leftOn, scene, wanted }: Live): boolean =>
   leftOn?.over !== undefined && leftOn.over < showsEnd(leftOn.how) && seatOf(scene, 0) === -1 && seatOf(wanted, 0) !== -1
 /**
- * Whether he has to stay as he is a little longer: he has only just started, the response may not really be over, or his
- * screen was going off and has to come back on.
+ * Whether he has to stay as he is a little longer: he has only just started, the response may not really be over, he is
+ * shaking his head, or his screen was going off and has to come back on.
  */
 const isHeld = (live: Live): boolean =>
-  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowingEnd(live) || (live.off !== undefined && live.wanted !== 'spent')
+  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowingEnd(live) || isShaking(live) || (live.off !== undefined && live.wanted !== 'spent')
 /** Whether he couldn't get through and now does, rather than having given up. */
 export const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
+/** Whether he is shaking his head just now. */
+export const isShaking = ({ shake }: Live): boolean => shake !== undefined && shake.t > 0
 /** Whether there is nothing else for him to do once he is off his laptop, so that he may take his time. */
 const isUnhurried = ({ wanted }: Live): boolean => wanted === 'idle' || wanted === 'spent' || wanted === 'pause' || wanted === 'lost'
 /** Whether he is done on his laptop: back on his feet with it out of sight, or at a point where he can duck down with it. */
@@ -245,7 +274,7 @@ export const isSittingStill = (live: Live): boolean => isSeated(live) && sitsSti
 export const hasMoment = (live: Live): boolean => isSeated(live) && canLookUp(live.press?.p ?? 0)
 /** Whether nothing he was at is left half done. */
 export const isFinished = (live: Live): boolean => {
-  if (live.cover !== undefined || live.idle !== undefined || live.cocoa > 0 || (live.cap > 0 && live.wanted !== 'sleep')) return false
+  if (live.cover !== undefined || live.idle !== undefined || live.silly !== undefined || live.cocoa > 0 || (live.cap > 0 && live.wanted !== 'sleep')) return false
   if (hasAloft(live.scene)) return live.aloft === 0
   if (live.scene === 'done') return live.since >= JUMP
 
@@ -274,7 +303,9 @@ export const change = (live: Live): void => {
   live.computer = live.doing.computer
   live.since = live.scene === 'pause' || live.scene === 'lost' || live.scene === 'idle' ? took : 0
   live.aloft = live.mailed = 0
+  live.untilSilly = Math.max(0, FIRST_SILLY - took)
   delete live.idle
+  delete live.silly
   delete live.finishing
   delete live.isResting
   delete live.cover
@@ -292,8 +323,11 @@ export const change = (live: Live): void => {
   if (live.swap !== undefined || seatOf(live.scene, 0) === -1) delete live.cover
 }
 
+/** The first place that nobody has on the laptop of the mini with this number. */
+const freeSeat = ({ tiny }: Live, of: number): number | undefined =>
+  Array.from({ length: SEATS }, (_, seat) => seat).find(seat => !tiny.some(one => one.of === of && one.seat === seat))
 /** Everyone already in place, for when he is first drawn. */
-export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number): Live => {
+export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
   const wanted = doing.act === 'done' ? 'idle' : doing.act
   // Once he has arrived he gets on with whatever there is to do.
@@ -302,7 +336,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, turns: { plane: seen % 2 === 0, jelly: seen % 2 === 0 } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], lids: lids(), outfit: everyone.him, wants: everyone, post, mailed: 0, planes: [], untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, lids: lids(), outfit: everyone.him, wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -311,7 +345,12 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   if (scene === 'spent') live.cap = live.cocoa = 1
   if (live.press !== undefined) live.press.up = live.press.sat = 1
   if (doing.shell === 'running' && isOnFeet(live)) live.leftOn = { risen: RISE, ducked: 0, age: 0, how: doing.shell }
-  doing.helpers.forEach(id => live.helpers.push({ ...newMini(live, id), risen: RISE, isHidden: false }))
+  doing.helpers.forEach((id, i) => live.helpers.push({ ...newMini(live, id), ...(i < most && { risen: RISE, isHidden: false }) }))
+  doing.tiny?.forEach(one => {
+    const seat = freeSeat(live, one.of)
+    const isShown = live.helpers.some(({ id, isHidden }) => id === one.of && isHidden === false)
+    live.tiny.push({ ...newSmall(one), ...(isShown && seat !== undefined && { seat, risen: TINY_RISE, drop: 0 }) })
+  })
 
   return live
 }
@@ -319,6 +358,8 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
 /** Takes in what he was just told: his next scene, and who is working for him now. */
 export const hear = (live: Live, doing: Doing): void => {
   if (live.doing.act !== doing.act) live.wanted = doing.act
+  if ((doing.refusals ?? 0) > live.refusals) live.shake = { age: 0, t: 0 }
+  live.refusals = doing.refusals ?? 0
   live.doing = doing
   let behind = 0
   live.helpers.forEach(helper => {
@@ -369,8 +410,25 @@ const passTime = (live: Live, isWatched: boolean, room: number): void => {
   }
 }
 
-/** Whether he keeps his hands off the keys: someone clicked him, or he is about to change. */
-const isHoldingStill = ({ isLookingUp, isChanging }: Live): boolean => isLookingUp === true || isChanging === true
+/** Does something silly if he is to and has been thinking for a while, and only while somebody is looking. */
+const beSilly = (live: Live, isWatched: boolean): void => {
+  const { silly, doing, scene, wanted, untilSilly } = live
+  if (silly !== undefined) {
+    if (silly.away !== undefined) return
+    silly.t += 1
+    if (silly.t < (SILLIES[silly.which]?.lasts ?? 0)) return
+    delete live.silly
+    live.untilSilly = SILLY_GAP
+    return
+  }
+  const one = SILLIES[doing.silly ?? -1]
+  if (one === undefined || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
+  if (live.finishing !== undefined || live.stop !== undefined || live.show !== undefined || live.isChanging === true) return
+  if (untilSilly > 0) live.untilSilly -= 1
+  else if (isWatched) live.silly = { which: doing.silly ?? 0, t: 0 }
+}
+/** Whether he keeps his hands off the keys: someone clicked him, or he is about to change or to shake his head. */
+const isHoldingStill = ({ isLookingUp, isChanging, shake }: Live): boolean => isLookingUp === true || isChanging === true || shake !== undefined
 /** Moves his hands on, and stops them at the first place they can once he is finishing off or looking up. */
 export const moveHands = (live: Live, isWorking: boolean): void => {
   if (isWorking && live.isResting !== true) live.beat += 1
@@ -426,6 +484,11 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
     blink(helper.lids)
     helper.isBlinking = helper.lids.shut > 0
   })
+  live.tiny.forEach(one => {
+    if (one.leaving === undefined) one.age += 1
+    blink(one.lids)
+    one.isBlinking = one.lids.shut > 0
+  })
   blink(live.lids)
   if (live.leftOn !== undefined) live.leftOn.age += 1
   // Nothing else gets going until he is up.
@@ -440,6 +503,7 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
   if (isWorking && live.finishing === undefined && live.stop === undefined && live.shown !== undefined) live.shown.t += 1
   moveHands(live, isWorking && live.show === undefined)
 
+  beSilly(live, isWatched)
   if (live.scene === 'done' && live.wanted === 'done' && live.since >= DONE_FOR) live.wanted = 'idle'
   if ((live.scene === 'pause' || live.scene === 'lost') && live.wanted === live.scene && live.since >= PAUSE_FOR) live.wanted = 'idle'
   if (live.scene === 'spent' && live.wanted === 'spent' && live.since >= ASLEEP_AFTER) live.wanted = 'sleep'
@@ -464,6 +528,11 @@ const finish = (live: Live): void => {
     }
   }
   const so = live.finishing ?? live.stop
+  if (live.silly !== undefined && (so !== undefined || live.isChanging === true)) live.silly.away ??= 0
+  if (live.silly?.away !== undefined && ++live.silly.away >= PUT_AWAY) {
+    delete live.silly
+    live.untilSilly = SILLY_GAP
+  }
   if (so === undefined) return
   const left = FINISH - so
   if (live.finishing === undefined) live.stop = so + 1
@@ -534,6 +603,26 @@ const leaveOn = (live: Live, isStill: boolean): void => {
   if (leftOn.ducked > 0 || !isOnFeet(live) || (leftOn.over ?? 0) >= showsEnd(leftOn.how)) leftOn.ducked += 1
   if (leftOn.ducked >= DUCK || (isStill && leftOn.ducked > 0)) delete live.leftOn
 }
+/** Tenths of a second he may be late with it: after that nobody would know what it is about. */
+const TOO_LATE = 30
+/**
+ * One frame of shaking his head. He begins once he is done with what he was at and only sits or stands there. If something
+ * else has come up by then he leaves it, and if it comes up while he is at it he finishes, or soon leaves off.
+ */
+const shakeHead = (live: Live, isStill: boolean): void => {
+  const { shake, wanted, scene } = live
+  if (shake === undefined) return
+  const isOn = wanted === 'pause' || wanted === 'idle' || wanted === 'team'
+  shake.age += 1
+  if (shake.t === 0) {
+    if (!isOn || isStill || shake.age > TOO_LATE * FRAMES_PER_TICK) return void delete live.shake
+    const isBusy = scene !== wanted || !isSameSeat(live) || live.swap !== undefined || live.show !== undefined || live.stop !== undefined || live.isLookingUp === true
+    if (isBusy || (isScreenAct(scene) && live.isResting !== true)) return
+  } else if (wanted !== scene && shake.t < SHAKES - STOPS_SHAKING) shake.stops ??= 0
+  shake.t += 1
+  if (shake.stops !== undefined) shake.stops += 1
+  if (isStill || shake.t >= SHAKES || (shake.stops ?? 0) >= STOPS_SHAKING) delete live.shake
+}
 /** Goes down to change as soon as there is something else to wear, from a place where he can leave what he is at. */
 const getDressed = (live: Live): void => {
   if (isSameLook(live.outfit, live.wants.him)) return void delete live.isChanging
@@ -541,7 +630,7 @@ const getDressed = (live: Live): void => {
   const { scene, finishing, stop, show, isResting } = live
   // A letter may take him long, so he goes down with it.
   const isWithLetter = show !== undefined && isReading(show)
-  if (finishing !== undefined || (!isWithLetter && (show !== undefined || stop !== undefined)) || isJumping(live)) return
+  if (finishing !== undefined || (!isWithLetter && (show !== undefined || stop !== undefined)) || isJumping(live) || isShaking(live) || live.silly !== undefined) return
   // His hands never take long to come to rest, and on the big keyboard that is when he has landed.
   if (isWithLetter || (scene === 'compact' ? hasMoment(live) : !isScreenAct(scene) || isResting === true)) live.swap = 0
 }
@@ -578,7 +667,7 @@ const dressMini = (live: Live, helper: Mini, isStill: boolean): void => {
   if (helper.changing === undefined && isSameLook(helper.wears, wants)) return
   const isBusy = isWithMessage(helper) || isExpecting(live, helper.id)
   if (helper.changing === undefined) {
-    if (helper.risen < RISE || helper.leaving !== undefined || isBusy) return
+    if (helper.risen < RISE || helper.ducked > 0 || helper.leaving !== undefined || isBusy) return
     helper.changing = 0
   }
   helper.changing += 1
@@ -588,6 +677,62 @@ const dressMini = (live: Live, helper: Mini, isStill: boolean): void => {
     if (helper.leaving !== undefined && !isBusy) Object.assign(helper, { leaving: leavesIn(helper), ducked: DUCK })
   }
   if (helper.changing >= DUCK + RISE) delete helper.changing
+}
+
+/** How many helpers there are to be seen beside him: as many as fit, and as he may have. */
+export const besideHim = ({ most }: Live, room: number): number => Math.min(room, most)
+/**
+ * Whether a helper that still has work goes down all the same, because he is to have fewer beside him. They go from the
+ * outside in, each a little after the one before, and never with a message in their hands. Once on its way down it goes all
+ * the way, and comes up again if it may.
+ */
+const isSentOff = ({ helpers, most }: Live, helper: Mini, i: number): boolean => {
+  if (helper.leaving !== undefined || isWithMessage(helper)) return false
+  if (helper.ducked > 0) return true
+  const next = helpers[i + 1]
+  const isNextFirst = next !== undefined && next.risen > 0 && next.ducked < APART && next.leaving === undefined && !isWithMessage(next)
+
+  return i >= most && helper.risen >= RISE && helper.changing === undefined && !isNextFirst
+}
+
+/**
+ * One frame of the tiny ones, once their minis have moved. They come up one after the other while their mini sits still, and
+ * go down as it does with its laptop. One that has finished hops first, but not one whose mini leaves: that sinks away at
+ * once, and if it still has work it turns up again as a mini of its own.
+ */
+const moveTiny = (live: Live, isStill: boolean): void => {
+  const { doing, helpers } = live
+  const miniOf = (of: number): Mini | undefined => helpers.find(({ id }) => id === of)
+  live.tiny = live.tiny.filter(one => {
+    const mini = miniOf(one.of)
+    const isDown = mini === undefined || mini.risen === 0
+    // Whatever becomes of its mini while it is out of sight, it comes up afresh.
+    if (isDown) Object.assign(one, { seat: undefined, risen: 0 })
+    const isAtWork = doing.tiny?.some(({ id, of }) => id === one.id && of === one.of) === true
+    if (one.leaving === undefined && (!isAtWork || mini?.leaving !== undefined)) {
+      const how = doing.cut?.find(({ id }) => id === one.id)?.how
+      Object.assign(one, { leaving: 0, ...(how !== undefined && { cut: how }) })
+    } else if (one.leaving !== undefined) one.leaving += 1 / FRAMES_PER_TICK
+    one.isSwept = one.leaving !== undefined && (mini?.leaving !== undefined || doing.helpers.includes(one.id) || one.isSwept === true)
+    if (one.leaving === undefined) return true
+    const isOff = one.isSwept || one.leaving >= (one.cut === undefined ? TINY_HOPS : TINY_SHRUGS)
+    // Out of sight its bar on his screen still runs to its end.
+    if (one.seat === undefined || isStill) return !isOff
+    if (isOff) one.ducked += 1
+    return one.ducked < DUCK
+  })
+  doing.tiny?.forEach(one => {
+    if (miniOf(one.of)?.leaving === undefined && !live.tiny.some(({ id }) => id === one.id)) live.tiny.push(newSmall(one))
+  })
+  for (const one of live.tiny) {
+    const mini = miniOf(one.of)
+    const isCalm = mini !== undefined && mini.risen >= RISE && mini.ducked === 0 && mini.changing === undefined && mini.isHidden === false
+    const isNext = !live.tiny.some(({ of, risen }) => of === one.of && risen > 0 && risen < APART)
+    if (one.seat === undefined && isCalm && (isNext || isStill) && one.leaving === undefined) one.seat = freeSeat(live, one.of)
+    if (one.seat === undefined) continue
+    one.risen = isStill ? TINY_RISE : Math.min(TINY_RISE, one.risen + 1)
+    one.drop = Math.max(TINY_HEIGHT * (1 - popUp(one.risen / TINY_RISE)), 0) + TINY_HEIGHT * duck(one.ducked / DUCK)
+  }
 }
 
 /** One frame of moving about. With motion turned down, everyone is simply where they are going. */
@@ -604,6 +749,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     delete live.arriving
     delete live.cover
     delete live.isChanging
+    delete live.silly
     live.outfit = live.wants.him
     live.aloft = fullAloft(live.scene)
   } else {
@@ -630,6 +776,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     }
     passOver(live)
   }
+  shakeHead(live, isStill)
   knockOff(live, isStill)
   leaveOn(live, isStill)
   pressOn(live, isStill)
@@ -640,13 +787,14 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     // Whoever there is no room for is out of sight, and pops up once there is. Nobody comes up only to give out.
     if (helper.place > room - 1) helper.risen = 0
     dressMini(live, helper, isStill)
+    const isWelcome = i < besideHim(live, room)
 
-    if (isStill) Object.assign(helper, { place: i, from: i, to: i, walked: WALK, risen: i < room ? RISE : 0 })
+    if (isStill) Object.assign(helper, { place: i, from: i, to: i, walked: WALK, risen: isWelcome ? RISE : 0, ...(helper.leaving === undefined && { ducked: 0 }) })
     else if (helper.risen === 0) {
       // Out of sight until there is a place free, then up into it, just after the one before.
       Object.assign(helper, { place: i, from: i, to: i })
       // Nor under him, if he is standing there.
-      if (i < room && !isAway(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
+      if (isWelcome && !isAway(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
     } else {
       if (helper.risen < RISE) helper.risen += 1
       if (helper.to !== i) Object.assign(helper, { from: helper.place, to: i, walked: 0 })
@@ -655,12 +803,18 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
         helper.place = helper.walked === WALK ? i : helper.from + (i - helper.from) * stroll(helper.walked / WALK)
       }
       if ((helper.leaving ?? 0) >= leavesIn(helper)) helper.ducked += helper.cut === undefined ? 1 : SLOWLY
+      else if (isSentOff(live, helper, i)) helper.ducked += 1
+      // Out of sight it goes on with its work, and its bar on his screen with it.
+      if (helper.ducked >= DUCK && helper.leaving === undefined) Object.assign(helper, { risen: 0, ducked: 0 })
     }
     helper.isHidden = helper.risen === 0
-    const height = isSameLook(helper.wears, NOTHING) ? HELPER_HEIGHT : DRESSED_HEIGHT
+    // It is only measured before it goes, or it would jump if that changed on the way.
+    if ((helper.drop ?? 0) === 0 || helper.risen <= 1 || helper.changing === DUCK) helper.isTall = !isSameLook(helper.wears, NOTHING) || live.tiny.some(({ of, seat }) => of === helper.id && seat !== undefined)
+    const height = helper.isTall === true ? DRESSED_HEIGHT : HELPER_HEIGHT
     helper.drop = height * (helper.ducked > 0 ? duck(Math.min(1, helper.ducked / DUCK)) : helper.changing !== undefined ? downAt(helper.changing) : 1 - popUp(helper.risen / RISE))
     helper.stride = helper.walked < WALK ? 1 + (Math.floor(helper.walked / 3) % 2) : 0
   })
+  moveTiny(live, isStill)
 }
 
 /** The sparks are over before he has landed for good. */
@@ -673,6 +827,7 @@ export const isMoving = (live: Live): boolean =>
   live.cover !== undefined ||
   live.aloft !== fullAloft(live.scene) ||
   isJumping(live) ||
+  isShaking(live) ||
   live.off !== undefined ||
   (live.scene === 'spent' && live.cocoa < 1) ||
   live.scene === 'compact' ||
@@ -681,10 +836,15 @@ export const isMoving = (live: Live): boolean =>
   isGesturing(live.scene, live.since) ||
   (live.leftOn !== undefined && (live.leftOn.risen < RISE || live.leftOn.ducked > 0 || live.leftOn.over !== undefined)) ||
   live.idle !== undefined ||
-  live.helpers.some(({ risen, walked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
+  live.silly !== undefined ||
+  live.tiny.some(({ seat, risen, leaving }) => seat !== undefined && (risen < TINY_RISE || leaving !== undefined)) ||
+  live.helpers.some(({ risen, walked, ducked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || ducked > 0 || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
 /** What he is passing the time with, drawn as finely as his jump. Once he is putting it away it goes no further. */
 export const idleOf = ({ idle, part }: Live): Idle | undefined =>
   idle && (idle.away === undefined ? { which: idle.which, t: idle.t + part, free: idle.free ?? 0 } : { which: idle.which, t: idle.t, free: idle.free ?? 0, into: 1 - stroll(idle.away / PUT_AWAY) })
+/** The same for the silly thing he does as he thinks. */
+const sillyOf = ({ silly, part }: Live): Between['silly'] =>
+  silly && { which: silly.which, t: silly.t + (silly.away === undefined ? part : 0), into: 1 - stroll((silly.away ?? 0) / PUT_AWAY) }
 /** The time to draw him at. Only the jump and a few other movements are drawn finer than a tenth of a second. */
 export const timeOf = (live: Live): number => live.since + (isJumping(live) || isGesturing(live.scene, live.since) ? live.part : 0)
 /** The little terminal as it is to be drawn. */
@@ -692,7 +852,7 @@ const terminalOf = ({ leftOn }: Live): LeftOn | undefined =>
   leftOn && { t: leftOn.age, over: leftOn.over, how: leftOn.how, drop: TERMINAL_HEIGHT * (leftOn.ducked > 0 ? duck(leftOn.ducked / DUCK) : 1 - popUp(leftOn.risen / RISE)) }
 /** Where he is between what he was doing and what is next. */
 export const betweenOf = (live: Live): Between => {
-  const { beat, isResting, cover, aloft, finishing, stop = 0, show, planes, off = 0, cap, cocoa } = live
+  const { beat, isResting, cover, aloft, finishing, stop = 0, show, planes, off = 0, cap, cocoa, shake } = live
 
   return {
     beat,
@@ -707,6 +867,8 @@ export const betweenOf = (live: Live): Between => {
     press: live.press,
     show,
     planes,
+    silly: sillyOf(live),
+    shake: shake && shake.t > 0 ? shakeAt(shake.t) * (1 - (shake.stops ?? 0) / STOPS_SHAKING) : undefined,
     outfit: live.outfit,
     arriving: live.arriving,
   }

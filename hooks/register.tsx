@@ -2,13 +2,15 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
-import { actForTool, FOLLOWED, TO_SESSION } from './acts'
+import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import { nextArrival } from './arrivals'
 import { columnsFor, ROWS } from './cells'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
+import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
+import { maybeSilly } from './thoughts'
 import { hangWardrobe, openWardrobe } from './window'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
@@ -36,6 +38,8 @@ let isCarryingOn = false
 /** When the last response ended, and whether it was cut short. */
 let endedAt = Number.NEGATIVE_INFINITY
 let wasCutShort = false
+/** How many responses ended because Claude wouldn't do what it was asked. He shakes his head at each, and then sits on as after an interruption. */
+let refusals = 0
 /** A new response this soon after the last one was already waiting to cut in, in milliseconds: nobody types that fast. */
 const CUTS_IN = 2500
 /** Whether a new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after. */
@@ -57,6 +61,34 @@ const whatIsLeft = (): Act => {
 /** The agents now working, and the number each was given, which it keeps if it is woken again. */
 const working = new Set<string>()
 const numbers = new Map<string, number>()
+/**
+ * Which agent started each of them, if it wasn't Claude himself, and the one each of those sits with: a tiny one on the
+ * laptop of its mini. Nobody has to look that up until one of them is known to start agents: those are the `starters`.
+ * `unplaced` are agents that only just began, for as long as it takes to look.
+ */
+const parents = new Map<string, string | undefined>()
+const sitsWith = new Map<string, string>()
+const starters = new Set<string>()
+const unplaced = new Set<string>()
+/** Whether an agent at work has a mini of its own. */
+const hasMini = (id: string): boolean => working.has(id) && !sitsWith.has(id) && !unplaced.has(id)
+/** The nearest of those it comes from that has a mini, if any is still at work. */
+const hostOf = (id: string): string | undefined => {
+  const been = new Set([id])
+  for (let from = parents.get(id); from !== undefined && !been.has(from); from = parents.get(from)) {
+    if (hasMini(from)) return from
+    been.add(from)
+  }
+  return undefined
+}
+/** Gives an agent its place: with the mini of the one that started it, or else a mini of its own. */
+const seat = (id: string): void => {
+  const host = hostOf(id)
+  if (host !== undefined) return void sitsWith.set(id, host)
+  // Its look goes by who else is there, so it isn't one of them yet.
+  giveLook(numberOf(id))
+  sitsWith.delete(id)
+}
 /** Which of the five looks each agent goes by, by its number, and those whose helper may still be there though they have no work. */
 const looks = new Map<number, number>()
 const lingering = new Map<number, Timer>()
@@ -66,7 +98,7 @@ const GIVES_OUT = 3200
 const VISITS = 6000
 /** Gives an agent the look it had, or else the first that nobody there has. It keeps it for as long as it is there. */
 const giveLook = (number: number): void => {
-  const atWork = [...working].map(id => numbers.get(id) ?? 0)
+  const atWork = [...working].filter(hasMini).map(id => numbers.get(id) ?? 0)
   const had = looks.get(number)
   if (had !== undefined && (atWork.includes(number) || lingering.has(number))) return
   const looksOf = (all: readonly number[]): number[] => all.map(other => looks.get(other) ?? 0)
@@ -160,6 +192,17 @@ let comingBack: Timer | undefined
 let isAway = false
 const nameOf = ({ take }: Stage): string => `clawd-${take}`
 
+/** What he was last told to do, and which silly thing he is to do in this think, if any and if it lasts. */
+let last: Act = 'idle'
+let silly: number | undefined
+/**
+ * Now and then a think is a silly one. The terminal's own working word could say which: `maybeSilly(act, word)`, with the
+ * `word` of `Spinner`. In the desktop app that is no such word but the name of the step, so there it is any of them.
+ */
+const muse = (act: Act): void => {
+  if (act !== last) silly = act === 'think' || act === 'ponder' ? maybeSilly(act) : undefined
+  last = act
+}
 /** Before any agent has started, he is still writing out what they should do. */
 const actNow = (): Act => {
   if (compactions.size > 0) return 'compact'
@@ -172,13 +215,16 @@ const now = (): Doing => ({
   act: actNow(),
   task,
   computer,
-  helpers: [...working].filter(id => !woken.has(id)).map(id => numbers.get(id) ?? 0),
+  helpers: [...working].filter(id => hasMini(id) && !woken.has(id)).map(numberOf),
   born,
   ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
   ...(shell !== undefined && { shell }),
   ...(isCompacted !== undefined && { isCompacted }),
   ...(mail.length > 0 && { mail }),
   ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
+  ...(refusals > 0 && { refusals }),
+  ...(silly !== undefined && { silly }),
+  ...(sitsWith.size > 0 && { tiny: [...sitsWith].map(([id, host]) => ({ id: numberOf(id), of: numberOf(host) })) }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
@@ -189,6 +235,7 @@ function tell($: EngineInterface): void {
     isAtDesk = true
   } else if (act === 'lost') isAtDesk = true
   else if (act === 'spent') isAtDesk = false
+  muse(act)
   const news = JSON.stringify(now())
   if (news === told) return
   told = news
@@ -213,7 +260,9 @@ const numberOf = (id: string): number => {
 const join = (id: string): void => {
   const number = numberOf(id)
   if (sending > 0 && !working.has(id)) woken.add(id)
-  giveLook(number)
+  if (starters.size === 0) parents.set(id, parents.get(id))
+  if (!parents.has(id)) unplaced.add(id)
+  else if (!working.has(id)) seat(id)
   working.add(id)
   stopLingering(number)
   cut.delete(numbers.get(id) ?? -1)
@@ -223,22 +272,42 @@ const join = (id: string): void => {
   else if (main === 'ponder') main = 'think'
 }
 const leave = ($: EngineInterface, id: string, how?: Cut): void => {
+  const isMini = hasMini(id)
   if (!working.delete(id)) return
-  linger($, numbers.get(id) ?? 0, how === undefined ? LEAVES : GIVES_OUT)
+  if (isMini) linger($, numbers.get(id) ?? 0, how === undefined ? LEAVES : GIVES_OUT)
+  sitsWith.delete(id)
+  unplaced.delete(id)
+  // Those that sat with it and are still at work find another place.
+  ;[...sitsWith].filter(([, host]) => host === id).forEach(([other]) => seat(other))
   if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
   if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
   if (working.size > 0 || main !== 'team') return
   main = isInTurn ? thinking() : how === 'stopped' && wasCutShort ? 'pause' : 'idle'
 }
+/** Looks up who started an agent, and gives it its place. It takes no time to speak of, and nothing waits for it. */
+async function place($: EngineInterface, id: string): Promise<void> {
+  const agents = await $.agent.list().catch(() => [])
+  agents.forEach(one => parents.set(one.id, one.parentId))
+  // One that isn't there is taken to be Claude's own.
+  if (!parents.has(id)) parents.set(id, undefined)
+  if (unplaced.has(id)) seat(id)
+  unplaced.delete(id)
+  tell($)
+}
 /** Checks the count against the session's own list, for an agent that ended without a word or was already running. */
 async function recount($: EngineInterface): Promise<void> {
   const before = new Map(heard)
-  for (const { id, status } of await $.agent.list()) {
+  const agents = await $.agent.list()
+  agents.forEach(({ id, parentId }) => parents.set(id, parentId))
+  for (const { id, status } of agents) {
     // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
     if (heard.get(id) !== before.get(id)) continue
     // One that waits, such as for an agent of its own, is still in the middle of its turn.
     if (status === 'running' || status === 'waiting') {
-      if (!heard.has(id)) join(id)
+      if (heard.has(id)) continue
+      // It may be in the middle of starting one.
+      starters.add(id)
+      join(id)
     } else if (status !== 'pending') leave($, id, HOW_CUT[status])
   }
   tell($)
@@ -248,6 +317,7 @@ async function recount($: EngineInterface): Promise<void> {
 function startOver($: EngineInterface): void {
   running.clear()
   working.clear()
+  ;[parents, sitsWith, starters, unplaced].forEach(all => all.clear())
   ;[...lingering.keys()].forEach(stopLingering)
   heard.clear()
   cut.clear()
@@ -260,6 +330,7 @@ function startOver($: EngineInterface): void {
   told = ''
   void comeBack($).catch(() => undefined)
   void lookAgain($).catch(() => undefined)
+  void lookAtCompany($).catch(() => undefined)
   void recount($).catch(() => tell($))
 }
 
@@ -275,7 +346,11 @@ function post($: EngineInterface, way: Mail['way'], to?: number): void {
 /** A message of his went through: to one of his own agents or, if none goes by that id or name, to another session. Without `to` it didn't. */
 async function sent($: EngineInterface, to?: string): Promise<void> {
   const agents = to === undefined ? [] : await $.agent.list().catch(() => [])
-  const mine = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)
+  const whom = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)
+  agents.forEach(({ id, parentId }) => parents.set(id, parentId))
+  // For an agent of an agent it goes to the mini that one sits with.
+  const host = whom && (hasMini(whom.id) ? undefined : (sitsWith.get(whom.id) ?? hostOf(whom.id)))
+  const mine = agents.find(({ id }) => id === host) ?? whom
   sending -= 1
   if (sending === 0) woken.clear()
   if (to === undefined) return tell($)
@@ -412,6 +487,7 @@ export const register: Register = (on, options) => {
     const last = await read($, crew)
     computer = last.computer
     mail = last.mail ?? []
+    refusals = Math.max(refusals, last.refusals ?? 0)
     // What an older version left there may still be the bars, which are no work of his.
     task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
     born = Math.max(born, last.born)
@@ -419,6 +495,7 @@ export const register: Register = (on, options) => {
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
     await lookAfterReload($).catch(() => undefined)
+    void lookAtCompany($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
 
@@ -538,6 +615,7 @@ export const register: Register = (on, options) => {
       if (comingBack === undefined) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
       void lookAgain($).catch(() => undefined)
+      void lookAtCompany($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')
@@ -546,7 +624,8 @@ export const register: Register = (on, options) => {
     } else {
       hears(e.agentId)
       join(e.agentId)
-      tell($)
+      if (unplaced.has(e.agentId)) void place($, e.agentId)
+      else tell($)
     }
 
     return next(e)
@@ -592,6 +671,8 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: FOLLOWED }, async ($, e, next) => {
     const doing = e.agentId === undefined ? actForTool(e.tool) : undefined
+    // From now on it matters who starts an agent.
+    if (e.agentId !== undefined && STARTS_AGENTS.test(e.tool)) starters.add(e.agentId)
 
     if (doing === undefined) return next(e)
     running.set(e.tool_use_id, doing)
@@ -623,6 +704,7 @@ export const register: Register = (on, options) => {
       compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
       wasCutShort = e.reason !== 'answer'
+      if (e.reason === 'refusal') refusals += 1
       isStuck = false
       // With agents still at work he stays to keep an eye on them.
       show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
@@ -674,6 +756,7 @@ export const register: Register = (on, options) => {
     const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
     if (room === undefined) return next(e)
     const everyone = await wornNow($)
+    const most = await companyNow($)
     const way = await arrives($)
     const columns = isTerminal ? columnsFor(room) : (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
     const rows = isTerminal ? ROWS : HEIGHT / PER_ROW
@@ -682,7 +765,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
         </Box>
       </Box>
     )

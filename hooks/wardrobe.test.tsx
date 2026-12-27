@@ -668,6 +668,8 @@ const engine = (on: On, kept: Map<string, unknown>): { clock: ReturnType<typeof 
   on('agent.list', () => ({ value: [] }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('session.start', () => ({ cwd: '/' }))
+  // He only thinks plainly here: spinning round, he has his back to us now and then, and nothing on his face shows.
+  on('state.set', { key: 'crew' }, (_, e, next) => next({ ...e, value: { ...(e.value as Doing), silly: undefined } } as never))
   on('store.get', (_, e) => ({ value: kept.get(e.key) }))
   on('store.set', (_, e) => {
     kept.set(e.key, JSON.parse(JSON.stringify(e.value)))

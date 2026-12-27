@@ -9,6 +9,7 @@ import type { Live } from './motion'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
+import { SILLIES } from './thoughts'
 import { everyoneFrom, THERE_IS } from './wardrobe'
 
 const MANY = { timeoutMs: 120_000 }
@@ -84,12 +85,18 @@ const STORIES: [string, Story][] = [
   ['a laptop comes up under him, and goes', { news: [[5, { act: 'compact' }], [150, { act: 'idle', isCompacted: true }]], frames: 330 }],
   ['out of usage, and back', { news: [[5, { act: 'spent' }], [90, { act: 'idle' }]], frames: 140 }],
   ['a command still runs', { from: { shell: 'running' }, frames: 40 }],
+  ...COMPUTERS.map((computer): [string, Story] => [`he won't do it at ${computer}`, { from: { act: 'reply', computer }, news: [[10, { act: 'pause', refusals: 1 }]], frames: 90 }]),
+  ...SILLIES.flatMap(({ name, lasts, isAtDesk }, which) => {
+    const silly = (act: 'think' | 'ponder', computer = 0): Story => ({ from: { act, computer, silly: which }, frames: lasts * 3 + 6, set: { silly: { which, t: 0 } } })
+    return [...COMPUTERS.map((computer): [string, Story] => [`${name} at ${computer}`, silly('think', computer)]), ...(isAtDesk === true ? [] : [[`${name} on his feet`, silly('ponder')] as [string, Story]])]
+  }),
+  ["he won't do it on his feet", { from: { act: 'ponder' }, news: [[30, { act: 'idle', refusals: 1 }]], frames: 100 }],
 ]
 const PASTIMES = IDLES.map(({ name, lasts }, idle): [string, Story] => [name, { idle, frames: lasts * 3 }])
 /** In these there is something in front of him, whatever he has on. */
 const IN_FRONT = ['Hums a tune', 'Has a coffee', 'Sneezes', 'Sweeps up', 'Moonwalks']
 /** What is there with him goes by what he has on: headphones, a fedora, or what comes down on him, and how far he ducks. */
-const GOES_BY_IT = ['Listens to music', 'Meets a butterfly', 'Catches a leaf on his head', 'Hides, then peeks', 'Blows a bubble', 'Moonwalks']
+const GOES_BY_IT = ['Listens to music', 'Meets a butterfly', 'Catches a leaf on his head', 'Hides, then peeks', 'Blows a bubble', 'Moonwalks', ...[...COMPUTERS.map(computer => `at ${computer}`), 'on his feet'].map(where => `Gets rained on ${where}`)]
 
 // ---- What there is to see ----
 

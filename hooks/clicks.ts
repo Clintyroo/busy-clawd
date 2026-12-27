@@ -102,8 +102,8 @@ const restOfMini = (id: number, now: number): number => {
 
 const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const { him } = of(live)
-  // Nor once there is something else for him to do: he is finishing off already.
-  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.scene === 'done') return
+  // Nor once there is something else for him to do: he is finishing off already, or about to shake his head.
+  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.shake !== undefined || live.scene === 'done') return
   const isAsleep = live.scene === 'sleep'
   // Work that has just come in gets him up by itself.
   if (isAsleep && live.wanted !== 'sleep') return
@@ -113,6 +113,9 @@ const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const isStanding = (scene === 'idle' || scene === 'ponder' || isAsleep) && idle === undefined
   // Off the keys, or without his cocoa until he has waved.
   if (isScreenAct(scene) || isAsleep) live.isLookingUp = true
+  // Whatever silly thing he is at he puts away first, and none comes while he smiles.
+  if (live.silly !== undefined) live.silly.away ??= 0
+  live.untilSilly = Math.max(live.untilSilly, WAVE)
   const at = idle === undefined ? now : restInIdle(idle, idle.t + live.part)
   him.hello = { age: 0, lasts: isStanding ? WAVE : SMILE, isWaving: isStanding, at, scene, computer, idle }
   // They are all to the right of him. Nearer by, that color is the thin edge of his hat.
@@ -197,7 +200,7 @@ export const step = (live: Live, isStill: boolean): void => {
       Object.assign(hello, { idle: live.idle, at: 0, isWaving: false, lasts: Math.max(SMILE, frames + TURN), letGo: { arm: armOf(hello), turn: 1, since: 0, isAll: false } })
     }
     const own = idle === undefined ? timeOf(live) : live.idle === undefined ? Number.POSITIVE_INFINITY : live.idle.t + live.part
-    const isReady = own >= at && live.stop === undefined && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
+    const isReady = own >= at && live.silly === undefined && live.stop === undefined && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
     const isOff = live.finishing !== undefined || live.swap !== undefined || live.scene !== scene || live.computer !== computer
     advance(him, timeOf(live), isReady, isOff, isStill)
     // His hands go on from where they stopped, once he has looked back.
@@ -209,7 +212,7 @@ export const step = (live: Live, isStill: boolean): void => {
     if (helper === undefined) return void minis.delete(id)
     const isCalm = helper.isBlinking !== true && (helper.stride ?? 0) === 0
     const isReady = helper.age - mini.rested >= (mini.hello?.at ?? 0) && (isCalm || (mini.hello?.age ?? 0) >= LONGEST_WAIT)
-    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined, isStill)
+    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined || helper.ducked > 0, isStill)
   })
 }
 

@@ -8,13 +8,13 @@ import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMo
 import type { Live } from './motion'
 import { paint } from './pixels'
 import { deliver } from './post'
-import { frame, HEIGHT, HELPER_WIDTH, JUMP, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { everyoneFrom } from './wardrobe'
 
 /** How many helpers there is room for, and in a terminal what he is made of there. */
 type View = { room: number; style?: Style | undefined }
-type Props = Doing & View & { everyone?: Everyone; arrives?: number }
+type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number }
 
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
@@ -24,7 +24,7 @@ const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
@@ -40,13 +40,13 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, everyone: kept, arrives, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, arrives, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone, arrives), view: { room, style } as View }
+    const fresh = { live: begin(doing, everyone, arrives, most), view: { room, style } as View }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -85,6 +85,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, everyone: kept, arrive
     )
   } else {
     mine.live.wants = everyone
+    mine.live.most = most ?? MOST_HELPERS
     hear(mine.live, doing)
   }
 
