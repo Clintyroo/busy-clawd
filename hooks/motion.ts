@@ -183,8 +183,9 @@ export type Live = {
   /** Which of all he can do is ticked. */
   chosen: Chosen
   lids: Lids
-  /** What he has on, what everyone is to have on, and whether he is about to change or changing. */
+  /** What he has on, and the two beside him at the bar, what everyone is to have on, and whether he is about to change or changing. */
   outfit: Look
+  guests: readonly [Look, Look]
   wants: Everyone
   isChanging?: boolean
   /** Frames his screen has been going off, and how far his nightcap and his cocoa have come, each from 0 to 1. */
@@ -346,7 +347,10 @@ const recall = (live: Live): void => {
   if (live.shown?.act !== (task ?? undefined)) show(live, task === null ? undefined : { act: task, t: 100 })
   if (live.shown !== undefined) live.shown.t = restOf(live.shown)
 }
+/** The two who come to the bar with him wear what the first two minis do. */
+const guestsOf = ({ minis: [first, second] }: Everyone): Live['guests'] => [first, second]
 export const change = (live: Live): void => {
+  live.guests = guestsOf(live.wants)
   const wasOut = isOutOfUsage(live)
   // Woken by his clock, he has a good stretch first. After the bar he is wide awake.
   const isWoken = live.rung !== undefined && live.wanted === 'idle' && live.scene !== 'bar'
@@ -400,7 +404,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, last: { message: lastOf(MESSAGE, seen), letter: lastOf(LETTER, seen) } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -780,9 +784,12 @@ const shakeHead = (live: Live, isStill: boolean): void => {
   if (shake.stops !== undefined) shake.stops += 1
   if (isStill || shake.t >= SHAKES || (shake.stops ?? 0) >= STOPS_SHAKING) delete live.shake
 }
+/** Whether he has on what he is to wear, and at the bar the two beside him as well: they go down and come up with him. */
+const isDressed = ({ outfit, wants, scene, guests: [first, second] }: Live): boolean =>
+  isSameLook(outfit, wants.him) && (scene !== 'bar' || (isSameLook(first, wants.minis[0]) && isSameLook(second, wants.minis[1])))
 /** Goes down to change as soon as there is something else to wear, from a place where he can leave what he is at. */
 const getDressed = (live: Live): void => {
-  if (isSameLook(live.outfit, live.wants.him)) return void delete live.isChanging
+  if (isDressed(live)) return void delete live.isChanging
   live.isChanging = true
   const { scene, finishing, stop, show, isResting } = live
   // A letter may take him long, so he goes down with it.
@@ -917,6 +924,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     delete live.isChanging
     delete live.silly
     live.outfit = live.wants.him
+    live.guests = guestsOf(live.wants)
     live.aloft = fullAloft(live.scene)
   } else {
     if (live.arriving !== undefined) {
@@ -931,6 +939,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
           delete live.isChanging
         }
         live.outfit = live.wants.him
+        live.guests = guestsOf(live.wants)
       }
       if (live.swap >= DUCK + RISE) {
         delete live.swap
@@ -1060,7 +1069,7 @@ export const betweenOf = (live: Live): Between => {
     cheer: live.cheer ?? -1,
     clock: clockOf(live),
     rung: live.rung,
-    guests: [live.wants.minis[0], live.wants.minis[1]],
+    guests: live.guests,
   }
 }
 /** Frames he puts off arriving while the app can't keep up, so that it is seen. After that he is simply there. */

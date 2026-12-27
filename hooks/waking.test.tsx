@@ -236,6 +236,26 @@ test('something else to wear is put on down behind the message box, and he sleep
   }
 })
 
+test('the two at the bar change down there as well, also if he has nothing else to put on himself', () => {
+  for (const him of [{}, { hat: 'top' }]) {
+    const { live, play } = film(out({ how: 'bar' }))
+    let before = play(60)
+    live.wants = everyoneFrom({ him, minis: [{ hat: 'wizard' }, { clothes: 'suit' }, {}, {}, {}] })
+    let downs = 0
+    play(90, parts => {
+      if (dropOf(live) === HEIGHT) downs += 1
+      // Nothing of it shows before they are down.
+      if (downs === 0 && dropOf(live) === 0) expect(differ(before, parts) < 60).toBe(true)
+      before = parts
+    })
+    expect([him, downs, live.scene, live.guests, live.isChanging]).toEqual([him, 1, 'bar', [{ hat: 'wizard' }, { clothes: 'suit' }], undefined])
+  }
+  // What the others wear is no reason to go down.
+  const { live, play } = film(out({ how: 'bar' }))
+  play(60)
+  live.wants = everyoneFrom({ him: {}, minis: [{}, {}, { hat: 'wizard' }, {}, {}] })
+  play(90, () => expect(live.swap).toBe(undefined))
+})
 
 test('if something else is ticked meanwhile he changes over as from one scene to the next', MANY, () => {
   for (const [how, more] of WAYS) {
