@@ -130,7 +130,8 @@ They keep it on in all your sessions, and after a restart.
 He does the same things there at half his size, made of nothing but text. He needs Claude Code's fullscreen layout: if you don't see him, type `/tui fullscreen`.
 
 - **`/clawd` opens his wardrobe**, in the terminal and in the app. In the terminal, Tab moves, Enter picks and Esc closes.
-- **There is room for one mini**, however wide the window is. The other subagents still have their bars on his screen.
+- **There is room for one mini**, however wide the window is. The other subagents still have their bars on his screen, and so do any that a subagent starts.
+- **Claude Code's working word can set him off.** If he gets silly while Claude is `Noodling`, he gets tangled up in his thought.
 - **He comes in two looks.** To change it, type `/config` and find **Look in the terminal**.
 
 ![Clawd in blocks and in quarters](docs/styles.png)
