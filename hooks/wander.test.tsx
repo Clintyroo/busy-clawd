@@ -67,6 +67,23 @@ test('he only sets off when no mini is there, and knows how far he can go', () =
   }
 })
 
+test('an agent that starts while he is at it waits until he is home, so that he never walks into its mini', { timeoutMs: 30_000 }, () => {
+  for (const { name, which } of WANDERS) {
+    for (let t = 0; t < 110; t += 3) {
+      const { live, next } = at(which, t, 2)
+      hear(live, doing({ helpers: [0] }))
+      let isUp = false
+      for (let i = 0; i < 400; i++) {
+        const [x = 0] = bodyOf(next()) ?? []
+        isUp = live.helpers[0]?.isHidden === false
+        // It has the place right beside his own, but for the last two pixels of that.
+        if (isUp && x - 4 < 2 * HELPER_WIDTH - 2) expect([name, t, i, x]).toBe('clear of the mini')
+      }
+      expect([name, t, isUp]).toEqual([name, t, true])
+    }
+  }
+})
+
 test('called away from far off he goes down where he is, and comes up where he is wanted', () => {
   for (const wander of WANDERS) {
     for (const act of ['think', 'ponder', 'command', 'team', 'compact', 'spent'] as const) {

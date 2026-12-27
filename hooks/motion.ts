@@ -245,6 +245,13 @@ export const isSameSeat = (live: Live): boolean => seatOf(live.scene, live.compu
 const isDressing = (live: Live): boolean => live.isChanging === true && live.wanted === live.scene && isSameSeat(live)
 /** Whether he has wandered off out of his own place, to where the minis would be. */
 export const isAway = ({ idle }: Live): boolean => idle !== undefined && idle.away === undefined && (IDLES[idle.which]?.at?.(idle.t, idle.free ?? 0) ?? 0) < -OWN
+/** Whether he is off there, or has yet to go: nobody comes up where he would walk right into them. */
+const needsTheirPlace = ({ idle }: Live): boolean => {
+  const { at, lasts } = IDLES[idle?.which ?? -1] ?? { lasts: 0 }
+  if (idle === undefined || idle.away !== undefined || at === undefined) return false
+
+  return Array.from({ length: Math.max(0, lasts - idle.t) }, (_, i) => at(idle.t + i, idle.free ?? 0)).some(dx => dx < -OWN)
+}
 /** Whether he is on his feet, and not on his way down to his desk. */
 const isOnFeet = (live: Live): boolean => seatOf(live.scene, 0) === -1 && (live.swap === undefined || live.swap >= DUCK || isDressing(live) || (isSameSeat(live) && isAway(live)))
 /** Whether the little terminal is still showing how its command went, and going to his desk would take it away. */
@@ -808,8 +815,8 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     else if (helper.risen === 0) {
       // Out of sight until there is a place free, then up into it, just after the one before.
       Object.assign(helper, { place: i, from: i, to: i })
-      // Nor under him, if he is standing there.
-      if (isWelcome && !isAway(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
+      // Nor under him, if he is standing there or is about to.
+      if (isWelcome && !needsTheirPlace(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
     } else {
       if (helper.risen < RISE) helper.risen += 1
       if (helper.to !== i) Object.assign(helper, { from: helper.place, to: i, walked: 0 })
