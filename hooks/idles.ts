@@ -463,7 +463,9 @@ export const IDLES: readonly Pastime[] = [
     draw: t => {
       const tall = Math.round(9 * ease(t, 6, 60) * (1 - ease(t, 98, 109)) * paint.into)
       const isAt = isIn(t, 2, 108)
-      him({ ex: isAt ? 3 : 0, ey: isIn(t, 10, 60) ? 2 : isAt ? 1 : 0, look: isIn(t, 66, 90) ? 'happy' : 'open' })
+      const isGlad = isIn(t, 66, 90)
+      // A smile is wider than an open eye, and that far to the side it would stick out past his face.
+      him({ ex: isGlad ? 2 : isAt ? 3 : 0, ey: isIn(t, 10, 60) ? 2 : isAt ? 1 : 0, look: isGlad ? 'happy' : 'open' })
       r(46, 48 - tall, 1, tall, GREEN)
       if (tall > 3) r(47, 48 - tall + 2, 2, 1, GREEN)
       if (tall > 5) r(44, 48 - tall + 4, 2, 1, GREEN)

@@ -145,3 +145,14 @@ test('when he trips he ends up flat on the floor, lies there, and gets up again'
     expect([room, Math.max(...tops.map(top => top ?? 0)), tops.filter(top => top === 40).length >= 8, tops.at(-1)]).toEqual([room, 40, true, 28])
   }
 })
+
+test('whatever he passes the time with, his eyes and his smile stay on his face', () => {
+  IDLES.forEach(({ name, lasts }, which) => {
+    for (let t = 0; t < lasts; t += 1 / 3) {
+      const parts = frame('idle', 100, 0, undefined, { helpers: [], room: 0 }, 0, { which, t, free: 0 })
+      const [side = 0, top = 0] = bodyOf(parts) ?? []
+      const eyes = parts.filter(([x, y, w, h, color]) => color === '#1f1e1d' && w <= 4 && h <= 4 && x + w > side && x < side + 24 && y > top && y < top + 12)
+      expect([name, t, eyes.filter(([x, , w]) => x < side || x + w > side + 24)]).toEqual([name, t, []])
+    }
+  })
+})
