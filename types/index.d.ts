@@ -116,6 +116,8 @@ declare module 'claude-code' {
       outfit: Picked | null
       favourites: readonly Everyone[]
       unkept: Unkept | null
+      /** The same for everything else that is picked, by its key in the store: what was done to it, the oldest first. */
+      waiting: { readonly [key: string]: readonly unknown[] }
       window: Shown
       isHere: boolean
       company: number | null
