@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Spent } from '../types'
 import { chosenNow } from './choices'
 import { companyNow } from './company'
+import { holds, keeper } from './keeper'
 import { isTicked, pick } from './repertoire'
 import type { Turn } from './repertoire'
 import { isTwelve, SPENT } from './spent'
@@ -25,11 +26,9 @@ const isSameTime = (one?: number, other?: number): boolean => (one === undefined
 // ---- What he does ----
 
 /** What he did last, in any session, kept so that they take turns. He never waits for it. */
-const LAST = 'spent'
-let last: string | undefined
+const last = keeper({ from: kept => (typeof kept === 'string' ? kept : undefined) })
 export async function lookAtLast($: EngineInterface): Promise<void> {
-  const kept = await $.store.get(LAST)
-  if (typeof kept === 'string') last ??= kept
+  await last.lookAgain(holds($, 'spent'))
 }
 /** Which of them he can do just now. For the bar he needs two more, so there has to be room for them, and he may have as many. */
 async function possible($: EngineInterface, isRoom: boolean): Promise<(turn: Turn) => boolean> {
@@ -38,9 +37,8 @@ async function possible($: EngineInterface, isRoom: boolean): Promise<(turn: Tur
   return ({ id }) => id !== 'bar' || hasTwo
 }
 async function choose($: EngineInterface, isRoom: boolean): Promise<string> {
-  const how = pick(SPENT, await chosenNow($), last, await possible($, isRoom))?.id ?? 'slump'
-  last = how
-  void $.store.set(LAST, how).catch(() => undefined)
+  const how = pick(SPENT, await chosenNow($), last.known().now, await possible($, isRoom))?.id ?? 'slump'
+  void last.keep(holds($, 'spent'), how)
 
   return how
 }

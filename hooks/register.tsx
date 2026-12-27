@@ -3,18 +3,15 @@ import type { EngineInterface, On, Register } from 'claude-code'
 
 import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
-import { chosenHere, lookAtChoices } from './choices'
-import { classicNow, comeOrGo, goFirst, keepClassic, lookAtClassic } from './classic'
-import { lookAfterReload, lookAgain } from './closet'
-import { lookAtCompany } from './company'
+import { chosenHere } from './choices'
+import { classicNow, comeOrGo, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival, stayOn } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
-import { lookAtMovement } from './movement'
 import { isTicked, pickPlace } from './repertoire'
 import { COMPUTER, computerAt, isScreenAct } from './scenes'
+import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut, START } from './spots'
-import { lookAtMaterial } from './style'
 import { COMES, NO_PLACE, NOWHERE, READ_OUT, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { chooseAgain, hasUsage, hasWaited, isAtComputer, isOutdated, isTime, lookAtLast, lookAtUsage, spentNow, takeUp, waitsFor } from './usage'
@@ -371,12 +368,7 @@ function startOver($: EngineInterface): void {
   told = ''
   void stayOn($).catch(() => undefined)
   void comeBack($).catch(() => undefined)
-  void lookAgain($).catch(() => undefined)
-  void lookAtCompany($).catch(() => undefined)
-  void lookAtMovement($).catch(() => undefined)
-  void lookAtClassic($).catch(() => undefined)
-  if (terminal.isHere) void lookAtMaterial($).catch(() => undefined)
-  void lookAtChoices($).catch(() => undefined)
+  void lookAtPicked($).catch(() => undefined)
   void recount($).catch(() => tell($))
   // Another conversation has no more usage than the last had. But there may be some again since then.
   if (spentNow() !== undefined) void checkUsage($).catch(() => undefined)
@@ -555,12 +547,7 @@ export const register: Register = on => {
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
     // Neither is waited for: the store may be slow, and the first message waits until this is over.
-    void lookAfterReload($).catch(() => undefined)
-    void lookAtCompany($).catch(() => undefined)
-    void lookAtMovement($).catch(() => undefined)
-    void lookAtClassic($).catch(() => undefined)
-    if (terminal.isHere) void lookAtMaterial($).catch(() => undefined)
-    void lookAtChoices($).catch(() => undefined)
+    void lookAtFirst($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
     // Out of usage he is still asleep, but there may be some by now.
@@ -703,12 +690,7 @@ export const register: Register = on => {
       isCarryingOn = false
       if (!isComingBack()) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
-      void lookAgain($).catch(() => undefined)
-      void lookAtCompany($).catch(() => undefined)
-      void lookAtMovement($).catch(() => undefined)
-      void lookAtClassic($).catch(() => undefined)
-      if (terminal.isHere) void lookAtMaterial($).catch(() => undefined)
-      void lookAtChoices($).catch(() => undefined)
+      void lookAtPicked($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')

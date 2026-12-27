@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { ARRIVALS, nextArrival } from './arrivals'
+import { holds, keeper } from './keeper'
 import type { Chosen } from './repertoire'
 
 /**
@@ -25,10 +26,9 @@ export async function stayOn($: EngineInterface): Promise<void> {
 }
 
 /** The `id` of the way he turned up last, in any session, kept so that the next is another. He never waits for it. */
-const LAST_ARRIVAL = 'arrival'
-let lastArrival: unknown
+const lastArrival = keeper({ from: kept => kept })
 export async function lookAtLastArrival($: EngineInterface): Promise<void> {
-  lastArrival = await $.store.get(LAST_ARRIVAL)
+  await lastArrival.lookAgain(holds($, 'arrival'))
 }
 /** For how long after he is first drawn, in milliseconds, drawing him afresh still has him arrive. */
 const ARRIVES_FOR = 2000
@@ -40,8 +40,8 @@ export async function arrives($: EngineInterface, chosen: Chosen): Promise<numbe
   if (await read($, isHere)) hasArrived = true
   if (hasArrived) return undefined
   if (arrival === undefined) {
-    arrival = nextArrival(lastArrival, chosen) ?? null
-    if (arrival !== null) void $.store.set(LAST_ARRIVAL, ARRIVALS[arrival]?.id).catch(() => undefined)
+    arrival = nextArrival(lastArrival.known().now, chosen) ?? null
+    if (arrival !== null) void lastArrival.keep(holds($, 'arrival'), ARRIVALS[arrival]?.id)
     // What was drawn is kept and shown again, so it is drawn once more without this.
     $.clock.after(ARRIVES_FOR, () => void settleIn($).catch(() => undefined))
   }
