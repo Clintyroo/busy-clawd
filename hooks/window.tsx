@@ -2,11 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look, Shown } from '../types'
-import { forgetLook, saveLook, wearOn, wornNow } from './closet'
+import { forgetLook, isSameEveryone, pickedNow, saveLook, wearOn, wornNow } from './closet'
 import { CREWS } from './crews'
+import { drawLines, drawPlanner, listLines, listPlanner, planner } from './planner'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { ownHat, worn } from './minis'
+import { dressOver } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
@@ -24,9 +26,17 @@ export async function openWardrobe($: EngineInterface): Promise<void> {
 
 const NOBODY: Everyone = { him: {}, minis: [{}, {}, {}, {}, {}] }
 const saved = atom({ plugin: 'busy-clawd', key: 'favourites' } as const, [] as readonly Everyone[])
-/** Has them wear something else, worked out from what they have on by then and not from what was drawn. */
-async function change($: EngineInterface, how: (now: Everyone) => Everyone): Promise<void> {
-  await wearOn($, how(await wornNow($)))
+/**
+ * Has them wear something else, worked out from what they have on by then and not from what was drawn. A single thing that is
+ * put on over a scheduled look goes again with that look, and isn't added to what was picked before.
+ */
+async function change($: EngineInterface, how: (now: Everyone) => Everyone, isThing = false): Promise<void> {
+  const [now, own] = await Promise.all([wornNow($), pickedNow($)])
+  const next = how(now)
+  const isOwn = (who: number): boolean => idOf(lookOf(now, who)) === idOf(lookOf(own, who))
+  const picked = isThing ? SEATS.reduce((all, who) => (isOwn(who) ? withLook(all, who, lookOf(next, who)) : all), own) : how(own)
+  if (isSameEveryone(picked, own) && !isSameEveryone(picked, next)) await dressOver($, next)
+  else await wearOn($, picked, next)
 }
 
 type Slot = keyof Look
@@ -197,6 +207,7 @@ const TABS = [
   ['hat', 'Hats'],
   ['clothes', 'Clothes'],
   ['accessory', 'Accessories'],
+  ['schedule', 'Schedule'],
 ] as const
 const PARTS = [
   ['everyone', 'Everyone'],
@@ -205,7 +216,7 @@ const PARTS = [
 ] as const
 const shown = atom({ plugin: 'busy-clawd', key: 'window' } as const, { tab: 'crews', who: 0, part: 'everyone' } as Shown)
 
-type Card = { key: string; name: string; isOn: boolean; picture: Picture; wear: (now: Everyone) => Everyone }
+type Card = { key: string; name: string; isOn: boolean; picture: Picture; wear: (now: Everyone) => Everyone; isThing?: boolean }
 const crewCard = (key: string, name: string, crew: Everyone, now: Everyone, part: Shown['part'], size: number): Card => ({
   key,
   name,
@@ -215,7 +226,9 @@ const crewCard = (key: string, name: string, crew: Everyone, now: Everyone, part
 })
 /** What a saved look is called: the crew it is, or else what he has on. */
 const nameOf = (everyone: Everyone): string =>
-  Object.values(CREWS).find(crew => idOfAll(crew) === idOfAll(everyone))?.name ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis')
+  idOfAll(everyone) === idOfAll(NOBODY)
+    ? 'Nothing on'
+    : (Object.values(CREWS).find(crew => idOfAll(crew) === idOfAll(everyone))?.name ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
 /** Every different look in the crews for him or for a mini. A crew whose minis aren't all alike has its number on each. */
 const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
   const seen = new Set<string>()
@@ -228,6 +241,7 @@ const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
 }
 const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, part }: Shown, photoSize: number): Card[] => {
   if (tab === 'favourites') return favourites.map(one => crewCard(`saved-${idOfAll(one)}`, nameOf(one), one, now, part, photoSize))
+  if (tab === 'schedule') return []
   if (tab === 'crews') return Object.entries(CREWS).map(([id, crew]) => crewCard(`crew-${id}`, crew.name, crew, now, part, photoSize))
   const look = lookOf(now, who)
   if (tab === 'sets')
@@ -245,6 +259,7 @@ const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, par
     isOn: look[tab] === id,
     picture: alone(who, { [tab]: id }, tab === 'hat' ? HEAD : REST, CARD_SIZE),
     wear: before => withLook(before, who, withThis(lookOf(before, who), tab, id)),
+    isThing: true,
   }))
 }
 
@@ -300,6 +315,8 @@ export function hangWardrobe(on: On): void {
     const isNarrow = columns < NARROW
     const cards = cardsOf(now, favourites, view, isNarrow ? 4 / 3 : 2)
     const isForAll = tab === 'favourites' || tab === 'crews'
+    const isPlanning = tab === 'schedule'
+    const plans = await planner($, now, favourites, nameOf)
     const none = 'None yet. Dress them up and press ☆ Save this look.'
 
     // They aren't drawn anywhere else, so there it is only lists.
@@ -317,6 +334,7 @@ export function hangWardrobe(on: On): void {
           <Text>
             {titleOf(who)}: {names}
           </Text>
+          {plans.lines.length > 0 && listLines({ Box, Button, Text }, plans)}
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
           {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
           {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
@@ -332,12 +350,16 @@ export function hangWardrobe(on: On): void {
               ))}
             </Box>
           )}
-          <Box flexDirection="column" marginTop={1}>
-            {cards.length === 0 && <Text dimColor>{none}</Text>}
-            {cards.map(({ key, name, isOn, wear }) => (
-              <Button key={key} plain label={mark(name, isOn)} onPress={() => change($, wear)} />
-            ))}
-          </Box>
+          {isPlanning ? (
+            listPlanner({ Box, Button, Text }, plans)
+          ) : (
+            <Box flexDirection="column" marginTop={1}>
+              {cards.length === 0 && <Text dimColor>{none}</Text>}
+              {cards.map(({ key, name, isOn, wear, isThing }) => (
+                <Button key={key} plain label={mark(name, isOn)} onPress={() => change($, wear, isThing)} />
+              ))}
+            </Box>
+          )}
         </Box>
       )
     }
@@ -383,6 +405,7 @@ export function hangWardrobe(on: On): void {
             <Text dimColor>{`  ${names}`}</Text>
           </Text>
         </Box>
+        {plans.lines.length > 0 && drawLines({ Box, Button, Svg, Text }, plans)}
         <Box marginTop={0.5} minHeight={isNarrow ? 2.4 : 1.2} flexWrap="wrap" justifyContent="center" alignItems="flex-start" columnGap={1.5} rowGap={0.4}>
           {isAnyoneDressed && <Button key="star" plain dimColor label={star} onPress={keepOrDrop} />}
           {isAnyoneDressed && (
@@ -415,14 +438,15 @@ export function hangWardrobe(on: On): void {
             ))}
           </Box>
         )}
-        {cards.length === 0 && (
+        {isPlanning && drawPlanner({ Box, Button, Svg, Text }, { photoOf, cardWidth, linesOf, columns, isNarrow }, plans)}
+        {!isPlanning && cards.length === 0 && (
           <Box justifyContent="center">
             <Text dimColor>{none}</Text>
           </Box>
         )}
         <Box flexWrap="wrap" gap={GAP}>
-          {cards.map(({ key, name, isOn, picture, wear }) => (
-            <Button key={key} plain label={isOn ? `${name}, on now` : name} onPress={() => change($, wear)}>
+          {cards.map(({ key, name, isOn, picture, wear, isThing }) => (
+            <Button key={key} plain label={isOn ? `${name}, on now` : name} onPress={() => change($, wear, isThing)}>
               <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOn ? 'claude' : CLEAR} paddingX={0} paddingTop={0.8} paddingBottom={0.6}>
                 <Svg {...picture} alt="" />
                 <Box flexDirection="column" alignItems="center" marginTop={0.6}>

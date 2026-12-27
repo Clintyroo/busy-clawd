@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Change, Everyone, Unkept } from '../types'
+import { dressOver, lookAtSchedule, scheduledNow } from './timetable'
 import { everyoneFrom, favouritesFrom, isSameEveryone, NOBODY } from './wardrobe'
 
 export { everyoneFrom, isSameEveryone } from './wardrobe'
@@ -76,14 +77,18 @@ async function putAway($: EngineInterface): Promise<void> {
   }
 }
 
-/** Has everyone wear this from now on: here at once, and in the other sessions from their next message. */
-export async function wearOn($: EngineInterface, everyone: Everyone): Promise<void> {
+/**
+ * Has everyone wear this from now on: here at once, and in the other sessions from their next message. While something
+ * scheduled is on, it counts instead of that until it is over. `now` is what they wear until then, if not all of it is new.
+ */
+export async function wearOn($: EngineInterface, everyone: Everyone, now = everyone): Promise<void> {
   if (Object(everyone) !== everyone) return
   picks += 1
   picked = everyoneFrom(everyone)
   unkept = { ...unkept, worn: picked }
   await Promise.all([update($, closet, () => picked), update($, unkeptThere, () => unkept)]).catch(() => undefined)
   void putAway($).catch(() => undefined)
+  await dressOver($, everyoneFrom(now)).catch(() => undefined)
 }
 async function changeFavourites($: EngineInterface, is: Change['is'], given: Everyone): Promise<void> {
   const everyone = everyoneFrom(given)
@@ -119,14 +124,21 @@ async function lookUpFavourites($: EngineInterface): Promise<readonly Everyone[]
     return undefined
   }
 }
-/** What to draw everyone in. */
-export async function wornNow($: EngineInterface): Promise<Everyone> {
+/** What was picked for everyone, whatever they wear for now. */
+export async function pickedNow($: EngineInterface): Promise<Everyone> {
   return (await read($, closet)) ?? (await lookUp($)) ?? NOBODY
+}
+/** What to draw everyone in: what is scheduled now, or else what was picked. */
+export async function wornNow($: EngineInterface): Promise<Everyone> {
+  const [scheduled, own] = await Promise.all([scheduledNow($).catch(() => undefined), pickedNow($)])
+
+  return scheduled ?? own
 }
 
 /** Takes over what was last picked and saved, in this session or another. If there is no telling, it stays as it is. */
 export async function lookAgain($: EngineInterface): Promise<void> {
   void putAway($).catch(() => undefined)
+  const looked = lookAtSchedule($).catch(() => undefined)
   const before = [picks, turns]
   const [worn, saved] = await Promise.all([lookUp($), lookUpFavourites($)])
   // Something picked meanwhile is newer than what was looked up.
@@ -135,6 +147,7 @@ export async function lookAgain($: EngineInterface): Promise<void> {
   const now = await read($, closet)
   const next = worn ?? now ?? NOBODY
   if (now === null || !isSameEveryone(everyoneFrom(now), next)) await update($, closet, latest => (picks === before[0] ? next : latest))
+  await looked
 }
 /** The same after a reload: what was picked just before it may not have been put away yet. */
 export async function lookAfterReload($: EngineInterface): Promise<void> {

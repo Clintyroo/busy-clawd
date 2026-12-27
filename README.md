@@ -117,6 +117,7 @@ A different one each time a session starts, or is switched on again. The lift, t
 - **Sets** are one team member's whole outfit, for whoever you pick at the top.
 - **Hats, clothes and accessories:** about 130 of them, one of each kind at a time, for him or for any mini. Click something again to take it off.
 - **Favourites:** put a look together, press the star, and it is one click away.
+- **Schedule:** pyjamas in the evening, New Year at New Year, or any look at any time, on any days or dates. When it is over they change back into what you picked.
 
 They keep it on in all your sessions, and after a restart.
 
@@ -145,7 +146,7 @@ They keep it on in all your sessions, and after a restart.
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, your favourites, and which way he last turned up are the only things kept between sessions, in Claude Code's own store for mods.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, your favourites, your schedule, and which way he last turned up are the only things kept between sessions, in Claude Code's own store for mods.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -161,6 +162,7 @@ Mods run code with your permissions, so here is the whole list:
 - how full your account's usage windows are, only after an error that says a limit was reached
 - that the app lost his drawing, so that he can come back
 - what you picked in the wardrobe. He saves the names of those things, and the number of the way he last turned up, and looks up nothing else
+- what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 
 </details>
@@ -193,6 +195,9 @@ claude plugin test .
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/closet.ts` | what everyone has on, and keeping it |
 | `hooks/window.tsx` | the wardrobe's window |
+| `hooks/planner.tsx` | its Schedule tab |
+| `hooks/schedule.ts` | the rules about time: what they wear when |
+| `hooks/timetable.ts` | keeping the schedule, and the clock |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
 
 </details>
