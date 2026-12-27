@@ -1,7 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Cut } from '../types'
-import { stateOf } from './aside'
 import { callOff, waitFor } from './clock'
 import { stayOn } from './entrance'
 import { comeBack } from './falls'
@@ -48,8 +47,8 @@ export async function sent($: EngineInterface, to?: string): Promise<void> {
 
 // ---- Usage ----
 
-/** Whether two more could stand beside him for a while: nobody else does, nor the little terminal. In a terminal nobody could make out what they drink. */
-const isRoomForTwo = (): boolean => !terminal.isHere && mindNow().team.working.length === 0 && stateOf(mindNow().aside, 'command') !== 'running'
+/** Whether two more could stand beside him for a while: nobody else does, nor anything he left on. In a terminal nobody could make out what they drink. */
+const isRoomForTwo = (): boolean => !terminal.isHere && mindNow().team.working.length === 0 && mindNow().aside.running.length === 0
 /** Sees whether there is any usage, and tells him if that is news. */
 export async function checkUsage($: EngineInterface): Promise<void> {
   if (await lookAtUsage($, () => mindNow().isInTurn, isRoomForTwo())) report($, { is: 'usage', spent: spentNow() })

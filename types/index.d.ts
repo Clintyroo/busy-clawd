@@ -7,7 +7,7 @@ export type ScreenAct = OwnWork | 'team' | 'stuck'
 export type Act = 'idle' | 'ponder' | 'think' | 'pause' | 'lost' | 'spent' | 'compact' | 'done' | ScreenAct
 /** How an agent ended that didn't finish: something went wrong, or it was stopped. */
 export type Cut = 'failed' | 'stopped'
-/** The commands he left running in the background, as one: still going, or how the last of them ended. */
+/** The commands he left running in the background, as one: still going, or how the last of them ended. The same for monitors. */
 export type Shell = 'running' | 'completed' | Cut
 /** A message: to the agent of his own that has this number, or else a letter to or from another session. */
 export type Mail = { id: number; way: 'out' | 'in'; to?: number }
@@ -20,7 +20,8 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * What he is doing, the last work he did himself (which is what he thinks over), which of the five computers he has
  * for this response, and a number for each agent now working for him, oldest first. `born` counts every agent so far,
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
- * run in the background. `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
+ * run in the background. `watch` is the same for monitors, and `news` counts the times one of those had something new.
+ * `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
  * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
  * mini it sits with: those aren't among the helpers. `silly` says which silly thing he is to do in
@@ -35,6 +36,8 @@ export type Doing = {
   born: number
   cut?: readonly { id: number; how: Cut }[]
   shell?: Shell
+  watch?: Shell
+  news?: number
   isCompacted?: boolean
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]

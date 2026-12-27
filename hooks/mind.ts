@@ -75,6 +75,8 @@ export type Mind = {
 const COUNTED = [
   // Claude wouldn't do what it was asked. He shakes his head at it, and then sits on as after an interruption.
   ['headshake', 'refusals'],
+  // Something that is being watched has news.
+  ['news', 'news'],
 ] as const
 type Happening = { is: 'message'; way: Mail['way']; to?: number } | { is: (typeof COUNTED)[number][0] }
 export type Moment = { id: number } & Happening
@@ -126,7 +128,7 @@ const whatIsLeft = (mind: Mind): Act => {
 /** What he is told, which is all that his drawing goes by. */
 export const doingOf = (mind: Mind): Doing => {
   const { task, computer, isCompacted, moments, silly, copy, team, line, aside } = mind
-  const shell = stateOf(aside, 'command')
+  const [shell, watch] = [stateOf(aside, 'command'), stateOf(aside, 'watch')]
   const mail = moments.flatMap(one => (one.is === 'message' ? [{ id: one.id, way: one.way, ...(one.to !== undefined && { to: one.to }) }] : []))
   const counts = COUNTED.map(([kind, name]) => [name, moments.findLast(({ is }) => is === kind)?.id] as const).filter(([, many]) => many !== undefined)
   const tiny = tinyOf(team)
@@ -139,6 +141,7 @@ export const doingOf = (mind: Mind): Doing => {
     born: team.born,
     ...(team.cut.length > 0 && { cut: team.cut }),
     ...(shell !== undefined && { shell }),
+    ...(watch !== undefined && { watch }),
     ...(isCompacted !== undefined && { isCompacted }),
     ...(mail.length > 0 && { mail }),
     ...(team.looks.length > 0 && { looks: team.looks }),
@@ -278,7 +281,9 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       if (news.isMeanwhile) return isByItself ? now : { ...now, isUnasked: false, next: { ...now.next, isByItself: false } }
 
       // A note from an agent of his own is still the same job, however it was handed in.
-      return { ...now, next: { isCarryingOn: isByItself || by === 'note' || by === 'agent', isByItself, isByLetter: by === 'session' && isFree(mind) } }
+      const isNews = by === 'note' && news.isOngoing && stateOf(mind.aside, 'watch') === 'running'
+
+      return { ...(isNews ? happens(now, { is: 'news' }) : now), next: { isCarryingOn: isByItself || by === 'note' || by === 'agent', isByItself, isByLetter: by === 'session' && isFree(mind) } }
     }
     // He is busy from now on, however long it takes to hear what time it is.
     case 'comesUp':

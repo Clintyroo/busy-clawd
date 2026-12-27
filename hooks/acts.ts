@@ -7,7 +7,7 @@ export const TO_SESSION = 'mcp__ccd_session_mgmt__send_message'
  * Claude Code treats a tool that a mod listens to differently: a web search can't move to the background any more, for
  * one. So he leaves all others alone, and only goes by the name Claude calls them by.
  */
-export const FOLLOWED = /^(Bash|PowerShell|TaskStop|Agent|Task|Workflow|mcp__ccd_session_mgmt__send_message)$/
+export const FOLLOWED = /^(Bash|PowerShell|Monitor|TaskStop|Agent|Task|Workflow|mcp__ccd_session_mgmt__send_message)$/
 
 /** Those of them that start an agent. */
 export const STARTS_AGENTS = /^(Agent|Task)$/

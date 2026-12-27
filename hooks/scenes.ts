@@ -791,7 +791,7 @@ export type Between = {
   off?: number
   cap?: number
   cocoa?: number
-  /** The little terminal beside him, and the laptop he presses batches on. */
+  /** The little terminal or the monitor beside him, and the laptop he presses batches on. */
   leftOn?: LeftOn | undefined
   press?: Press | undefined
   /** The message he is at, which plays over it all, and the planes in the air. */
@@ -869,6 +869,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const no = between.shake === undefined ? undefined : shaking(between.shake, scene !== 'idle')
   const refusing = no && { aside: false, ex: no.ex }
   paint.lean = no?.lean ?? 0
+  const isNews = between.leftOn?.news !== undefined
   if (scene === 'think' || scene === 'pause' || scene === 'lost') {
     const beat = hisBeat ?? 0
     const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
@@ -927,8 +928,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     stub(8, 36)
     stub(35, 36, true)
     body(12, 28 + breath, 16 - breath)
-    // The clock wakes him, if it is his nightcap he sleeps in.
-    eyes(16, 32 + breath, (rung ?? 0) > WAKES_AT ? 'open' : 'shut', 14)
+    // The clock wakes him, if it is his nightcap he sleeps in, and so does news.
+    eyes(isNews ? 19 : 16, 32 + breath, isNews || (rung ?? 0) > WAKES_AT ? 'open' : 'shut', 14)
     nightcap(28 + breath, between.cap ?? 0)
     ;[0, 20, 40].forEach(offset => {
       const u = (t + offset) % 60
@@ -948,10 +949,10 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   else {
     // Standing about, or passing the time with one of his idles.
     const passing = idle === undefined ? undefined : IDLES[idle.which]
-    // He looks across at a helper whose work comes to nothing, and at the command he left running once it is over.
+    // He looks across at a helper whose work comes to nothing, and at what he left running once it is over or has news.
     const { over, how } = between.leftOn ?? {}
     const isGlad = over !== undefined && over > 5 && how === 'completed'
-    if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', no !== undefined ? no.ex + no.lean : isCalled ? -3 : isGlad ? 1 : over !== undefined ? 3 : 0)
+    if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', no !== undefined ? no.ex + no.lean : isCalled ? -3 : isGlad ? 1 : over !== undefined || isNews ? 3 : 0)
     else {
       paint.into = idle.into ?? 1
       // In a window that has become narrower there is less of it.

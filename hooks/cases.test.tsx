@@ -70,7 +70,7 @@ test('every frame of these cases stays inside his space and small enough to draw
     for (const scene of ['stuck', 'lost', 'spent', 'sleep'] as const) {
       for (let t = 0; t < 500; t += 1.5) {
         for (const by of [0.3, 0.8, 1]) {
-          const between = { off: scene === 'spent' ? 0 : 1 - by, cap: by, cocoa: by, leaving: 1 - by, leftOn: { t, drop: 26 * (1 - by), how: 'running' as const } }
+          const between = { off: scene === 'spent' ? 0 : 1 - by, cap: by, cocoa: by, leaving: 1 - by, leftOn: { what: t % 2 === 0 ? ('watch' as const) : ('command' as const), t, drop: 26 * (1 - by), how: 'running' as const } }
           const parts = frame(scene, t, computer, { act: 'stuck', t }, undefined, 0, undefined, false, between)
           expect([scene, t, by, parts.length < 150, isInside(parts, WIDTH)]).toEqual([scene, t, by, true, true])
         }

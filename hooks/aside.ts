@@ -8,9 +8,12 @@ import type { Waits } from './clock'
  */
 
 /** What there is of that. Another kind has its line here, in `SURE_FOR`, and where Claude Code's list is read. */
-export type JobKind = 'command'
-/** For how long he is sure that one still runs, after he last heard so, in milliseconds. */
-const SURE_FOR: Readonly<Record<JobKind, number>> = { command: 2 * 60 * 60_000 }
+export type JobKind = 'command' | 'watch'
+/**
+ * For how long he is sure that one still runs, after he last heard so, in milliseconds. A watch may have no news for hours, and
+ * says itself when its time is up.
+ */
+const SURE_FOR: Readonly<Record<JobKind, number>> = { command: 2 * 60 * 60_000, watch: 24 * 60 * 60_000 }
 /** How long the note about one that is no longer listed may take, in milliseconds. */
 const NOTED = 10_000
 

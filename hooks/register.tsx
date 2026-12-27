@@ -36,7 +36,7 @@ const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<sta
 const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)*?\s*<summary>/
 
 /** What there is of what he follows in Claude Code's list of all that runs in the background. */
-const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command' }
+const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command', monitor: 'watch' }
 /** Who wants something, if it isn't somebody who has written it here. */
 const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule'>> = { 'task-notification': 'note', peer: 'agent', 'scheduled-trigger': 'schedule' }
 /** Why a response ended in an error, as far as that matters to him. */
@@ -230,8 +230,9 @@ export const register: Register = on => {
     const act = e.agentId === undefined ? actForTool(e.tool) : undefined
     if (act === undefined) {
       const done = await next(e)
-      const { backgroundTaskId } = Object(done.result) as { [key: string]: unknown }
-      if (typeof backgroundTaskId === 'string') report($, { is: 'theirs', id: backgroundTaskId })
+      const { backgroundTaskId, taskId } = Object(done.result) as { [key: string]: unknown }
+      const id = e.tool === 'Monitor' ? taskId : backgroundTaskId
+      if (typeof id === 'string') report($, { is: 'theirs', id })
 
       return done
     }
@@ -240,9 +241,10 @@ export const register: Register = on => {
     try {
       const done = await next(e)
       // All that is looked at in what a tool answers: whether it is still running in the background, by which id, or was stopped there.
-      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId } = Object(done.result) as { [key: string]: unknown }
+      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId, endsWithFinalResponse } = Object(done.result) as { [key: string]: unknown }
       report($, { is: 'started', ids: [backgroundTaskId, agentId, taskId].filter(id => typeof id === 'string') })
       if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: backgroundTaskId, kind: 'command' } })
+      if (e.tool === 'Monitor' && typeof taskId === 'string' && endsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: taskId, kind: 'watch' } })
       if (e.tool === 'TaskStop' && typeof task_id === 'string') report($, { is: 'over', id: task_id, how: 'stopped' })
       if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) report($, { is: 'letter', way: 'out' })
 
