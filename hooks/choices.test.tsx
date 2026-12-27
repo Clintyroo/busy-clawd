@@ -344,6 +344,16 @@ const session = (store: Store) => {
 const place = (id: string): number => COMPUTER.turns.findIndex(one => one.id === id)
 
 // What he knows by himself is there for as long as this file runs, so these come one after the other.
+test('loaded afresh he goes on with what was ticked, though the store can not be read just then', async () => {
+  const here = session(stored())
+  // All that is left of the time before is what the engine holds.
+  const only = { 'computer/*': false, 'computer/small': true }
+  here.held.set('choices', { value: only, version: 3 })
+  here.is.unread = true
+  await here.start()
+  expect((await here.given()).chosen).toEqual(only)
+  expect(await here.answer()).toBe(place('small'))
+})
 test('whoever never picked anything has nothing kept, and his drawing is told nothing of it', async () => {
   const store = stored()
   const here = session(store)
