@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Change, Everyone, Picked, Unkept } from '../types'
-import { begins, holds, isSame, keeper } from './keeper'
+import { holds, isSame, keeper } from './keeper'
 import type { Held } from './keeper'
 import { isInSeason } from './schedule'
 import { dressOver, followSeason, lookAtSchedule, scheduledNow } from './timetable'
@@ -99,9 +99,4 @@ export async function wornNow($: EngineInterface): Promise<Everyone> {
 export async function lookAgain($: EngineInterface): Promise<void> {
   await Promise.all([worn.lookAgain(heldWorn($)), saved.lookAgain(heldSaved($)), lookAtSchedule($)].map(looking => looking.catch(() => undefined)))
   await followSeason($, worn.known().now.isUnpicked === true)
-}
-/** The same as a session begins, also after a reload: what was picked just before that may not have been put away yet. */
-export async function lookAfterReload($: EngineInterface): Promise<void> {
-  begins()
-  await lookAgain($)
 }

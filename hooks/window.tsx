@@ -4,18 +4,15 @@ import type { EngineInterface, On } from 'claude-code'
 import type { Everyone, Look, Shown } from '../types'
 import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
-import { CLASSIC, classicNow, keepClassic } from './classic'
 import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
-import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
-import { keepMovement, MOVEMENT, movementNow } from './movement'
 import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
-import { drawPlaybill, listPlaybill, playbill } from './playbill'
+import { drawPlaybill, drawSettings, listPlaybill, listSettings, marked, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
 import { frame } from './scenes'
-import { keepMaterial, materialNow, MATERIALS } from './style'
+import { settingsNow } from './settings'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
@@ -322,16 +319,6 @@ const SIDES = [
   ['outfits', 'Outfits', false],
   ['animations', 'Animations', true],
 ] as const
-/** What it says by how many minis there may be. */
-const BESIDE = 'Minis beside him'
-/** What it says by whether he always moves, and what that means, where there is room to say so. */
-const MOVES = 'Movement'
-const EVEN_SO = 'Always: even if animations are off'
-/** What it says in a terminal by whether he comes to its classic layout. */
-const CLASSICALLY = 'In the classic layout'
-/** What it says by what he is made of, which only a terminal asks, and what to do if that looks wrong. */
-const MADE_OF = 'Look in the terminal'
-const EMPTY_BOXES = 'Empty boxes? Pick Quarters.'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -353,8 +340,6 @@ export function hangWardrobe(on: On): void {
     const now = await wornNow($)
     const favourites = await favouritesNow($)
     const view = await read($, shown)
-    const most = await companyNow($)
-    const movement = await movementNow($)
     const { tab, who, part, isActing = false } = view
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
@@ -377,16 +362,14 @@ export function hangWardrobe(on: On): void {
     const none = 'None yet. Dress them up and press ☆ Save this look.'
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = isActing ? await playbill($, view.open ?? [], turnOver) : []
+    const settings = isActing ? await settingsNow($, e.surface === 'terminal') : []
 
     // They aren't drawn anywhere else, so there it is only lists.
     if (e.surface !== 'desktop' || !(await hasPictures($))) {
       const { Box, Button, Text } = $.ui.resolve(e)
-      const mark = (name: string, isOn: boolean): string => (isOn ? `${name} (on)` : name)
       const { isFocused, placement } = e.props
       const isTerminal = e.surface === 'terminal'
       const isInline = isTerminal && placement === 'inline'
-      const material = isTerminal ? await materialNow($) : 'auto'
-      const inClassic = isTerminal ? await classicNow($) : 'off'
       const keepOrUndress = (
         <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
@@ -409,7 +392,7 @@ export function hangWardrobe(on: On): void {
           {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
           <Box flexWrap="wrap" columnGap={2} marginBottom={rows.length > 0 && !isActing ? 0 : 1}>
             {SIDES.map(([id, title, isIt]) => (
-              <Button key={`side-${id}`} plain label={mark(title, isIt === isActing)} onPress={show({ isActing: isIt })} />
+              <Button key={`side-${id}`} plain label={marked(title, isIt === isActing)} onPress={show({ isActing: isIt })} />
             ))}
           </Box>
         </Box>
@@ -418,36 +401,7 @@ export function hangWardrobe(on: On): void {
         return (
           <Box flexDirection="column">
             {top}
-            <Box flexWrap="wrap" columnGap={2}>
-              <Text>{isTerminal && !terminal.isClassic ? `${BESIDE} (one fits here)` : BESIDE}:</Text>
-              {COMPANY.map(([many, title]) => (
-                <Button key={`company-${many}`} plain label={mark(title, many === most)} onPress={() => keepCompany($, many)} />
-              ))}
-            </Box>
-            <Box flexWrap="wrap" columnGap={2}>
-              <Text>{MOVES}:</Text>
-              {MOVEMENT.map(([id, title]) => (
-                <Button key={`movement-${id}`} plain label={mark(title, id === movement)} onPress={() => keepMovement($, id)} />
-              ))}
-            </Box>
-            {!isInline && <Text dimColor>{EVEN_SO}</Text>}
-            {isTerminal && (
-              <Box flexWrap="wrap" columnGap={2}>
-                <Text>{MADE_OF}:</Text>
-                {MATERIALS.map(([id, title]) => (
-                  <Button key={`style-${id}`} plain label={mark(title, id === material)} onPress={() => keepMaterial($, id)} />
-                ))}
-              </Box>
-            )}
-            {isTerminal && !isInline && <Text dimColor>{EMPTY_BOXES}</Text>}
-            {isTerminal && (
-              <Box flexWrap="wrap" columnGap={2}>
-                <Text>{CLASSICALLY}:</Text>
-                {CLASSIC.map(([id, title]) => (
-                  <Button key={`classic-${id}`} plain label={mark(title, id === inClassic)} onPress={() => keepClassic($, id)} />
-                ))}
-              </Box>
-            )}
+            {listSettings({ Box, Button, Text }, settings, isTerminal, isInline)}
             {picture}
             {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
           </Box>
@@ -460,7 +414,7 @@ export function hangWardrobe(on: On): void {
           {picture}
           <Box flexWrap="wrap" columnGap={2} marginTop={rows.length > 0 ? 1 : 0}>
             {SEATS.map(one => (
-              <Button key={`who-${one}`} plain label={mark(titleOf(one), one === who)} onPress={show({ who: one })} />
+              <Button key={`who-${one}`} plain label={marked(titleOf(one), one === who)} onPress={show({ who: one })} />
             ))}
           </Box>
           <Text>
@@ -470,13 +424,13 @@ export function hangWardrobe(on: On): void {
           {!isTerminal && keepOrUndress}
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
-              <Button key={`tab-${id}`} plain label={mark(title, id === tab)} onPress={show({ tab: id })} />
+              <Button key={`tab-${id}`} plain label={marked(title, id === tab)} onPress={show({ tab: id })} />
             ))}
           </Box>
           {isForAll && (
             <Box flexWrap="wrap" columnGap={2}>
               {PARTS.map(([id, title]) => (
-                <Button key={`for-${id}`} plain label={mark(title, id === part)} onPress={show({ part: id })} />
+                <Button key={`for-${id}`} plain label={marked(title, id === part)} onPress={show({ part: id })} />
               ))}
             </Box>
           )}
@@ -486,7 +440,7 @@ export function hangWardrobe(on: On): void {
             <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={1}>
               {cards.length === 0 && <Text dimColor>{none}</Text>}
               {cards.map(({ key, name, isOn, wear, isThing }) => (
-                <Button key={key} plain label={mark(name, isOn)} onPress={() => change($, wear, isThing)} />
+                <Button key={key} plain label={marked(name, isOn)} onPress={() => change($, wear, isThing)} />
               ))}
             </Box>
           )}
@@ -525,14 +479,6 @@ export function hangWardrobe(on: On): void {
       )
     }
 
-    /** One of a few small words to choose from. */
-    const choice = (key: string, name: string, title: string, isChosen: boolean, choose: () => unknown) => (
-      <Button key={key} plain label={isChosen ? `${name}, chosen` : name} onPress={choose}>
-        <Text size="footnote" dimColor={!isChosen} weight={isChosen ? 'medium' : 'regular'}>
-          {title}
-        </Text>
-      </Button>
-    )
     const sides = (
       <Box marginBottom={1} justifyContent="center">
         <Box borderStyle="round" borderColor="subtle" padding={0} columnGap={0.25}>
@@ -552,25 +498,7 @@ export function hangWardrobe(on: On): void {
       return (
         <Box flexDirection="column">
           {sides}
-          <Box marginBottom={0.4} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
-            <Text size="footnote" dimColor>
-              {BESIDE}
-            </Text>
-            {COMPANY.map(([many, title]) => choice(`company-${many}`, `${BESIDE}: ${title}`, title, many === most, () => keepCompany($, many)))}
-          </Box>
-          <Box marginBottom={isNarrow ? 1 : 0.3} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
-            <Text size="footnote" dimColor>
-              {MOVES}
-            </Text>
-            {MOVEMENT.map(([id, title]) => choice(`movement-${id}`, `${MOVES}: ${title}`, title, id === movement, () => keepMovement($, id)))}
-          </Box>
-          {!isNarrow && (
-            <Box marginBottom={1} justifyContent="center">
-              <Text size="caption" dimColor>
-                {EVEN_SO} on your computer
-              </Text>
-            </Box>
-          )}
+          {drawSettings({ Box, Button, Text }, settings, isNarrow)}
           {drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
         </Box>
       )

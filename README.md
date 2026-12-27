@@ -202,14 +202,16 @@ claude plugin test .
 | `hooks/crews.ts` | who wears what in each team |
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/tiny.ts` | the tiny ones: agents of an agent |
-| `hooks/closet.ts` | what everyone has on, and keeping it |
+| `hooks/keeper.ts` | the one way that anything picked is kept: here, in other sessions, and until the store can take it |
+| `hooks/closet.ts` | what everyone has on, and the favourites |
 | `hooks/company.ts` | how many minis he may have beside him |
+| `hooks/settings.ts` | the list of settings that the window draws |
 | `hooks/window.tsx` | the wardrobe's window |
 | `hooks/planner.tsx` | its Schedule tab |
 | `hooks/schedule.ts` | the rules about time: what they wear when |
-| `hooks/timetable.ts` | keeping the schedule, and the clock |
+| `hooks/timetable.ts` | the schedule and its clock |
 | `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
-| `hooks/choices.ts` | keeping what was ticked |
+| `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
 | `hooks/movement.ts` | whether he moves even if animations are turned off |
 | `hooks/style.ts` | what he is made of in a terminal |
