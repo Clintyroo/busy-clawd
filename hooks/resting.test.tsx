@@ -1,12 +1,12 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
+import { test } from './patient'
 import type { Engine, FoundElement } from 'claude-code/testing'
 
 import type { Spent } from '../types'
 
 // Out of usage for real: drawn on the message box, while someone is at his wardrobe and ticks what he does then.
 
-const MANY = { timeoutMs: 50_000 }
 const HOUR = 3_600_000
 const NOW = 1_000_000
 const SURFACES = ['desktop', 'terminal'] as const
@@ -67,7 +67,7 @@ const runsOut = async ($: Engine, clock: { advance: (ms: number) => Promise<unkn
 }
 
 for (const surface of SURFACES) {
-  test(`ticked, unticked and "only this one" while he is out of usage, he is at it a moment later (${surface})`, MANY, async ($, on) => {
+  test(`ticked, unticked and "only this one" while he is out of usage, he is at it a moment later (${surface})`, async ($, on) => {
     const kept = new Map<string, unknown>()
     const clock = engine(on, kept)
     await runsOut($, clock, surface)
@@ -110,7 +110,7 @@ for (const surface of SURFACES) {
     await him.unmount()
   })
 
-  test(`with less motion he holds still in all of them, and told to move always he goes on from there (${surface})`, MANY, async ($, on) => {
+  test(`with less motion he holds still in all of them, and told to move always he goes on from there (${surface})`, async ($, on) => {
     const kept = new Map<string, unknown>()
     const clock = engine(on, kept)
     await runsOut($, clock, surface)

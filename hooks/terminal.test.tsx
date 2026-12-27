@@ -1,10 +1,11 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing } from '../types'
 import { BLOCKS, columnsFor, NIGHT, ROWS } from './cells'
 import { CREWS } from './crews'
+import { test } from './patient'
 import { CLAY } from './pixels'
 import { sillyFor } from './thoughts'
 
@@ -478,7 +479,7 @@ const thinks = ($: Engine, on: On) => {
   }
 }
 
-test('the working word there says which silly thing he does, whether it is known before he thinks or after', { timeoutMs: 30_000 }, async ($, on) => {
+test('the working word there says which silly thing he does, whether it is known before he thinks or after', async ($, on) => {
   const seen = engine(on)
   const lines: unknown[] = []
   on('ui.render', { component: 'Spinner' }, ($, e) => {

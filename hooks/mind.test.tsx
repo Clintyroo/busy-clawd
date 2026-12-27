@@ -1,9 +1,10 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Act } from '../types'
 import { actOf, AT_FIRST, doingOf, hear, isTimeAsked, waitsOf } from './mind'
 import type { Given, Mind } from './mind'
 import type { News } from './news'
+import { test } from './patient'
 import type { Listed } from './team'
 
 // What he makes of whatever happens, by itself: nothing here is drawn, and there is no engine and no clock.

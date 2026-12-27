@@ -1,9 +1,10 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { columnsFor, ROWS } from './cells'
 import { classicFrom } from './classic'
+import { test } from './patient'
 import { CLAY } from './pixels'
 import { roomInClassic } from './terminal'
 

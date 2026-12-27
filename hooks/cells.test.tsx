@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Look } from '../types'
 import { ARRIVALS } from './arrivals'
@@ -6,6 +6,7 @@ import { ACROSS, BLOCKS, cells, columnsFor, ROWS, styleFor, STYLES } from './cel
 import type { Run, Style } from './cells'
 import { CREWS } from './crews'
 import { IDLES } from './idles'
+import { test } from './patient'
 import { CLAY, drawnBy, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
 import { COMPUTERS, frame, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
@@ -16,7 +17,6 @@ import { WARDROBE } from './wardrobe'
 
 const WORK = ['command', 'reply', 'code', 'read', 'web', 'team', 'stuck'] as const
 const SCENES: Scene[] = ['idle', 'ponder', 'think', 'pause', 'done', 'sleep', 'spent', 'compact', ...WORK]
-const MANY = { timeoutMs: 30_000 }
 
 /** Draws as he is drawn in a terminal, and puts it back for whoever is next. */
 const coarsely = <T,>(draw: () => T, style: Style = 'blocks'): T => {
@@ -49,7 +49,7 @@ test('there is one character for each way to fill eight dots', () => {
   expect([0, 0x0f, 0xf0, 0x55, 0xaa, 0xa5, 0xff].map(mask => BLOCKS[mask]).join('')).toBe(' ▀▄▌▐▚█')
 })
 
-test('every frame of every scene fills its characters, in every style, and is little enough to draw', MANY, () => {
+test('every frame of every scene fills its characters, in every style, and is little enough to draw', () => {
   const known = { blocks: new Set(BLOCKS.filter(one => !SCARCE.includes(one))), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█') }
   const helpers: Helper[] = [{ id: 0, age: 30, place: 0 }]
   const wrong: unknown[] = []
@@ -227,7 +227,7 @@ test('he is made of blocks only where they are sure to be there, and of whatever
 const THINGS: Look[] = (['hat', 'clothes', 'accessory'] as const).flatMap(slot => Object.keys(WARDROBE[slot]).map(id => ({ [slot]: id })))
 const LOOKS: Look[] = [...THINGS, ...Object.values(CREWS).map(({ him }) => him)]
 
-test('whatever he has on can be seen, in every style', MANY, () => {
+test('whatever he has on can be seen, in every style', () => {
   const wrong: unknown[] = []
   for (const style of STYLES) {
     const seen = (look?: Look): string => JSON.stringify(cells(coarsely(() => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, look && { outfit: look }), style), 0, style))
@@ -250,7 +250,7 @@ const hiddenEyes = (parts: readonly Part[], style: Style): number[] => {
   })
 }
 
-test('nothing he has on his face hides an eye that would show in the app', MANY, () => {
+test('nothing he has on his face hides an eye that would show in the app', () => {
   const wrong: unknown[] = []
   for (const style of ['blocks', 'quarters'] as const) {
     for (const look of LOOKS) {
@@ -265,7 +265,7 @@ test('nothing he has on his face hides an eye that would show in the app', MANY,
 const miniIn = (style: Style, look?: Look, age = 30, more: Partial<Helper> = {}): Run[][] =>
   cells(coarsely(() => frame('idle', 0, 0, undefined, { helpers: [{ id: 0, age, place: 0, ...(look && { wears: look }), ...more }], room: 1 }), style), 1, style)
 
-test('a mini shows its hat, and the color of its clothes, and always both its eyes', MANY, () => {
+test('a mini shows its hat, and the color of its clothes, and always both its eyes', () => {
   const wrong: unknown[] = []
   for (const style of ['blocks', 'quarters'] as const) {
     const bare = JSON.stringify(miniIn(style, {}))
@@ -301,7 +301,7 @@ test('a mini whose work failed has a red laptop, and one that was stopped does n
   }
 })
 
-test('every way he turns up can be seen in every style, and ends with him just standing there', MANY, () => {
+test('every way he turns up can be seen in every style, and ends with him just standing there', () => {
   const wrong: unknown[] = []
   for (const style of STYLES) {
     const outfits = [undefined, CREWS.wizards?.him, CREWS.space?.him]
@@ -319,7 +319,7 @@ test('every way he turns up can be seen in every style, and ends with him just s
   expect(wrong).toEqual([])
 })
 
-test('every silly thing he does as he thinks can be seen in every style, begins and ends with his plain thought, and leaves him his eyes', MANY, () => {
+test('every silly thing he does as he thinks can be seen in every style, begins and ends with his plain thought, and leaves him his eyes', () => {
   const wrong: unknown[] = []
   for (const style of STYLES) {
     for (const outfit of [undefined, CREWS.sleepover?.him, CREWS.newYear?.him]) {

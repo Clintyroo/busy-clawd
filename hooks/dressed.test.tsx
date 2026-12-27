@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Doing, Look as Outfit } from '../types'
 import { greet, press, step, typing } from './clicks'
@@ -7,13 +7,13 @@ import { CREWS } from './crews'
 import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 import { SILLIES } from './thoughts'
 import { everyoneFrom, THERE_IS } from './wardrobe'
 
-const MANY = { timeoutMs: 120_000 }
 const [CLAY, INK, PALE, PAPER, LINE, RED, GOLD] = ['#d97757', '#1f1e1d', '#c9d6ce', '#f4f1ea', '#9aa8a0', '#c8323c', '#f2bd4b'] as const
 const COLLAR = 10
 
@@ -187,7 +187,7 @@ test('his headband has the year on it, all through December the one that is comi
   }
 })
 
-test('with nothing on, he is drawn as he always was', MANY, () => {
+test('with nothing on, he is drawn as he always was', () => {
   const wrong: unknown[] = []
   for (const [name, story] of [...STORIES, ...PASTIMES]) play(story, (moment, _, i) => areSame(moment(), moment({})) || wrong.push([name, i]))
   expect(wrong).toEqual([])
@@ -285,16 +285,16 @@ const look = (): Found => {
 }
 const none = (kind: (typeof KINDS)[number]) => (): void => expect([...look()[kind]]).toEqual([])
 
-test('what he wears only goes over him: everything else is drawn as it is without, in the same order', MANY, none('changed'))
-test('nothing he wears sticks out of his own space', MANY, none('sticksOut'))
-test('nor over his helpers', MANY, none('overHelpers'))
-test('and it is as sharp as he is', MANY, none('blurred'))
-test('what he wears moves with him, and never jumps from one frame to the next', MANY, none('jumps'))
-test('an accessory stays on him: it goes no further past his sides than when he just stands there', MANY, none('slipsOff'))
-test('his eyes stay on his face, clear of a hood, a brim and a collar', MANY, none('hidesEyes'))
-test('a bird, a sparkler and a teddy always stand on his arm or his laptop', MANY, none('floats'))
+test('what he wears only goes over him: everything else is drawn as it is without, in the same order', none('changed'))
+test('nothing he wears sticks out of his own space', none('sticksOut'))
+test('nor over his helpers', none('overHelpers'))
+test('and it is as sharp as he is', none('blurred'))
+test('what he wears moves with him, and never jumps from one frame to the next', none('jumps'))
+test('an accessory stays on him: it goes no further past his sides than when he just stands there', none('slipsOff'))
+test('his eyes stay on his face, clear of a hood, a brim and a collar', none('hidesEyes'))
+test('a bird, a sparkler and a teddy always stand on his arm or his laptop', none('floats'))
 
-test('nothing is drawn over a hat while he thinks or passes the time, and nothing of it is missing', MANY, () => {
+test('nothing is drawn over a hat while he thinks or passes the time, and nothing of it is missing', () => {
   const wrong = new Set<string>()
   const stories = [...STORIES.filter(([name]) => name.startsWith('think')), ['ponder', { from: { act: 'ponder' }, frames: 60 }] as [string, Story], ...PASTIMES]
   // On his way home from a trip he whistles right beside a ribbon, so that has every hat on, also with somewhere to go.
@@ -337,7 +337,7 @@ test('his thought rises past whatever is on his head: both its dots show', () =>
   expect(wrong).toEqual([])
 })
 
-test('right under the top of the screen a hat is squashed, not cut off', MANY, () => {
+test('right under the top of the screen a hat is squashed, not cut off', () => {
   const wrong = new Set<string>()
   const worn = HATS.map(([hat, outfit]) => ({ hat, outfit, whole: piecesOf(outfit) }))
   let last: Part[] = []
@@ -355,7 +355,7 @@ test('right under the top of the screen a hat is squashed, not cut off', MANY, (
   expect([...wrong]).toEqual([])
 })
 
-test('his nightcap takes the place of any other hat, which goes bit by bit and is gone by the time it is on', MANY, () => {
+test('his nightcap takes the place of any other hat, which goes bit by bit and is gone by the time it is on', () => {
   const wrong: unknown[] = []
   const high = new Map<string, readonly [number, number]>()
   play({ news: [[5, { act: 'spent' }], [90, { act: 'idle' }]], frames: 140 }, (moment, { cap }, i) => {
@@ -510,7 +510,7 @@ const differs = (a: string, b: string): number => {
   differences.set(a + b, by)
   return by
 }
-test('an accessory stands out from whatever else he has on, and so does that of a mini', MANY, () => {
+test('an accessory stands out from whatever else he has on, and so does that of a mini', () => {
   const wrong: unknown[] = []
   type Look = readonly [slot: string, others: readonly Wears[], left: number, right: number, top: number, picture: (outfit: Outfit) => Part[]]
   const looks: Look[] = [['clothes', CLOTHES, 18, 54, 22, standing], ['hat', HATS, 18, 54, 22, standing], ['clothes', CLOTHES, 0, 20, 34, mini]]
@@ -570,7 +570,7 @@ test('when he yawns his mouth is open under his nose, above a collar, and never 
   expect(ONES.filter(([, outfit]) => bubbles(outfit) === 0).map(([name]) => name)).toEqual(['hat space', 'accessory surgical'])
 })
 
-test('a sleeve goes up with his arm and stays sewn on, also when he waves at a click', MANY, () => {
+test('a sleeve goes up with his arm and stays sewn on, also when he waves at a click', () => {
   const wrong: unknown[] = []
   let raised = 0
   const sleeveOf = (parts: readonly Part[]): Part[] => {
@@ -622,7 +622,7 @@ test('a leaf and a butterfly come to rest on top of whatever is on his head, and
   }
 })
 
-test('woken by a click, he keeps what is on his head and his nightcap as they are while his snores go', MANY, () => {
+test('woken by a click, he keeps what is on his head and his nightcap as they are while his snores go', () => {
   const wrong: unknown[] = []
   for (const [what, outfit, cap] of [...shared(ALL, 0, 4).map(([name, one]) => [name, one, 0] as const), ['his nightcap', {}, 1] as const]) {
     let was: string | undefined

@@ -1,10 +1,11 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 
 import type { Doing } from '../types'
 import { companyFrom, companyNow, keepCompany, lookAtCompany } from './company'
 import { begin, betweenOf, DUCK, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { CLAY, INK, INSET, LEFT } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
@@ -355,7 +356,7 @@ test('what can not be written counts in the next conversation as well', async ()
   expect([await companyNow($), kept]).toEqual([0, [0]])
 })
 
-test('with five minis he is drawn whatever they all wear, however much there is to it', { timeoutMs: 30_000 }, async ($, on) => {
+test('with five minis he is drawn whatever they all wear, however much there is to it', async ($, on) => {
   const look = { hat: 'ball', clothes: 'lab', accessory: 'glasses' }
   engine(on, new Map<string, unknown>([['outfit', { him: look, minis: [look, look, look, look, look] }]]))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })

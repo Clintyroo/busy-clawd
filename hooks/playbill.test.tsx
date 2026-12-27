@@ -1,11 +1,12 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine, FoundElement, Mounted } from 'claude-code/testing'
 
 import { choose } from './choices'
 import { him, IDLE } from './idles'
 import type { Pastime } from './idles'
 import { begin, betweenOf, dropOf, idleOf, move, tick, timeOf } from './motion'
+import { test } from './patient'
 import { SHELVES } from './playbill'
 import { chosenFrom, tick as flip, tickedOf, tickOnly } from './repertoire'
 import type { Kind, Turn } from './repertoire'
@@ -15,7 +16,6 @@ import { hangWardrobe } from './window'
 
 // The side of his wardrobe where his animations are ticked, with pictures and as a list.
 
-const MANY = { timeoutMs: 30_000 }
 const WINDOWS = ['desktop', 'terminal', 'vscode', 'old'] as const
 type Which = (typeof WINDOWS)[number]
 /** Stands in for Claude Code, with a store. `old` is a desktop app from before buttons could have pictures in them. */
@@ -70,7 +70,7 @@ const ticked = async (ui: Ui, kind: Kind, which: Which): Promise<string[]> => {
 const idsOf = (kind: Kind): string[] => kind.turns.filter(({ isExtra }) => isExtra !== true).map(({ id }) => id)
 
 for (const which of WINDOWS) {
-  test(`${which}: every kind is there folded, says how many are ticked, and unfolds to all there is of it`, MANY, async ($, on) => {
+  test(`${which}: every kind is there folded, says how many are ticked, and unfolds to all there is of it`, async ($, on) => {
     const kept = engine(on, which)
     const ui = await open($, which)
     const folded = await keysOf(ui)
@@ -95,7 +95,7 @@ for (const which of WINDOWS) {
     await ui.unmount()
   })
 
-  test(`${which}: a press ticks or unticks one, only this one is one press, and all of them come back with one more`, MANY, async ($, on) => {
+  test(`${which}: a press ticks or unticks one, only this one is one press, and all of them come back with one more`, async ($, on) => {
     const kept = engine(on, which)
     const ui = await open($, which)
     for (const kind of kinds) {
@@ -138,7 +138,7 @@ for (const which of WINDOWS) {
   })
 }
 
-test('in a terminal nothing that is pressed changes how many buttons come before it, or the keys would end up on another one', MANY, async ($, on) => {
+test('in a terminal nothing that is pressed changes how many buttons come before it, or the keys would end up on another one', async ($, on) => {
   engine(on, 'terminal')
   for (const placement of ['dock', 'inline'] as const) {
     const ui = await open($, 'terminal', 38, placement)
@@ -178,7 +178,7 @@ for (const which of WINDOWS) {
   })
 }
 
-test('each has a picture of its own, in which he is to be seen', MANY, async ($, on) => {
+test('each has a picture of its own, in which he is to be seen', async ($, on) => {
   engine(on, 'desktop')
   for (const columns of [20, 39, 67, 90]) {
     const ui = await open($, 'desktop', columns)
@@ -224,7 +224,7 @@ const ownWindow = (surface: 'desktop' | 'terminal') => {
     drawn: async (): Promise<string> => JSON.stringify(await draw?.($, { surface, props: { bodyColumns: surface === 'desktop' ? 67 : 38, placement: 'inline', isFocused: true } })),
   }
 }
-test('one that is added to a list is there by itself: he does it, and it has its tick and its picture', MANY, async () => {
+test('one that is added to a list is there by itself: he does it, and it has its tick and its picture', async () => {
   const cartwheel: Pastime = { id: 'cartwheel', name: 'Does a cartwheel', lasts: 30, draw: () => (him(), r(20, 20, 8, 8, '#123456')) }
   const list = IDLE.turns as Pastime[]
   list.push(cartwheel)

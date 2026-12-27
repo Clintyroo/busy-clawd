@@ -1,7 +1,8 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Entry, Everyone, Step, Timetable, When } from '../types'
 import { CREWS } from './crews'
+import { test } from './patient'
 import { DAY_END, daysIn, EVERY_DAY, fromText, hasPlans, HERE, HOURS, laterFrom, laterTo, movedDates, nextAt, nextEdge, NO_PLANS, skipOf, stepped, timetableFrom, untilText, wearsAt, weekdayOf, whenText } from './schedule'
 import type { Zone } from './schedule'
 import { NOBODY } from './wardrobe'
@@ -309,7 +310,7 @@ const anything = (roll: (sides: number) => number): Timetable => {
   return { entries, ...(roll(2) === 0 && { byHand: { id: String(roll(entries.length)), day, everyone: wearing('beret') } }), skipped: roll(2) === 0 ? [{ id: String(roll(entries.length)), day }] : [] }
 }
 
-test('whatever is scheduled, nothing changes before the next change, and then something does', { timeoutMs: 40_000 }, () => {
+test('whatever is scheduled, nothing changes before the next change, and then something does', () => {
   const roll = dice(7)
   // Around New Year, and around a change of the clocks in the north and in the south.
   for (const [zone, around] of [

@@ -1,16 +1,16 @@
 import type { On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Act, Cut, Doing, Shell } from '../types'
 import { ROUND } from './cases'
 import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, isSittingStill, move, PAUSE_FOR, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { register } from './register'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
 
-const MANY = { timeoutMs: 30_000 }
 const [CLAY, RED, BLUE, GRAY, GREEN, GOLD, LINE, DARK] = ['#d97757', '#c8323c', '#6aabf1', '#7f958a', '#5fd38a', '#f2bd4b', '#9aa8a0', '#1f1e1d'] as const
 
 // ---- What he looks like ----
@@ -65,7 +65,7 @@ const hasCap = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color
 /** The little terminal's screen, and nothing else, is 19 by 15. */
 const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')
 
-test('every frame of these cases stays inside his space and small enough to draw', MANY, () => {
+test('every frame of these cases stays inside his space and small enough to draw', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const scene of ['stuck', 'lost', 'spent', 'sleep'] as const) {
       for (let t = 0; t < 500; t += 1.5) {
@@ -93,7 +93,7 @@ test('every frame of these cases stays inside his space and small enough to draw
   }
 })
 
-test('none of them ever jumps, however long it lasts', MANY, () => {
+test('none of them ever jumps, however long it lasts', () => {
   const steady = (doing: Doing, tenths: number, most: number): void => {
     const { live, play } = film(doing)
     let before = play(20)
@@ -118,7 +118,7 @@ test('none of them ever jumps, however long it lasts', MANY, () => {
 })
 
 const AT_DESK = ['command', 'reply', 'code', 'read', 'web', 'team', 'think', 'pause'] as const
-test('the signal slides over whatever was on his screen, gets through, and the next thing slides over it', MANY, () => {
+test('the signal slides over whatever was on his screen, gets through, and the next thing slides over it', () => {
   AT_DESK.forEach((from, i) => {
     const to = AT_DESK[(i + 1) % 7] ?? 'reply'
     const computer = i % COMPUTERS
@@ -442,7 +442,7 @@ const isHappy = (parts: readonly Part[]): boolean => parts.filter(([, , w, h, co
 /** The most of him and the laptop that changes at once, as he lands on it. */
 const A_LANDING = 660
 
-test('compacting, he presses batch after batch without a seam, and only that', MANY, () => {
+test('compacting, he presses batch after batch without a seam, and only that', () => {
   const { live, tell, play } = film(at('idle'))
   let before = play(20)
   let highest = 0
@@ -471,7 +471,7 @@ test('compacting, he presses batch after batch without a seam, and only that', M
   expect(seen.size).toBe(100)
 })
 
-test('whenever the compaction is over he makes one last press, smiles if it worked, and gets off', MANY, () => {
+test('whenever the compaction is over he makes one last press, smiles if it worked, and gets off', () => {
   for (const isCompacted of [true, false]) {
     let longest = 0
     for (let when = 0; when < 13 + ROUND; when += 3) {
@@ -511,7 +511,7 @@ test('whenever the compaction is over he makes one last press, smiles if it work
   }
 })
 
-test('with something else to do he is off it within about a second, wherever he was, and without a snap', MANY, () => {
+test('with something else to do he is off it within about a second, wherever he was, and without a snap', () => {
   let longest = 0
   for (const to of ['ponder', 'think', 'command'] as const) {
     for (let when = to === 'think' ? 1 : 0; when < 13 + ROUND; when += 3) {
@@ -538,7 +538,7 @@ test('with something else to do he is off it within about a second, wherever he 
   expect([longest, longest <= 39]).toEqual([longest, true])
 })
 
-test('from his desk he ducks and pops up on the laptop, and goes back to the same computer in the same way', MANY, () => {
+test('from his desk he ducks and pops up on the laptop, and goes back to the same computer in the same way', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const from of computer % 2 === 0 ? (['command', 'stuck'] as const) : (['think', 'team'] as const)) {
       const { live, tell, play } = film(at(from, { computer, task: 'code', helpers: [0, 1] }), 2)

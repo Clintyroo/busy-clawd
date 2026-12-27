@@ -1,11 +1,12 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { shakeAt, SHAKES, STOPS_SHAKING } from './cases'
 import { press } from './clicks'
 import { begin, betweenOf, dropOf, hear, isMoving, isShaking, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { CLAY, INK, LEFT } from './pixels'
 import { deliver } from './post'
 import { COMPUTERS, frame, HEIGHT, WIDTH } from './scenes'
