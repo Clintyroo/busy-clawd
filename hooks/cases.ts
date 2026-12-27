@@ -1,4 +1,5 @@
 import type { Shell } from '../types'
+import type { JobKind } from './aside'
 import { nightcapOn } from './costumes'
 import { during, him, isIn, mug } from './idles'
 import { miniLegs, ownHat } from './minis'
@@ -215,15 +216,29 @@ export const callDrops = (x: number, y: number, w: number, h: number, hasFailed:
   if (hasFailed) sign(x + Math.floor(w / 2) - 3, y + Math.floor(h / 2) - 3, CROSS, RED)
 }
 
-// ---- A command still running ----
+// ---- What still runs beside him ----
 
-/** How long the little terminal shows how it went before it sinks away, in tenths of a second. */
+/** How long it shows how that went before it sinks away, in tenths of a second. */
 export const showsEnd = (how: Shell): number => (how === 'stopped' ? 6 : 11)
-/** The little terminal he left on: how long it has been, how far down it is, and how long ago its last command ended, and how. */
-export type LeftOn = { t: number; drop: number; over?: number | undefined; how: Shell }
-export const leftOn = ({ t, drop, over, how }: LeftOn): void => {
-  const { drop: his, isCoarse } = paint
-  paint.drop = drop
+/**
+ * What he left on beside him, a little terminal for a command or a monitor for a watch: how long it has been there, how far
+ * down it is, and how long ago the last of what it stands for ended, and how. `news` is how long ago a watch had something new.
+ */
+export type LeftOn = { what: JobKind; t: number; drop: number; over?: number | undefined; how: Shell; news?: number | undefined }
+export const leftOn = (one: LeftOn): void => {
+  const { drop: his } = paint
+  paint.drop = one.drop
+  if (one.what === 'watch') (paint.isCoarse ? coarseMonitor : monitor)(one)
+  else littleTerminal(one)
+  paint.drop = his
+}
+/** How it went: a tick, drawn from left to right, or a cross. What was only stopped leaves the screen dark. */
+const outcome = (x: number, y: number, over: number, how: Shell): void => {
+  if (how === 'completed') sign(x, y, TICK.map(row => row.slice(0, Math.ceil(over * 4))), TERM_GREEN)
+  else if (how === 'failed') sign(x + 1, y, CROSS, RED)
+}
+const littleTerminal = ({ t, over, how }: LeftOn): void => {
+  const { isCoarse } = paint
   r(63, 23, 21, 17, GRAY)
   r(64, 24, 19, isCoarse ? 14 : 15, BLACK)
   r(71, 40, 5, 5, GRAY)
@@ -250,10 +265,83 @@ export const leftOn = ({ t, drop, over, how }: LeftOn): void => {
       r(66, 30 + j * 3, typed, 1, (last + j) % 4 === 0 ? GOLD : TERM_GRAY)
       if (j === 2) r(67 + typed, 29 + j * 3, 1, 2, TERM_GREEN)
     })
-    // The tick is drawn from left to right, and a command that was only stopped leaves the screen dark.
-  } else if (how === 'completed') sign(69, 29, TICK.map(row => row.slice(0, Math.ceil(over * 4))), TERM_GREEN)
-  else if (how === 'failed') sign(70, 29, CROSS, RED)
-  paint.drop = his
+  } else outcome(69, 29, over, how)
+}
+
+/** The one in the monitor is as coarse as in an old game: his dots are one and a half of his own pixels. */
+const DOT = 1.5
+const [SCREEN_BLUE, LAPTOP_BLUE] = ['#1d2a33', '#22333a']
+/** A rectangle of his dots, so many to the right of his left side and with its top so many over the floor. */
+const dots = (x: number, up: number, w: number, h: number, color: string): void => put(55.5 + x * DOT, 38.5 - up * DOT, w * DOT, h * DOT, color)
+
+/**
+ * A watch may go on for hours. So he types one line, from when to when is in tenths of a second, and then has a long rest until
+ * the next. After the first ten of them his rests are longer still.
+ */
+const TYPES = [8, 32] as const
+const [NEXT, NEXT_LATER] = [240, 900]
+const lineAt = (t: number): { line: number; p: number } =>
+  t < 10 * NEXT ? { line: Math.floor(t / NEXT), p: t % NEXT } : { line: 10 + Math.floor((t - 10 * NEXT) / NEXT_LATER), p: (t - 10 * NEXT) % NEXT_LATER }
+/** He blinks once he has stopped, and once more in his rest. */
+const isShutAt = (p: number): boolean => isIn(p, TYPES[1] + 3, TYPES[1] + 5) || isIn(p, 130, 132)
+/** How long he hops over news, in tenths of a second, and how many of his dots he is up. */
+export const HOPS = 5.5
+const hopAt = (u: number): number => (isIn(u, 0.6, 1.4) || isIn(u, 3.2, 4.2) ? 1 : isIn(u, 1.4, 3.2) ? 2 : 0)
+
+/** A monitor with a small, coarse him in it, who types on a laptop of his own. Once it is over, how it went is there instead of that. */
+const monitor = ({ t, over, how, news }: LeftOn): void => {
+  put(54, 20, 30, 21, GRAY)
+  put(55, 21, 28, 19, SCREEN_BLUE)
+  put(66, 41, 6, 4, GRAY)
+  put(64, 45, 10, 3, PALE)
+  if (over !== undefined && how === 'stopped') return
+  // It is on.
+  put(81, 40, 1, 1, RED)
+  const { line, p } = lineAt(t)
+  const isTyping = over === undefined && news === undefined && isIn(p, ...TYPES)
+  const isGlad = news !== undefined || (over !== undefined && how === 'completed')
+  const isSad = over !== undefined && !isGlad
+  // Glad he hops and has his arms up, and sad he sinks down with his eyes shut.
+  const up = isSad ? -1 : hopAt(news ?? (isGlad ? (over ?? 0) - 1 : 0))
+  ;[1, 3, 6, 8].forEach(x => dots(x, Math.max(1, 2 + up), 1, isSad ? 1 : 2, CLAY))
+  dots(1, 7 + up, 8, 5, CLAY)
+  dots(0, (isGlad ? 6 : 5) + up, 1, 1, CLAY)
+  dots(9, isGlad ? 6 + up : isTyping && Math.floor(p / 2) % 2 === 0 ? 5 : 4 + up, 1, 1, isGlad ? CLAY : HAND)
+  const isShut = isSad || (!isGlad && isShutAt(p))
+  ;(isGlad ? [2, 6] : [3, 7]).forEach(x => dots(x, (isShut ? 5 : 6) + up, 1, isShut ? 1 : 2, INK))
+  if (over !== undefined) return outcome(72, 28, over, how)
+  dots(11, 1, 7, 1, PALE)
+  dots(12, 6, 6, 5, GRAY)
+  dots(13, 5, 4, 3, LAPTOP_BLUE)
+  times(2, j => {
+    const long = pick([3, 2, 4, 2, 3, 4, 1], line + j)
+    dots(13, 5 - j * 2, j === 0 ? long : Math.max(0, Math.min(long, Math.floor((p - TYPES[0]) / 5))), 1, (line + j) % 3 === 0 ? GOLD : TERM_GREEN)
+  })
+}
+/** How it went, in the only dots there are in every terminal: twice as high as they are wide. */
+const [SMALL_TICK, SMALL_CROSS] = [['..#', '#.#', '.#.'], ['#.#', '.#.', '#.#']] as const
+/**
+ * The same in a terminal, with as few of those as still say it: a screen, and in it someone with two eyes at a laptop. No
+ * character has more than two colors in it. He is glad with his arms alone, as there is no room to hop.
+ */
+const coarseMonitor = ({ t, over, how, news }: LeftOn): void => {
+  r(52, 16, 32, 28, GRAY)
+  r(54, 20, 28, 20, BLACK)
+  r(62, 44, 12, 4, PALE)
+  if (over !== undefined && how === 'stopped') return
+  const { p } = lineAt(t)
+  const isGlad = news !== undefined || (over !== undefined && how === 'completed')
+  const isTyping = over === undefined && isIn(p, ...TYPES) && Math.floor(p / 3) % 2 === 0
+  r(58, 24, 12, 12, CLAY)
+  ;[60, 66].forEach(x => r(x, 28, 2, 4, BLACK))
+  ;[58, 62, 64, 68].forEach(x => r(x, 36, 2, 4, CLAY))
+  r(56, isGlad ? 28 : 32, 2, 4, CLAY)
+  r(70, isGlad || isTyping ? 28 : 32, 2, 4, CLAY)
+  if (over === undefined) {
+    r(76, 28, 4, 8, GRAY)
+    return r(74, 36, 6, 4, PALE)
+  }
+  ;(isGlad ? SMALL_TICK : SMALL_CROSS).forEach((row, j) => [...row].forEach((dot, i) => dot === '#' && r(74 + i * 2, 24 + j * 4, 2, 4, isGlad ? TERM_GREEN : RED)))
 }
 
 // ---- The conversation is being compacted ----
