@@ -153,8 +153,9 @@ export const keeper = <T, Step = T>({ from, merge, until = from(undefined) }: { 
       isPutting = false
       if (known.steps.length > 0) stuck.add((again = () => void putAway(at).catch(() => undefined)))
       if (turns !== before) stuck.forEach(tryAgain => tryAgain !== again && tryAgain())
-      // What came of it with what others did there meanwhile, if it got there at all.
-      await (turns === before ? at.note(latest) : tell(at)).catch(() => undefined)
+      // What came of it with what others did there meanwhile, if it got there at all. A whole thing is as it was picked, and
+      // the session knows that. Since then it may know better: he may have been loaded afresh, and given something else.
+      await (turns === before || merge === undefined ? at.note(latest) : tell(at)).catch(() => undefined)
     }
   }
 

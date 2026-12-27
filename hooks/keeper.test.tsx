@@ -211,6 +211,18 @@ test('the store is waited for only the first time, also if it could not be read 
   expect([await here.now(), await here.soFar()]).toEqual(['large', 'large'])
 })
 
+test('a copy of him that is still busy after he was loaded afresh does not bring back what was picked before that', async () => {
+  const here = session()
+  const said: Size[] = []
+  const held = holds<Size>(here.$, 'size', async () => said.at(-1) ?? null, async latest => void said.push(latest()))
+  const [last, now] = [keeper({ from: oneOf<Size>(SIZES) }), keeper({ from: oneOf<Size>(SIZES) })]
+  here.is.slow = true
+  await last.keep(held, 'large')
+  await now.keep(held, 'small')
+  await here.answer()
+  expect([said, here.kept('size')]).toEqual([['large', 'small'], 'small'])
+})
+
 test('as soon as the store takes anything, it gets whatever else it could not take before', async () => {
   const store: Store = new Map()
   const [one, other] = [sizes(store), sizes(store)]
