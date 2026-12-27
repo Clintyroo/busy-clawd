@@ -3,9 +3,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing } from '../types'
-import { BLOCKS, columnsFor, ROWS } from './cells'
+import { BLOCKS, columnsFor, NIGHT, ROWS } from './cells'
 import { CREWS } from './crews'
-import { CLAY, INK } from './pixels'
+import { CLAY } from './pixels'
 import { sillyFor } from './thoughts'
 
 // The whole of him in a terminal: where he stands, what he is made of, what he hears, and his wardrobe.
@@ -57,7 +57,7 @@ type Drawn = { find: (query: { type: 'Client' }) => Promise<unknown>; findAll: (
 const textsOf = async (ui: Drawn) => ui.findAll({ type: 'Text', in: 'clawd-0' })
 /** Everything he is made of, in one line, and only what has his eyes in it. */
 const lineOf = async (ui: Drawn): Promise<string> => (await textsOf(ui)).map(({ text }) => text).join('')
-const lookOf = async (ui: Drawn): Promise<string> => JSON.stringify((await textsOf(ui)).filter(({ props }) => props.color === INK || props.backgroundColor === INK).map(({ text, props }) => [text, props.color]))
+const lookOf = async (ui: Drawn): Promise<string> => JSON.stringify((await textsOf(ui)).filter(({ props }) => props.color === NIGHT || props.backgroundColor === NIGHT).map(({ text, props }) => [text, props.color]))
 
 test('in a terminal he is nothing but characters, as wide and as high as he says', async ($, on) => {
   const seen = engine(on)
@@ -177,6 +177,18 @@ for (const [variables, isPlain] of [[{ NO_COLOR: '1' }, true], [{ TERM: 'dumb' }
     expect(/█[▌▐▙▟▛▜█]{3,}/.test(him)).toBe(isPlain)
     await ui.unmount()
   })
+
+test('his ink stays black in a terminal of 256 colors, which has six steps for each of red, green and blue', async ($, on) => {
+  const seen = engine(on)
+  await turnUp($, seen)
+  const ui = await $.ui.mount(beside())
+  await wait(ui, 2)
+  const colors = new Set((await textsOf(ui)).flatMap(({ props }) => [props.color, props.backgroundColor]).filter(color => color !== undefined))
+  const dark = [...colors].filter(color => [1, 3, 5].every(i => parseInt(String(color).slice(i, i + 2), 16) < 48))
+  expect(dark.length > 0).toBe(true)
+  expect(dark.filter(color => [1, 3, 5].some(i => Math.round((parseInt(String(color).slice(i, i + 2), 16) / 255) * 5) > 0))).toEqual([])
+  await ui.unmount()
+})
 
 test('however wide the terminal is he asks for no more than it lets him have, with one mini', async ($, on) => {
   engine(on)

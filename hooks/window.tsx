@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look, Shown } from '../types'
-import { cells } from './cells'
+import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
 import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
@@ -418,7 +418,7 @@ export function hangWardrobe(on: On): void {
           {top}
           {rows.map(row => (
             <Box height={1}>
-              {row.map(({ text, ...colors }) => (
+              {row.map(inked).map(({ text, ...colors }) => (
                 <Text {...colors}>{text}</Text>
               ))}
             </Box>
