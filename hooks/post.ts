@@ -285,7 +285,8 @@ export const deliver = (live: Live, room: number, isStill: boolean): void => {
   if (live.show !== undefined) playOn(live, room, live.show, isStill)
   else if (post.waiting.length === 0) delete live.stop
   else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && live.scene !== 'nap' && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, true)
-  else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.off !== undefined || isLookingUp(live)) delete live.stop
+  // Asleep on his keyboard he gets up to his work first, or he would have hands and eyes for nothing.
+  else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.scene === 'nap' || live.off !== undefined || isLookingUp(live)) delete live.stop
   else {
     if (live.stop === undefined) {
       live.stop = 0

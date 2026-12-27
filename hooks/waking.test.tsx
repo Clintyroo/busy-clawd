@@ -281,6 +281,19 @@ test('a compaction, an agent and a message for one get him up, and afterwards he
   expect(live.scene).toBe('nap')
 })
 
+test('a letter, or a message to an agent, that comes while he sleeps only plays once he is up and at his work', MANY, () => {
+  for (const computer of ALL) {
+    for (const mail of [{ id: 1, way: 'in' }, { id: 1, way: 'out' }, { id: 1, way: 'out', to: 0 }] as const) {
+      const { live, tell, play } = film(out({}, { computer }), { room: 1 })
+      play(60)
+      tell(doing(mail.way === 'in' ? 'think' : 'reply', { computer, mail: [mail], helpers: [0] }))
+      const during = new Set<Scene>()
+      play(150, (_, { scene, show }) => void (show !== undefined && during.add(scene)))
+      expect([computer, mail, [...during]]).toEqual([computer, mail, [mail.way === 'in' ? 'think' : 'reply']])
+    }
+  }
+})
+
 test('a command still running keeps its little terminal on behind the clock on the message box, not at his desk', () => {
   const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')
   for (const [how, more] of WAYS) {
