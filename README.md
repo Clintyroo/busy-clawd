@@ -129,7 +129,7 @@ Until you pick something, he wears a Santa hat from 1 to 30 December.
 
 He does the same things there at half his size, made of nothing but text, with room for one mini.
 
-- **He needs the fullscreen layout,** because the classic one has no spot for a mod beside the message box. If you don't see him, type `/tui fullscreen`.
+- **He needs the fullscreen layout,** because the classic one has no spot for a mod beside the message box, **and a window at least 18 rows high.** If you don't see him, type `/tui fullscreen`, or make it taller.
 - **He looks odd?** Type `/config` and change **Look in the terminal**: `blocks` is finer, and `quarters` works with nearly every font.
 - **It's new.** He was tested on Windows. If something is off in your terminal, please [open an issue](https://github.com/samyin999/busy-clawd/issues) and say which one you use.
 
