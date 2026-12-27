@@ -7,6 +7,7 @@ import type { Run, Style } from './cells'
 import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
+import { keepMovement, MOVEMENT, movementNow } from './movement'
 import { drawLines, drawPlanner, listLines, listPlanner, planner } from './planner'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
@@ -16,8 +17,8 @@ import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
- * His wardrobe, a pane beside the chat: the whole team as it is now, how many of the minis may be about, and under that
- * everything there is to put on, for all of them or for the one who is selected.
+ * His wardrobe, a pane beside the chat: the whole team as it is now, how many of the minis may be about, whether he always
+ * moves, and under that everything there is to put on, for all of them or for the one who is selected.
  */
 
 const PANE = 'wardrobe'
@@ -305,6 +306,9 @@ const linesOf = (name: string, width: number): string[] => {
 }
 /** What it says by how many minis there may be. */
 const BESIDE = 'Minis beside him'
+/** What it says by whether he always moves, and what that means, where there is room to say so. */
+const MOVES = 'Movement'
+const EVEN_SO = 'Always: even if animations are off'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -327,6 +331,7 @@ export function hangWardrobe(on: On): void {
     const favourites = await read($, saved)
     const view = await read($, shown)
     const most = await companyNow($)
+    const movement = await movementNow($)
     const { tab, who, part } = view
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
@@ -387,6 +392,13 @@ export function hangWardrobe(on: On): void {
               <Button key={`company-${many}`} plain label={mark(title, many === most)} onPress={() => keepCompany($, many)} />
             ))}
           </Box>
+          <Box flexWrap="wrap" columnGap={2}>
+            <Text>{MOVES}:</Text>
+            {MOVEMENT.map(([id, title]) => (
+              <Button key={`movement-${id}`} plain label={mark(title, id === movement)} onPress={() => keepMovement($, id)} />
+            ))}
+          </Box>
+          {!isInline && <Text dimColor>{EVEN_SO}</Text>}
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
               <Button key={`tab-${id}`} plain label={mark(title, id === tab)} onPress={show({ tab: id })} />
@@ -444,6 +456,15 @@ export function hangWardrobe(on: On): void {
       )
     }
 
+    /** One of a few small words to choose from. */
+    const choice = (key: string, name: string, title: string, isChosen: boolean, choose: () => unknown) => (
+      <Button key={key} plain label={isChosen ? `${name}, chosen` : name} onPress={choose}>
+        <Text size="footnote" dimColor={!isChosen} weight={isChosen ? 'medium' : 'regular'}>
+          {title}
+        </Text>
+      </Button>
+    )
+
     return (
       <Box flexDirection="column">
         <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end" rowGap={0.5}>
@@ -470,14 +491,21 @@ export function hangWardrobe(on: On): void {
           <Text size="footnote" dimColor>
             {BESIDE}
           </Text>
-          {COMPANY.map(([many, title]) => (
-            <Button key={`company-${many}`} plain label={`${BESIDE}: ${title}${many === most ? ', chosen' : ''}`} onPress={() => keepCompany($, many)}>
-              <Text size="footnote" dimColor={many !== most} weight={many === most ? 'medium' : 'regular'}>
-                {title}
-              </Text>
-            </Button>
-          ))}
+          {COMPANY.map(([many, title]) => choice(`company-${many}`, `${BESIDE}: ${title}`, title, many === most, () => keepCompany($, many)))}
         </Box>
+        <Box marginTop={0.4} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
+          <Text size="footnote" dimColor>
+            {MOVES}
+          </Text>
+          {MOVEMENT.map(([id, title]) => choice(`movement-${id}`, `${MOVES}: ${title}`, title, id === movement, () => keepMovement($, id)))}
+        </Box>
+        {!isNarrow && (
+          <Box marginTop={0.3} justifyContent="center">
+            <Text size="caption" dimColor>
+              {EVEN_SO} on your computer
+            </Text>
+          </Box>
+        )}
         <Box marginTop={1.5} marginBottom={1.5} flexWrap="wrap" justifyContent="center" gap={0.25}>
           {TABS.map(([id, title]) => (
             <Button key={`tab-${id}`} plain label={id === tab ? `${title}, showing` : title} onPress={show({ tab: id })}>

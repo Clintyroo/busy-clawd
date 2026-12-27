@@ -8,6 +8,7 @@ import { columnsFor, ROWS } from './cells'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
+import { lookAtMovement, movementNow } from './movement'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
@@ -346,6 +347,7 @@ function startOver($: EngineInterface): void {
   void comeBack($).catch(() => undefined)
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
+  void lookAtMovement($).catch(() => undefined)
   void recount($).catch(() => tell($))
   // Another conversation has no more usage than the last had. But there may be some again since then.
   if (isSpent) void checkUsage($).catch(() => undefined)
@@ -524,6 +526,7 @@ export const register: Register = (on, options) => {
     await comeBack($).catch(() => undefined)
     await lookAfterReload($).catch(() => undefined)
     void lookAtCompany($).catch(() => undefined)
+    void lookAtMovement($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
 
@@ -645,6 +648,7 @@ export const register: Register = (on, options) => {
       // Someone may have picked something else for him in another session.
       void lookAgain($).catch(() => undefined)
       void lookAtCompany($).catch(() => undefined)
+      void lookAtMovement($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
       if (hasLetter) post($, 'in')
@@ -792,7 +796,7 @@ export const register: Register = (on, options) => {
     const { floatColumns, floatRows, maxColumns } = e.props
     const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
     if (room === undefined) return next(e)
-    const everyone = await wornNow($)
+    const [everyone, movement] = await Promise.all([wornNow($), movementNow($)])
     const most = await companyNow($)
     const way = await arrives($)
     const columns = isTerminal ? columnsFor(room) : (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
@@ -802,7 +806,7 @@ export const register: Register = (on, options) => {
     return (
       <Box width={0} height={0}>
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
+          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, most, everyone, ...(movement === 'always' && { moves: true }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { style: await styleHere($) }) }} />
         </Box>
       </Box>
     )

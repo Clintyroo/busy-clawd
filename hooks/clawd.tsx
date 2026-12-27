@@ -4,7 +4,7 @@ import type { Doing, Everyone } from '../types'
 import { ACROSS, cells, columnsFor, DOWN, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, putsOffArriving, stillOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, stillOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { paint } from './pixels'
 import { deliver } from './post'
@@ -12,8 +12,10 @@ import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, W
 import type { Part } from './scenes'
 import { everyoneFrom } from './wardrobe'
 
-/** How many helpers there is room for, and in a terminal what he is made of there. */
-type View = { room: number; style?: Style | undefined }
+/** How many helpers there is room for, in a terminal what he is made of there, and whether he moves whatever was asked for. */
+type View = { room: number; style?: Style | undefined; moves?: boolean | undefined }
+/** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
+const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
 type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number }
 
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
@@ -40,13 +42,13 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, arrives, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone: kept, arrives, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone, arrives, most), view: { room, style } as View }
+    const fresh = { live: begin(doing, everyone, arrives, most), view: { room, style, moves } as View }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -57,7 +59,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
       const isLate = !isOnTime(performance.now())
       if (isLate && putsOffArriving(live)) return
       frames = (frames + 1) % FRAMES_PER_TICK
-      const isStill = surface.isMotionReduced
+      const isStill = holdsStill(surface, fresh.view)
       // He only passes the time while there is someone to see it, and motion is welcome.
       if (frames === 0) tick(live, surface.isWindowFocused && !isStill, fresh.view.room)
       deliver(live, fresh.view.room, isStill)
@@ -79,7 +81,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
         live,
         fresh.view.room,
         fresh.view.style === undefined ? event : asInApp(event, fresh.view),
-        () => draw(live, fresh.view, surface.isMotionReduced),
+        () => draw(live, fresh.view, holdsStill(surface, fresh.view)),
         () => surface.post({ wardrobe: true }),
       ),
     )
@@ -87,12 +89,13 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
     mine.live.wants = everyone
     mine.live.most = most ?? MOST_HELPERS
     hear(mine.live, doing)
+    if (moves === true && holdsStill(surface, mine.view)) goOnMoving(mine.live)
   }
 
   // A resize moves his own left edge, so what was drawn for the old width is no use.
-  mine.view = { room, style }
+  mine.view = { room, style, moves }
   const last = surface.state
-  const parts = last?.view.room === room && last.view.style === style ? last.parts : draw(mine.live, mine.view, surface.isMotionReduced)
+  const parts = last?.view.room === room && last.view.style === style ? last.parts : draw(mine.live, mine.view, holdsStill(surface, mine.view))
 
   if (style !== undefined) {
     return (

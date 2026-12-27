@@ -85,6 +85,8 @@ export type Shown = {
   who: number
   part: 'everyone' | 'him' | 'minis'
 }
+/** Whether he holds still when less motion is asked for, as the system does, or always moves. */
+export type Movement = 'system' | 'always'
 /** Which try at drawing him this is, and whether he is away because the last one failed. */
 export type Stage = { take: number; isOff: boolean }
 
@@ -99,6 +101,7 @@ declare module 'claude-code' {
       window: Shown
       isHere: boolean
       company: number | null
+      movement: Movement | null
       schedule: Held | null
       rings: string
       draft: Draft | null

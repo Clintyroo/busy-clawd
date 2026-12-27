@@ -664,6 +664,11 @@ const goOn = (live: Live): void => {
     live.since = Math.ceil(live.since / TRY) * TRY + (live.beat % TRY)
   }
 }
+/** Held still until now and told to move after all, he goes on from the key he was drawn at, and with nothing he was in the middle of before. */
+export const goOnMoving = (live: Live): void => {
+  live.beat = 0
+  goOn(live)
+}
 
 /** How long a helper takes over leaving before it ducks. */
 const leavesIn = ({ cut }: Mini): number => (cut === undefined ? JUMP : GIVES_OUT)
