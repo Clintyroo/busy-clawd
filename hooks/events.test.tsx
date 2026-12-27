@@ -14,7 +14,7 @@ const settle = async (): Promise<void> => {
 }
 type Piece = { kind: string; [key: string]: unknown }
 const WRITES: Piece = { kind: 'text', index: 1, text: 'Hello' }
-type Listed = { id: string; status: string }
+type Listed = { id: string; status: string; taskStatus?: string }
 
 const session = ($: Engine, on: On) => {
   const seen: Doing[] = []
@@ -155,6 +155,23 @@ test('an agent that waits for one of its own is still at work', async ($, on) =>
   expect([last()?.act, last()?.helpers]).toEqual(['team', [0]])
   await ends('a', 'answer', 'a')
   expect([last()?.act, last()?.helpers]).toEqual(['done', []])
+})
+
+test('an agent whose turn is over is not at work, whatever it left running', async ($, on) => {
+  const { submit, starts, ends, lists, act, last } = session($, on)
+  // As Claude Code lists one that started a server. After `/clear` or a reload he has heard nothing of it yet.
+  lists(async () => [{ id: 'server', status: 'waiting', taskStatus: 'completed' }])
+  await submit('sdk')
+  await starts('t1')
+  await ends('t1')
+  expect([act(), last()?.helpers]).toEqual(['done', []])
+  // One that is still in the middle of it is.
+  lists(async () => [{ id: 'middle', status: 'waiting', taskStatus: 'running' }])
+  await submit('sdk')
+  await starts('t2')
+  await ends('t2')
+  expect([act(), last()?.helpers.length]).toEqual(['team', 1])
+  await ends('middle', 'answer', 'middle')
 })
 
 test('an answer that was over before his agents is celebrated as the last of them finishes, if that went well', async ($, on) => {

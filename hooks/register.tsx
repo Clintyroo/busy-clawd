@@ -322,11 +322,12 @@ async function recount($: EngineInterface): Promise<void> {
   const before = new Map(heard)
   const agents = await $.agent.list()
   agents.forEach(({ id, parentId }) => parents.set(id, parentId))
-  for (const { id, status } of agents) {
+  for (const { id, status, taskStatus } of agents) {
     // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
     if (heard.get(id) !== before.get(id)) continue
-    // One that waits, such as for an agent of its own, is still in the middle of its turn.
-    if (status === 'running' || status === 'waiting') {
+    // One that waits, such as for an agent of its own, is still in the middle of its turn. Or that is over, and it only
+    // waits for something it left running, such as a server.
+    if (status === 'running' || (status === 'waiting' && taskStatus !== 'completed')) {
       if (heard.has(id)) continue
       // It may be in the middle of starting one.
       starters.add(id)
