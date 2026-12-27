@@ -95,7 +95,7 @@ async function goTo($: EngineInterface, key: string): Promise<void> {
   }
 }
 /** The same only for a terminal, where some of what comes before it comes or goes with what was pressed. */
-async function stayAt($: EngineInterface, key: string): Promise<void> {
+export async function stayAt($: EngineInterface, key: string): Promise<void> {
   if (terminal.isHere) await goTo($, key)
 }
 /** Where picking a look begins. In the list `Cancel` only comes after all of them. */
@@ -238,8 +238,9 @@ function looksOf($: EngineInterface, everyone: Everyone, favourites: readonly Ev
 }
 /** Back to the time, or to the list if there is none yet. */
 async function stopPicking($: EngineInterface): Promise<void> {
+  const hasTime = (await read($, draft))?.look !== undefined
   await update($, draft, now => (now?.look === undefined ? null : { ...now, isPicking: false }))
-  void goTo($, 'plan-add')
+  void goTo($, hasTime ? 'plan-another' : 'plan-add')
 }
 
 const WHICH = [

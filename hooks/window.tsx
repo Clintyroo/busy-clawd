@@ -8,7 +8,7 @@ import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, worn
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
 import { keepMovement, MOVEMENT, movementNow } from './movement'
-import { drawLines, drawPlanner, listLines, listPlanner, planner } from './planner'
+import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
 import { drawPlaybill, listPlaybill, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
@@ -354,7 +354,11 @@ export function hangWardrobe(on: On): void {
     const isSaved = favourites.some(one => idOfAll(one) === idOfAll(now))
     const undress = `Undress ${who === 0 ? 'Clawd' : `mini ${who}`}`
     const star = isSaved ? '★ Remove from favourites' : '☆ Save this look'
-    const keepOrDrop = async (): Promise<void> => (isSaved ? forgetLook($, now) : saveLook($, now))
+    const keepOrDrop = async (): Promise<void> => {
+      await (isSaved ? forgetLook($, now) : saveLook($, now))
+      // There may be one more or one less before it now, and what comes after it is to undress.
+      void stayAt($, 'star')
+    }
     const columns = e.props.bodyColumns
     const isNarrow = columns < NARROW
     const cards = cardsOf(now, favourites, view, isNarrow ? 4 / 3 : 2)
@@ -375,7 +379,8 @@ export function hangWardrobe(on: On): void {
       const keepOrUndress = (
         <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
-          {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
+          {/* In a terminal it stays when it is done, or a second Enter would undress everyone. */}
+          {(isTerminal ? isAnyoneDressed : idOf(look) !== NOTHING) && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
           {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
         </Box>
       )

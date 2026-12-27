@@ -427,3 +427,35 @@ test('in the schedule the keys stay where they are of use, though what was press
   expect(await press('plan-back')).toEqual(['plan-skip'])
   await ui.unmount()
 })
+
+test('a second Enter on what is at the end of the list undresses nobody else', async ($, on) => {
+  const seen = engine(on)
+  const focused: unknown[] = []
+  on('ui.focus', { plugin: 'busy-clawd' }, (_, e) => {
+    focused.push(e.element)
+    return {}
+  })
+  await turnUp($, seen)
+  await $.session.start(START)
+  const ui = await $.ui.mount(pane('dock'))
+  const keys = async (): Promise<string[]> => (await ui.findAll({ type: 'Button' })).map(({ key = '' }) => key)
+  for (const key of ['tab-crews', 'crew-pirates', 'tab-favourites']) await ui.press({ key })
+  // Without him there are only the minis to undress, and the keys are where they were.
+  const before = await keys()
+  await ui.press({ key: 'undress' })
+  expect((await keys()).slice(0, before.length)).toEqual(before)
+  // A favourite more or less is in the list above it, so they are sent after it.
+  for (const time of [1, 2]) {
+    await ui.press({ key: 'star' })
+    await seen.clock.advance(200)
+    expect(focused).toEqual(Array.from({ length: time }, () => 'star'))
+  }
+  // With another look for something that has its time already, it is back to that time.
+  for (const key of ['tab-schedule', 'plan-add', 'look-pirates', 'plan-another', 'plan-cancel']) {
+    await ui.press({ key })
+    await seen.clock.advance(200)
+  }
+  expect(focused.at(-1)).toBe('plan-another')
+  expect(await keys()).toContain('plan-another')
+  await ui.unmount()
+})
