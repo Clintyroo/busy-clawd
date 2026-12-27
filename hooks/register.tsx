@@ -167,6 +167,8 @@ const FULL = 99
 /** His commands still running in the background, by id, and how the last of them went once none is. */
 const shells = new Set<string>()
 let shell: Shell | undefined
+/** Those that an agent left running. They are the agent's own: the note that says how one went goes to it, and never comes by here. */
+const theirs = new Set<string>()
 /** Forgets a command that never said it was over, this long after it was last known to be running. */
 let forgetting: Timer | undefined
 const SURE_FOR = 2 * 60 * 60_000
@@ -610,7 +612,9 @@ export const register: Register = (on, options) => {
   // Lists what still runs in the background at the end of a response, in case one was missed, or ended without a word.
   on('classic.Stop', ($, e, next) => {
     if (e.background_tasks !== undefined) {
-      const still = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
+      const listed = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
+      theirs.forEach(id => listed.includes(id) || theirs.delete(id))
+      const still = listed.filter(id => !theirs.has(id))
       // The note that says how one ended may only come after this.
       const gone = [...shells].filter(id => !still.includes(id))
       if (gone.length > 0) $.clock.after(NOTED, () => gone.forEach(id => end($, id, 'stopped')))
@@ -707,7 +711,13 @@ export const register: Register = (on, options) => {
     // From now on it matters who starts an agent.
     if (e.agentId !== undefined && STARTS_AGENTS.test(e.tool)) starters.add(e.agentId)
 
-    if (doing === undefined) return next(e)
+    if (doing === undefined) {
+      const done = await next(e)
+      const { backgroundTaskId } = Object(done.result) as { [key: string]: unknown }
+      if (typeof backgroundTaskId === 'string') theirs.add(backgroundTaskId)
+
+      return done
+    }
     running.set(e.tool_use_id, doing)
     // Waiting on an agent never comes before something he is doing himself.
     show($, doing === 'team' ? whatIsLeft() : doing)

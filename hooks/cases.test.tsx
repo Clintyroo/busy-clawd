@@ -1074,6 +1074,28 @@ test('a command that is stopped, forgotten or not his own does not leave the ter
   expect(shell()).toBe('stopped')
 })
 
+test('a command that an agent left running is not his either once it is on the list', async ($, on) => {
+  const { ask, runs, stops, ends, clock, last } = session($, on)
+  const t1 = await ask()
+  // Its note goes to that agent, so he would never hear how it went.
+  await runs('Bash', { backgroundTaskId: 'a9' }, 'a')
+  const before = last()?.shell
+  await stops({ id: 'a9', type: 'shell', status: 'running' })
+  await ends(t1)
+  expect(last()?.shell).toBe(before)
+  // One of his own beside it still counts, and only that.
+  const t2 = await ask()
+  await runs('Bash', { backgroundTaskId: 'b9' })
+  await stops({ id: 'a9', type: 'shell', status: 'running' }, { id: 'b9', type: 'shell', status: 'running' })
+  await ends(t2)
+  expect(last()?.shell).toBe('running')
+  await ask('task-notification', report('b9', 'completed'))
+  expect(last()?.shell).toBe('completed')
+  await stops()
+  await clock.advance(10_000)
+  expect(last()?.shell).toBe('completed')
+})
+
 test('usage runs out with agents and a command in the background: the agents first, then the nightcap', async ($, on) => {
   const { ask, runs, arrives, ends, clock, act, acts, last, has } = session($, on)
   const t1 = await ask()
