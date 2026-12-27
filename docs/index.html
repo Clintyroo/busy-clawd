@@ -1250,7 +1250,8 @@ addEventListener('hashchange', follow)
 // Which section is being read.
 const row = document.querySelector('.row')
 const marks = new IntersectionObserver(some => some.forEach(({ target, isIntersecting }) => {
-  if (!isIntersecting) return
+  // Above the first and below the last there is none.
+  if (!isIntersecting) return void row.querySelector(`a[href="#${target.id}"]`)?.setAttribute('aria-current', false)
   row.querySelectorAll('a').forEach(link => {
     const is = link.hash === `#${target.id}`
     if (is === (link.getAttribute('aria-current') === 'true')) return
