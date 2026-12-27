@@ -7,6 +7,7 @@
   "repository": "https://github.com/samyin999/busy-clawd",
   "license": "MIT",
   "keywords": ["clawd", "mascot", "desktop", "terminal", "mod", "pixel-art"],
+  "engines": { "claude-code": ">=2.1.334" },
   "types": "./types/index.d.ts",
   "userConfig": {
     "style": {
