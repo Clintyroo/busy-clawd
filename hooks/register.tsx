@@ -338,6 +338,7 @@ function startOver($: EngineInterface): void {
   main = 'idle'
   // What was told is kept with the last conversation.
   told = ''
+  if (hasArrived) void settleIn($).catch(() => undefined)
   void comeBack($).catch(() => undefined)
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
@@ -452,8 +453,16 @@ async function stepOut($: EngineInterface): Promise<void> {
   await update($, stage, ({ take }) => ({ take, isOff: true }))
 }
 
-/** Whether he has turned up in this session since its process started. It goes when that does, but not when he is reloaded. */
+/**
+ * Whether he has turned up since this process started. The engine keeps it while he is reloaded, but forgets it when another
+ * conversation takes this one's place, so he knows it himself as well, and tells it again then.
+ */
 const isHere = atom({ plugin: 'busy-clawd', key: 'isHere' } as const, false)
+let hasArrived = false
+async function settleIn($: EngineInterface): Promise<void> {
+  hasArrived = true
+  await update($, isHere, () => true)
+}
 /** The way he turned up last, in any session, kept so that the next is another. He never waits for it. */
 const LAST_ARRIVAL = 'arrival'
 let lastArrival: unknown
@@ -462,12 +471,12 @@ const ARRIVES_FOR = 2000
 let arrival: number | undefined
 /** How he is to turn up, if he hasn't yet. */
 async function arrives($: EngineInterface): Promise<number | undefined> {
-  if (await read($, isHere)) return undefined
+  if ((await read($, isHere)) || hasArrived) return undefined
   if (arrival === undefined) {
     arrival = nextArrival(lastArrival)
     void $.store.set(LAST_ARRIVAL, arrival).catch(() => undefined)
     // What was drawn is kept and shown again, so it is drawn once more without this.
-    $.clock.after(ARRIVES_FOR, () => void update($, isHere, () => true).catch(() => undefined))
+    $.clock.after(ARRIVES_FOR, () => void settleIn($).catch(() => undefined))
   }
 
   return arrival

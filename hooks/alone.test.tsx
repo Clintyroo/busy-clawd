@@ -153,3 +153,36 @@ test('gone when the conversation is swapped, he is back at once in the next, and
   await pass(5000)
   expect(stage()).toEqual({ take: 1, isOff: false })
 })
+
+test('he turns up once, whatever becomes of what the engine keeps for him, and not again after a reload', async () => {
+  /** How he is to turn up if he is drawn afresh now. */
+  const arrives = async (): Promise<unknown> => {
+    let props: { arrives?: number } | undefined
+    const drawn = { ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) } }
+    const e = { surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} } }
+    const find = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(find)
+      const { type, props: its, children } = Object(node) as { type?: unknown; props?: { props?: object; children?: unknown }; children?: unknown }
+      if (type === 'Client') props = its?.props
+      ;[children, its?.children].forEach(one => one !== undefined && find(one))
+    }
+    find(await his.get('ui.render')?.hook({ ...$, ...drawn } as unknown as EngineInterface, e, () => undefined))
+    await settle()
+    expect(props === undefined).toBe(false)
+    return props?.arrives
+  }
+  const clears = (): Promise<void> =>
+    call('session.load', { door: 'clear' }, async () => {
+      kept.clear()
+      return { id: 'next' }
+    })
+  // Cleared before he was ever drawn, he still has that to come.
+  await clears()
+  expect(typeof (await arrives())).toBe('number')
+  await pass(3000)
+  expect(await arrives()).toBe(undefined)
+  await clears()
+  expect([await arrives(), await arrives()]).toEqual([undefined, undefined])
+  // Loaded again after that, he only has what is kept with the new conversation to go by.
+  expect(kept.get('isHere')?.value).toBe(true)
+})
