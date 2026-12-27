@@ -233,6 +233,17 @@ test('with a store that cannot be read he stays as he is, and what he is given s
   expect(await poor.wears()).toEqual(ALL)
 })
 
+test('a session starts without waiting for the store, however slow it is', async () => {
+  const here = session(stored({ worn: SUIT }))
+  here.is.slow = true
+  let isOn = false
+  void here.call('session.start', {}, () => (isOn = true))
+  await here.call('nothing')
+  expect(isOn).toBe(true)
+  await here.answer()
+  expect(await here.wears()).toEqual(SUIT)
+})
+
 test('nonsense in the store leaves only what there is to wear, and nonsense that is sent is not kept', async () => {
   const kept = stored()
   const here = session(kept)
