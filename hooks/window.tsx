@@ -188,7 +188,7 @@ const inCharacters = (look: Look, who: number, style: Style): Run[][] => {
   const parts = who === 0 ? standing(look) : miniStanding(look, who, 18)
   Object.assign(paint, { isCoarse: false, isCoarsest: false })
 
-  return cells(parts, 0, style).slice(1)
+  return cells(parts, 0, style, terminal.isPlain).slice(1)
 }
 
 type Picture = { source: string; width: number; height: number }

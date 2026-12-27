@@ -14,8 +14,8 @@ import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, W
 import type { Part } from './scenes'
 import { everyoneFrom } from './wardrobe'
 
-/** How many helpers there is room for, in a terminal what he is made of there, and whether he moves whatever was asked for. */
-type View = { room: number; style?: Style | undefined; moves?: boolean | undefined }
+/** How many helpers there is room for, in a terminal what he is made of there and whether that has no colors, and whether he moves whatever was asked for. */
+type View = { room: number; style?: Style | undefined; isPlain?: boolean | undefined; moves?: boolean | undefined }
 /** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
 const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
 type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen }
@@ -34,7 +34,7 @@ const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
 const lives = new WeakMap<object, { live: Live; view: View }>()
 /** What there is to see of a drawing, to tell whether anything changed. In a terminal much of it is too small to. */
-const seen = (parts: readonly Part[], { room, style }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style))
+const seen = (parts: readonly Part[], { room, style, isPlain }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style, isPlain))
 /** A press in a terminal, where the app would report it. */
 const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent => ({
   ...event,
@@ -44,13 +44,13 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone, arrives, most, chosen, Date.now()), view: { room, style, moves } as View }
+    const fresh = { live: begin(doing, everyone, arrives, most, chosen, Date.now()), view: { room, style, isPlain, moves } as View }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -98,14 +98,14 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone:
   }
 
   // A resize moves his own left edge, so what was drawn for the old width is no use.
-  mine.view = { room, style, moves }
+  mine.view = { room, style, isPlain, moves }
   const last = surface.state
   const parts = last?.view.room === room && last.view.style === style ? last.parts : draw(mine.live, mine.view, holdsStill(surface, mine.view))
 
   if (style !== undefined) {
     return (
       <Box flexDirection="column" width={columnsFor(room)} height={ROWS}>
-        {cells(parts, room, style).map(row => (
+        {cells(parts, room, style, isPlain).map(row => (
           <Box height={1}>
             {row.map(({ text, ...colors }) => (
               <Text {...colors}>{text}</Text>
