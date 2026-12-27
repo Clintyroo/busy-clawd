@@ -84,8 +84,8 @@ for (const surface of SURFACES) {
       const { act, spent } = await toldOf(him)
       expect([surface, act, spent?.how, seenAt(await look(him))]).toEqual([surface, 'spent', how, how])
     }
-    // The bar is there, but not ticked, as it comes.
-    expect([(await labels()).map(label => label.replace(/^\[.\] |, ticked$/g, '')), await ticked()]).toEqual([['Asleep on his keyboard', 'Nightcap and cocoa', 'At the bar'], [true, true, false]])
+    // The bar is there, but not ticked, as it comes. In a terminal it says that he only goes there in the app.
+    expect([(await labels()).map(label => label.replace(/^\[.\] |, ticked$/g, '')), await ticked()]).toEqual([['Asleep on his keyboard', 'Nightcap and cocoa', surface === 'terminal' ? 'At the bar (in the app)' : 'At the bar'], [true, true, false]])
     const how = (await toldOf(him)).spent?.how ?? ''
     await at(how)
     const other = how === 'slump' ? 'nightcap' : 'slump'

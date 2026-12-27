@@ -336,6 +336,25 @@ test('while he cannot be told of anything he tries again once a second, however 
   expect(act()).toBe('done')
 })
 
+test('loaded afresh while he is there, he does not turn up again at the next `/clear` either', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  // All that is left of the time before is what the engine holds for this conversation.
+  const held = new Map<string, unknown>([['isHere', true]])
+  const $ = {
+    state: { get: async ({ key }: { key: string }) => ({ value: held.get(key), version: 0 }), set: async ({ key }: { key: string }, value: unknown) => (held.set(key, value), { isSet: true, version: 1 }) },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => ({}), set: async () => undefined },
+    ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
+  } as unknown as EngineInterface
+  const isArriving = async (): Promise<boolean> => JSON.stringify(await hooks.get('ui.render')?.($, { surface: 'desktop', component: 'BesidePrompt', props: { floatColumns: 150, maxColumns: 12 } }, () => undefined)).includes('"arrives"')
+  expect(await isArriving()).toBe(false)
+  await hooks.get('session.load')?.($, { messages: [] }, () => (held.clear(), { id: 'new' }))
+  await settle()
+  expect(await isArriving()).toBe(false)
+})
+
 test('`/clear` does not have him begin afresh for a moment, with agents at work and after a refusal', async () => {
   const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
   register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
@@ -382,6 +401,45 @@ test('`/clear` does not have him begin afresh for a moment, with agents at work 
   })
   expect([meanwhile, await drawn()]).toEqual([before, before])
   await raise('turn.complete', { turnId: 'a1', ...ended, agentId: 'a' })
+})
+
+test('once he has been loaded afresh, the copy that is still in the middle of an answer says what that is at, and nothing else', async () => {
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  let crew: Doing | undefined
+  const $ = {
+    state: { get: async ({ key }: { key: string }) => ({ value: key === 'crew' ? crew : undefined, version: 0 }), set: async ({ key }: { key: string }, value: Doing) => (key === 'crew' && (crew = value), { isSet: true, version: 1 }) },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => ({}), set: async () => undefined },
+  } as unknown as EngineInterface
+  const raise = async (event: string, e: object): Promise<void> => {
+    await hooks.get(event)?.($, e, () => ({}))
+    await settle()
+  }
+  await raise('turn.start', { turnId: 't1', text: '' })
+  await raise('turn.start', { turnId: 'a1', text: '', agentId: 'old' })
+  const answer = hooks.get('turn.step')?.($, { turnId: 't1' }, async function* () {
+    yield { kind: 'tool', id: 'x', name: 'Read' }
+    yield { kind: 'tool', id: 'y', name: 'Edit' }
+  } as never) as AsyncGenerator
+  await answer.next()
+  await settle()
+  expect([crew?.act, crew?.helpers.length]).toEqual(['read', 1])
+  // The new copy knows better who is at work by now, and has other numbers for them.
+  const newer: Doing = { act: 'team', task: 'read', computer: 3, helpers: [7, 8], born: 9, copy: 1 }
+  crew = newer
+  await answer.next()
+  await settle()
+  expect(crew).toEqual({ ...newer, act: 'code', task: 'code' })
+  // From then on only that one hears how it goes on.
+  crew = newer
+  await answer.next()
+  await settle()
+  expect(crew).toEqual(newer)
+  crew = undefined
+  await raise('turn.complete', { turnId: 'a1', ...ended, agentId: 'old' })
+  await raise('turn.complete', { turnId: 't1', ...ended })
 })
 
 test('what a tool is called for is not a word inside another word', () => {

@@ -3,25 +3,33 @@ import type { EngineInterface } from 'claude-code'
 import { ACROSS, columnsFor, styleFor } from './cells'
 import type { Style } from './cells'
 import { HELPER_WIDTH, MOST_HELPERS } from './pixels'
+import { materialNow } from './style'
 
-/** What he knows about the terminal he is in, if he is in one: what the setting says he should be made of, what that comes to, and whether it shows no colors. */
-export const terminal: { isHere: boolean; picked?: unknown; style?: Style; isPlain: boolean } = { isHere: false, isPlain: false }
+/** What he knows about the terminal he is in, if he is in one: what goes with it best, and whether it shows no colors. */
+export const terminal: { isHere: boolean; style?: Style; isPlain: boolean } = { isHere: false, isPlain: false }
 /** Whether Claude Code leaves out all colors: it goes by the same three. */
 const hasNoColors = (term: string | undefined, no: string | undefined, force: string | undefined): boolean =>
   force ? /^(0|false)$/.test(force) : Boolean(no) || term === 'dumb'
 
-/** What he is made of here, worked out when he is first drawn. */
+/**
+ * What he is made of here: what was picked, or else what goes with this terminal. That is looked up once, and also if
+ * something was picked, since it tells whether there are colors as well.
+ */
 export async function styleHere($: EngineInterface): Promise<Style> {
-  if (terminal.style !== undefined) return terminal.style
-  try {
-    const [term, program, vte, no, force] = await Promise.all([$.env.get('TERM'), $.env.get('TERM_PROGRAM'), $.env.get('VTE_VERSION'), $.env.get('NO_COLOR'), $.env.get('FORCE_COLOR')])
-    terminal.isPlain = hasNoColors(term, no, force)
-    terminal.style = styleFor(terminal.picked, { term, program, vte })
-  } catch {
-    terminal.style = styleFor(terminal.picked)
+  let own = terminal.style
+  if (own === undefined) {
+    try {
+      const [term, program, vte, no, force] = await Promise.all([$.env.get('TERM'), $.env.get('TERM_PROGRAM'), $.env.get('VTE_VERSION'), $.env.get('NO_COLOR'), $.env.get('FORCE_COLOR')])
+      terminal.isPlain = hasNoColors(term, no, force)
+      own = styleFor('auto', { term, program, vte })
+    } catch {
+      own = styleFor('auto')
+    }
+    terminal.style = own
   }
+  const picked = await materialNow($)
 
-  return terminal.style
+  return picked === 'auto' ? own : picked
 }
 
 /** How far he stands from the right end of the message box, in columns. */

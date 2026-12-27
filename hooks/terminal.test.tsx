@@ -21,11 +21,11 @@ const beside = ({ floatColumns = 40, floatRows = 8 } = {}) =>
 const GHOSTTY = { TERM: 'xterm-ghostty' }
 /** With as much room as Claude Code gives him in most windows, he has three rows more to go up in. Until he does he stands at the bottom of them. */
 const HIGH = ROWS + 3
-const engine = (on: On, variables: Record<string, string> = GHOSTTY, isPlaced = true): { opened: unknown[]; commands: unknown[]; toasts: unknown[]; clock: ReturnType<typeof mock.clock> } => {
+const engine = (on: On, variables: Record<string, string> = GHOSTTY, isPlaced = true, kept: Record<string, unknown> = {}): { opened: unknown[]; commands: unknown[]; toasts: unknown[]; clock: ReturnType<typeof mock.clock> } => {
   const [opened, commands, toasts]: [unknown[], unknown[], unknown[]] = [[], [], []]
   const clock = mock.clock(on, { now: 1_000_000 })
   mock.env(on, variables)
-  mock.store(on)
+  mock.store(on, kept)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('ui.message', (_, e, next) => next(e))
   on('ui.open', (_, e) => {
@@ -130,8 +130,8 @@ test('a press on him gets a smile, with or without the fraction of a cell, and o
   }
 })
 
-test('he can be made of quarters instead', { options: { style: 'quarters' } }, async ($, on) => {
-  const seen = engine(on)
+test('he can be made of quarters instead', async ($, on) => {
+  const seen = engine(on, GHOSTTY, true, { style: 'quarters' })
   await turnUp($, seen)
   const ui = await $.ui.mount(beside())
   await wait(ui, 2)
@@ -141,8 +141,59 @@ test('he can be made of quarters instead', { options: { style: 'quarters' } }, a
   await ui.unmount()
 })
 
-test('the app draws him as it always has, whatever he is made of in a terminal', { options: { style: 'quarters' } }, async ($, on) => {
+test('what he is made of is picked in his wardrobe there, and he is it at once, in the middle of what he does', async ($, on) => {
   const seen = engine(on)
+  await turnUp($, seen)
+  await $.session.start(START)
+  const ui = await $.ui.mount(beside())
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  await wait(ui, 20)
+  const isCoarse = async (): Promise<boolean> => [...(await lineOf(ui))].every(one => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one))
+  for (const placement of ['dock', 'inline'] as const) {
+    const window = await $.ui.mount(pane(placement))
+    const chosen = async (): Promise<string[]> => (await window.findAll({ type: 'Button' })).filter(({ key, props }) => key?.startsWith('style-') === true && String(props.label).endsWith('(on)')).map(({ key }) => key ?? '')
+    const picture = async (): Promise<string> => (await window.findAll({ type: 'Text' })).map(({ text }) => text).join('')
+    await window.press({ key: 'side-animations' })
+    expect([placement, await chosen(), await isCoarse()]).toEqual([placement, ['style-auto'], false])
+    const before = await picture()
+    await window.press({ key: 'style-quarters' })
+    // He is the same one, still at it, only made of something else. In front of him the window shows it.
+    expect([placement, await chosen(), await isCoarse(), (await lineOf(ui)).trim().length > 0]).toEqual([placement, ['style-quarters'], true, true])
+    expect([placement, (await picture()) === before]).toEqual([placement, placement === 'inline'])
+    await wait(ui, 5)
+    expect(await isCoarse()).toBe(true)
+    await window.press({ key: 'style-blocks' })
+    expect([placement, await chosen(), await isCoarse()]).toEqual([placement, ['style-blocks'], false])
+    await window.press({ key: 'style-auto' })
+    await window.unmount()
+  }
+  await ui.unmount()
+})
+
+test('what he only does in the app is ticked there as well, and says so', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  const window = await $.ui.mount(pane('dock'))
+  for (const key of ['side-animations', 'kind-spent', 'only-bar-spent']) await window.press({ key })
+  const says = async (): Promise<string[]> => [...(await window.findAll({ type: 'Button' })).map(({ props }) => String(props.label)), ...(await window.findAll({ type: 'Text' })).map(({ text }) => text)].filter(one => one.includes('At the bar'))
+  expect(await says()).toEqual(['[x] At the bar (in the app)', 'Every time: At the bar (in the app)'])
+  await window.unmount()
+})
+
+test('it means nothing in the app, so it is not in the window there', async ($, on) => {
+  engine(on)
+  await $.session.start({ ...START, surface: 'desktop' })
+  for (const surface of ['desktop', 'vscode'] as const) {
+    const window = await $.ui.mount({ ...pane('dock'), surface } as never)
+    await window.press({ key: 'side-animations' })
+    const keys = (await window.findAll({ type: 'Button' })).map(({ key = '' }) => key)
+    expect([surface, keys.includes('movement-always'), keys.some(key => key.startsWith('style-'))]).toEqual([surface, true, false])
+    await window.unmount()
+  }
+})
+
+test('the app draws him as it always has, whatever he is made of in a terminal', async ($, on) => {
+  const seen = engine(on, GHOSTTY, true, { style: 'quarters' })
   await turnUp($, seen)
   const ui = await $.ui.mount({ ...beside({ floatColumns: 150, floatRows: 14 }), surface: 'desktop' })
   await wait(ui, 2)
@@ -179,6 +230,15 @@ for (const [variables, isPlain] of [[{ NO_COLOR: '1' }, true], [{ TERM: 'dumb' }
     expect(/█[▌▐▙▟▛▜█]{3,}/.test(him)).toBe(isPlain)
     await ui.unmount()
   })
+
+test('a look that was picked by hand is solid without colors as well', async ($, on) => {
+  const seen = engine(on, { TERM: 'xterm-256color', NO_COLOR: '1' }, true, { style: 'blocks' })
+  await turnUp($, seen)
+  const ui = await $.ui.mount(beside())
+  await wait(ui, 2)
+  expect((await textsOf(ui)).some(({ props }) => 'color' in props || 'backgroundColor' in props)).toBe(false)
+  await ui.unmount()
+})
 
 test('his ink stays black in a terminal of 256 colors, which has six steps for each of red, green and blue', async ($, on) => {
   const seen = engine(on)
