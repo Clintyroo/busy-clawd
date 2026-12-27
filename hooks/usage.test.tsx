@@ -226,6 +226,23 @@ test('a message that is stopped before anything comes of it leaves him to sleep 
   expect([act(), asked]).toEqual(['idle', 0])
 })
 
+test('a loop that goes off meanwhile neither wakes him nor sends him to his computer', async () => {
+  await afresh()
+  windows = [FIVE(2 * HOUR)]
+  await runsOut()
+  const before = crew()
+  expect([before?.act, before?.spent?.isAtDesk]).toEqual(['spent', false])
+  await pass(MINUTE)
+  const id = await starts('scheduled-trigger')
+  expect(crew()).toEqual(before)
+  await call('classic.StopFailure', { error: 'rate_limit' })
+  await ends(id, 'error')
+  expect(crew()).toEqual(before)
+  // A message still does.
+  await starts()
+  expect(act()).toBe('ponder')
+})
+
 test('turned away with the next message already waiting, he falls asleep even if that is stopped before anything comes of it', async () => {
   await afresh()
   windows = [FIVE(2 * HOUR)]

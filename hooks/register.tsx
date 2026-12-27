@@ -43,6 +43,8 @@ let isInTurn = false
 let isAtDesk = false
 /** Whether the next response only carries on after an agent reported back, rather than answering a new message. */
 let isCarryingOn = false
+/** Whether the next one begins by itself: a loop or a reminder went off, and nobody has written anything. He carries on then as well. */
+let isByItself = false
 /** When the last response ended, and whether it was cut short. */
 let endedAt = Number.NEGATIVE_INFINITY
 let wasCutShort = false
@@ -379,7 +381,7 @@ function startOver($: EngineInterface): void {
   compactions.clear()
   stopWaiting()
   streaming = failure = undefined
-  isUnsure = isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = wasToldNo = isOwed = false
+  isUnsure = isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByItself = isByLetter = wasCutShort = wasToldNo = isOwed = false
   main = 'idle'
   // What was told is kept with the last conversation.
   told = ''
@@ -656,8 +658,10 @@ export const register: Register = on => {
     // Out of usage, or with the conversation being compacted, he has no hands free for a letter.
     const isFromSession = e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))
     const isLetter = isFromSession && spentNow() === undefined && compactions.size === 0
+    // A session that begins with one of these was only opened for it, so there it is as good as a message.
+    const isAlarm = e.origin.kind === 'scheduled-trigger' && endedAt > Number.NEGATIVE_INFINITY
     // A note from an agent of his own is still the same job, however it was handed in.
-    if (e.turnId === undefined) [isCarryingOn, isByLetter] = [isReport || (e.origin.kind === 'peer' && !isFromSession), isLetter]
+    if (e.turnId === undefined) [isCarryingOn, isByItself, isByLetter] = [isReport || isAlarm || (e.origin.kind === 'peer' && !isFromSession), isAlarm, isLetter]
     if (isReport) for (const [, id = '', , status = ''] of e.text.matchAll(ENDED)) end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)
@@ -747,12 +751,12 @@ export const register: Register = on => {
         isUnsure ||= spentNow() !== undefined
         hasUsage()
       }
-      const hasLetter = isByLetter
-      isByLetter = false
+      const [hasLetter, isUnasked] = [isByLetter, isByItself]
+      isByLetter = isByItself = false
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
-      // same job.
-      if (working.size > 0) sitDown()
+      // same job. With no message to think about on his feet he sits down at once, unless he is out of usage and asleep.
+      if (working.size > 0 || (isUnasked && spentNow() === undefined)) sitDown()
       else if (!isCarryingOn && !(isAtDesk && isInterrupting(await $.clock.now()))) {
         isAtDesk = false
         before = computer

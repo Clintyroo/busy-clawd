@@ -350,6 +350,43 @@ test('a Claude Code that doesn’t know of interruptions loads him all the same,
   expect(said).toEqual([])
 })
 
+test('when a loop or a reminder goes off he carries on at the computer he had, as nobody has written anything', async ($, on) => {
+  const { submit, starts, runs, ends, pass, act, last, seen } = session($, on)
+  // A session of its own for something scheduled begins like any other.
+  await submit('scheduled-trigger')
+  await starts('t0')
+  expect(act()).toBe('ponder')
+  await runs('Bash')
+  const desk = last()?.computer
+  await ends('t0')
+  for (const [i, wait] of [100, 60_000, 60 * 60_000].entries()) {
+    await pass(wait)
+    await submit('scheduled-trigger')
+    const from = seen.length
+    await starts(`t${i + 1}`)
+    expect([act(), last()?.computer]).toEqual(['think', desk])
+    await ends(`t${i + 1}`)
+    expect(seen.slice(from).some(({ act }) => act === 'ponder')).toBe(false)
+  }
+  // Also if he had got up before it: the last response was stopped before there was anything to sit down to.
+  await pass(60_000)
+  await submit('sdk')
+  await starts('t4')
+  expect([act(), last()?.computer === desk]).toEqual(['ponder', false])
+  await ends('t4', 'aborted')
+  const next = last()?.computer
+  await pass(60_000)
+  await submit('scheduled-trigger')
+  await starts('t5')
+  expect([act(), last()?.computer]).toEqual(['think', next])
+  await ends('t5')
+  // The next message is a fresh start again.
+  await pass(60_000)
+  await submit('sdk')
+  await starts('t6')
+  expect([act(), last()?.computer === next]).toEqual(['ponder', false])
+})
+
 test('a response that begins before the end of the last has been dealt with is not taken for over', async ($, on) => {
   const { submit, starts, ends, slowClock, act } = session($, on)
   await submit('sdk')
