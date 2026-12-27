@@ -37,6 +37,13 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
   fine: { x: ((event.fine?.x ?? event.x + 0.5) * ACROSS - marginFor(room)) / PER_COLUMN, y: ((event.fine?.y ?? event.y + 0.5) * DOWN) / PER_ROW },
 })
 
+/**
+ * How much bigger each box is drawn, in his own pixels. The app cuts every place and size off at a 64th of one on the screen,
+ * so where one box ends just halfway and the next begins there, they would come apart by a whole one, such as at 125% scaling:
+ * his ears off his head, or a line through his hat.
+ */
+const HAIR = 0.03
+
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
@@ -116,8 +123,8 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
           position="absolute"
           left={x / PER_COLUMN}
           top={y / PER_ROW}
-          width={across / PER_COLUMN}
-          height={down / PER_ROW}
+          width={(across + HAIR) / PER_COLUMN}
+          height={(down + HAIR) / PER_ROW}
           backgroundColor={color}
         />
       ))}
