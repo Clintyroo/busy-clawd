@@ -117,6 +117,8 @@ const session = ($: Engine, on: On) => {
 }
 const report = (id: string, status: string): string =>
   `<task-notification>\n<task-id>${id}</task-id>\n<tool-use-id>toolu_1</tool-use-id>\n<output-file>C:\\x\\${id}.output</output-file>\n<status>${status}</status>\n<summary>Background command "ls" ended</summary>\n</task-notification>`
+/** What a watch says when it has something new. Only the note that it is over has a status. */
+const news = (id: string, line = 'tick'): string => `<task-notification>\n<task-id>${id}</task-id>\n<summary>Monitor event: "ticks"</summary>\n<event>${line}</event>\n</task-notification>`
 
 test('a command that ends while he writes his last words still gets its tick or its cross', async ($, on) => {
   const { submit, starts, runs, steps, stops, ends, last, seen, pass } = session($, on)
@@ -385,6 +387,163 @@ test('when a loop or a reminder goes off he carries on at the computer he had, a
   await submit('sdk')
   await starts('t6')
   expect([act(), last()?.computer === next]).toEqual(['ponder', false])
+})
+
+test('news from a watch and loops going off have him at work, but he only celebrates what someone asked for', async ($, on) => {
+  const { submit, starts, runs, ends, pass, act, last, seen } = session($, on)
+  let turns = 0
+  /** A response, and what he is at once it is over. */
+  const responds = async (kind: string, text?: string): Promise<Act | undefined> => {
+    const turnId = `t${turns++}`
+    await submit(kind, text)
+    await starts(turnId)
+    await runs('Read')
+    await ends(turnId)
+    return act()
+  }
+  expect(await responds('sdk')).toBe('done')
+  const desk = last()?.computer
+  // He had time to celebrate that. Then he sits on after each of them, and stays at his computer.
+  for (const wait of [2000, 100, 1000, 5000, 60_000, 60 * 60_000]) {
+    await pass(wait)
+    const from = seen.length
+    expect(await responds('task-notification', news('m1'))).toBe('pause')
+    await pass(wait)
+    expect(await responds('scheduled-trigger', 'look again')).toBe('pause')
+    expect(seen.slice(from).some(({ act }) => act === 'done' || act === 'ponder')).toBe(false)
+    expect(last()?.computer).toBe(desk)
+  }
+  // Whatever that line says, and if a command only seems to wait for something. A status he has never heard of is still one.
+  await pass(60_000)
+  expect(await responds('task-notification', news('m1', '&lt;status>completed <status>completed</status>'))).toBe('pause')
+  await pass(60_000)
+  expect(await responds('task-notification', report('b1', 'x').replace('<status>x</status>\n', ''))).toBe('pause')
+  await pass(60_000)
+  expect(await responds('task-notification', report('b1', 'timed out'))).toBe('done')
+  // The watch is over, and with it what someone asked for, as with a command in the background or an agent.
+  await pass(60_000)
+  expect(await responds('task-notification', report('m1', 'completed'))).toBe('done')
+  await pass(60_000)
+  expect(await responds('peer', '<agent-message from="a1">hi</agent-message>')).toBe('done')
+  // Someone on a phone or in a channel is someone, too, and so is another session.
+  for (const kind of ['composer', 'bridge', 'sdk', 'channel', 'slack-ping', 'peer-send-message', 'auto-continuation', 'plugin', 'unclassified']) {
+    await pass(60_000)
+    expect([kind, await responds(kind)]).toEqual([kind, 'done'])
+  }
+})
+
+test('news that comes before he was up to celebrate only puts that off, and he still does it just once', async ($, on) => {
+  const { submit, starts, ends, pass, act } = session($, on)
+  let turns = 0
+  const responds = async (kind: string, text?: string, reason?: 'aborted'): Promise<Act | undefined> => {
+    const turnId = `t${turns++}`
+    await submit(kind, text)
+    await starts(turnId)
+    await pass(3000)
+    await ends(turnId, reason)
+    return act()
+  }
+  for (const many of [1, 2, 5]) {
+    await responds('sdk')
+    for (let i = 0; i < many; i++) {
+      await pass(100)
+      expect(await responds('task-notification', news('m1'))).toBe('done')
+    }
+    await pass(2000)
+    expect(await responds('task-notification', news('m1'))).toBe('pause')
+    await pass(100)
+    expect(await responds('scheduled-trigger')).toBe('pause')
+    await pass(60_000)
+  }
+  // Stopped meanwhile there is nothing left to celebrate.
+  await responds('sdk')
+  await responds('task-notification', news('m1'), 'aborted')
+  expect(await responds('task-notification', news('m1'))).toBe('pause')
+})
+
+test('with agents at work news changes nothing about what he owes them', async ($, on) => {
+  const { submit, starts, runs, ends, pass, act } = session($, on)
+  const isNews = async (turnId: string): Promise<void> => {
+    await submit('task-notification', news('m1'))
+    await starts(turnId)
+  }
+  await submit('sdk')
+  await starts('t1')
+  await starts('a', 'a')
+  await ends('t1')
+  await pass(60_000)
+  await isNews('n1')
+  await ends('n1')
+  expect(act()).toBe('team')
+  await ends('a', 'answer', 'a')
+  expect(act()).toBe('done')
+  // The last of them is done while he is at the news, and waits for nothing but them.
+  await pass(60_000)
+  await submit('sdk')
+  await starts('t2')
+  await starts('b', 'b')
+  await ends('t2')
+  await pass(60_000)
+  await isNews('n2')
+  const waits = runs('Agent')
+  await ends('b', 'answer', 'b')
+  await waits
+  await ends('n2')
+  expect(act()).toBe('done')
+  // One that Claude only started because of the news has nothing to do with what was asked for.
+  await pass(60_000)
+  await isNews('n3')
+  await runs('Agent', { status: 'async_launched', agentId: 'c' })
+  await runs('Workflow', { taskId: 'd' })
+  await runs('Bash', { backgroundTaskId: 'e' })
+  await starts('c', 'c')
+  await ends('n3')
+  expect(act()).toBe('team')
+  await ends('c', 'answer', 'c')
+  expect(act()).toBe('pause')
+  for (const id of ['c', 'd']) {
+    await submit('task-notification', report(id, 'completed'))
+    await starts(id)
+    await ends(id)
+    expect([id, act()]).toEqual([id, 'pause'])
+    await pass(60_000)
+  }
+  // But the end of something that was asked for is, also if it is told of together with one of those.
+  await submit('task-notification', report('e', 'completed') + report('f', 'completed'))
+  await starts('t4')
+  await ends('t4')
+  expect(act()).toBe('done')
+  // Nor is it held against an agent for ever.
+  await pass(60_000)
+  await submit('task-notification', report('c', 'completed'))
+  await starts('t5')
+  await ends('t5')
+  expect(act()).toBe('done')
+})
+
+test('a message that is read in the middle of a response to news makes it an answer, and news in the middle of an answer changes nothing', async ($, on) => {
+  const { submit, starts, ends, pass, act } = session($, on)
+  await submit('sdk')
+  await starts('t1')
+  await submit('task-notification', news('m1'), 't1')
+  await submit('scheduled-trigger', 'look again', 't1')
+  await ends('t1')
+  expect(act()).toBe('done')
+  for (const [kind, text] of [['composer', 'and this'], ['bridge', 'and this'], ['task-notification', report('b1', 'completed')]] as const) {
+    await pass(60_000)
+    await submit('task-notification', news('m1'))
+    await starts(kind)
+    await submit('task-notification', news('m1'), kind)
+    await submit(kind, text, kind)
+    await submit('task-notification', news('m1'), kind)
+    await ends(kind)
+    expect([kind, act()]).toEqual([kind, 'done'])
+  }
+  await pass(60_000)
+  await submit('task-notification', news('m1'))
+  await starts('t2')
+  await ends('t2')
+  expect(act()).toBe('pause')
 })
 
 test('a response that begins before the end of the last has been dealt with is not taken for over', async ($, on) => {

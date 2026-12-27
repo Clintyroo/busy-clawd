@@ -9,7 +9,7 @@ import { chosenHere, chosenNow, lookAtChoices } from './choices'
 import { classicNow, comeOrGo, goFirst, keepClassic, lookAtClassic, visitNow } from './classic'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
-import { LOOKS, nextLook, PAUSE_FOR } from './motion'
+import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { lookAtMovement, movementNow } from './movement'
 import { LOWER, rowsFor } from './perch'
 import { isTicked, pickPlace } from './repertoire'
@@ -43,15 +43,26 @@ let isInTurn = false
 let isAtDesk = false
 /** Whether the next response only carries on after an agent reported back, rather than answering a new message. */
 let isCarryingOn = false
-/** Whether the next one begins by itself: a loop or a reminder went off, and nobody has written anything. He carries on then as well. */
+/**
+ * Whether the next one begins by itself: a loop or a reminder went off, or something that is being watched has news, and nobody
+ * has written anything. He carries on then as well. `isUnasked` is the same for this one, and there is nothing to celebrate in it.
+ */
 let isByItself = false
+let isUnasked = false
+/** The agents and commands he started in such a response, by id. That one of them is done is no more than news either. */
+const byTheWay = new Set<string>()
 /** When the last response ended, and whether it was cut short. */
 let endedAt = Number.NEGATIVE_INFINITY
 let wasCutShort = false
 /** Whether this response is over because someone said no to a permission. Claude Code says it ended like any other. */
 let wasToldNo = false
-/** Whether the last one was answered with agents still at work, so that he has yet to celebrate it, once they are done as well. */
+/**
+ * Whether the last one was answered with agents still at work, so that he has yet to celebrate it, once they are done as well.
+ * Or there was news before he was up to do so, and he does it after that.
+ */
 let isOwed = false
+/** How long that takes him from the end of a response, in milliseconds. */
+const GETS_UP = LINGER * 100 + DUCK * FRAME_MS
 /** How many responses ended because Claude wouldn't do what it was asked. He shakes his head at each, and then sits on as after an interruption. */
 let refusals = 0
 /** A new response this soon after the last one was already waiting to cut in, in milliseconds: nobody types that fast. */
@@ -200,6 +211,8 @@ const NOTED = 10_000
  * come before anything that anyone wrote.
  */
 const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
+/** The top of a note that only has news of something that goes on, such as a new line from a watch: there is no status in it. */
+const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)*?\s*<summary>/
 
 /**
  * The app takes his drawing away when it is too slow to load or to answer, such as on a very busy computer, and leaves an
@@ -337,8 +350,8 @@ const leave = ($: EngineInterface, id: string, how?: Cut): void => {
   if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
   if (working.size > 0 || main !== 'team') return
   const isAllWell = isOwed && how === undefined && compactions.size === 0
-  isOwed = false
-  main = isInTurn ? thinking() : isAllWell ? 'done' : how === 'stopped' && wasCutShort ? 'pause' : 'idle'
+  isOwed &&= isInTurn
+  main = isInTurn ? thinking() : isAllWell ? 'done' : isUnasked || (how === 'stopped' && wasCutShort) ? 'pause' : 'idle'
 }
 /** Looks up who started an agent, and gives it its place. It takes no time to speak of, and nothing waits for it. */
 async function place($: EngineInterface, id: string): Promise<void> {
@@ -377,11 +390,12 @@ function startOver($: EngineInterface): void {
   ;[parents, sitsWith, starters, unplaced].forEach(all => all.clear())
   ;[...lingering.keys()].forEach(stopLingering)
   heard.clear()
+  byTheWay.clear()
   cut.clear()
   compactions.clear()
   stopWaiting()
   streaming = failure = undefined
-  isUnsure = isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByItself = isByLetter = wasCutShort = wasToldNo = isOwed = false
+  isUnsure = isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByItself = isUnasked = isByLetter = wasCutShort = wasToldNo = isOwed = false
   main = 'idle'
   // What was told is kept with the last conversation.
   told = ''
@@ -658,11 +672,21 @@ export const register: Register = on => {
     // Out of usage, or with the conversation being compacted, he has no hands free for a letter.
     const isFromSession = e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))
     const isLetter = isFromSession && spentNow() === undefined && compactions.size === 0
-    // A session that begins with one of these was only opened for it, so there it is as good as a message.
-    const isAlarm = e.origin.kind === 'scheduled-trigger' && endedAt > Number.NEGATIVE_INFINITY
+    const over = isReport ? [...e.text.matchAll(ENDED)] : []
+    // A session that begins with something scheduled was only opened for it, so there it is as good as a message.
+    const isNews = !isReport
+      ? e.origin.kind === 'scheduled-trigger' && endedAt > Number.NEGATIVE_INFINITY
+      : over.length > 0
+        ? over.every(([, id = '']) => byTheWay.has(id))
+        : NEWS.test(e.text)
     // A note from an agent of his own is still the same job, however it was handed in.
-    if (e.turnId === undefined) [isCarryingOn, isByItself, isByLetter] = [isReport || isAlarm || (e.origin.kind === 'peer' && !isFromSession), isAlarm, isLetter]
-    if (isReport) for (const [, id = '', , status = ''] of e.text.matchAll(ENDED)) end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
+    if (e.turnId === undefined) [isCarryingOn, isByItself, isByLetter] = [isReport || isNews || (e.origin.kind === 'peer' && !isFromSession), isNews, isLetter]
+    // Somebody has written in the middle of it, or something has ended, and Claude answers that as well.
+    else if (!isNews) isUnasked = false
+    for (const [, id = '', , status = ''] of over) {
+      byTheWay.delete(id)
+      end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
+    }
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)
     if (done.drop === undefined) post($, 'in')
@@ -739,7 +763,9 @@ export const register: Register = on => {
       running.clear()
       streaming = undefined
       isInTurn = true
-      isOwed = wasStopped = wasToldNo = false
+      isUnasked = isByItself
+      isOwed &&= isUnasked
+      wasStopped = wasToldNo = false
       // Written whatever was told before: his old copy may have written since, if he was reloaded.
       told = ''
       stopWaiting()
@@ -751,8 +777,9 @@ export const register: Register = on => {
         isUnsure ||= spentNow() !== undefined
         hasUsage()
       }
-      const [hasLetter, isUnasked] = [isByLetter, isByItself]
+      const hasLetter = isByLetter
       isByLetter = isByItself = false
+      if (isUnasked && main === 'done' && (await $.clock.now()) - endedAt < GETS_UP) isOwed = true
       // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
       // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
       // same job. With no message to think about on his feet he sits down at once, unless he is out of usage and asleep.
@@ -842,8 +869,9 @@ export const register: Register = on => {
 
     try {
       const done = await next(e)
-      // All that is looked at in what a tool answers: whether it is still running in the background, or was stopped there.
-      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id } = Object(done.result) as { [key: string]: unknown }
+      // All that is looked at in what a tool answers: whether it is still running in the background, by which id, or was stopped there.
+      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId } = Object(done.result) as { [key: string]: unknown }
+      if (isUnasked) [backgroundTaskId, agentId, taskId].forEach(id => typeof id === 'string' && byTheWay.add(id))
       if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) leaveRunning($, [backgroundTaskId])
       if (e.tool === 'TaskStop' && typeof task_id === 'string') end($, task_id, 'stopped')
       if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) post($, 'out')
@@ -865,11 +893,12 @@ export const register: Register = on => {
       compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
       wasCutShort = e.reason !== 'answer' || wasToldNo
-      isOwed = working.size > 0 && !wasCutShort
+      const isAllWell = !wasCutShort && (!isUnasked || isOwed)
+      isOwed = working.size > 0 && isAllWell
       if (e.reason === 'refusal') refusals += 1
       isStuck = false
-      // With agents still at work he stays to keep an eye on them.
-      show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
+      // With agents still at work he stays to keep an eye on them. After mere news he sits on for a while, as there may be more.
+      show($, working.size > 0 ? 'team' : isAllWell ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
       endedAt = await $.clock.now()
       // Woken for a message that was stopped before anything came of it, he goes back to sleep if there still is none.
       // Until something gets through that also goes for the next, which may begin before he has had time to look.
