@@ -168,6 +168,16 @@ test('what he is made of is picked in his wardrobe there, and he is it at once, 
   await ui.unmount()
 })
 
+test('what he only does in the app is ticked there as well, and says so', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  const window = await $.ui.mount(pane('dock'))
+  for (const key of ['side-animations', 'kind-spent', 'only-bar-spent']) await window.press({ key })
+  const says = async (): Promise<string[]> => [...(await window.findAll({ type: 'Button' })).map(({ props }) => String(props.label)), ...(await window.findAll({ type: 'Text' })).map(({ text }) => text)].filter(one => one.includes('At the bar'))
+  expect(await says()).toEqual(['[x] At the bar (in the app)', 'Every time: At the bar (in the app)'])
+  await window.unmount()
+})
+
 test('it means nothing in the app, so it is not in the window there', async ($, on) => {
   engine(on)
   await $.session.start({ ...START, surface: 'desktop' })
