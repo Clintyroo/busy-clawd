@@ -226,6 +226,8 @@ const actNow = (): Act => {
 
   return main === 'team' && working.size === 0 ? 'reply' : main
 }
+/** Which copy of him this is. Loaded afresh there is a new one, while the last is still in the middle of what it went round. */
+let copy = 0
 const now = (): Doing => ({
   act: actNow(),
   task,
@@ -240,6 +242,7 @@ const now = (): Doing => ({
   ...(refusals > 0 && { refusals }),
   ...(silly !== undefined && { silly }),
   ...(spentNow() !== undefined && { spent: spentNow() }),
+  ...(copy > 0 && { copy }),
   ...(sitsWith.size > 0 && { tiny: [...sitsWith].map(([id, host]) => ({ id: numberOf(id), of: numberOf(host) })) }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
@@ -264,8 +267,10 @@ function tell($: EngineInterface): void {
   if (news === told) return
   told = news
   latest = doing
-  // Read as it is written, so whichever write lands last holds the latest.
-  void update($, crew, () => now()).catch(() => {
+  // Read as it is written, so whichever write lands last holds the latest. Once there is a newer copy, all that this one still
+  // knows better is what Claude is writing.
+  const tellNow = (was: Doing): Doing => ((was.copy ?? 0) <= copy ? now() : streaming === undefined ? was : { ...was, act: actNow(), task })
+  void update($, crew, tellNow).catch(() => {
     told = ''
     // Once for all that was missed, or each of them would go on trying by itself for as long as it can't be written.
     retelling?.cancel()
@@ -568,6 +573,7 @@ export const register: Register = (on, options) => {
     void lookAtLast($).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
+    if (last !== START) copy = (last.copy ?? 0) + 1
     computer = before = last.computer
     mail = last.mail ?? []
     refusals = Math.max(refusals, last.refusals ?? 0)
