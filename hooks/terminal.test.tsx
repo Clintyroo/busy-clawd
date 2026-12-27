@@ -1,5 +1,6 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 
 import { BLOCKS, columnsFor, DOTS, ROWS } from './cells'
 import { CREWS } from './crews'
@@ -41,9 +42,14 @@ const engine = (on: On, variables: Record<string, string> = GHOSTTY, isPlaced = 
 
   return { opened, commands, toasts, clock }
 }
-/** Longer than any of the ways he turns up takes. */
-const settle = async (ui: { advance: (ms: number) => Promise<unknown> }): Promise<void> => {
-  for (let i = 0; i < 70; i++) await ui.advance(100)
+const wait = async (ui: { advance: (ms: number) => Promise<unknown> }, tenths: number): Promise<void> => {
+  for (let i = 0; i < tenths; i++) await ui.advance(100)
+}
+/** Has him turn up, which he only does once, so that from the next time on he just stands there. */
+const turnUp = async ($: Engine, { clock }: { clock: ReturnType<typeof mock.clock> }): Promise<void> => {
+  const ui = await $.ui.mount(beside())
+  await clock.advance(3000)
+  await ui.unmount()
 }
 type Drawn = { find: (query: { type: 'Client' }) => Promise<unknown>; findAll: (query: { type: 'Text' | 'Box'; in: string }) => Promise<readonly { text: string; props: Record<string, unknown> }[]> }
 const textsOf = async (ui: Drawn) => ui.findAll({ type: 'Text', in: 'clawd-0' })
@@ -52,9 +58,10 @@ const lineOf = async (ui: Drawn): Promise<string> => (await textsOf(ui)).map(({ 
 const lookOf = async (ui: Drawn): Promise<string> => JSON.stringify((await textsOf(ui)).filter(({ props }) => props.color === INK || props.backgroundColor === INK).map(({ text, props }) => [text, props.color]))
 
 test('in a terminal he is nothing but characters, as wide and as high as he says', async ($, on) => {
-  engine(on)
+  const seen = engine(on)
+  await turnUp($, seen)
   const ui = await $.ui.mount(beside())
-  await settle(ui)
+  await wait(ui, 2)
   const line = await lineOf(ui)
   expect([...line].length).toBe(ROWS * columnsFor(1))
   expect([...line].every(one => BLOCKS.includes(one))).toBe(true)
@@ -76,7 +83,8 @@ test('without room for him he stays away, and with less room his mini does', asy
 })
 
 test('he follows a response there too, with a mini beside him while an agent works', async ($, on) => {
-  engine(on)
+  const seen = engine(on)
+  await turnUp($, seen)
   const ui = await $.ui.mount(beside())
   const pass = async (tenths: number): Promise<void> => {
     for (let i = 0; i < tenths; i++) await ui.advance(100)
@@ -86,7 +94,7 @@ test('he follows a response there too, with a mini beside him while an agent wor
     const line = [...(await lineOf(ui))]
     return line.some((one, i) => i % columnsFor(1) < columnsFor(1) - columnsFor(0) && one !== ' ')
   }
-  await settle(ui)
+  await wait(ui, 2)
   const standing = await lineOf(ui)
   await $.turn.start({ text: 'hi', turnId: 't1' })
   await pass(20)
@@ -103,10 +111,7 @@ test('he follows a response there too, with a mini beside him while an agent wor
 
 test('a press on him gets a smile, with or without the fraction of a cell, and one beside him nothing', async ($, on) => {
   const { clock } = engine(on)
-  // Only the first time does he still have to turn up.
-  const first = await $.ui.mount(beside())
-  await clock.advance(3000)
-  await first.unmount()
+  await turnUp($, { clock })
   for (const [x, y, isHim, fine] of [[19, 4, true, undefined], [19, 4, true, { x: 19.4, y: 4.6 }], [30, 1, false, undefined], [2, 4, false, undefined]] as const) {
     const ui = await $.ui.mount(beside())
     await ui.advance(100)
@@ -122,9 +127,10 @@ test('a press on him gets a smile, with or without the fraction of a cell, and o
 })
 
 for (const [style, isOne] of [['dots', (one: string) => DOTS.includes(one)], ['quarters', (one: string) => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)]] as const) test(`he can be made of ${style} instead`, { options: { style } }, async ($, on) => {
-  engine(on)
+  const seen = engine(on)
+  await turnUp($, seen)
   const ui = await $.ui.mount(beside())
-  await settle(ui)
+  await wait(ui, 2)
   const line = await lineOf(ui)
   expect([...line].every(isOne)).toBe(true)
   expect(line.trim().length > 0).toBe(true)
@@ -132,9 +138,10 @@ for (const [style, isOne] of [['dots', (one: string) => DOTS.includes(one)], ['q
 })
 
 test('the app draws him as it always has, whatever he is made of in a terminal', { options: { style: 'dots' } }, async ($, on) => {
-  engine(on)
+  const seen = engine(on)
+  await turnUp($, seen)
   const ui = await $.ui.mount({ ...beside({ floatColumns: 150, floatRows: 14 }), surface: 'desktop' })
-  await settle(ui)
+  await wait(ui, 2)
   expect(await ui.findAll({ type: 'Text', in: 'clawd-0' })).toHaveLength(0)
   expect((await ui.findAll({ type: 'Box', in: 'clawd-0' })).some(({ props }) => props.backgroundColor === CLAY)).toBe(true)
   await ui.unmount()
@@ -142,11 +149,12 @@ test('the app draws him as it always has, whatever he is made of in a terminal',
 
 for (const [variables, isOne] of [[GHOSTTY, (one: string) => BLOCKS.includes(one)], [{ TERM: 'xterm-256color', TERM_PROGRAM: 'vscode' }, (one: string) => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)], [{ TERM: 'xterm-256color', WT_SESSION: 'x' }, (one: string) => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)]] as const)
   test(`left to himself he is made of what ${JSON.stringify(variables)} is sure to have`, async ($, on) => {
-    engine(on, variables)
+    const seen = engine(on, variables)
+    await turnUp($, seen)
     const ui = await $.ui.mount(beside())
-    await settle(ui)
+    await wait(ui, 2)
     await $.turn.start({ text: 'hi', turnId: 't1' })
-    await settle(ui)
+    await wait(ui, 20)
     const line = await lineOf(ui)
     expect([...line].every(isOne)).toBe(true)
     // With blocks there are some that quarters don't have, or it wouldn't tell them apart.
@@ -229,10 +237,12 @@ test('where nothing can be opened it says so', async ($, on) => {
 })
 
 test('a right-click on him opens it as well, and one beside him does not', async ($, on) => {
-  const { opened } = engine(on)
+  const seen = engine(on)
+  const { opened } = seen
+  await turnUp($, seen)
   await $.session.start(START)
   const ui = await $.ui.mount(beside())
-  await settle(ui)
+  await wait(ui, 2)
   await ui.pointer({ type: 'down', x: 30, y: 1, button: 'right' })
   await ui.advance(100)
   expect(opened).toEqual([])
@@ -263,10 +273,11 @@ const pane = (placement: 'dock' | 'inline', isFocused = true) =>
   }) as const
 
 test('in his wardrobe everything is a button, and what is picked is on him at once', async ($, on) => {
-  engine(on)
+  const seen = engine(on)
+  await turnUp($, seen)
   await $.session.start(START)
   const him = await $.ui.mount(beside())
-  await settle(him)
+  await wait(him, 2)
   const bare = JSON.stringify((await textsOf(him)).map(({ text, props }) => [text, props]))
   for (const placement of ['dock', 'inline'] as const) {
     const ui = await $.ui.mount(pane(placement))
@@ -310,14 +321,15 @@ test('it says which keys to use, and how to get them if they are still with the 
 })
 
 test('without the variables, or without a way to add a command, he is there all the same', async ($, on) => {
-  mock.clock(on, { now: 1_000_000 })
+  const clock = mock.clock(on, { now: 1_000_000 })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('agent.list', () => ({ value: [] }))
   on('env.get', () => ({ deny: 'no' }))
   on('command.register', () => ({ deny: 'taken' }))
   await $.session.start(START)
+  await turnUp($, { clock })
   const ui = await $.ui.mount(beside())
-  await settle(ui)
+  await wait(ui, 2)
   expect((await lineOf(ui)).trim().length > 0).toBe(true)
   await ui.unmount()
 })
