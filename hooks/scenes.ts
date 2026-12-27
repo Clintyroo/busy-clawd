@@ -227,12 +227,14 @@ const SCREENS: Record<ScreenAct, Screen> = {
 
     // Where he isn't to have them all about, their faces have no place on his screen either.
     if (room > 0 || allowed < MOST_HELPERS) {
-      // One column of bars while they fit, then two, then three.
+      // One column of bars while they fit, then two, then three. If that won't do, they go right up to the edges: a workflow
+      // has up to 16 at work at once, and the lowest screen would be one short. Drawn coarsely they would run into those.
       const agents = everyAgent(crew)
-      const most = Math.floor((h - 1) / 4)
+      const easily = Math.floor((h - 1) / 4)
+      const most = agents.length > 3 * easily && !paint.isCoarse ? Math.floor(h / 4) : easily
       const across = Math.min(3, Math.ceil(agents.length / most))
       const down = Math.min(most, Math.ceil(agents.length / across))
-      const gap = Math.min(8, Math.floor((h - 1) / down))
+      const gap = Math.max(4, Math.min(8, Math.floor((h - 1) / down)))
       const thick = gap > 5 ? 3 : 2
       const wide = Math.floor((w - 3) / across)
       const first = y + Math.floor((h - down * gap + gap - thick) / 2)

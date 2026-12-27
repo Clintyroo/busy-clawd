@@ -6,10 +6,10 @@ import { ACCESSORIES, CLOTHES, HATS } from './costumes'
 import { CREWS } from './crews'
 import { begin, betweenOf, DUCK, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
-import { CLAY, INK, INSET } from './pixels'
+import { CLAY, INK, INSET, LEFT } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import type { Tiny } from './tiny'
 
@@ -98,6 +98,22 @@ test('with two on every laptop there is still little enough to draw, and every a
       expect([parts.length < 600, JSON.stringify(parts).length < 40_000]).toEqual([true, true])
       expect(barsOf(parts, MOST_HELPERS)).toBe(15)
     })
+  }
+})
+
+test('a workflow’s sixteen all have their bar at every computer, inside the screen and clear of each other', () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const [left = 0, top = 0, wide = 0, high = 0] = computerAt(computer).place.glass
+    for (let many = 1; many <= 16; many++) {
+      const helpers = Array.from({ length: many }, (_, id) => ({ id, age: 50, place: id, isHidden: true }))
+      const bars = frame('team', 0, computer, undefined, { helpers, room: 0, most: 0 }).filter(([, , , , color]) => color === '#3a4742')
+      expect([computer, many, bars.length]).toEqual([computer, many, many])
+      for (const [i, [x, y, w, h]] of bars.entries()) {
+        const at = x - LEFT
+        expect([computer, many, at > left && at + w < left + wide && y > top && y + h < top + high]).toEqual([computer, many, true])
+        expect([computer, many, bars.every(([x2, y2, w2, h2], j) => i === j || x + w < x2 || x2 + w2 < x || y + h < y2 || y2 + h2 < y)]).toEqual([computer, many, true])
+      }
+    }
   }
 })
 
