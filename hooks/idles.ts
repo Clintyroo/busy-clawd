@@ -1,12 +1,12 @@
 import { BLUE, body, CLAY, dressed, ease, edge, eyes, GOLD, GRAY, GREEN, HAND, hand, INK, legs, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
 import type { Look } from './pixels'
+import type { Kind, Turn } from './repertoire'
 
 /**
  * Small ways to pass the time. Each is a few quiet seconds, close to him and no taller than his thoughts, and starts and
  * ends with him just standing there. When something comes up, `paint.into` falls from 1 to 0 and he puts it away.
  */
-export type Pastime = {
-  name: string
+export type Pastime = Turn & {
   lasts: number
   /** `free` is how many pixels there are to his left for him to wander into: where the minis would be, while none is there. */
   draw: (t: number, free: number) => void
@@ -299,10 +299,12 @@ const trip = (t: number, free: number): void => {
   }
 }
 
+/** To teach him another, add it here. `lasts` and `still` are in tenths of a second. */
 export const IDLES: readonly Pastime[] = [
-  { name: 'Looks around', lasts: 36, draw: t => him({ ex: isIn(t, 3, 13) ? -3 : isIn(t, 17, 30) ? 3 : 0, look: isIn(t, 14, 16) ? 'shut' : 'open' }) },
-  { name: 'Looks at the message box', lasts: 30, draw: t => him({ ey: 3 * during(t, 2, 26), look: isIn(t, 13, 15) ? 'shut' : 'open' }) },
+  { id: 'around', name: 'Looks around', lasts: 36, still: 8, draw: t => him({ ex: isIn(t, 3, 13) ? -3 : isIn(t, 17, 30) ? 3 : 0, look: isIn(t, 14, 16) ? 'shut' : 'open' }) },
+  { id: 'box', name: 'Looks at the message box', lasts: 30, draw: t => him({ ey: 3 * during(t, 2, 26), look: isIn(t, 13, 15) ? 'shut' : 'open' }) },
   {
+    id: 'yawn',
     name: 'Yawns',
     lasts: 34,
     draw: t => {
@@ -311,6 +313,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'stretch',
     name: 'Stretches',
     lasts: 36,
     draw: t => {
@@ -318,11 +321,13 @@ export const IDLES: readonly Pastime[] = [
       him({ look: up > 0.4 ? 'shut' : 'open', squash: -2.6 * up, left: 9 * up, right: 9 * up, lean: isIn(t, 13, 21) ? wave(t - 13, 8) : 0 })
     },
   },
-  { name: 'Taps his foot', lasts: 40, draw: t => him({ feet: [0, 0, 0, isIn(t, 4, 36) && Math.floor(t / 2) % 2 === 1 ? 2 : 0], ex: isIn(t, 12, 28) ? 2 : 0 }) },
-  { name: 'Sways', lasts: 48, draw: t => him({ lean: 2 * wave(t, 24), look: isIn(t, 6, 42) ? 'shut' : 'open' }) },
+  { id: 'tap', name: 'Taps his foot', lasts: 40, still: 18, draw: t => him({ feet: [0, 0, 0, isIn(t, 4, 36) && Math.floor(t / 2) % 2 === 1 ? 2 : 0], ex: isIn(t, 12, 28) ? 2 : 0 }) },
+  { id: 'sway', name: 'Sways', lasts: 48, still: 18, draw: t => him({ lean: 2 * wave(t, 24), look: isIn(t, 6, 42) ? 'shut' : 'open' }) },
   {
+    id: 'hum',
     name: 'Hums a tune',
     lasts: 56,
+    still: 24,
     draw: t => {
       him({ look: isIn(t, 5, 50) ? 'shut' : 'open', squash: isIn(t, 4, 50) ? Math.max(0, wave(t, 6)) : 0 })
       ;[6, 20, 34].forEach((from, i) => {
@@ -331,8 +336,9 @@ export const IDLES: readonly Pastime[] = [
       })
     },
   },
-  { name: 'Waves', lasts: 30, draw: t => him({ look: isIn(t, 4, 26) ? 'happy' : 'open', right: 7 * during(t, 2, 27) + (isIn(t, 6, 23) ? 2 * wave(t, 5) : 0) }) },
+  { id: 'wave', name: 'Waves', lasts: 30, still: 16, draw: t => him({ look: isIn(t, 4, 26) ? 'happy' : 'open', right: 7 * during(t, 2, 27) + (isIn(t, 6, 23) ? 2 * wave(t, 5) : 0) }) },
   {
+    id: 'coffee',
     name: 'Has a coffee',
     lasts: 80,
     draw: t => {
@@ -348,6 +354,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'book',
     name: 'Reads a little book',
     lasts: 100,
     draw: t => {
@@ -372,6 +379,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'butterfly',
     name: 'Meets a butterfly',
     lasts: 100,
     draw: t => {
@@ -393,6 +401,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'sit',
     name: 'Sits down for a bit',
     lasts: 96,
     draw: t => {
@@ -411,8 +420,10 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'stroll',
     name: 'Goes for a little stroll',
     lasts: 84,
+    still: 16,
     draw: t => {
       const dx = -12 * ease(t, 2, 28) + 12 * ease(t, 48, 74)
       const isWalking = isIn(t, 3, 27) || isIn(t, 49, 73)
@@ -423,8 +434,10 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'sneeze',
     name: 'Sneezes',
     lasts: 40,
+    still: 21,
     draw: t => {
       const breath = ease(t, 3, 17) - ease(t, 17.5, 18.5)
       const burst = ease(t, 17.5, 18.5) - ease(t, 19, 23)
@@ -433,6 +446,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'balance',
     name: 'Balances on one side',
     lasts: 56,
     draw: t => {
@@ -441,8 +455,10 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'ball',
     name: 'Bounces a ball',
     lasts: 72,
+    still: 39,
     draw: t => {
       const p = (t % 9) / 9
       const has = during(t, 0, 72, 4)
@@ -458,8 +474,10 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'sprout',
     name: 'Watches a sprout grow',
     lasts: 110,
+    still: 75,
     draw: t => {
       const tall = Math.round(9 * ease(t, 6, 60) * (1 - ease(t, 98, 109)) * paint.into)
       const isAt = isIn(t, 2, 108)
@@ -474,6 +492,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'music',
     name: 'Listens to music',
     lasts: 84,
     draw: t => {
@@ -501,6 +520,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'leaf',
     name: 'Catches a leaf on his head',
     lasts: 84,
     draw: t => {
@@ -520,8 +540,10 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'peek',
     name: 'Hides, then peeks',
     lasts: 60,
+    still: 36,
     draw: t => {
       // Right down out of sight, then up just far enough to see over the edge.
       const tall = dressed.hat?.tall ?? 0
@@ -532,11 +554,13 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'scratch',
     name: 'Scratches his head',
     lasts: 36,
     draw: t => him({ right: 9 * during(t, 2, 32) + (isIn(t, 7, 27) ? 1.5 * wave(t, 3) : 0), ex: isIn(t, 5, 28) ? 2 : 0, ey: isIn(t, 5, 28) ? -2 : 0 }),
   },
   {
+    id: 'turn',
     name: 'Turns round',
     lasts: 60,
     draw: t => {
@@ -546,8 +570,10 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'bubble',
     name: 'Blows a bubble',
     lasts: 60,
+    still: 40,
     draw: t => {
       const size = Math.round((1 + 8 * ease(t, 8, 40)) * paint.into)
       const isPopped = t >= 42
@@ -561,6 +587,7 @@ export const IDLES: readonly Pastime[] = [
     },
   },
   {
+    id: 'sweep',
     name: 'Sweeps up',
     lasts: 80,
     draw: t => {
@@ -578,6 +605,7 @@ export const IDLES: readonly Pastime[] = [
       if (isIn(t, 10, 66) && paint.into > 0.5) times(3, i => r(50 + i * 3 + ((t + i * 5) % 10) * 0.6, 46 - ((t + i * 3) % 10) * 0.3, 1, 1, LINE))
     },
   },
-  { name: 'Moonwalks', lasts: 110, draw: moonwalk, at: moonwalkAt },
-  { name: 'Trips over nothing', lasts: 110, draw: trip, at: tripAt },
+  { id: 'moonwalk', name: 'Moonwalks', lasts: 110, still: 94, draw: moonwalk, at: moonwalkAt },
+  { id: 'trip', name: 'Trips over nothing', lasts: 110, still: 34, draw: trip, at: tripAt },
 ]
+export const IDLE: Kind<Pastime> = { id: 'idle', title: 'Waiting for you', when: 'Now and then, while there is nothing to do', mayBeNone: true, without: 'He just stands there.', turns: IDLES }

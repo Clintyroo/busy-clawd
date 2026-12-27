@@ -231,6 +231,7 @@ for (const surface of ['desktop', 'vscode'] as const) {
 
     const ui = await $.ui.mount(wardrobe(surface))
     const chosen = async (): Promise<string[]> => (await ui.findAll({ type: 'Button' })).filter(({ key, props }) => key?.startsWith('company-') === true && /chosen|\(on\)/.test(String(props.label))).map(({ key }) => key ?? '')
+    await ui.press({ key: 'side-animations' })
     expect(await chosen()).toEqual(['company-5'])
     await ui.press({ key: 'company-1' })
     await him.advance(2000)

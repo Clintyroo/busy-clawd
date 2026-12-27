@@ -1,24 +1,16 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Spent } from '../types'
+import { chosenNow } from './choices'
 import { companyNow } from './company'
 import { isTicked, pick } from './repertoire'
-import type { Chosen, Turn } from './repertoire'
+import type { Turn } from './repertoire'
 import { isTwelve, SPENT } from './spent'
 
 /**
  * Whether the account is out of usage, what he does meanwhile, and when to look whether there is some again. The timer for
  * that is in `register.tsx`, which also tells him.
  */
-
-/**
- * What is ticked for him. This is the one place to connect the window to: it is looked up while he is drawn as well, so that
- * he hears of a change at once. Until then nothing is, and `ticked` is only there for the tests.
- */
-export const ticked: { now: Chosen } = { now: {} }
-export async function chosenNow(_$: EngineInterface): Promise<Chosen> {
-  return ticked.now
-}
 
 /** Out of usage this is there, until the next message or until there is usage again. `before` is the last time. */
 let spent: Spent | undefined

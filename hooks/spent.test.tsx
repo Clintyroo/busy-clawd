@@ -30,7 +30,7 @@ type Film = { live: Live; tell: (now: Doing) => void; set: (ms: number) => void;
 const film = (from: Doing, { room = 0, isStill = false, wears = NOBODY }: { room?: number; isStill?: boolean; wears?: Everyone } = {}): Film => {
   let clock = NOW
   let i = 0
-  const live = begin(from, wears, undefined, undefined, clock)
+  const live = begin(from, wears, undefined, undefined, undefined, clock)
   Object.assign(live.lids, { next: Number.POSITIVE_INFINITY })
   live.untilIdle = Number.POSITIVE_INFINITY
   const now = (): Part[] => {

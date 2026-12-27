@@ -2,8 +2,12 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import type { Doing, Spent } from '../types'
+import { choose } from './choices'
 import { register } from './register'
-import { spentNow, ticked } from './usage'
+import { asItCame, tick, tickOnly } from './repertoire'
+import type { Chosen } from './repertoire'
+import { SPENT } from './spent'
+import { spentNow } from './usage'
 
 // When he runs out of usage, what he does then, and when he looks whether there is some again. His hooks are called one by
 // one here, with a clock that can be set and a computer that can sleep.
@@ -40,7 +44,13 @@ const $ = {
     },
   },
   agent: { list: async () => [] },
-  store: { get: async (key: string) => store.get(key), set: async (key: string, value: unknown) => void store.set(key, value) },
+  store: {
+    get: async (key: string, { isVersioned }: { isVersioned?: boolean } = {}) => (isVersioned === true ? { value: store.get(key), version: 1 } : store.get(key)),
+    set: async (key: string, value: unknown) => {
+      store.set(key, value)
+      return { isSet: true, version: 1 }
+    },
+  },
   session: {
     usage: async () => {
       asked += 1
@@ -74,6 +84,12 @@ const crew = (): Doing | undefined => kept.get('crew')?.value as Doing | undefin
 const act = (): string | undefined => crew()?.act
 const his = (): Spent | undefined => crew()?.spent
 const iso = (inMs: number): string => new Date(clock + inMs).toISOString()
+/** Ticks something in the window, which is where the choices come from. */
+const ticks = async (how: (now: Chosen) => Chosen): Promise<void> => {
+  await choose($, how)
+  await settle()
+}
+const [SLUMP, NIGHTCAP, BAR] = SPENT.turns as [(typeof SPENT.turns)[0], (typeof SPENT.turns)[0], (typeof SPENT.turns)[0]]
 let turns = 0
 const starts = async (origin = 'sdk'): Promise<string> => {
   const turnId = `t${++turns}`
@@ -92,7 +108,7 @@ const runsOut = async (isAtDesk = false): Promise<void> => {
 /** Everything as it is at the start of a session, with usage left. */
 const afresh = async (): Promise<void> => {
   windows = []
-  ticked.now = {}
+  await ticks(now => asItCame(SPENT, now))
   kept.delete('company')
   await ends(await starts())
   await pass(MINUTE)
@@ -116,9 +132,10 @@ test('he sleeps until the last of the windows that are full starts over, and lie
   await afresh()
   windows = [{ kind: 'five_hour', percentUsed: 100 }]
   await runsOut()
-  expect([act(), his()?.until, waits.length]).toEqual(['spent', undefined, 0])
+  expect([act(), his()?.until]).toEqual(['spent', undefined])
+  asked = 0
   await pass(20 * HOUR)
-  expect(act()).toBe('spent')
+  expect([act(), asked]).toEqual(['spent', 0])
 })
 
 test('he gets up when the time comes, after looking whether there really is some again, and not before', async () => {
@@ -132,7 +149,7 @@ test('he gets up when the time comes, after looking whether there really is some
   await pass(1000)
   expect([act(), asked, his(), spentNow()]).toEqual(['idle', 1, undefined, undefined])
   await pass(HOUR)
-  expect([act(), asked, waits.length]).toEqual(['idle', 1, 0])
+  expect([act(), asked]).toEqual(['idle', 1])
 })
 
 test('if there still is none he goes on with the new time, and if it cannot be looked up he tries again', async () => {
@@ -221,7 +238,7 @@ test('sleep and nightcap take turns, also from one session to the next, and he g
   expect([new Set(seen).size, seen.every((how, i) => how !== seen[i + 1])]).toEqual([2, true])
   expect(seen.includes('bar')).toBe(false)
   await afresh()
-  ticked.now = { 'spent/slump': false, 'spent/nightcap': false, 'spent/bar': true }
+  await ticks(now => tickOnly(SPENT, BAR, now))
   windows = [FIVE(HOUR)]
   await runsOut()
   expect(his()?.how).toBe('bar')
@@ -234,21 +251,56 @@ const draws = async (): Promise<void> => {
   await hooks.get('ui.render')?.(own as never, { surface: 'desktop', component: 'BesidePrompt', props: { floatColumns: 150, floatRows: 14, maxColumns: 12 } }, () => ({}))
   await pass(1)
 }
-test('he does something else as soon as it is no longer ticked, or the two have no room any more, and only then', async () => {
+test('unticked while he is at it he does something else as soon as he is drawn again, and what is ticked besides does not disturb him', async () => {
   await afresh()
   windows = [FIVE(HOUR)]
   await runsOut(true)
-  const [how, from] = [his()?.how, his()?.from]
+  const was = his()
+  const [mine, other] = was?.how === 'slump' ? [SLUMP, NIGHTCAP] : [NIGHTCAP, SLUMP]
   await draws()
-  ticked.now = { 'spent/bar': true }
+  await ticks(now => tick(SPENT, BAR, now))
   await draws()
-  expect(his()?.how).toBe(how)
-  const other = how === 'slump' ? 'nightcap' : 'slump'
-  ticked.now = { [`spent/${how ?? ''}`]: false }
+  expect(his()).toEqual(was)
+  await ticks(now => tick(SPENT, BAR, now))
+  await ticks(now => tick(SPENT, mine, now))
   await draws()
-  expect([act(), his()?.how, his()?.from, his()?.isAtDesk]).toEqual(['spent', other, from, true])
-  ticked.now = { 'spent/slump': false, 'spent/nightcap': false, 'spent/bar': true }
+  // The same wait goes on, in the same place.
+  expect([act(), his()]).toEqual(['spent', { ...was, how: other.id }])
+  // Ticked again it takes its turn the next time, and he stays at what he is at.
+  await ticks(now => tick(SPENT, mine, now))
   await draws()
+  expect(his()?.how).toBe(other.id)
+  // The last one that is ticked can't be unticked.
+  await ticks(now => tick(SPENT, mine, now))
+  await ticks(now => tick(SPENT, other, now))
+  await draws()
+  expect(his()?.how).toBe(other.id)
+})
+
+test('only this one: he is at it at once, whichever it is, and every time after that', async () => {
+  for (const turn of [BAR, NIGHTCAP, SLUMP, BAR, SLUMP, NIGHTCAP]) {
+    await afresh()
+    windows = [FIVE(HOUR)]
+    await runsOut(true)
+    await ticks(now => tickOnly(SPENT, turn, now))
+    await draws()
+    expect([turn.id, act(), his()?.how, his()?.isAtDesk]).toEqual([turn.id, 'spent', turn.id, true])
+    for (let i = 0; i < 3; i++) {
+      await runsOut()
+      expect([turn.id, i, his()?.how]).toEqual([turn.id, i, turn.id])
+    }
+    // As it came, he stays at it if it is one of those, and otherwise not.
+    await ticks(now => asItCame(SPENT, now))
+    await draws()
+    expect([turn.id, his()?.how === turn.id]).toEqual([turn.id, turn !== BAR])
+  }
+})
+
+test('with only the bar ticked, but no room for the two, he sleeps on his keyboard, and goes there once there is', async () => {
+  await afresh()
+  await ticks(now => tickOnly(SPENT, BAR, now))
+  windows = [FIVE(HOUR)]
+  await runsOut()
   expect(his()?.how).toBe('bar')
   // He may have only one beside him now, so nothing that is ticked will do.
   kept.set('company', { value: 1, version: 1 })
@@ -256,4 +308,7 @@ test('he does something else as soon as it is no longer ticked, or the two have 
   expect(his()?.how).toBe('slump')
   await draws()
   expect(his()?.how).toBe('slump')
+  kept.set('company', { value: 5, version: 2 })
+  await draws()
+  expect(his()?.how).toBe('bar')
 })

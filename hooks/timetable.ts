@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Everyone, Held, Step, Timetable } from '../types'
-import { HERE, hasPlans, nextAt, nextEdge, NO_PLANS, skipOf, stepped, timetableFrom, wearsAt } from './schedule'
+import { lookAgain } from './closet'
+import { HERE, hasPlans, isInSeason, nextAt, nextEdge, NO_PLANS, seasonEdge, skipOf, stepped, timetableFrom, wearsAt } from './schedule'
 import type { Now, Span } from './schedule'
 
 /**
@@ -63,31 +64,48 @@ let looking: Timer | undefined
 let quiet: readonly [number, number] | undefined
 /** He looks at the clock again at least this often, in milliseconds: a timer stands still while the computer sleeps, and the clock may be set. */
 const LOOKS_EVERY = 30 * 60_000
+/** With nothing to look at it for but the season, once a day will do until that is near. */
+const A_DAY = 24 * 60 * 60_000
+/** Whether nobody ever picked anything for him, so that he has a hat for the season. `closet.ts` finds that out. */
+let isUnpicked = false
 /** For how long he waits for the store when it is time. */
 const PATIENCE = 1500
 /** Sets a timer for the next time something begins or ends, and has them drawn again if anything did. */
 async function keepTime($: EngineInterface): Promise<void> {
-  const now = hasPlans(table) ? await $.clock.now() : undefined
+  const now = hasPlans(table) || isUnpicked ? await $.clock.now() : undefined
   looking?.cancel()
   looking = quiet = undefined
-  let ring = ''
-  if (now !== undefined && hasPlans(table)) {
-    const { span, isByHand, waiting, skipped } = wearsAt(table, now)
-    const wait = Math.max(1, Math.min(LOOKS_EVERY, nextEdge(table, now) - now))
+  const ring: unknown[] = []
+  if (now !== undefined && (hasPlans(table) || isUnpicked)) {
+    const togo = Math.min(nextEdge(table, now), isUnpicked ? seasonEdge(now) : Number.POSITIVE_INFINITY) - now
+    const wait = Math.max(1, Math.min(hasPlans(table) || togo <= A_DAY ? LOOKS_EVERY : A_DAY, togo))
     quiet = [now, now + wait]
     looking = $.clock.after(wait, () => void lookAtClock($).catch(() => undefined))
-    // With the day in it as well, the window doesn't say "tomorrow" for long after midnight.
-    ring = [HERE.at(now).day, ...(span === undefined ? [''] : [span.entry.id, span.day, isByHand]), ...[...waiting, ...skipped].map(({ entry }) => entry.id)].join('/')
+    if (hasPlans(table)) {
+      const { span, isByHand, waiting, skipped } = wearsAt(table, now)
+      // With the day in it as well, the window doesn't say "tomorrow" for long after midnight.
+      ring.push(HERE.at(now).day, ...(span === undefined ? [''] : [span.entry.id, span.day, isByHand]), ...[...waiting, ...skipped].map(({ entry }) => entry.id))
+    }
+    if (isUnpicked && isInSeason(now)) ring.push('season')
   }
-  if ((await read($, rings)) !== ring) await update($, rings, () => ring)
+  if ((await read($, rings)) !== ring.join('/')) await update($, rings, () => ring.join('/'))
 }
-/** It may be time. Another session may have changed the schedule since, so that is looked up first, but not for long. */
+/** Follows the season as well, for as long as nobody has picked anything. */
+export async function followSeason($: EngineInterface, isWanted: boolean): Promise<void> {
+  if (isWanted === isUnpicked) return
+  isUnpicked = isWanted
+  await keepTime($)
+}
+/**
+ * It may be time. Another session may have changed the schedule since, or picked the first thing of all, so that is looked
+ * up first, but not for long.
+ */
 async function lookAtClock($: EngineInterface): Promise<void> {
   let patience: Timer | undefined
   const enough = new Promise<void>(go => {
     patience = $.clock.after(PATIENCE, go)
   })
-  await Promise.race([lookUp($).catch(() => undefined), enough])
+  await Promise.race([(isUnpicked ? lookAgain($) : lookUp($)).catch(() => undefined), enough])
   patience?.cancel()
   await keepTime($)
 }

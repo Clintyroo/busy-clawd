@@ -2,6 +2,8 @@ import type { Act } from '../types'
 import { during, isIn } from './idles'
 import { BLUE, dressed, ease, GRAY, INK, LINE, paint, PALE, pick, r, times, within } from './pixels'
 import type { Look } from './pixels'
+import { isTicked, pick as choose } from './repertoire'
+import type { Chosen, Kind, Turn } from './repertoire'
 
 /**
  * What hangs over his head while he thinks: a bubble with a few dots. And now and then, when he has been at it for a while,
@@ -63,11 +65,12 @@ export type Daft = { dip?: number; lean?: number; turned?: number; arms?: readon
  * with that it all turns back into his plain thought. `plain` is how far along that is.
  */
 type Spot = { x: number; y: number; size: number; front: number; into: number; plain: number }
-export type Silly = {
-  name: string
+export type Silly = Turn & {
   lasts: number
   /** It takes a desk. */
   isAtDesk?: true
+  /** The working words of Claude Code that go with it, as the terminal shows them. The desktop app has none. */
+  words?: RegExp
   pose: (t: number) => Daft
   /** What is over his head meanwhile, and in front of him. */
   draw: (t: number, spot: Spot) => void
@@ -76,9 +79,12 @@ export type Silly = {
 /** When his forehead touches down. */
 const BONKS = [8, 21, 34] as const
 const bonks: Silly = {
+  id: 'bonk',
   name: 'Bonks his forehead on the desk',
   lasts: 48,
+  still: 35,
   isAtDesk: true,
+  words: /^(Smooshing|Kneading|Crunching|Hashing|Befuddling|Puzzling|Flummoxing|Honking)$/i,
   pose: t => {
     const down = BONKS.reduce((sum, at) => sum + ease(t, at - 5, at) - ease(t, at + 3, at + 8) - 0.18 * arc(t, at, at + 2.5), 0)
 
@@ -97,8 +103,11 @@ const bonks: Silly = {
 const TURNS = [[4, 30], [34, 60]] as const
 const turnedBy = (t: number): number => TURNS.reduce((sum, [from, to]) => sum + ease(t, from, to), 0)
 const spins: Silly = {
+  id: 'spin',
   name: 'Spins slowly round',
   lasts: 64,
+  still: 14,
+  words: /^(Flibbertigibbeting|Spinning|Swirling|Whirring|Whirlpooling|Orbiting|Twisting|Whisking|Topsy-turvying|Churning)$/i,
   pose: t => {
     const p = turnedBy(t) % 1
     const step = p > 0.03 && p < 0.97 ? Math.floor(t / 3) % 2 : -1
@@ -116,8 +125,11 @@ const spins: Silly = {
 /** How long a dot is in the air, and how long each waits for the one before it. */
 const [FLIES, NEXT_ONE] = [9, 6] as const
 const juggles: Silly = {
+  id: 'juggle',
   name: 'Juggles his three dots',
   lasts: 78,
+  still: 34,
+  words: /^(Juggling|Prestidigitating|Razzle-dazzling|Razzmatazzing|Orchestrating|Choreographing|Tomfoolering|Shenaniganing)$/i,
   pose: t => {
     const has = during(t, 2, 76, 5)
     // A hand gives a little as it catches one, and goes up with it.
@@ -157,8 +169,10 @@ const isLeftward = (i: number): boolean => (i >= 3 && i <= 6) || (i >= 13 && i <
 const THICK_THREAD: typeof THREAD = [[16, -12, 6, true], [16, -6, 8], [24, -6, 8, true], [0, 0, 26], [-2, 0, 12, true], [-2, 10, 28]]
 const longOf = (thread: typeof THREAD): number => thread.reduce((sum, [, , long]) => sum + long, 0)
 const tangles: Silly = {
+  id: 'tangle',
   name: 'Gets tangled in his thought',
   lasts: 74,
+  words: /^(Noodling|Bamboozling|Canoodling|Discombobulating|Unravell?ing|Reticulating|Wrangling|Finagling|Fiddle-faddling|Slithering)$/i,
   pose: t => ({ lean: 1.4 * during(t, 26, 50, 3) * wave(t - 26, 8), ex: isIn(t, 4, 12) ? 3 : isIn(t, 12, 20) ? -3 : 2 * during(t, 24, 52, 3) * wave(t - 26, 8), ey: isIn(t, 4, 24) ? 1 : 0, look: isIn(t, 30, 33) || isIn(t, 46, 50) ? 'shut' : 'open' }),
   draw: (t, { x, y, size, front, into, plain }) => {
     const out = (ease(t, 3, 26) - ease(t, 52, 70)) * into
@@ -183,8 +197,11 @@ const tangles: Silly = {
 const PUFFS = [[4, 12], [15, 23], [26, 34]] as const
 const POPS = 42
 const blows: Silly = {
+  id: 'blow',
   name: 'Blows it up until it pops',
   lasts: 66,
+  still: 24,
+  words: /^(Percolating|Fermenting|Leavening|Proofing|Billowing|Bloviating|Pontificating|Incubating|Hullaballooing)$/i,
   pose: t => ({ dip: PUFFS.reduce((sum, [from, to]) => sum - 1.4 * arc(t, from - 3, from + 1) + 1.6 * arc(t, from, to), 0) + 2 * arc(t, POPS, POPS + 6), ex: 1, ey: isIn(t, 2, POPS) ? -1 : 0, look: isIn(t, POPS, POPS + 4) ? 'shut' : 'open' }),
   draw: (t, { x, y, size, into, plain }) => {
     if (t >= POPS) {
@@ -222,8 +239,11 @@ const DROPS = [[9, 0], [25, 3], [15, 5], [5, 7], [21, 9], [29, 2], [11, 6]] as c
 const FALLS = 11
 const SOAKS = [14, 58] as const
 const rains: Silly = {
+  id: 'rain',
   name: 'Gets rained on',
   lasts: 80,
+  still: 45,
+  words: /^(Marinating|Drizzling|Precipitating|Misting|Infusing|Stewing|Simmering|Brewing|Thundering|Nebulizing)$/i,
   pose: t => ({ ex: isIn(t, 8, 20) ? 1 : 0, ey: isIn(t, 8, 20) ? -2 : isIn(t, 20, 60) ? 1 : 0, look: isIn(t, 22, 60) ? 'shut' : 'open', dip: 1.5 * during(t, 20, 62, 4), lean: 1.6 * during(t, 63, 74, 3) * wave(t - 63, 4) }),
   draw: (t, { x, y, size, into, plain }) => {
     const dark = during(t, 2, 76, 12) * into
@@ -256,30 +276,21 @@ const rains: Silly = {
   },
 }
 
-/** In the order they are told by, so new ones go last. */
 export const SILLIES: readonly Silly[] = [bonks, spins, juggles, tangles, blows, rains]
+export const SILLY: Kind<Silly> = { id: 'silly', title: 'Lost in thought', when: 'Now and then, in a long think', mayBeNone: true, without: 'He only thinks.', turns: SILLIES }
 
-/** The working words of Claude Code that go with one of them, as the terminal shows them. The desktop app has none. */
-const WORDS: readonly (readonly [Silly, RegExp])[] = [
-  [bonks, /^(Smooshing|Kneading|Crunching|Hashing|Befuddling|Puzzling|Flummoxing|Honking)$/i],
-  [spins, /^(Flibbertigibbeting|Spinning|Swirling|Whirring|Whirlpooling|Orbiting|Twisting|Whisking|Topsy-turvying|Churning)$/i],
-  [juggles, /^(Juggling|Prestidigitating|Razzle-dazzling|Razzmatazzing|Orchestrating|Choreographing|Tomfoolering|Shenaniganing)$/i],
-  [tangles, /^(Noodling|Bamboozling|Canoodling|Discombobulating|Unravell?ing|Reticulating|Wrangling|Finagling|Fiddle-faddling|Slithering)$/i],
-  [blows, /^(Percolating|Fermenting|Leavening|Proofing|Billowing|Bloviating|Pontificating|Incubating|Hullaballooing)$/i],
-  [rains, /^(Marinating|Drizzling|Precipitating|Misting|Infusing|Stewing|Simmering|Brewing|Thundering|Nebulizing)$/i],
-]
 /**
- * Which of them to do for a working word: the one that goes with it, if he can do that where he is, or else any that he can.
- * Without a word, as in the desktop app, it is any as well.
+ * Which of those that are ticked to do for a working word, by its place in the list: the one that goes with it, if he can do
+ * that where he is, or else any that he can. Without a word, as in the desktop app, it is any as well.
  */
-export const sillyFor = (act: Act, word = ''): number => {
-  const can = SILLIES.filter(one => act === 'think' || one.isAtDesk !== true)
-  const named = WORDS.find(([, words]) => words.test(word))?.[0]
-  const one = named !== undefined && can.includes(named) ? named : can[Math.floor(Math.random() * can.length)]
+export const sillyFor = (act: Act, word = '', chosen: Chosen = {}): number | undefined => {
+  const can = (one: Silly): boolean => act === 'think' || one.isAtDesk !== true
+  const named = SILLIES.find(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
+  const one = named ?? choose(SILLY, chosen, undefined, can)
 
-  return one === undefined ? 1 : SILLIES.indexOf(one)
+  return one && SILLIES.indexOf(one)
 }
 /** How often he does one of them, once he has thought for a while. */
 const SOMETIMES = 1 / 6
 /** Which one it is to be for the think he has just begun, if any. */
-export const maybeSilly = (act: Act, word?: string): number | undefined => (Math.random() < SOMETIMES ? sillyFor(act, word) : undefined)
+export const maybeSilly = (act: Act, word?: string, chosen?: Chosen): number | undefined => (Math.random() < SOMETIMES ? sillyFor(act, word, chosen) : undefined)

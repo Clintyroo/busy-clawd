@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import type { Doing, Everyone, Spent } from '../types'
 import { greet, press, step } from './clicks'
 import { IDLES } from './idles'
-import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { GRAY, HEIGHT, INK, LEFT, PALE, WIDTH } from './pixels'
@@ -25,11 +25,12 @@ const out = (more: Partial<Spent> = {}, rest: Partial<Doing> = {}): Doing => doi
 const WAYS: readonly [string, Partial<Spent>][] = [['slump', {}], ['slump', { isAtDesk: false }], ['nightcap', { how: 'nightcap' }], ['bar', { how: 'bar' }]]
 
 /** Plays him the way `clawd.tsx` does, frame by frame, with a clock of his own. */
-type Film = { live: Live; tell: (now: Doing) => void; set: (ms: number) => void; click: () => void; now: () => Part[]; play: (frames: number, see?: (parts: Part[], live: Live, isDrawn: boolean) => void) => Part[] }
-const film = (from: Doing, { room = 0, isStill = false, wears = NOBODY }: { room?: number; isStill?: boolean; wears?: Everyone } = {}): Film => {
+type Film = { live: Live; moves: () => void; tell: (now: Doing) => void; set: (ms: number) => void; click: () => void; now: () => Part[]; play: (frames: number, see?: (parts: Part[], live: Live, isDrawn: boolean) => void) => Part[] }
+const film = (from: Doing, { room = 0, isStill: startsStill = false, wears = NOBODY }: { room?: number; isStill?: boolean; wears?: Everyone } = {}): Film => {
+  let isStill = startsStill
   let clock = NOW
   let i = 0
-  const live = begin(from, wears, undefined, undefined, clock)
+  const live = begin(from, wears, undefined, undefined, undefined, clock)
   Object.assign(live.lids, { next: Number.POSITIVE_INFINITY })
   live.untilIdle = Number.POSITIVE_INFINITY
   const now = (): Part[] => {
@@ -42,6 +43,10 @@ const film = (from: Doing, { room = 0, isStill = false, wears = NOBODY }: { room
   return {
     live,
     now,
+    moves: () => {
+      isStill = false
+      goOnMoving(live)
+    },
     tell: next => hear(live, next),
     set: ms => void (live.now = clock = ms),
     click: () => press(live, room, { type: 'down', button: 'left', x: 0, y: 0, fine: { x: (room * HELPER_WIDTH + LEFT + 24) / PER_COLUMN, y: 39 / PER_ROW } } as never, now),
@@ -290,6 +295,25 @@ test('a command still running keeps its little terminal on behind the clock on t
     let green = 0
     play(60, now => void (green = Math.max(green, dotsOf(now).filter(color => color === '#5fd38a').length / 4)))
     expect([how, green > 14, live.leftOn, live.scene]).toEqual([how, true, undefined, how === 'nightcap' ? 'spent' : 'flop'])
+  }
+})
+
+test('told to move after all he goes on from the picture he was held still in, wherever that found him', () => {
+  for (const [how, more] of WAYS) {
+    for (const frames of [2, 9, 60, 900]) {
+      const { live, tell, play, moves } = film(doing('reply'), { isStill: true })
+      play(30)
+      tell(out(more))
+      let before = play(frames)
+      const { scene } = live
+      if (scene === 'reply') continue
+      moves()
+      play(60, parts => {
+        const jump = differ(before, parts)
+        expect([how, frames, live.scene, jump, jump <= (isTurning(parts) ? A_PAGE : 150), isInside(parts)]).toEqual([how, frames, scene, jump, true, true])
+        before = parts
+      })
+    }
   }
 })
 

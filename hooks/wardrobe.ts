@@ -41,6 +41,13 @@ const sleeve = (x: number, y: number, isRight: boolean): void => r(isRight ? x +
 type Hat = (x: number, y: number) => void
 /** A little Santa hat, on the side of his head. */
 const santa: Hat = (x, y) => {
+  if (paint.isCoarse) {
+    // Its rim lies on his head rather than around it, so that no character of it has more than two colors.
+    r(x + 14, y - 8, 10, 4, RED)
+    r(x + 18, y - 12, 4, 4, RED)
+    r(x + 22, y - 12, 4, 4, PAPER)
+    return r(x + 12, y - 4, 14, 4, PAPER)
+  }
   edge(x + 11, y - 1, 13, 2)
   r(x + 13, y - 4, 9, 3, RED)
   r(x + 15, y - 6, 7, 2, RED)

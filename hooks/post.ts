@@ -1,10 +1,11 @@
 import type { Mail } from '../types'
 import { isLookingUp } from './clicks'
-import { ARRIVES, changesHands, COMES, fliesFor, isLetter, landsAt, lastsFor, LEAST_READ, NEXT, opens, opensAt, READING_STILL, READS, stillAt, thrownFrom } from './mail'
+import { ARRIVES, changesHands, COMES, fliesFor, isLetter, isThrown, landsAt, lastsFor, LEAST_READ, LETTER, MESSAGE, messageOf, opens, opensAt, READING_STILL, READS, stillAt, thrownFrom } from './mail'
 import type { Reading, Show } from './mail'
 import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
 import type { Live, Mini } from './motion'
-import { handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
+import { pick } from './repertoire'
+import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
 
 /**
  * When he sends or gets a message, and what cuts it short. It plays over what he is doing: he finishes the movement he is
@@ -123,35 +124,33 @@ const throwOne = (live: Live, show: Show, to: number): void => {
   const helper = helperOf(live, to)
   live.post.waiting.shift()
   show.age = 0
-  live.planes.push({ to, t: 0, flies: fliesFor(helper?.place ?? 0), from: thrownFrom(computer, computer === HOPPER && isFromRight(beat)), isDiving: helper?.awaits === true || (helper?.ducked ?? 0) > 0 })
+  live.planes.push({ to, t: 0, flies: fliesFor(helper?.place ?? 0), from: thrownFrom(computerAt(computer).place, computer === HOPPER && isFromRight(beat)), isDiving: helper?.awaits === true || (helper?.ducked ?? 0) > 0 })
 }
 const callOne = (live: Live, room: number, show: Show, to: number): void => {
   live.post.waiting.shift()
   Object.assign(show, { age: 0, t: 0, to, isSeen: canSee(live, room, to), isSent: false, keys: live.beat })
 }
 /**
- * He begins with the first that waits. The two ways take turns, but without a mini to be seen it can only be a call. A
- * letter needs a moment for his screen to be cleared, unless he is only coming up at it now.
+ * He begins with the first that waits. The ways take turns, but nothing flies without a mini to be seen. A letter needs a
+ * moment for his screen to be cleared, unless he is only coming up at it now.
  */
 const beginShow = (live: Live, room: number, isStill: boolean, isComingUp: boolean): void => {
-  const { waiting, turns } = live.post
+  const { waiting, last } = live.post
   const mail = waiting[0]?.mail
   if (mail === undefined) return
   const isGetting = mail.way === 'in'
   const age = isGetting ? COMES - (isComingUp ? 0 : 0.4) : isForSession(mail) ? -1.5 : 0
-  const show: Show = { way: 'call', isGetting, age, t: age, over: isStill || isComingUp ? 1 : 0 }
+  const show: Show = { way: '', isGetting, age, t: age, over: isStill || isComingUp ? 1 : 0 }
   live.show = show
   live.stop = FINISH
   if (mail.to === undefined) {
-    show.way = turns.jelly ? 'jelly' : 'walk'
-    turns.jelly = !turns.jelly
+    last.letter = show.way = pick(LETTER, live.chosen, last.letter)?.id ?? ''
     setMoment(show, isStill)
     waiting.shift()
     return
   }
-  const isPlane = turns.plane && canSee(live, room, mail.to)
-  if (isPlane || !turns.plane) turns.plane = !turns.plane
-  if (isPlane) show.way = 'plane'
+  last.message = show.way = pick(MESSAGE, live.chosen, last.message, one => one.flies !== true || canSee(live, room, mail.to))?.id ?? ''
+  const isPlane = isThrown(show)
   setMoment(show, isStill)
   if (isStill) {
     // Nothing flies, and it simply has it.
@@ -213,8 +212,9 @@ const playOn = (live: Live, room: number, show: Show, isStill: boolean): void =>
   }
   // Whom the next one is for, if that is a helper as well.
   const next = live.post.waiting[0]?.mail.to
-  if (show.way === 'plane') {
-    if (show.age >= NEXT.plane && next !== undefined && canSee(live, room, next)) throwOne(live, show, next)
+  const isSoon = show.age >= (messageOf(show)?.next ?? 0)
+  if (isThrown(show)) {
+    if (isSoon && next !== undefined && canSee(live, room, next)) throwOne(live, show, next)
     else if (show.age >= lastsFor(show)) endShow(live)
     return
   }
@@ -223,13 +223,13 @@ const playOn = (live: Live, room: number, show: Show, isStill: boolean): void =>
     return show.over <= 0.01 ? endShow(live) : undefined
   }
   show.over = Math.min(1, show.over + 1 / COVER)
-  if (show.way === 'call') {
+  if (!isLetter(show)) {
     type(live, show, FRAME)
     if (show.isSent !== true && show.age >= ARRIVES) {
       show.isSent = true
       arrive(live, room, show.to, 'face')
     }
-    if (show.age >= NEXT.call && next !== undefined) {
+    if (isSoon && next !== undefined) {
       Object.assign(show, { was: show.to })
       return callOne(live, room, show, next)
     }
@@ -246,7 +246,7 @@ const cutShort = (live: Live): void => {
   const isDone = wanted === 'done'
   const spare = LATE + (isDone ? Math.max(0, LINGER - lingered) : 0)
   if (show !== undefined && show.isOver !== true) {
-    const lasts = isDone && show.way === 'call' && show.isSeen === true && show.isSent !== true ? ARRIVES + READS.face : lastsFor(show) + (show.way === 'plane' ? 0 : COVER * FRAME)
+    const lasts = isDone && !isLetter(show) && !isThrown(show) && show.isSeen === true && show.isSent !== true ? ARRIVES + READS.face : lastsFor(show) + (isThrown(show) ? 0 : COVER * FRAME)
     const isOpen = isLetter(show) && show.age >= opens(show)
     // One that isn't read yet still has that to come, and one that is open is read before he celebrates.
     const toRead = isLetter(show) && show.age <= opens(show) ? Math.max(0, LEAST_READ - (show.read ?? 0)) : 0

@@ -6,7 +6,7 @@ import { CREWS } from './crews'
 import { fliesFor, landsAt, thrownFrom } from './mail'
 import type { Show } from './mail'
 import { CLAY, GOLD, GRAY, INSET } from './pixels'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
 import type { Helper, Part } from './scenes'
 
 /** Most of these draw many thousands of frames, so they gather what is wrong and look at that once. */
@@ -164,7 +164,7 @@ test('a paper plane flies over whatever they wear', MANY, () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     const bare = frame('idle', 0, computer, undefined, crew).length
     for (const to of FIVE) {
-      const one = { to, flies: fliesFor(to), from: thrownFrom(computer, false), isDiving: false }
+      const one = { to, flies: fliesFor(to), from: thrownFrom(computerAt(computer).place, false), isDiving: false }
       for (let t = 0; t <= landsAt({ ...one, t }); t += 0.5) {
         for (const [x, y, w, h] of frame('idle', 0, computer, undefined, crew, 0, undefined, false, { planes: [{ ...one, t }] }).slice(bare)) {
           for (let i = x * 2; i < Math.min(x + w, MOST_HELPERS * HELPER_WIDTH) * 2; i++) if (y + h > (heights[i % heights.length] ?? 0)) wrong.push([computer, to, t])

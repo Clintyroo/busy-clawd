@@ -1,6 +1,6 @@
 # busy-clawd
 
-A small Clawd who stands on the message box in the Claude desktop app and acts out what Claude is doing. Your colours, fonts and panels stay exactly as they are.
+A small Clawd who stands on Claude Code's message box and acts out what Claude is doing, in the desktop app and in the terminal. Nothing else about Claude Code changes.
 
 ![Clawd thinks, edits code, writes a reply, works beside three helpers, sends one a paper plane and celebrates](docs/response.gif)
 
@@ -27,7 +27,26 @@ claude plugin update busy-clawd
 
 **To remove him:** `claude plugin uninstall busy-clawd`
 
-## While Claude works
+## What he does
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web and replies each have their own screen</td>
+<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or as few as you like</td>
+<td align="center" width="33%"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Passes messages on</b><br>Paper planes to subagents, letters to other sessions</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>26 small things to do while he waits, and then a nap</td>
+<td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
+</tr>
+</table>
+
+He also shows when a command is still running, when there is no connection, when a subagent fails, when Claude says no and when you are out of usage. Each response gets one of five computers, and he turns up in one of nine ways.
+
+<details>
+<summary><b>See all his screens</b></summary>
+<br>
 
 <table>
 <tr>
@@ -47,10 +66,6 @@ claude plugin update busy-clawd
 </tr>
 </table>
 
-Each response gets one of five computers at random, and he keeps it until the work is over, even if you interrupt.
-
-## With subagents and other sessions
-
 <table>
 <tr>
 <td align="center" width="50%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Running subagents</b><br>A mini for each one, up to five</td>
@@ -66,8 +81,6 @@ Each response gets one of five computers at random, and he keeps it until the wo
 </tr>
 </table>
 
-## The rest of the time
-
 <table>
 <tr>
 <td align="center" width="33%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>A command still running</b><br>A small terminal stays on</td>
@@ -81,25 +94,17 @@ Each response gets one of five computers at random, and he keeps it until the wo
 </tr>
 </table>
 
+</details>
+
 <details>
-<summary><b>See the idles</b></summary>
+<summary><b>See his idles, and how he turns up</b></summary>
 <br>
 
 ![24 of the idles, each with its name](docs/idles.gif)
 
-With no minis about and a wide enough window, these two take him right across to where they would be:
-
 ![Clawd puts on a fedora, one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
 
 ![Clawd trips over nothing, falls flat on his face, gets up, looks round to see who saw, and whistles his way home](docs/trip.gif)
-
-</details>
-
-<details>
-<summary><b>See the nine ways he turns up</b></summary>
-<br>
-
-A different one each time a session starts, or is switched on again. The lift, the sprout and the parcel are rare.
 
 ![All nine arrivals, each with its name](docs/arrivals.gif)
 
@@ -109,66 +114,39 @@ A different one each time a session starts, or is switched on again. The lift, t
 
 ![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
 
-**Right-click him** and his wardrobe opens beside the chat.
+**Right-click him, or type `/clawd`.** There are 21 teams that dress all six of them at once, and about 130 hats, clothes and accessories to mix yourself, for him or for any mini.
 
-<p align="center"><img src="docs/wardrobe.png" width="560" alt="The wardrobe: Clawd and his minis as pirates, and under them a row of tabs and all the teams"></p>
+- **Favourites** keep the looks you like.
+- **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
+- **Minis beside him** sets how many there may be: five, one or none.
 
-- **Teams** dress all six of them at once: a pirate captain with his sailors, Dr Clawd with his nurses, a queen bee with her workers. There are 21.
-- **Sets** are one team member's whole outfit, for whoever you pick at the top.
-- **Hats, clothes and accessories:** about 130 of them, one of each kind at a time, for him or for any mini. Click something again to take it off.
-- **Favourites:** put a look together, press the star, and it is one click away.
-- **Schedule:** pyjamas in the evening, New Year at New Year, or any look at any time, on any days or dates. When it is over they change back into what you picked.
-
-They keep it on in all your sessions, and after a restart.
-
-**Too many minis?** In the same window, **Minis beside him** can be up to five, one or none. The others duck away at once, and his screen still has a bar for each agent.
+Until you pick something, he wears a Santa hat from 1 to 30 December.
 
 ## In the terminal
 
 ![In a terminal, Clawd thinks, runs a command, edits code beside a mini, sends it a paper plane, writes a reply and celebrates](docs/terminal.gif)
 
-He does the same things there at half his size, made of nothing but text. He needs Claude Code's fullscreen layout: if you don't see him, type `/tui fullscreen`.
+He does the same things there at half his size, made of nothing but text, with room for one mini.
 
-- **`/clawd` opens his wardrobe**, in the terminal and in the app. In the terminal, Tab moves, Enter picks and Esc closes.
-- **There is room for one mini**, however wide the window is. The other subagents still have their bars on his screen, and so do any that a subagent starts.
-- **Claude Code's working word can set him off.** If he gets silly while Claude is `Noodling`, he gets tangled up in his thought.
-- **He comes in two looks.** To change it, type `/config` and find **Look in the terminal**.
-
-![Clawd in blocks and in quarters](docs/styles.png)
-
-`auto` picks `blocks` in Ghostty, kitty, foot and GNOME's terminal, which are sure to have them, and `quarters` anywhere else. In Windows Terminal, with the font it comes with, you can pick `blocks` yourself. If they come out as empty boxes, your font doesn't have them. To pick, he reads the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`).
-
-The first version for the terminal was made by azidancorp.
+- **He needs the fullscreen layout.** If you don't see him, type `/tui fullscreen`.
+- **He looks odd?** Type `/config` and change **Look in the terminal**: `blocks` is finer, and `quarters` works with nearly every font.
+- **It's new.** He was tested on Windows. If something is off in your terminal, please [open an issue](https://github.com/samyin999/busy-clawd/issues) and say which one you use.
 
 ## Good to know
 
-- **Desktop app only:** he appears in local sessions in the Code tab, not in the terminal or on mobile.
-- **He hides while Claude asks you something**, because the app hides that spot.
-- **He is only there while a session is running.** The app pauses sessions you leave idle, sooner when memory is low or many are open, and then takes every mod's drawing away. He is back with your next message, and climbs, drops or springs back into place.
-- **He keeps up:** he finishes the movement he is in before the next thing, within about half a second.
+| Where | Is he there? |
+|---|---|
+| Desktop app, Code tab | Yes, in sessions on your computer. Not in SSH or WSL sessions |
+| Terminal, also the one inside VS Code | Yes, in the fullscreen layout |
+| VS Code's chat panel, Cowork, claude.ai, phones | No, mods can't draw him there |
+
+- **He needs Claude Code 2.1.334 or newer.** Before 2.1.337 his wardrobe is a plain list.
+- **He hides while Claude asks you something,** and while the app has a session paused. He is back with your next message.
 - **Narrow windows** show fewer minis, and **reduced motion** keeps him still.
-- He needs Claude Code 2.1.334 or newer. On an older one he just doesn't appear. Before 2.1.337 his wardrobe is a plain list, without pictures.
-- Made and tested on Windows 11 with Claude Code 2.1.358. He is sharpest at 150% display scaling.
-
-<details>
-<summary><b>The small print</b></summary>
-
-- **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one, up to about 15.
-- **When a subagent starts agents of its own,** each is a tiny Clawd on the laptop of its mini, two at a time. If the mini is done before them, they get minis of their own.
-- **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If a mini isn't beside him, for want of room or because you want fewer, its face on his screen has to do.
-- **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
-- **Now and then a long think gets silly:** about one in six, once it has gone on for a few seconds. He bonks his forehead on the desk, spins slowly round, juggles his three dots, gets tangled in his thought, blows it up until it pops, or gets rained on.
-- **If Claude won't do something,** he shakes his head, once and kindly. Then he stays at his desk for half a minute, as he does when you interrupt, or stands about if he hadn't sat down yet.
-- **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
-- **The small terminal** also covers commands that Claude Code moves to the background itself. It ends with a green tick, or a red cross if the command failed. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
-- **Compacting** shows for `/compact`, for the compaction Claude Code does by itself, and for one a mod asks for, but not for a subagent's own. With something else to do he is off the laptop within about a second.
-- **On a very busy computer** the app can lose his drawing, because it gives mods' drawings the lowest priority. He holds still while things are slow, and if he is lost he comes back by himself, a second or two later at first.
-
-</details>
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. What he is doing now is kept in the session's own state. What he and his minis wear, your favourites, your schedule, how many minis he may have beside him, and which way he last turned up are the only things kept between sessions, in Claude Code's own store for mods.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. Between sessions he only keeps what you chose in the wardrobe and which way he last turned up.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -184,13 +162,14 @@ Mods run code with your permissions, so here is the whole list:
 - how full your account's usage windows are, only after an error that says a limit was reached
 - that the app lost his drawing, so that he can come back
 - what you picked in the wardrobe. He saves the names of those things, how many minis there may be, and the number of the way he last turned up, and looks up nothing else
-- what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock
+- what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
+- in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, and the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`)
 
 </details>
 
 <details>
-<summary><h2>Working on him</h2></summary>
+<summary><b>Working on him</b></summary>
 
 ```
 claude --plugin-dir .          # try your copy
@@ -224,9 +203,13 @@ claude plugin test .
 | `hooks/schedule.ts` | the rules about time: what they wear when |
 | `hooks/timetable.ts` | keeping the schedule, and the clock |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
+| `hooks/cells.ts` | turns a frame into characters for the terminal |
+| `hooks/terminal.ts` | which look goes with which terminal |
 
 </details>
 
-## Licence
+## Thanks
+
+The terminal version began as [azidancorp's fork](https://github.com/azidancorp/busy-clawd), and the moonwalk and the trip are from [sgvirtzman-ux's](https://github.com/sgvirtzman-ux/busy-clawd).
 
 The code is [MIT](LICENSE). That doesn't cover the Clawd character or the Claude logo, which are Anthropic's.

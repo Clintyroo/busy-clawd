@@ -48,6 +48,8 @@ export type Look = { hat?: string; clothes?: string; accessory?: string }
 /** What everyone has on: he himself, and the five looks his helpers go by. */
 export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Look] }
 /** A favourite that was saved, or taken out again. */
+/** What was picked for everyone. With `isUnpicked` nobody ever picked anything, and so there is nothing in it. */
+export type Picked = Everyone & { isUnpicked?: true }
 export type Change = { is: 'saved' | 'forgotten'; everyone: Everyone }
 /** What was picked here and is not in the store yet: what everyone wears, and changes to the favourites, the oldest first. */
 export type Unkept = { worn?: Everyone; changes: readonly Change[] }
@@ -83,12 +85,19 @@ export type Step =
 export type Held = { kept: unknown; steps: readonly Step[] }
 /** Something being added to the schedule in the window, or changed if it has the `id` of one: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
-/** What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. */
+/**
+ * What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. With `isActing` it
+ * is what he does instead, and `open` has the kinds of that that are unfolded.
+ */
 export type Shown = {
+  isActing?: boolean
+  open?: readonly string[]
   tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
   part: 'everyone' | 'him' | 'minis'
 }
+/** Whether he holds still when less motion is asked for, as the system does, or always moves. */
+export type Movement = 'system' | 'always'
 /** Which try at drawing him this is, and whether he is away because the last one failed. */
 export type Stage = { take: number; isOff: boolean }
 
@@ -97,12 +106,15 @@ declare module 'claude-code' {
     'busy-clawd': {
       crew: Doing
       stage: Stage
-      outfit: Everyone | null
+      outfit: Picked | null
       favourites: readonly Everyone[]
       unkept: Unkept | null
       window: Shown
       isHere: boolean
       company: number | null
+      movement: Movement | null
+      /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
+      choices: { readonly [what: string]: boolean } | null
       schedule: Held | null
       rings: string
       draft: Draft | null

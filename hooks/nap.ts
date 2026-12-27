@@ -150,11 +150,13 @@ type Box = readonly [x: number, y: number, w: number, h: number]
  * his body and the keys go over, and `over` what goes over them. A `lid` hides whatever of him is below its top, and `perch`
  * is where his arm lies once that is in front, for whatever stands on it.
  */
-type Bed = {
+export type Bed = {
   up: Box
   down: Box
   face: readonly [across: number, gap: number]
   line: number
+  /** Where the clock stands: beside him, or on his other side if there is only room there. */
+  clock: number
   /** How far something falls that drops off his face. */
   floor?: number
   side?: number
@@ -185,11 +187,12 @@ const legsTo = ([x, y, , h]: Box, ground: number): void => {
   const long = ground - y - h + 1
   if (long > 1) [2, 6, 16, 20].forEach(q => r(x + q, y + h - 1, 2, long, CLAY))
 }
-const LAPTOP: Bed = {
+export const ON_LAPTOP: Bed = {
   up: [12, 27, 24, 17],
   down: [17, 30, 27, 14],
   face: [7, 12],
   line: 41,
+  clock: -12,
   floor: 48,
   side: 3,
   lean: 2,
@@ -200,22 +203,24 @@ const LAPTOP: Bed = {
   },
 }
 /** He hops between two keys on this one, and lies the other way round if he is on the right one. */
-const giant = (isRight: boolean): Bed => ({
+export const onGiant = (isRight: boolean): Bed => ({
   up: [isRight ? 14 : 6, 20, 24, 16],
   down: [isRight ? 11 : 5, 26, 27, 14],
   face: [7, 12],
   line: 40,
+  clock: 58,
   behind: (p, box) => {
     legsTo(box, 40)
     leftArm(p, box, 28, 36)
     rightArm(p, box, 28, 36)
   },
 })
-const BIG: Bed = {
+export const ON_BIG: Bed = {
   up: [12, 23, 24, 20],
   down: [14, 28, 28, 14],
   face: [7, 12],
   line: 42,
+  clock: 58,
   perch: 40,
   behind: (p, box) => {
     if (p >= FLOPS) return
@@ -232,11 +237,12 @@ const BIG: Bed = {
     }))
   },
 }
-const SMALL: Bed = {
+export const ON_SMALL: Bed = {
   up: [10, 28, 24, 18],
   down: [17, 33, 27, 14],
   face: [7, 12],
   line: 44,
+  clock: 58,
   floor: 48,
   side: 3,
   lean: 2,
@@ -249,11 +255,12 @@ const SMALL: Bed = {
 }
 /** Here the lid is between him and us, so he hangs over it. */
 const LID = 32
-const BEHIND_LAPTOP: Bed = {
+export const OVER_LID: Bed = {
   up: [10, 20, 24, 14],
   down: [11, 21, 27, 14],
   face: [5, 12],
   line: 30,
+  clock: 54,
   floor: LID,
   lid: LID,
   behind: p => {
@@ -277,6 +284,7 @@ const BOX: Bed = {
   down: [11, 34, 27, 14],
   face: [4, 14],
   line: 48,
+  clock: 58,
   behind: (p, box) => {
     legsTo(box, 48)
     leftArm(p, box, 36, 44)
@@ -341,19 +349,15 @@ const sleeps = ({ up, down, face: [across, gap], line, floor = line, side = 0, l
   over?.(p, [x, y, w, h])
 }
 
-/** A computer without him: what is behind him, with whatever is on its screen, and the keys or the lid he lies on. */
-export type Desk = { behind: (screen: (x: number, y: number, w: number, h: number) => void) => void; front: () => void }
-/** Where the clock stands at each of them. At the laptop there is only room on his other side. */
-const CLOCKS = [-12, 58, 58, 58, 54] as const
-/** And where its screen begins. */
-const EDGES = [46, 44, 46, 46, 42] as const
-/** Asleep on the keyboard of the computer he was at, by its number. */
-export const napping = (computer: number, isRight: boolean, desk: Desk, screen: (x: number, y: number, w: number, h: number) => void, moment: Moment, shown?: Clock): void => {
+/** A computer without him: what is behind him, with whatever is on its screen, and the keys or the lid that he sits at, or sleeps on. */
+export type Desk = { behind: (screen: (x: number, y: number, w: number, h: number) => void) => void; keys: () => void }
+/** Asleep on the keyboard of the computer he was at. What is lit of its screen begins at `glass`, with a frame around that. */
+export const napping = (bed: Bed, desk: Desk, glass: number, screen: (x: number, y: number, w: number, h: number) => void, moment: Moment, shown?: Clock): void => {
   const behind = (): void => {
     desk.behind(screen)
-    if (shown !== undefined) clock(shown, CLOCKS[computer])
+    if (shown !== undefined) clock(shown, bed.clock)
   }
-  sleeps([LAPTOP, giant(isRight), BIG, SMALL, BEHIND_LAPTOP][computer] ?? BIG, { behind, front: desk.front, edge: EDGES[computer] ?? WIDTH }, moment, true)
+  sleeps(bed, { behind, front: desk.keys, edge: glass - 2 }, moment, true)
 }
 /** Asleep on the message box. */
 export const flopped = (moment: Moment): void => sleeps(BOX, { behind: () => undefined, front: () => undefined, edge: WIDTH }, moment, false)
