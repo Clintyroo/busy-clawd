@@ -1,10 +1,11 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { greet, press, step as answer, typing } from './clicks'
 import { begin, betweenOf, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { deliver } from './post'
 import { COMPUTERS, frame, HEIGHT, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
@@ -13,7 +14,6 @@ import { THERE_IS } from './wardrobe'
 
 // What he does now and then instead of only thinking: how each goes, when it comes, and that it never keeps him.
 
-const MANY = { timeoutMs: 30_000 }
 const at = (now: Partial<Doing> = {}): Doing => ({ act: 'think', task: 'reply', computer: 0, helpers: [], born: 9, ...now })
 let ticks = 0
 const step = (live: Live, isWatched = true, isStill = false): Part[] => {
@@ -56,7 +56,7 @@ const EVERYWHERE = SILLIES.flatMap(({ isAtDesk }, which) => [...Array.from({ len
 /** A head that comes down, a step to the side, a page of dots: he moves no more than that from one frame to the next. */
 const A_LITTLE = 190
 
-test('there are six, each a few calm seconds long, that start from his plain thought and come back to it', MANY, () => {
+test('there are six, each a few calm seconds long, that start from his plain thought and come back to it', () => {
   expect([SILLIES.length, new Set(SILLIES.map(({ name }) => name)).size]).toEqual([6, 6])
   for (const now of EVERYWHERE) {
     const { name, lasts } = SILLIES[now.silly] ?? { name: '', lasts: 0 }
@@ -87,7 +87,7 @@ test('there are six, each a few calm seconds long, that start from his plain tho
   }
 })
 
-test('with something else to do he puts it away within half a second, wherever he is in it, and without a jump', MANY, () => {
+test('with something else to do he puts it away within half a second, wherever he is in it, and without a jump', () => {
   for (const now of EVERYWHERE) {
     const lasts = SILLIES[now.silly]?.lasts ?? 0
     for (let t = 1; t < lasts; t += 3) {
@@ -115,7 +115,7 @@ test('with something else to do he puts it away within half a second, wherever h
   }
 })
 
-test('the rain cloud is gray all over, also its two small ones beside a wide hat', MANY, () => {
+test('the rain cloud is gray all over, also its two small ones beside a wide hat', () => {
   const rains = SILLIES.findIndex(({ name }) => name === 'Gets rained on')
   const PALE = '#c9d6ce'
   for (const hat of [undefined, ...THERE_IS.hat]) {
@@ -135,7 +135,7 @@ test('the rain cloud is gray all over, also its two small ones beside a wide hat
   }
 })
 
-test('it only comes once he has thought for a few seconds, while somebody looks, if he is to, and again after a good while', MANY, () => {
+test('it only comes once he has thought for a few seconds, while somebody looks, if he is to, and again after a good while', () => {
   const when = (now: Partial<Doing>, isWatched = true): number[] => {
     const live = begin(at(now))
     const starts: number[] = []

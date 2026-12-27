@@ -1,9 +1,10 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { FoundElement, Mounted } from 'claude-code/testing'
 
 import type { Everyone } from '../types'
 import { CREWS } from './crews'
+import { test } from './patient'
 import { planner } from './planner'
 import { timetableFrom } from './schedule'
 import { NOBODY } from './wardrobe'
@@ -259,7 +260,7 @@ test('in a narrow window the words give way, and not the switch beside them', as
   expect(boxes.map(({ children }) => JSON.stringify(children).includes('"plan-on-'))).toEqual([true])
   await ui.unmount()
 })
-test('there is room for twelve, and then no more can be added', { timeoutMs: 30_000 }, async ($, on) => {
+test('there is room for twelve, and then no more can be added', async ($, on) => {
   const many = Object.keys(CREWS).slice(0, 14)
   const { store } = engine(on, SUNDAY, { schedule: { entries: many.slice(0, 11).map((team, i) => ({ id: `e${i}`, isOn: i % 3 > 0, crew: team, from: i, to: i + 5, days: [i % 7] })) } })
   const ui: Ui = await $.ui.mount(pane('desktop'))
@@ -297,7 +298,7 @@ test('a team that is not there is not offered', async () => {
   }
 })
 
-test('all of it can be drawn on every surface at any width, with a key and a name for everything there is to press', { timeoutMs: 40_000 }, async ($, on) => {
+test('all of it can be drawn on every surface at any width, with a key and a name for everything there is to press', async ($, on) => {
   engine(on, at(2026, 12, 31, 23), { outfit: crew('bees') })
   for (const [surface, columns] of [
     ['desktop', 67],

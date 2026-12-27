@@ -1,10 +1,11 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { actForTool } from './acts'
 import { recount, sent, welcome } from './lookups'
+import { test } from './patient'
 import { register } from './register'
 
 // What he makes of odd orders and odd moments: things that end late, twice, between responses or without a word.

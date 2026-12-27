@@ -1,4 +1,4 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look as Outfit, Spent } from '../types'
 import { STILL_BAR } from './bar'
@@ -7,6 +7,7 @@ import { greet, press, step } from './clicks'
 import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE, zeds } from './nap'
+import { test } from './patient'
 import { CLAY, drawnBy, GOLD, GRAY, HAND, HEIGHT, INK, LEFT, paint, PALE, PAPER, WIDTH } from './pixels'
 import { deliver } from './post'
 import { COMPUTERS, frame, HELPER_WIDTH, PER_COLUMN, PER_ROW } from './scenes'
@@ -14,7 +15,6 @@ import type { Part, Scene } from './scenes'
 import { untilText } from './spent'
 import { everyoneFrom, NOBODY, THERE_IS } from './wardrobe'
 
-const MANY = { timeoutMs: 50_000 }
 const HOUR = 3_600_000
 const NOW = new Date(2026, 11, 27, 14, 20).getTime()
 const UNTIL = new Date(2026, 11, 27, 16, 5).getTime()
@@ -130,7 +130,7 @@ test('on the message box he is the same, lower and wider than he stands, with no
   expect(play(1).some(([, , , , color]) => color === PAPER)).toBe(false)
 })
 
-test('he nods, jerks awake, breathes in, drops and settles, with his eyes behind the rest, and never jumps', MANY, () => {
+test('he nods, jerks awake, breathes in, drops and settles, with his eyes behind the rest, and never jumps', () => {
   for (const [isAtDesk, computers] of [[true, ALL], [false, [0]]] as const) {
     for (const computer of computers) {
       const { live, tell, play } = film(doing(isAtDesk ? 'think' : 'idle', { computer }))
@@ -182,7 +182,7 @@ test('a line of letters is what it would be if each of them were drawn by itself
   }
 })
 
-test('his face types as a held key does, two or three pages, and then the page stands still for ten to twenty seconds, over and over', MANY, () => {
+test('his face types as a held key does, two or three pages, and then the page stands still for ten to twenty seconds, over and over', () => {
   const { live, tell, play } = film(doing('reply'))
   play(30)
   tell(out())
@@ -216,7 +216,7 @@ test('his face types as a held key does, two or three pages, and then the page s
   expect([still.length >= 7, still.slice(1).every(n => n >= 300 && n <= 600), spells.slice(1).every(n => n === 2 || n === 3)]).toEqual([true, true, true])
 })
 
-test('asleep for hours, hardly anything is drawn, and he never sleeps standing up', MANY, () => {
+test('asleep for hours, hardly anything is drawn, and he never sleeps standing up', () => {
   for (const [how, more] of WAYS) {
     const { live, play, set } = film(out(more))
     play(60)
@@ -281,7 +281,7 @@ const wearing = (outfit: Outfit): Everyone => everyoneFrom({ him: outfit, minis:
 /** The left edge of what is lit on each screen, and its top and bottom. */
 const SCREENS = [[48, 14, 39], [46, 8, 36], [48, 6, 32], [48, 6, 32], [44, 6, 30]] as const
 
-test('whatever he has on goes to sleep with him: nothing sticks out, is over his page or hides his eyes', MANY, () => {
+test('whatever he has on goes to sleep with him: nothing sticks out, is over his page or hides his eyes', () => {
   const wrong = new Set<string>()
   for (const [name, outfit] of outfits) {
     for (const [scene, computer] of [...ALL.map(computer => ['nap', computer] as const), ['flop', 0] as const, ['bar', 0] as const]) {
@@ -304,7 +304,7 @@ test('whatever he has on goes to sleep with him: nothing sticks out, is over his
   expect([...wrong]).toEqual([])
 })
 
-test('a hat stays on his head all the way down and up again, all of it, but for what goes behind the screen', MANY, () => {
+test('a hat stays on his head all the way down and up again, all of it, but for what goes behind the screen', () => {
   const wrong = new Set<string>()
   for (const name of THERE_IS.hat) {
     const { live, tell, play, set } = film(doing('think'), { wears: wearing({ hat: name }) })

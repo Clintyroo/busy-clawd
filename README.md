@@ -183,7 +183,7 @@ claude plugin validate .
 claude plugin test .
 ```
 
-GitHub runs both on Windows, Mac and Linux for every pull request.
+GitHub runs both on Windows, Mac and Linux for every pull request. Tests take `test` from `hooks/patient.ts`, which gives them time on slow computers too.
 
 | File | What's in it |
 |---|---|

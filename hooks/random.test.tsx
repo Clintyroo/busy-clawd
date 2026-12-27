@@ -1,7 +1,8 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Doing, Stage } from '../types'
+import { test } from './patient'
 import { register } from './register'
 
 // Long random but plausible sessions, checked against what must hold whatever happens.
@@ -275,7 +276,7 @@ const over = async ({ raise, agents, pick }: ReturnType<typeof world>, id: strin
 }
 
 for (const isMessy of [false, true]) {
-  test(`${isMessy ? 'messy' : 'orderly'} sessions, long and random, always come to rest`, { timeoutMs: 45_000 }, async () => {
+  test(`${isMessy ? 'messy' : 'orderly'} sessions, long and random, always come to rest`, async () => {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 40; seed++) {
       const hasPicked = seed % 2 === 0

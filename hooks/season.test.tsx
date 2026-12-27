@@ -1,9 +1,10 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Entry, Everyone } from '../types'
 import { CREWS } from './crews'
+import { test } from './patient'
 import { EVERY_DAY, isInSeason, seasonEdge } from './schedule'
 import { NOBODY } from './wardrobe'
 
