@@ -4,8 +4,9 @@ import type { Doing, Everyone } from '../types'
 import { ACROSS, cells, columnsFor, DOWN, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, putsOffArriving, stillOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
+import { STILL_PAGE } from './nap'
 import { paint } from './pixels'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -19,12 +20,12 @@ type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: numb
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
   paint.isCoarsest = style === 'quarters'
-  const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: 18 } : live.shown
+  const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: live.shown.act === 'zeds' ? STILL_PAGE : 18 } : live.shown
   const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: helper.cut === undefined ? JUMP : 3 }) })) : typing(live)
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? stillTimeOf(live) : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
@@ -46,7 +47,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone, arrives, most), view: { room, style } as View }
+    const fresh = { live: begin(doing, everyone, arrives, most, Date.now()), view: { room, style } as View }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -57,6 +58,8 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
       const isLate = !isOnTime(performance.now())
       if (isLate && putsOffArriving(live)) return
       frames = (frames + 1) % FRAMES_PER_TICK
+      // For the clock he has while he is out of usage.
+      live.now = Date.now()
       const isStill = surface.isMotionReduced
       // He only passes the time while there is someone to see it, and motion is welcome.
       if (frames === 0) tick(live, surface.isWindowFocused && !isStill, fresh.view.room)

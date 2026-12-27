@@ -45,8 +45,9 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * left of him was last drawn, and `lid` the top of a laptop he sits behind. `fit` is there while something of his is drawn
  * on a mini, half as big: where on it his own left side and the top of his head come. `isCoarse` is for a drawing
  * with no room for anything finer than two of his pixels, and `isCoarsest` for one with no room for anything lower than four.
+ * `wider` is how much wider he is than he stands, as he lies there: his clothes are cut for 24 pixels, and go along.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean } = {
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number } = {
   parts: [],
   origin: LEFT,
   drop: 0,
@@ -60,6 +61,7 @@ export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: b
   head: [0, 0],
   isCoarse: false,
   isCoarsest: false,
+  wider: 0,
 }
 /** Whether he has his back to us, and nothing on his front shows. */
 export const isBack = (): boolean => Math.abs(paint.turned) > 12
@@ -121,6 +123,13 @@ export const drawnBy = (draw: () => void): Part[] => {
 
   return drawn
 }
+/** Where something that far from his left side is once he is wider: his two sides stay as they are, and his middle gives. */
+export const widened = (q: number): number => (q < 8 ? q : q > 16 ? q + paint.wider : q + Math.round(paint.wider / 2))
+/** Draws something of his that is cut for how he stands, by his left side at `x`, as wide as he is now. */
+export const cutFor = (x: number, draw: () => void): void => {
+  if (paint.wider === 0) return draw()
+  drawnBy(draw).forEach(([left, y, w, h, color]) => put(x + widened(left - x), y, widened(left + w - x) - widened(left - x), h, color))
+}
 /** The thinnest line there is: half a pixel, on a mini as well, where that is a whole one of his. */
 export const thin = (): number => (paint.fit === undefined ? 0.5 : 1)
 /** A thin edge around something white, or it is lost on a white background. There is none before the thing itself comes up. */
@@ -161,7 +170,8 @@ export const miniEyes = (): readonly [number, number] => (paint.isCoarse ? [3, 9
 
 // ---- Clawd's own pieces ----
 
-export type Look = 'open' | 'shut' | 'happy'
+/** With `peek` only his right eye is open, and with `stir` it is on its way there. */
+export type Look = 'open' | 'shut' | 'happy' | 'peek' | 'stir'
 /**
  * Set by `wardrobe.ts` before a frame in which he has something on. `body` and `arm` go over that part of him as soon as it
  * is drawn, and `face` comes just before his eyes, with where they really are, so that they are always in front of it.
@@ -170,11 +180,13 @@ export type Look = 'open' | 'shut' | 'happy'
  * brim. `mouth` is how far down there his mouth reaches, if not as far as it does with nothing on. It is `isCovered` if it
  * doesn't show even when it is open, and `isSealed` if nothing gets out of it. `sleeve` is how many pieces the arm drawn
  * last has on, and `isTied` is for his clothes: there is something around his neck, so they leave out a tie of their own.
- * With `hasNightcap` the hat he picked is his nightcap already.
+ * With `hasNightcap` the hat he picked is his nightcap already. `hang` draws the sleeve on an arm that hangs straight down
+ * from there, and `beard` is how far what is on his face reaches down from the top of his eyes.
  */
 export const dressed: {
   body?: (x: number, y: number, h: number) => void
   arm?: (x: number, y: number, isRight: boolean) => void
+  hang?: (x: number, y: number, isRight: boolean) => void
   face?: (left: number, y: number, gap: number) => void
   over?: () => void
   view?: View
@@ -182,6 +194,7 @@ export const dressed: {
   isCovered?: boolean
   isSealed?: boolean
   sleeve?: number
+  beard?: number
   isTied?: boolean
   hasNightcap?: boolean
   hat?: Worn
@@ -211,14 +224,14 @@ export const legs = (x: number, y: number): void => [2, 6, 16, 20].forEach(q => 
 export const hand = (x: number, y: number): void => r(x, y - paint.shrug, 4, 4, HAND)
 export const keys = (x: number, y: number, n: number, gap: number): void => times(n, i => r(x + i * gap, y, gap > 3 ? 2 : 1, 1, GRAY))
 /** How far each eye reaches from where it is counted from, to its left and its right. */
-const REACH = { open: [0, 2], shut: [1, 3], happy: [2, 4] } as const
+const REACH = { open: [0, 2], shut: [1, 3], happy: [2, 4], peek: [1, 3], stir: [1, 3] } as const
 /** Where his eyes are, in as much of a view as he has. */
 const inView = (left: number, y: number, look: Look, gap: number): readonly [number, number, number] => {
   const { view } = dressed
   if (view === undefined) return [left, y, gap]
   const [x, top] = paint.head
   const [before, after] = REACH[look]
-  const [from, to] = [x + view[0] + before, x + view[1] - after]
+  const [from, to] = [x + widened(view[0]) + before, x + widened(view[1]) - after]
   const wide = Math.min(gap, to - from)
 
   return [Math.max(from, Math.min(to - wide, left)), Math.max(top + (view[3] ?? 0), Math.min(y, top + view[2] - 4)), wide]
@@ -229,8 +242,9 @@ export const eyes = (ahead: number, high: number, look: Look, apart = 12): void 
   // What is on his face stays where it is as he smiles or blinks.
   dressed.face?.(...inView(ahead, high, 'open', apart))
   const [left, y, gap] = inView(ahead, high, look === 'open' && paint.isBlinking ? 'shut' : look, apart)
-  ;[left, left + gap].forEach(x => {
-    if (look === 'open' && !paint.isBlinking) return r(x, y, 2, 4, INK)
+  ;[left, left + gap].forEach((x, i) => {
+    if ((look === 'open' && !paint.isBlinking) || (look === 'peek' && i === 1)) return r(x, y, 2, 4, INK)
+    if (look === 'stir' && i === 1) return r(x, y + 2, 2, 2, INK)
     if (look !== 'happy') return r(x - 1, y + 2, 4, 1, INK)
     r(x - 2, y + 2, 2, 2, INK)
     r(x, y, 2, 2, INK)

@@ -124,8 +124,8 @@ const SIPS = [40, 54] as const
 const NODS = [120, 136, 141, 143] as const
 const WIDE_AWAKE = 150
 const isStirring = (t: number): boolean => isIn(t % NIGHT, ...SIPS) || isIn(t % NIGHT, NODS[0], NODS[3])
-/** Standing there with his nightcap and his cocoa, as far as they have come, from 0 to 1. */
-export const goodnight = (t: number, comes: number, cocoa: number, leaving: number): void => {
+/** Standing there with his nightcap and his cocoa, as far as they have come, from 0 to 1. He `isWoken` by his clock once there is usage again. */
+export const goodnight = (t: number, comes: number, cocoa: number, leaving: number, isWoken = false): void => {
   // He only looks up for one that is on its way.
   const cap = dressed.hasNightcap === true ? 1 : comes
   const p = t % NIGHT
@@ -134,7 +134,7 @@ export const goodnight = (t: number, comes: number, cocoa: number, leaving: numb
   const nod = (ease(p, NODS[0], NODS[1]) - ease(p, NODS[2], NODS[3])) * (1 - leaving)
   const isSettling = leaving === 0 && cocoa > 0 && cocoa < 0.5
   const squash = (isSettling ? 1 : 0) + 2.4 * nod
-  const isAwake = cap < 1 || cocoa < 0.5 || leaving > 0 || isIn(p, NODS[3] - 1, WIDE_AWAKE)
+  const isAwake = isWoken || cap < 1 || cocoa < 0.5 || leaving > 0 || isIn(p, NODS[3] - 1, WIDE_AWAKE)
   const isShut = sip > 0.7 || nod > 0.6
   him({ squash, right: sip - has, look: isShut ? 'shut' : isAwake ? 'open' : 'none', ey: cap < 1 ? -2 * (1 - ease(cap, 0, 1)) : 0 })
   const y = 28 + Math.round(squash)
