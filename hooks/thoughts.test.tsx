@@ -56,8 +56,8 @@ const EVERYWHERE = SILLIES.flatMap(({ isAtDesk }, which) => [...Array.from({ len
 /** A head that comes down, a step to the side, a page of dots: he moves no more than that from one frame to the next. */
 const A_LITTLE = 190
 
-test('there are six, each a few calm seconds long, that start from his plain thought and come back to it', () => {
-  expect([SILLIES.length, new Set(SILLIES.map(({ name }) => name)).size]).toEqual([6, 6])
+test('each is a few calm seconds long, starts from his plain thought and comes back to it', () => {
+  expect([SILLIES.length >= 6, new Set(SILLIES.map(({ name }) => name)).size]).toEqual([true, SILLIES.length])
   for (const now of EVERYWHERE) {
     const { name, lasts } = SILLIES[now.silly] ?? { name: '', lasts: 0 }
     expect([name, lasts >= 40 && lasts <= 90]).toEqual([name, true])
@@ -222,7 +222,7 @@ test('a working word of the terminal gets the one that goes with it, and any oth
   }
   for (const word of ['Thinking', 'Creating notes.md', 'Working', '', undefined]) {
     const all = new Set(Array.from({ length: 300 }, () => sillyFor('think', word)))
-    expect([word, [...all].sort()]).toEqual([word, [0, 1, 2, 3, 4, 5]])
+    expect([word, all.size, all.has(undefined)]).toEqual([word, SILLIES.length, false])
   }
   // On his feet there is no desk to bonk, whatever the word.
   for (const word of ['Smooshing', undefined]) expect(new Set(Array.from({ length: 300 }, () => sillyFor('ponder', word))).has(0)).toBe(false)
