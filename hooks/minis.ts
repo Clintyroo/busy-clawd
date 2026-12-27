@@ -1,5 +1,5 @@
 import type { Look } from '../types'
-import { ACCESSORIES, CLOTHES, HATS, lineAround, lined, picture, sleeve } from './costumes'
+import { ACCESSORIES, CLOTHES, HATS, lineAround, lined, picture, sleeve, smallYearBand, YEAR } from './costumes'
 import { drawnBy, dressed, LINE, onMini, PAPER, put, r, within } from './pixels'
 
 /**
@@ -39,6 +39,8 @@ const clothes = (...rows: readonly string[]): Small => {
 
 const SMALL_HATS: Readonly<Record<string, Small>> = {
   santa: hat(1, '.......rrr....', '.....rrrrrr...', '....rrrrr.ww..', '....rrrrr.ww..', '..wwwwwwwwww..'),
+  year: hat(1, ...smallYearBand(YEAR)),
+  clock: hat(1, '...rr....rr...', '....oooooo....', '...oWWkkWWo...', '...oWWWkWWo...', '....oooooo....'),
 }
 const SUIT = clothes('nnnWWWWWWnnn', 'nnnnWrrWnnnn', 'nnnnnrrnnnnn', 'nnnnnrrnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn')
 const OPEN_SUIT = clothes('nnnWWWWWWnnn', 'nnnnWWWWnnnn', 'nnnnnWWnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn')

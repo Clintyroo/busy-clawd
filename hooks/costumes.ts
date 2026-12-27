@@ -106,6 +106,36 @@ const hat = (name: string, left: number, low: number, rows: readonly string[], i
   }
 }
 
+/** The numbers from 0 to 9 beside each other: five wide and seven high for him, and four by five for a mini. */
+const NUMBERS = [
+  '.ooo. ..oo. oooo. oooo. oo.oo ooooo .ooo. ooooo .ooo. .ooo.',
+  'oo.oo .ooo. ...oo ...oo oo.oo oo... oo... ...oo oo.oo oo.oo',
+  'oo.oo ..oo. ...oo ...oo oo.oo oo... oo... ...oo oo.oo oo.oo',
+  'OO.OO ..OO. .OOO. .OOO. OOOOO OOOO. OOOO. ..OO. .OOO. .OOOO',
+  'OO.OO ..OO. OO... ...OO ...OO ...OO OO.OO ..OO. OO.OO ...OO',
+  'OO.OO ..OO. OO... ...OO ...OO ...OO OO.OO .OO.. OO.OO ...OO',
+  '.OOO. .OOOO OOOOO OOOO. ...OO OOOO. .OOO. .OO.. .OOO. .OOO.',
+]
+const SMALL_NUMBERS = [
+  '.OO. .OO. OOO. OOO. O..O OOOO .OO. OOOO .OO. .OO.',
+  'O..O ..O. ...O ...O O..O O... O... ...O O..O O..O',
+  'O..O ..O. .OO. .OO. OOOO OOO. OOO. ..O. .OO. .OOO',
+  'O..O ..O. O... ...O ...O ...O O..O .O.. O..O ...O',
+  '.OO. .OOO OOOO OOO. ...O OOO. .OO. .O.. .OO. .OO.',
+]
+const spell = (numbers: readonly string[], text: string): string[] => {
+  const wide = (numbers[0] ?? '').indexOf(' ')
+
+  return numbers.map(row => [...text].map(number => row.slice(Number(number) * (wide + 1)).slice(0, wide)).join('.'))
+}
+/** The year to wear: the one it is, and all through December the one that is coming. */
+export const yearFor = (now: Date): number => now.getFullYear() + (now.getMonth() === 11 ? 1 : 0)
+/** A headband with a year on it, every number on a spring of its own. */
+export const yearBand = (year: number): string[] => [...[...spell(NUMBERS, String(year)), '..k.....k.....k.....k..', '..k.....k.....k.....k..'].map(row => `${row}.`), 'k'.repeat(24)]
+/** On a mini there is only room for the last two, if they are to be read. */
+export const smallYearBand = (year: number): string[] => [...spell(SMALL_NUMBERS, String(year).slice(-2)).map(row => `..${row}...`), '.kkkkkkkkkkkk.']
+export const YEAR = yearFor(new Date())
+
 export const HATS: Record<string, Hat> = {
   chef: hat(
     'Chef’s hat',
@@ -913,6 +943,26 @@ export const HATS: Record<string, Hat> = {
     ],
     ['......kWWk', '..kWWkkWW.', 'kWWkkW....', 'kkWWkkWWkk', 'kkkkkkkkkk', 'kWWWWkWWWk', 'kkkkkkkkkk'],
   ),
+  year: hat('New Year headband', 0, 1, yearBand(YEAR), smallYearBand(YEAR).map(row => row.slice(2, 11)), { back: yearBand(YEAR).map(row => [...row].reverse().join('')) }),
+  clock: hat(
+    'Alarm clock',
+    6,
+    1,
+    [
+      '.rr......rr.',
+      'rr.oooooo.rr',
+      '..oWWWkWWo..',
+      '.oWWkWkWWWo.',
+      '.oWWWkkWWWo.',
+      '.oWWWWkWWWo.',
+      '.oWWWWWWWWo.',
+      '..oWWWWWWo..',
+      '...oooooo...',
+      '..o......o..',
+    ],
+    ['rr......rr', 'r.oooooo.r', '.oWkWkWWo.', '.oWWkkWWo.', '.oWWWWWWo.', '..oooooo..', '.o......o.'],
+    { back: { W: 'o', k: 'o' } },
+  ),
 }
 
 // ---- Clothes ----
@@ -1228,6 +1278,19 @@ export const CLOTHES: Record<string, Clothes> = {
     },
     sleeve('r', 'w'),
   ),
+  glitter: clothes(
+    'Glitter jacket',
+    ['OYkWWWWkOO', 'OOkrRRrkYO', 'OOkWWWWkOO', 'YOkWkkWkOY', 'OOkWWWWkOO', 'OYkWkkWkYO'],
+    'O',
+    (at, top) => {
+      allRound(at, [[2, 1], [5, 3], [1, 5], [4, 7], [19, 0], [22, 2], [18, 4], [21, 6]], (x, down) => r(x, top + down, 1, 1, ink('Y')))
+      r(at + 7, top, 10, 20, ink('k'))
+      r(at + 8, top, 8, 20, PAPER)
+      if (dressed.isTied !== true) BOW(at + 8, top)
+      ;[4, 6, 8].forEach(down => r(at + 11.5, top + down, 1, 1, INK))
+    },
+    sleeve('O', 'k'),
+  ),
   hoodie: clothes(
     'Hoodie',
     ['vVVxxxxVVv', 'vvVWVVWVvv', 'vvvWvvWvvv', 'vvvvvvvvvv', 'vvVVVVVVvv', 'vVVVVVVVVv'],
@@ -1519,6 +1582,9 @@ const BIRD = picture('.bbb...', 'bibbb..', 'aabbbb.', '.bwbbbb', '.wwbbbb', '..w
 const STETHOSCOPE = picture('kk..........kk', 'kk..........kk', '.kk........kk.', '..kk......kk..', '...kkkkkkkk...', '......kk......', '......kk......', '.....pppp.....', '.....pppp.....')
 const SNOUT = picture('..cccccc..', '.cccccccc.', 'ccCCccCCcc', 'ccCCccCCcc', '.cccccccc.', '..cccccc..')
 const BEAK = picture('...aaaa...', '.aaaaaaaa.', 'aaaaaaaaaa', 'AAAAAAAAAA', '.AAAAAAAA.')
+/** It is only half blown out. */
+const HORN = picture('..........uu.', '.........u..u', 'ooWWuuWWuu..u', 'ooWWuuWWuu.u.')
+const SPARKLER = picture('...a...', '.a.o.a.', '..oYo..', 'aoYWYoa', '..oYo..', '.a.o.a.', '...a...', '...y...', '...y...', '...y...')
 /** The same on either side of him, spelled out as it is on the left, `across` wide and from `up` rows under the top of his head. */
 const pair = (across: number, up: number, ...rows: readonly string[]): ((x: number, y: number) => void) => {
   const [left, right] = [picture(...rows), picture(...rows.map(row => [...row].reverse().join('')))]
@@ -1754,6 +1820,19 @@ export const ACCESSORIES: Record<string, Accessory> = {
     icon: small(['...aaaa...', '.aaaaaaaa.', 'aaaaaaaaaa', 'AAAAAAAAAA', '.AAAAAAAA.', '...AAAA...']),
     isOnMouth: true,
     face: (left, y, gap) => BEAK(nose(left, gap) - 5, y + 3),
+  },
+  horn: {
+    name: 'Party horn',
+    icon: small(['.......uu.', '......u..u', 'ooWWuuW..u', 'ooWWuuW.u.']),
+    isOnMouth: true,
+    // By his right eye, so that it never goes further past his side.
+    face: (left, y, gap) => HORN(left + gap - 7, y + 3),
+  },
+  sparkler: {
+    name: 'Sparkler',
+    icon: small(['...a...', '.a.Y.a.', '..YWY..', 'aYWWWYa', '..YWY..', '.a.y.a.', '...y...']),
+    view: [2, 24, Infinity],
+    over: (x, _, floor) => SPARKLER(x - 6, floor - 10),
   },
 }
 

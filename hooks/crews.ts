@@ -161,6 +161,17 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'bow', clothes: 'ghost' },
     ],
   },
+  newYear: {
+    name: 'New Year',
+    him: { hat: 'year', clothes: 'glitter', accessory: 'sparkler' },
+    minis: [
+      { hat: 'party', accessory: 'horn' },
+      { hat: 'clock', clothes: 'tuxedo' },
+      { hat: 'top', clothes: 'glitter', accessory: 'sparkler' },
+      { hat: 'year', clothes: 'waistcoat', accessory: 'bowTie' },
+      { hat: 'bow', clothes: 'glitter', accessory: 'hearts' },
+    ],
+  },
   snow: {
     name: 'Snowman and penguins',
     him: { hat: 'top', clothes: 'snowman', accessory: 'scarf' },
