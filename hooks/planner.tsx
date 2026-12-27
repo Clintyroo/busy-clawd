@@ -576,7 +576,7 @@ export const drawPlanner = ({ Box, Button, Svg, Text }: Drawn, { photoOf, cardWi
                   {when}
                   {note === undefined ? '' : ` (${note})`}
                 </Text>
-                <Box columnGap={1.5}>
+                <Box flexWrap="wrap" columnGap={1.5}>
                   {[change, remove].map(({ key, label, press }) => (
                     <Button key={key} plain dimColor label={`${label} ${name}`} onPress={press}>
                       <Text size="footnote">{label}</Text>
@@ -584,9 +584,12 @@ export const drawPlanner = ({ Box, Button, Svg, Text }: Drawn, { photoOf, cardWi
                   ))}
                 </Box>
               </Box>
-              <Button key={flip.key} plain label={flip.label} onPress={flip.press}>
-                <Svg {...switchAt(isOn)} alt="" />
-              </Button>
+              {/* Or in a narrow window it would be the switch that gives way. */}
+              <Box flexShrink={0}>
+                <Button key={flip.key} plain label={flip.label} onPress={flip.press}>
+                  <Svg {...switchAt(isOn)} alt="" />
+                </Button>
+              </Box>
             </Box>
           )
         })}
