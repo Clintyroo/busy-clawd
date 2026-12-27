@@ -45,9 +45,41 @@ export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Loo
 export type Change = { is: 'saved' | 'forgotten'; everyone: Everyone }
 /** What was picked here and is not in the store yet: what everyone wears, and changes to the favourites, the oldest first. */
 export type Unkept = { worn?: Everyone; changes: readonly Change[] }
+/**
+ * When something is on: from one time of day to another, in half hours since midnight, on some days of the week, from Sunday
+ * as 0. If `to` doesn't come after `from`, it is the next day's, and 0 to 48 is all day. With `dates`, each a month and a day,
+ * it is on from the first to the last of those every year instead, whatever day of the week it is.
+ */
+export type When = { from: number; to: number; days: readonly number[]; dates?: readonly [readonly [number, number], readonly [number, number]] }
+/** A look that is scheduled for everyone. `crew` is there if it is a team's, by the name it has in `crews.ts`. */
+export type Entry = When & { id: string; isOn: boolean; everyone: Everyone; crew?: string }
+/** One time that something is on, by the day it begins, counted from 1970. That time was skipped. */
+export type Skipped = { id: string; day: number }
+/** The same, and what they were dressed in by hand meanwhile. */
+export type ByHand = Skipped & { everyone: Everyone }
+/** What is scheduled, the one that counts first at the top, and what was done about it since it began. */
+export type Timetable = { entries: readonly Entry[]; byHand?: ByHand; skipped: readonly Skipped[] }
+/**
+ * Something that was done to the schedule. Each is only about one thing in it, and done twice it is as if done once, so that
+ * what two sessions do at the same time goes together. `isNow` if that is on now: then it counts more than what they were
+ * dressed in by hand.
+ */
+export type Step =
+  | { is: 'put'; entry: Entry; isNow?: boolean }
+  | { is: 'switched'; id: string; isOn: boolean; isNow?: boolean }
+  | { is: 'gone'; id: string }
+  | { is: 'first'; id: string }
+  | { is: 'dressed'; byHand: ByHand }
+  | { is: 'undressed' }
+  | { is: 'skipped'; skip: Skipped }
+  | { is: 'unskipped'; skip: Skipped }
+/** The schedule as the store last had it, whatever that is, and what was done to it here and is not in the store yet. */
+export type Held = { kept: unknown; steps: readonly Step[] }
+/** Something being added to the schedule in the window, or changed if it has the `id` of one: its look, which is picked first, and when it is on. `which` says how its days are picked. */
+export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
 /** What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. */
 export type Shown = {
-  tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory'
+  tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
   part: 'everyone' | 'him' | 'minis'
 }
@@ -56,6 +88,18 @@ export type Stage = { take: number; isOff: boolean }
 
 declare module 'claude-code' {
   interface PluginState {
-    'busy-clawd': { crew: Doing; stage: Stage; outfit: Everyone | null; favourites: readonly Everyone[]; unkept: Unkept | null; window: Shown; isHere: boolean; company: number | null }
+    'busy-clawd': {
+      crew: Doing
+      stage: Stage
+      outfit: Everyone | null
+      favourites: readonly Everyone[]
+      unkept: Unkept | null
+      window: Shown
+      isHere: boolean
+      company: number | null
+      schedule: Held | null
+      rings: string
+      draft: Draft | null
+    }
   }
 }
