@@ -272,7 +272,7 @@ test('the cards fill the pane at any width without one being pushed off, and as 
     const ui = await $.ui.mount(window('desktop', columns))
     for (const tab of ['crews', 'hat']) {
       await go(ui, `tab-${tab}`)
-      const widths = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle === 'round').map(({ props }) => Number(props.width))
+      const widths = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle === 'round' && props.width !== undefined).map(({ props }) => Number(props.width))
       const [width = 0] = widths
       const many = Math.floor((columns + 0.75) / (width + 0.75))
       expect(new Set(widths).size).toBe(1)

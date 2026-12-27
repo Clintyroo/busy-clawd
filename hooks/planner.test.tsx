@@ -130,7 +130,7 @@ for (const surface of SURFACES) {
     await says('Sundays, 17:30')
     await go(ui, 'plan-day-3', 'plan-day-0', 'plan-day-1')
     await says('Mon, Wed, 17:30')
-    expect(await chosen(ui)).toEqual([...(surface === 'desktop' ? ['Minis beside him: Up to five', 'Movement: Follow the system'] : ['Clawd', 'Up to five', 'Follow the system', 'Schedule']), 'Some days', 'Monday', 'Wednesday'])
+    expect(await chosen(ui)).toEqual([...(surface === 'desktop' ? [] : ['Outfits', 'Clawd', 'Schedule']), 'Some days', 'Monday', 'Wednesday'])
     await go(ui, 'plan-which-weekend')
     await says('Weekends, 17:30')
     // Dates begin with today, all day, and the last goes along with the first.

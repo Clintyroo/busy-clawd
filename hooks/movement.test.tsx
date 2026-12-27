@@ -99,6 +99,7 @@ for (const surface of SURFACES) {
     await him.setMotionReduced(true)
     await him.advance(1000)
     const ui = await $.ui.mount(wardrobe(surface))
+    await ui.press({ key: 'side-animations' })
     const chosen = async (): Promise<string[]> => (await ui.findAll({ type: 'Button' })).filter(({ key, props }) => key?.startsWith('movement-') === true && /chosen|\(on\)/.test(String(props.label))).map(({ key }) => key ?? '')
     const standing = await look(him)
     expect(await chosen()).toEqual(['movement-system'])
@@ -145,6 +146,7 @@ test('while motion is welcome it makes no difference to him', async ($, on) => {
   await settle($, clock, 'desktop')
   const him = await $.ui.mount(spots.desktop)
   const ui = await $.ui.mount(wardrobe('desktop'))
+  await ui.press({ key: 'side-animations' })
   await $.turn.start({ text: 'hi', turnId: 't1' })
   await him.advance(2000)
   for (const key of ['movement-always', 'movement-system']) {
@@ -172,6 +174,7 @@ test('another session has it from its next message, and one that picks something
   await him.advance(100)
   expect(await moves()).toBe(true)
   const ui = await $.ui.mount(wardrobe('desktop'))
+  await ui.press({ key: 'side-animations' })
   await ui.press({ key: 'movement-system' })
   expect([await moves(), kept.get('movement')]).toEqual([undefined, 'system'])
   await $.turn.start({ text: 'again', turnId: 't2' })
@@ -191,6 +194,7 @@ test('with a store that is out of order he follows the system, what is picked co
   await him.advance(500)
   expect([await moves(), many(await film(him, 60))]).toEqual([undefined, 1])
   const ui = await $.ui.mount(wardrobe('desktop'))
+  await ui.press({ key: 'side-animations' })
   // Back and forth as well: each of them is heard.
   for (const [key, is] of [['always', true], ['system', undefined], ['always', true]] as const) {
     await ui.press({ key: `movement-${key}` })
@@ -228,6 +232,7 @@ test('it is in the lists as well, each choice with a name of its own, and the wi
   engine(on)
   for (const surface of ['terminal', 'vscode'] as const) {
     const ui = await $.ui.mount(wardrobe(surface))
+    await ui.press({ key: 'side-animations' })
     const labels = async (): Promise<unknown[]> => (await ui.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith('movement-')).map(({ props }) => props.label)
     expect([surface, await labels()]).toEqual([surface, ['Follow the system (on)', 'Always']])
     await ui.press({ key: 'movement-always' })

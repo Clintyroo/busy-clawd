@@ -79,8 +79,13 @@ export type Step =
 export type Held = { kept: unknown; steps: readonly Step[] }
 /** Something being added to the schedule in the window, or changed if it has the `id` of one: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
-/** What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. */
+/**
+ * What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. With `isActing` it
+ * is what he does instead, and `open` has the kinds of that that are unfolded.
+ */
 export type Shown = {
+  isActing?: boolean
+  open?: readonly string[]
   tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
   part: 'everyone' | 'him' | 'minis'
@@ -102,6 +107,8 @@ declare module 'claude-code' {
       isHere: boolean
       company: number | null
       movement: Movement | null
+      /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
+      choices: { readonly [what: string]: boolean } | null
       schedule: Held | null
       rings: string
       draft: Draft | null

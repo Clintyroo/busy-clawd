@@ -8,6 +8,7 @@ import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, 
 import type { Live } from './motion'
 import { paint } from './pixels'
 import { deliver } from './post'
+import type { Chosen } from './repertoire'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { everyoneFrom } from './wardrobe'
@@ -16,7 +17,7 @@ import { everyoneFrom } from './wardrobe'
 type View = { room: number; style?: Style | undefined; moves?: boolean | undefined }
 /** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
 const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
-type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number }
+type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen }
 
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
@@ -42,13 +43,13 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone: kept, arrives, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh = { live: begin(doing, everyone, arrives, most), view: { room, style, moves } as View }
+    const fresh = { live: begin(doing, everyone, arrives, most, chosen), view: { room, style, moves } as View }
     const { live } = fresh
     mine = fresh
     lives.set(surface, fresh)
@@ -88,6 +89,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, moves, most, everyone:
   } else {
     mine.live.wants = everyone
     mine.live.most = most ?? MOST_HELPERS
+    mine.live.chosen = chosen ?? {}
     hear(mine.live, doing)
     if (moves === true && holdsStill(surface, mine.view)) goOnMoving(mine.live)
   }

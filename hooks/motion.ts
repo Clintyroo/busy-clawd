@@ -2,14 +2,16 @@ import type { Doing, Everyone, Look, Mail, Shell } from '../types'
 import { ARRIVALS } from './arrivals'
 import { canGetOff, canLookUp, GIVES_OUT, isGesturing, LAST_PRESS, ROUND, shakeAt, SHAKES, showsEnd, sitsStill, STOPS_SHAKING, THROUGH, TRY } from './cases'
 import type { LeftOn, Press } from './cases'
-import { holdsWork, isReading } from './mail'
+import { holdsWork, isReading, LETTER, MESSAGE } from './mail'
 import type { Plane, Reading, Show } from './mail'
-import { IDLES, OWN } from './idles'
-import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
+import { IDLE, IDLES, OWN } from './idles'
+import { isTicked, pickPlace, tickedOf } from './repertoire'
+import type { Chosen, Kind } from './repertoire'
+import { CHEER, handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
-import { SILLIES } from './thoughts'
+import { SILLIES, SILLY } from './thoughts'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
 /** He moves thirty times a second, and does everything else at a third of that. */
@@ -50,7 +52,7 @@ const IDLE_GAP = 400
 /** Tenths of a second he only thinks before he does something silly, if he is to, and after it before he does it again. */
 const FIRST_SILLY = 40
 const SILLY_GAP = 200
-/** He does this many other things before he does the same one again. */
+/** He does this many other things before he does the same one again, or half of what is ticked if that is less. */
 const REMEMBERS = 12
 
 /** Frames each move takes: popping up, ducking down behind the message box, and walking along. */
@@ -172,6 +174,8 @@ export type Live = {
   tiny: Small[]
   /** How many of them may stand beside him at most, however much room there is. */
   most: number
+  /** Which of all he can do is ticked. */
+  chosen: Chosen
   lids: Lids
   /** What he has on, what everyone is to have on, and whether he is about to change or changing. */
   outfit: Look
@@ -203,10 +207,11 @@ export type Live = {
   /**
    * Messages, which `post.ts` looks after: those that wait, for how long, and the last he has heard of; how many frames he
    * has been stopping for one, the one he is at, and how much of this scene's time they have had; and the planes in the
-   * air. `letter` is what Claude was last seen doing since the last letter, and whether he has it behind him. `isMinding`
-   * is while he waits for the last of it before he celebrates.
+   * air. `last` is which way the last message to a helper went, and the last letter. `letter` is what Claude was last seen
+   * doing since the last letter, and whether he has it behind him. `isMinding` is while he waits for the last of it before he
+   * celebrates.
    */
-  post: { waiting: { mail: Mail; age: number }[]; seen: number; turns: { plane: boolean; jelly: boolean }; goingTo?: Scene; letter?: { act: Scene; isBehind: boolean } }
+  post: { waiting: { mail: Mail; age: number }[]; seen: number; last: { message: string; letter: string }; goingTo?: Scene; letter?: { act: Scene; isBehind: boolean } }
   stop?: number
   show?: Show
   mailed: number
@@ -219,6 +224,8 @@ export type Live = {
   untilSilly: number
   untilIdle: number
   lately: number[]
+  /** Which way he celebrates, or none if he only smiles. */
+  cheer?: number | undefined
 }
 
 /** Starts off quickly, goes a touch too far and settles. */
@@ -228,6 +235,8 @@ const duck = (p: number): number => p * p
 const downAt = (frames: number): number => (frames < DUCK ? duck(frames / DUCK) : 1 - popUp((frames - DUCK) / RISE))
 const stroll = (p: number): number => (1 - Math.cos(p * Math.PI)) / 2
 
+/** How long he takes to celebrate, and nothing if he only smiles. */
+const cheersFor = ({ cheer }: Live): number => CHEER.turns[cheer ?? -1]?.lasts ?? 0
 const leastFor = (scene: Scene): number => {
   if (scene === 'think' || scene === 'ponder') return LEAST_THINKING
   if (scene === 'done') return LEAST_DONE
@@ -280,7 +289,7 @@ export const hasMoment = (live: Live): boolean => isSeated(live) && canLookUp(li
 export const isFinished = (live: Live): boolean => {
   if (live.cover !== undefined || live.idle !== undefined || live.silly !== undefined || live.cocoa > 0 || (live.cap > 0 && live.wanted !== 'sleep')) return false
   if (hasAloft(live.scene)) return live.aloft === 0
-  if (live.scene === 'done') return live.since >= JUMP
+  if (live.scene === 'done') return live.since >= cheersFor(live)
 
   return !isScreenAct(live.scene) || (live.isResting === true && (live.shown === undefined || restOf(live.shown) === live.shown.t))
 }
@@ -314,6 +323,7 @@ export const change = (live: Live): void => {
   delete live.isResting
   delete live.cover
   delete live.off
+  if (live.scene === 'done') live.cheer = pickPlace(CHEER, live.chosen, CHEER.turns[live.cheer ?? -1]?.id)
   if (isScreenAct(live.scene) && live.shown?.act !== live.scene) show(live, { act: live.scene, t: 0 })
   // Once he has given up, what he sees is still that he didn't get through.
   if (live.scene === 'lost' && live.shown?.act !== 'stuck') show(live, { act: 'stuck', t: 0 })
@@ -330,8 +340,10 @@ export const change = (live: Live): void => {
 /** The first place that nobody has on the laptop of the mini with this number. */
 const freeSeat = ({ tiny }: Live, of: number): number | undefined =>
   Array.from({ length: SEATS }, (_, seat) => seat).find(seat => !tiny.some(one => one.of === of && one.seat === seat))
+/** Which way it went last if there have been so many, so that they go on taking turns. */
+const lastOf = ({ turns }: Kind, many: number): string => turns[(many + turns.length - 1) % turns.length]?.id ?? ''
 /** Everyone already in place, for when he is first drawn. */
-export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS): Live => {
+export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS, chosen: Chosen = {}): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
   const wanted = doing.act === 'done' ? 'idle' : doing.act
   // Once he has arrived he gets on with whatever there is to do.
@@ -339,8 +351,8 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   const scene = isArriving ? 'idle' : wanted
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
-  const post = { waiting: [], seen, turns: { plane: seen % 2 === 0, jelly: seen % 2 === 0 } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, lids: lids(), outfit: everyone.him, wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
+  const post = { waiting: [], seen, last: { message: lastOf(MESSAGE, seen), letter: lastOf(LETTER, seen) } }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -408,11 +420,13 @@ const passTime = (live: Live, isWatched: boolean, room: number): void => {
     live.untilIdle = IDLE_GAP
   } else if (live.untilIdle > 0) live.untilIdle -= 1
   else if (isWatched) {
-    const fresh = IDLES.map((_, i) => i).filter(i => !live.lately.includes(i))
-    const which = fresh[Math.floor(Math.random() * fresh.length)] ?? 0
+    const { lately, chosen } = live
+    // With few of them ticked, what he did lately may be all there is.
+    const which = pickPlace(IDLE, chosen, undefined, one => !lately.includes(IDLES.indexOf(one))) ?? pickPlace(IDLE, chosen, IDLES[lately[0] ?? -1]?.id)
+    if (which === undefined) return
     // He only goes where the minis would be while there are none.
     live.idle = { which, t: 0, free: live.helpers.length === 0 ? room * HELPER_WIDTH : 0 }
-    live.lately = [which, ...live.lately].slice(0, REMEMBERS)
+    live.lately = [which, ...lately].slice(0, Math.min(REMEMBERS, Math.floor(tickedOf(IDLE, chosen).length / 2)))
   }
 }
 
@@ -428,7 +442,7 @@ const beSilly = (live: Live, isWatched: boolean): void => {
     return
   }
   const one = SILLIES[doing.silly ?? -1]
-  if (one === undefined || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
+  if (one === undefined || !isTicked(SILLY, one, live.chosen) || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
   if (live.finishing !== undefined || live.stop !== undefined || live.show !== undefined || live.isChanging === true) return
   if (untilSilly > 0) live.untilSilly -= 1
   else if (isWatched) live.silly = { which: doing.silly ?? 0, t: 0 }
@@ -511,7 +525,7 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
   moveHands(live, isWorking && live.show === undefined)
 
   beSilly(live, isWatched)
-  if (live.scene === 'done' && live.wanted === 'done' && live.since >= DONE_FOR) live.wanted = 'idle'
+  if (live.scene === 'done' && live.wanted === 'done' && live.since >= Math.max(DONE_FOR, cheersFor(live))) live.wanted = 'idle'
   if ((live.scene === 'pause' || live.scene === 'lost') && live.wanted === live.scene && live.since >= PAUSE_FOR) live.wanted = 'idle'
   if (live.scene === 'spent' && live.wanted === 'spent' && live.since >= ASLEEP_AFTER) live.wanted = 'sleep'
   if (live.scene === 'idle' && live.wanted === 'idle') {
@@ -837,8 +851,8 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   moveTiny(live, isStill)
 }
 
-/** The sparks are over before he has landed for good. */
-const isJumping = ({ scene, since }: Live): boolean => scene === 'done' && since <= JUMP
+/** Whether he is in the middle of celebrating. The sparks are over before he has landed for good. */
+const isJumping = (live: Live): boolean => live.scene === 'done' && live.cheer !== undefined && live.since <= cheersFor(live)
 
 export const isMoving = (live: Live): boolean =>
   live.swap !== undefined ||
@@ -891,6 +905,7 @@ export const betweenOf = (live: Live): Between => {
     shake: shake && shake.t > 0 ? shakeAt(shake.t) * (1 - (shake.stops ?? 0) / STOPS_SHAKING) : undefined,
     outfit: live.outfit,
     arriving: live.arriving,
+    cheer: live.cheer ?? -1,
   }
 }
 /** Frames he puts off arriving while the app can't keep up, so that it is seen. After that he is simply there. */
@@ -906,7 +921,7 @@ export const putsOffArriving = (live: Live): boolean => {
 export const stillOf = (live: Live): Between => {
   const { cap, cocoa, leftOn, show, outfit } = betweenOf(live)
 
-  return { beat: 0, isResting: true, show, cap, cocoa, outfit, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
+  return { beat: 0, isResting: true, show, cap, cocoa, outfit, cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
 }
 
 /** How far down behind the message box he is himself. */

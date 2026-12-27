@@ -4,12 +4,11 @@ import type { Engine } from 'claude-code/testing'
 
 import type { Act, Doing, Mail } from '../types'
 import { greet, press, step, typing } from './clicks'
-import { PLACES } from './mail'
 import { begin, betweenOf, dropOf, hear, idleOf, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { deliver } from './post'
 import { INSET } from './pixels'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { COMPUTER, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
 const MANY = { timeoutMs: 30_000 }
@@ -89,7 +88,7 @@ const WITH_MINIS = 560
 const pictureOf = (live: Live): string => JSON.stringify([live.scene, live.shown, live.beat, live.since])
 
 test('the glass and his hands are where each computer has them', () => {
-  PLACES.forEach(({ glass, hands }, computer) => {
+  COMPUTER.turns.forEach(({ place: { glass, hands } }, computer) => {
     const parts = frame('think', 0, computer, { act: 'reply', t: 8 }, undefined, 0, undefined, false, { isResting: true })
     const [x, y, w, h] = glass
     expect([computer, parts.some(([a, b, c, d, color]) => a === x + 12 && b === y && c === w && d === h && color === PAPER)]).toEqual([computer, true])
@@ -371,7 +370,7 @@ test('with no mini to be seen his screen is enough, and then the turn is still t
     play(45)
     tell(mail('out', to))
     play(30, parts => expect(isInside(parts, WIDTH + room * HELPER_WIDTH)).toBe(true))
-    expect([room, live.show?.way, live.show?.isSeen, live.planes, live.post.turns.plane]).toEqual([room, 'call', false, [], true])
+    expect([room, live.show?.way, live.show?.isSeen, live.planes, live.post.last.message]).toEqual([room, 'call', false, [], 'call'])
     play(100)
     expect([room, live.show, readers(live), live.helpers.map(({ id }) => id)]).toEqual([room, undefined, [], [...helpers]])
   }
