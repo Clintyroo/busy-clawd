@@ -172,7 +172,7 @@ let failure: string | undefined
 const HICCUP = 8000
 /** A new try and an answer look the same as they start, but a try that failed is reported within this time. */
 const REPORTED = 500
-/** Whether the message he is at came while his account was out of usage, and nothing has shown yet that there is some again. */
+/** Whether his account was out of usage, as far as he heard, and nothing has shown since that there is some again. */
 let isUnsure = false
 /** The compactions of his own conversation now going on, and whether the last one worked. */
 const compactions = new Set<object>()
@@ -228,6 +228,8 @@ const actNow = (): Act => {
 
   return main === 'team' && working.size === 0 ? 'reply' : main
 }
+/** Which copy of him this is. Loaded afresh there is a new one, while the last is still in the middle of what it went round. */
+let copy = 0
 const now = (): Doing => ({
   act: actNow(),
   task,
@@ -242,6 +244,7 @@ const now = (): Doing => ({
   ...(refusals > 0 && { refusals }),
   ...(silly !== undefined && { silly }),
   ...(spentNow() !== undefined && { spent: spentNow() }),
+  ...(copy > 0 && { copy }),
   ...(sitsWith.size > 0 && { tiny: [...sitsWith].map(([id, host]) => ({ id: numberOf(id), of: numberOf(host) })) }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
@@ -266,8 +269,10 @@ function tell($: EngineInterface): void {
   if (news === told) return
   told = news
   latest = doing
-  // Read as it is written, so whichever write lands last holds the latest.
-  void update($, crew, () => now()).catch(() => {
+  // Read as it is written, so whichever write lands last holds the latest. Once there is a newer copy, all that this one still
+  // knows better is what Claude is writing.
+  const tellNow = (was: Doing): Doing => ((was.copy ?? 0) <= copy ? now() : streaming === undefined ? was : { ...was, act: actNow(), task })
+  void update($, crew, tellNow).catch(() => {
     told = ''
     // Once for all that was missed, or each of them would go on trying by itself for as long as it can't be written.
     retelling?.cancel()
@@ -535,7 +540,9 @@ const ARRIVES_FOR = 2000
 let arrival: number | null | undefined
 /** How he is to turn up, if he hasn't yet. */
 async function arrives($: EngineInterface, chosen: Chosen): Promise<number | undefined> {
-  if ((await read($, isHere)) || hasArrived) return undefined
+  // Loaded afresh he only has that to go by, and `/clear` takes it.
+  if (await read($, isHere)) hasArrived = true
+  if (hasArrived) return undefined
   if (arrival === undefined) {
     arrival = nextArrival(lastArrival, chosen) ?? null
     if (arrival !== null) void $.store.set(LAST_ARRIVAL, ARRIVALS[arrival]?.id).catch(() => undefined)
@@ -569,6 +576,7 @@ export const register: Register = on => {
     void lookAtLast($).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
+    if (last !== START) copy = (last.copy ?? 0) + 1
     computer = before = last.computer
     mail = last.mail ?? []
     refusals = Math.max(refusals, last.refusals ?? 0)
@@ -695,7 +703,7 @@ export const register: Register = on => {
       compactions.clear()
       // The next message wakes him, but an agent reporting back doesn't: not before Claude has answered it.
       if (!isCarryingOn) {
-        isUnsure = spentNow() !== undefined
+        isUnsure ||= spentNow() !== undefined
         hasUsage()
       }
       const hasLetter = isByLetter
@@ -818,8 +826,9 @@ export const register: Register = on => {
       show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
       endedAt = await $.clock.now()
       // Woken for a message that was stopped before anything came of it, he goes back to sleep if there still is none.
-      if (failure === 'rate_limit' || failure === 'billing_error' || (isUnsure && wasCutShort)) void checkUsage($).catch(() => undefined)
-      isUnsure = false
+      // Until something gets through that also goes for the next, which may begin before he has had time to look.
+      isUnsure = wasCutShort && (isUnsure || failure === 'rate_limit' || failure === 'billing_error')
+      if (isUnsure) void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
     } else {
       hears(e.agentId)

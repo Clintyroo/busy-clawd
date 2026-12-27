@@ -226,6 +226,19 @@ test('a message that is stopped before anything comes of it leaves him to sleep 
   expect([act(), asked]).toEqual(['idle', 0])
 })
 
+test('turned away with the next message already waiting, he falls asleep even if that is stopped before anything comes of it', async () => {
+  await afresh()
+  windows = [FIVE(2 * HOUR)]
+  const id = await starts()
+  await call('classic.StopFailure', { error: 'rate_limit' })
+  // It begins before he has had time to look.
+  await hooks.get('turn.complete')?.($, { turnId: id, reason: 'error', answer: '' }, () => ({}))
+  await call('turn.start', { turnId: 'next', text: 'hi' })
+  expect(act()).toBe('ponder')
+  await ends('next', 'aborted')
+  expect(act()).toBe('spent')
+})
+
 test('sleep and nightcap take turns, also from one session to the next, and he goes to the bar only once that is ticked', async () => {
   const seen: (string | undefined)[] = []
   for (let i = 0; i < 12; i++) {

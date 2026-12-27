@@ -24,7 +24,8 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
  * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
  * mini it sits with: those aren't among the helpers. `silly` says which silly thing he is to do in
- * this think, if it lasts. `spent` is there while the account is out of usage. An older version may have left them out.
+ * this think, if it lasts. `spent` is there while the account is out of usage. `copy` says how many times he was loaded
+ * afresh, once he was. An older version may have left them out.
  */
 export type Doing = {
   act: Act
@@ -41,6 +42,7 @@ export type Doing = {
   tiny?: readonly { id: number; of: number }[]
   silly?: number
   spent?: Spent
+  copy?: number
 }
 
 /** What someone has on: a thing in each slot, by the name it has in `wardrobe.ts`, or nothing in it. */
