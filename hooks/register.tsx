@@ -6,6 +6,7 @@ import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import { ARRIVALS, nextArrival } from './arrivals'
 import { columnsFor, ROWS } from './cells'
 import { chosenHere, chosenNow, lookAtChoices } from './choices'
+import { classicNow, comeOrGo, goFirst, keepClassic, lookAtClassic, visitNow } from './classic'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
@@ -13,7 +14,7 @@ import { lookAtMovement, movementNow } from './movement'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
-import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
+import { COMES, FROM_RIGHT, NO_PLACE, NOWHERE, roomInClassic, roomInTerminal, STAYS_AWAY, styleHere, terminal, TYPE_IT } from './terminal'
 import { maybeSilly, sillyFor } from './thoughts'
 import { hangWardrobe, openWardrobe } from './window'
 
@@ -60,6 +61,8 @@ const sitDown = (): void => {
 let task: OwnWork | null = START.task
 let computer = START.computer
 let born = START.born
+/** Whether the last of his agents that ended was stopped. */
+let wasStopped = false
 /** The one he had for the last response. */
 let before = START.computer
 /** One of those that are ticked, and never the same as the last time if there is another. */
@@ -243,6 +246,7 @@ const now = (): Doing => ({
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
 function tell($: EngineInterface): void {
+  if (terminal.isClassic) void comeOrGo($, isInTurn || working.size > 0 || compactions.size > 0, wasCutShort || wasStopped).catch(() => undefined)
   const act = actNow()
   if (isScreenAct(act)) {
     if (act !== 'team' && act !== 'stuck') task = act
@@ -305,6 +309,7 @@ const leave = ($: EngineInterface, id: string, how?: Cut): void => {
   // Those that sat with it and are still at work find another place.
   ;[...sitsWith].filter(([, host]) => host === id).forEach(([other]) => seat(other))
   if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
+  wasStopped = how === 'stopped'
   if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
   if (working.size > 0 || main !== 'team') return
   const isAllWell = isOwed && how === undefined && compactions.size === 0
@@ -360,6 +365,7 @@ function startOver($: EngineInterface): void {
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
   void lookAtMovement($).catch(() => undefined)
+  void lookAtClassic($).catch(() => undefined)
   void lookAtChoices($).catch(() => undefined)
   void recount($).catch(() => tell($))
   // Another conversation has no more usage than the last had. But there may be some again since then.
@@ -512,6 +518,14 @@ async function addCommand($: EngineInterface): Promise<void> {
   await $.command.register({ name: 'clawd', description: 'Open Clawd’s wardrobe', immediate: true })
 }
 
+/** What `/clawd` answers in the classic layout. Nothing, if it is to open his wardrobe: that is of no use where he never comes. */
+async function answerInClassic($: EngineInterface, typed: string): Promise<string | undefined> {
+  const word = typed.trim().toLowerCase()
+  if (word === 'on' || word === 'off') await keepClassic($, word)
+
+  return word === 'on' ? COMES : word === 'off' ? STAYS_AWAY : (await classicNow($)) === 'on' ? undefined : NO_PLACE
+}
+
 /** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
 async function answerRightClick($: EngineInterface): Promise<void> {
   if (!(await openWardrobe($)) && terminal.isHere) $.ui.toast(TYPE_IT)
@@ -541,6 +555,7 @@ export const register: Register = (on, options) => {
     await lookAfterReload($).catch(() => undefined)
     void lookAtCompany($).catch(() => undefined)
     void lookAtMovement($).catch(() => undefined)
+    void lookAtClassic($).catch(() => undefined)
     void lookAtChoices($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
@@ -639,7 +654,7 @@ export const register: Register = (on, options) => {
       running.clear()
       streaming = undefined
       isInTurn = true
-      isOwed = false
+      isOwed = wasStopped = false
       // Written whatever was told before: his old copy may have written since, if he was reloaded.
       told = ''
       stopWaiting()
@@ -665,6 +680,7 @@ export const register: Register = (on, options) => {
       void lookAgain($).catch(() => undefined)
       void lookAtCompany($).catch(() => undefined)
       void lookAtMovement($).catch(() => undefined)
+      void lookAtClassic($).catch(() => undefined)
       void lookAtChoices($).catch(() => undefined)
       main = thinking()
       // A letter he reads at that computer, rather than think about it on his feet.
@@ -773,6 +789,9 @@ export const register: Register = (on, options) => {
 
   hangWardrobe(on)
 
+  // What the classic layout drew last stays in the terminal, so there he goes first.
+  on('command.run', { command: ['exit', 'quit', 'tui'] }, ($, e, next) => (terminal.isClassic ? goFirst($, () => next(e)) : next(e)))
+
   // Comes from his own drawing, on a right-click on him, and only ever says this one thing.
   on('ui.message', ($, e, next) => {
     if (JSON.stringify(e.data) === '{"wardrobe":true}') void answerRightClick($).catch(() => undefined)
@@ -782,7 +801,8 @@ export const register: Register = (on, options) => {
 
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
   on('command.run', { command: 'clawd' }, async ($, e) => {
-    if (terminal.isHere && !e.presentation.isFullscreen) return { text: NO_PLACE, isTextDisplayOnly: true }
+    const text = terminal.isHere && !e.presentation.isFullscreen ? await answerInClassic($, e.args) : undefined
+    if (text !== undefined) return { text, isTextDisplayOnly: true }
     const isOpen = await openWardrobe($).catch(() => false)
 
     return isOpen ? {} : { text: NOWHERE, isTextDisplayOnly: true }
@@ -801,6 +821,34 @@ export const register: Register = (on, options) => {
     if (!isAway && !now.isOff && e.element === nameOf(now)) await stepOut($)
 
     return next(e)
+  })
+
+  // The band above the message box is the only place in a terminal's classic layout. Anywhere else he has a better one.
+  on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
+    terminal.isClassic = e.viewport?.isFullscreen === false
+    if (!terminal.isClassic) return next(e)
+
+    const [now, here, picked] = await Promise.all([read($, stage), visitNow($), classicNow($)])
+    const room = roomInClassic(e.props.bodyColumns, e.props.maxRows)
+    if (now.isOff || here === 'gone' || picked === 'off' || e.props.hasSurvey || room === undefined) return next(e)
+    const { Box, Client } = $.ui.resolve(e)
+    const [everyone, movement, most, chosen] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($)])
+    const columns = columnsFor(room)
+
+    return (
+      <Box width={e.props.bodyColumns} height={ROWS} justifyContent="flex-end">
+        <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={ROWS} props={{ ...(await read($, crew)), room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), style: await styleHere($), isUp: here === 'here' }} />
+      </Box>
+    )
+  })
+
+  // Other mods may have rows there as well. They go above him, as he is to stand on the message box.
+  on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, ($, e, next) => {
+    const isHis = ({ plugin }: { plugin: string }): boolean => plugin === 'busy-clawd'
+    const { rows } = e.props
+    if (!terminal.isClassic || !rows.slice(0, -1).some(isHis)) return next(e)
+
+    return next({ ...e, props: { ...e.props, rows: [...rows.filter(row => !isHis(row)), ...rows.filter(isHis)] } })
   })
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {

@@ -4,6 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import type { Everyone, Look, Shown } from '../types'
 import { cells } from './cells'
 import type { Run, Style } from './cells'
+import { CLASSIC, classicNow, keepClassic } from './classic'
 import { forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
 import { COMPANY, companyNow, keepCompany } from './company'
 import { CREWS } from './crews'
@@ -323,6 +324,8 @@ const BESIDE = 'Minis beside him'
 /** What it says by whether he always moves, and what that means, where there is room to say so. */
 const MOVES = 'Movement'
 const EVEN_SO = 'Always: even if animations are off'
+/** What it says in a terminal by whether he comes to its classic layout. */
+const CLASSICALLY = 'In the classic layout'
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -346,6 +349,7 @@ export function hangWardrobe(on: On): void {
     const view = await read($, shown)
     const most = await companyNow($)
     const movement = await movementNow($)
+    const inClassic = await classicNow($)
     const { tab, who, part, isActing = false } = view
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
@@ -396,7 +400,7 @@ export function hangWardrobe(on: On): void {
           <Box flexDirection="column">
             {top}
             <Box flexWrap="wrap" columnGap={2}>
-              <Text>{isTerminal ? `${BESIDE} (one fits here)` : BESIDE}:</Text>
+              <Text>{isTerminal && !terminal.isClassic ? `${BESIDE} (one fits here)` : BESIDE}:</Text>
               {COMPANY.map(([many, title]) => (
                 <Button key={`company-${many}`} plain label={mark(title, many === most)} onPress={() => keepCompany($, many)} />
               ))}
@@ -408,6 +412,14 @@ export function hangWardrobe(on: On): void {
               ))}
             </Box>
             {!isInline && <Text dimColor>{EVEN_SO}</Text>}
+            {isTerminal && (
+              <Box flexWrap="wrap" columnGap={2}>
+                <Text>{CLASSICALLY}:</Text>
+                {CLASSIC.map(([id, title]) => (
+                  <Button key={`classic-${id}`} plain label={mark(title, id === inClassic)} onPress={() => keepClassic($, id)} />
+                ))}
+              </Box>
+            )}
             {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
           </Box>
         )

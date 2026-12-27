@@ -92,6 +92,9 @@ export type Shown = {
 }
 /** Whether he holds still when less motion is asked for, as the system does, or always moves. */
 export type Movement = 'system' | 'always'
+/** Whether he comes to a terminal's classic layout while Claude works, and whether he is there just now: not at all, there, or on his way down behind the message box. */
+export type Classic = 'off' | 'on'
+export type Visit = 'gone' | 'here' | 'leaving'
 /** Which try at drawing him this is, and whether he is away because the last one failed. */
 export type Stage = { take: number; isOff: boolean }
 
@@ -107,6 +110,8 @@ declare module 'claude-code' {
       isHere: boolean
       company: number | null
       movement: Movement | null
+      classic: Classic | null
+      visit: Visit
       /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
       choices: { readonly [what: string]: boolean } | null
       schedule: Held | null
