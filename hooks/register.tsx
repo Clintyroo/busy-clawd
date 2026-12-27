@@ -9,6 +9,7 @@ import { chosenHere, chosenNow, lookAtChoices } from './choices'
 import { classicNow, comeOrGo, goFirst, keepClassic, lookAtClassic, visitNow } from './classic'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
+import { holds, keeper } from './keeper'
 import { DUCK, FRAME_MS, LINGER, LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { lookAtMovement, movementNow } from './movement'
 import { LOWER, rowsFor } from './perch'
@@ -556,8 +557,7 @@ async function settleIn($: EngineInterface): Promise<void> {
   await update($, isHere, () => true)
 }
 /** The `id` of the way he turned up last, in any session, kept so that the next is another. He never waits for it. */
-const LAST_ARRIVAL = 'arrival'
-let lastArrival: unknown
+const lastArrival = keeper({ from: kept => kept })
 /** For how long after he is first drawn, in milliseconds, drawing him afresh still has him arrive. */
 const ARRIVES_FOR = 2000
 /** Its place in the list, and `null` if he is simply to be there. */
@@ -568,8 +568,8 @@ async function arrives($: EngineInterface, chosen: Chosen): Promise<number | und
   if (await read($, isHere)) hasArrived = true
   if (hasArrived) return undefined
   if (arrival === undefined) {
-    arrival = nextArrival(lastArrival, chosen) ?? null
-    if (arrival !== null) void $.store.set(LAST_ARRIVAL, ARRIVALS[arrival]?.id).catch(() => undefined)
+    arrival = nextArrival(lastArrival.known().now, chosen) ?? null
+    if (arrival !== null) void lastArrival.keep(holds($, 'arrival'), ARRIVALS[arrival]?.id)
     // What was drawn is kept and shown again, so it is drawn once more without this.
     $.clock.after(ARRIVES_FOR, () => void settleIn($).catch(() => undefined))
   }
@@ -628,7 +628,7 @@ export const register: Register = on => {
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
     await addCommand($).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
-    void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
+    void lastArrival.lookAgain(holds($, 'arrival')).catch(() => undefined)
     void lookAtLast($).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     const last = await read($, crew)
