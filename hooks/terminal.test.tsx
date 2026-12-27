@@ -19,6 +19,8 @@ const beside = ({ floatColumns = 40, floatRows = 8 } = {}) =>
     surface: 'terminal',
   }) as const
 const GHOSTTY = { TERM: 'xterm-ghostty' }
+/** With as much room as Claude Code gives him in most windows, he has three rows more to go up in. Until he does he stands at the bottom of them. */
+const HIGH = ROWS + 3
 const engine = (on: On, variables: Record<string, string> = GHOSTTY, isPlaced = true): { opened: unknown[]; commands: unknown[]; toasts: unknown[]; clock: ReturnType<typeof mock.clock> } => {
   const [opened, commands, toasts]: [unknown[], unknown[], unknown[]] = [[], [], []]
   const clock = mock.clock(on, { now: 1_000_000 })
@@ -70,13 +72,13 @@ test('in a terminal he is nothing but characters, as wide and as high as he says
   expect((await textsOf(ui)).some(({ props }) => props.color === CLAY || props.backgroundColor === CLAY)).toBe(true)
   // Whatever he doesn't cover shows what is behind it.
   expect((await ui.findAll({ type: 'Box', in: 'clawd-0' })).some(({ props }) => 'backgroundColor' in props)).toBe(false)
-  expect((await ui.find({ type: 'Client' }))?.props).toMatchObject({ width: columnsFor(1), height: ROWS })
+  expect((await ui.find({ type: 'Client' }))?.props).toMatchObject({ width: columnsFor(1), height: HIGH })
   await ui.unmount()
 })
 
 test('without room for him he stays away, and with less room his mini does', async ($, on) => {
   engine(on)
-  for (const [room, columns] of [[{ floatRows: 5 }, undefined], [{ floatColumns: 26 }, undefined], [{ floatColumns: 27 }, columnsFor(0)], [{ floatColumns: 36 }, columnsFor(0)], [{ floatColumns: 37 }, columnsFor(1)]] as const) {
+  for (const [room, columns] of [[{ floatRows: 4 }, undefined], [{ floatRows: 5 }, columnsFor(1)], [{ floatColumns: 26 }, undefined], [{ floatColumns: 27 }, columnsFor(0)], [{ floatColumns: 36 }, columnsFor(0)], [{ floatColumns: 37 }, columnsFor(1)]] as const) {
     const ui = await $.ui.mount(beside(room))
     expect([room, (await ui.find({ type: 'Client' }))?.props.width]).toEqual([room, columns])
     expect(await ui.keepsBeneath()).toBe(columns === undefined)
@@ -114,7 +116,7 @@ test('he follows a response there too, with a mini beside him while an agent wor
 test('a press on him gets a smile, with or without the fraction of a cell, and one beside him nothing', async ($, on) => {
   const { clock } = engine(on)
   await turnUp($, { clock })
-  for (const [x, y, isHim, fine] of [[19, 4, true, undefined], [19, 4, true, { x: 19.4, y: 4.6 }], [30, 1, false, undefined], [2, 4, false, undefined]] as const) {
+  for (const [x, y, isHim, fine] of [[19, 7, true, undefined], [19, 7, true, { x: 19.4, y: 7.6 }], [30, 4, false, undefined], [2, 7, false, undefined]] as const) {
     const ui = await $.ui.mount(beside())
     await ui.advance(100)
     const before = await lookOf(ui)
@@ -197,8 +199,8 @@ test('however wide the terminal is he asks for no more than it lets him have, wi
     const ui = await $.ui.mount({ ...beside(), props: { ...beside().props, maxColumns } })
     const boxes = await ui.findAll({ type: 'Box' })
     const his = boxes.find(({ props }) => props.position === 'absolute')?.props
-    expect([maxColumns, his]).toEqual([maxColumns, expect.objectContaining({ anchor: 'above', right: 3, bottom: 0, width: columnsFor(1), height: ROWS })])
-    // His own cell takes nothing from the message box, and he only ever stands above it.
+    expect([maxColumns, his]).toEqual([maxColumns, expect.objectContaining({ anchor: 'above', right: 3, bottom: -1, width: columnsFor(1), height: HIGH })])
+    // His own cell takes nothing from the message box, and he only ever stands above it: the row under what is his by rights is empty.
     expect(boxes.some(({ props }) => props.width === 0 && props.height === 0)).toBe(true)
     expect(3 + columnsFor(1) <= 40).toBe(true)
     await ui.unmount()
@@ -271,10 +273,10 @@ test('a right-click on him opens it as well, and one beside him does not', async
   await $.session.start(START)
   const ui = await $.ui.mount(beside())
   await wait(ui, 2)
-  await ui.pointer({ type: 'down', x: 30, y: 1, button: 'right' })
+  await ui.pointer({ type: 'down', x: 30, y: 4, button: 'right' })
   await ui.advance(100)
   expect(opened).toEqual([])
-  await ui.pointer({ type: 'down', x: 19, y: 4, button: 'right' })
+  await ui.pointer({ type: 'down', x: 19, y: 7, button: 'right' })
   await ui.advance(100)
   expect(opened).toHaveLength(1)
   await ui.unmount()

@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import { ACROSS, columnsFor, ROWS, styleFor } from './cells'
+import { ACROSS, columnsFor, styleFor } from './cells'
 import type { Style } from './cells'
 import { HELPER_WIDTH, MOST_HELPERS } from './pixels'
 
@@ -30,10 +30,10 @@ export const FROM_RIGHT = 3
  * How many helpers fit to his left. A terminal keeps no words there, but lets nothing come further in from the right than 40
  * columns, however wide it is, and that is room for one. Without room for him it is `undefined`.
  */
-export const roomInTerminal = (floatColumns: number, floatRows: number): number | undefined => {
+export const roomInTerminal = (floatColumns: number): number | undefined => {
   const free = floatColumns - FROM_RIGHT - columnsFor(0)
 
-  return free < 0 || floatRows < ROWS ? undefined : Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / ACROSS)))
+  return free < 0 ? undefined : Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / ACROSS)))
 }
 
 /** What `/clawd` says if there is no place for him, and if nothing can be opened at all, and what a right-click says if only that one doesn't open it. */
