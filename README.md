@@ -44,7 +44,7 @@ Installing and updating need [Git](https://git-scm.com).
 </tr>
 </table>
 
-He also shows when a command is still running, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
+He also shows when a command or a monitor is still running, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
 <details>
 <summary><b>See all his screens</b></summary>
@@ -85,14 +85,20 @@ He also shows when a command is still running, when there is no connection, when
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>A command still running</b><br>A small terminal stays on</td>
-<td align="center" width="33%"><img src="docs/offline.gif" alt="A signal on the screen never gets through"><br><b>No connection</b><br>He keeps trying</td>
-<td align="center" width="33%"><img src="docs/usage.gif" alt="Clawd is asleep with his face on the keyboard, which fills the screen with the letter z, beside a small clock"><br><b>Out of usage</b><br>Asleep on his keyboard, until the clock rings</td>
+<td align="center" width="50%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>A command still running</b><br>A small terminal stays on</td>
+<td align="center" width="50%"><img src="docs/monitor.gif" alt="Beside Clawd stands a monitor in which a tiny Clawd types on a laptop, hops, and ends beside a green tick"><br><b>A monitor still running</b><br>A tiny Clawd keeps watch, and hops when there is news</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 26 small idles, every 40 seconds or so</td>
-<td align="center"><img src="docs/asleep.gif" alt="Clawd sleeps standing up"><br><b>Five quiet minutes</b><br>He falls asleep</td>
-<td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>You click him</b><br>A smile and a wave. The minis do it too</td>
+<td align="center"><img src="docs/offline.gif" alt="A signal on the screen never gets through"><br><b>No connection</b><br>He keeps trying</td>
+<td align="center"><img src="docs/usage.gif" alt="Clawd is asleep with his face on the keyboard, which fills the screen with the letter z, beside a small clock"><br><b>Out of usage</b><br>Asleep on his keyboard, until the clock rings</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 26 small idles, every 40 seconds or so</td>
+<td align="center" width="33%"><img src="docs/asleep.gif" alt="Clawd sleeps standing up"><br><b>Five quiet minutes</b><br>He falls asleep</td>
+<td align="center" width="33%"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>You click him</b><br>A smile and a wave. The minis do it too</td>
 </tr>
 </table>
 
@@ -158,7 +164,7 @@ He sees **what kind** of thing Claude is doing, never what you or Claude write. 
 Mods run code with your permissions, so here is the whole list:
 
 - which version of Claude Code this is, for the pictures in his wardrobe
-- the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
+- the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, monitors, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
 - when a response starts and ends, what started it (you, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
 - the ids and status of subagents, which of them started which, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
@@ -168,7 +174,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the app lost his drawing, so that he can come back
 - what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, whether he comes to its classic layout, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
-- the ids of commands and workflows running in the background, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
+- the ids of commands, monitors and workflows running in the background, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
 - in a terminal's classic layout: how large the window is, whether `on` or `off` comes after `/clawd`, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 
@@ -200,7 +206,7 @@ GitHub runs both on Windows, Mac and Linux for every pull request.
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |
-| `hooks/cases.ts` | no connection, a refusal, out of usage, a subagent that fails, a command left running, compacting |
+| `hooks/cases.ts` | no connection, a refusal, out of usage, a subagent that fails, a command or a monitor left running, compacting |
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
 | `hooks/idles.ts` | the 26 idles |
