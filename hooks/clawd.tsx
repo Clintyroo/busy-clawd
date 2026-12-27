@@ -6,7 +6,7 @@ import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isMoving, move, putsOffArriving, stillOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
-import { paint } from './pixels'
+import { fitting, paint } from './pixels'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
@@ -42,7 +42,9 @@ const asInApp = (event: ClientPointerEvent, { room }: View): ClientPointerEvent 
  * so where one box ends just halfway and the next begins there, they would come apart by a whole one, such as at 125% scaling:
  * his ears off his head, or a line through his hat.
  */
-const HAIR = 0.03
+const HAIR = 0.04
+/** To three decimals, as the app has it: any more only make the drawing longer. */
+const short = (n: number): number => Math.round(n * 1000) / 1000
 
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
@@ -118,13 +120,13 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, most, everyone: kept, 
 
   return (
     <Box width={width / PER_COLUMN} height={HEIGHT / PER_ROW}>
-      {parts.map(([x, y, across, down, color]) => (
+      {fitting(parts).map(([x, y, across, down, color]) => (
         <Box
           position="absolute"
-          left={x / PER_COLUMN}
-          top={y / PER_ROW}
-          width={(across + HAIR) / PER_COLUMN}
-          height={(down + HAIR) / PER_ROW}
+          left={short(x / PER_COLUMN)}
+          top={short(y / PER_ROW)}
+          width={short((across + HAIR) / PER_COLUMN)}
+          height={short((down + HAIR) / PER_ROW)}
           backgroundColor={color}
         />
       ))}
