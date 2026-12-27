@@ -272,8 +272,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       const now = { ...mind, byTheWay: mind.byTheWay.filter(id => !over.includes(id)) }
       // A session that begins with something scheduled was only opened for it, so there it is as good as a message.
       const isByItself = by === 'schedule' ? mind.endedAt !== undefined : by === 'note' && (news.isOngoing || (over.length > 0 && over.every(id => mind.byTheWay.includes(id))))
-      // Somebody has written in the middle of it, or something has ended, and Claude answers that as well.
-      if (news.isMeanwhile) return isByItself ? now : { ...now, isUnasked: false }
+      // Somebody has written in the middle of it, or something has ended, and Claude answers that as well. It may only just be coming up.
+      if (news.isMeanwhile) return isByItself ? now : { ...now, isUnasked: false, next: { ...now.next, isByItself: false } }
 
       // A note from an agent of his own is still the same job, however it was handed in.
       return { ...now, next: { isCarryingOn: isByItself || by === 'note' || by === 'agent', isByItself, isByLetter: by === 'session' && isFree(mind) } }

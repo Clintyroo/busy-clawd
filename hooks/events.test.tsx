@@ -546,6 +546,24 @@ test('a message that is read in the middle of a response to news makes it an ans
   expect(act()).toBe('pause')
 })
 
+test('a message that comes at the very moment that a response to news begins makes it an answer as well', async ($, on) => {
+  const { submit, starts, ends, pass, slowClock, act } = session($, on)
+  await submit('sdk')
+  await starts('t1')
+  await ends('t1')
+  await pass(60_000)
+  await submit('task-notification', news('m1'))
+  let tick: () => void = () => undefined
+  slowClock(new Promise(done => (tick = done)))
+  const begins = starts('t2')
+  await settle()
+  await submit('composer', 'and this', 't2')
+  tick()
+  await begins
+  await ends('t2')
+  expect(act()).toBe('done')
+})
+
 test('a response that begins before the end of the last has been dealt with is not taken for over', async ($, on) => {
   const { submit, starts, ends, slowClock, act } = session($, on)
   await submit('sdk')
