@@ -257,6 +257,10 @@ claude plugin test .                  # all his tests, in a few minutes
 
 Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`. One for out of usage is a scene of its own, so it also needs its place in `sceneOf` in `motion.ts`, in `scenes.ts` and in `RESTING` in `playbill.tsx`.
 
+To see yours, open his wardrobe in your copy, pick **Animations** and choose **Only this one** beside it. He does an idle every 40 seconds or so.
+
+Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
+
 **Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a line in `FIRST` there. The type check then asks for a line in `TELLS` in `head.ts`. Last comes how it looks, in `motion.ts` and `scenes.ts`. If he looks at anything new for it, add that to "Exactly what he uses" above.
 
 ```ts
