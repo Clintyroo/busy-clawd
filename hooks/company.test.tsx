@@ -294,3 +294,31 @@ test('something picked while he looks at a slow store is not undone by what it s
   await rest()
   expect(held.get('company')?.value).toBe(0)
 })
+
+test('what was picked still counts after `/clear`, though the store cannot take it yet', async () => {
+  const held = new Map<string, { value: unknown; version: number }>()
+  const hooks = new Map<string, ($: EngineInterface, e: object, next: () => unknown) => unknown>()
+  register(((event: string, ...rest: unknown[]) => void hooks.set(event, rest.at(-1) as never)) as unknown as On, {} as never)
+  const $ = {
+    state: {
+      get: async ({ key }: { key: string }) => held.get(key) ?? { value: undefined, version: 0 },
+      set: async ({ key }: { key: string }, value: unknown) => {
+        const version = (held.get(key)?.version ?? 0) + 1
+        held.set(key, { value, version })
+        return { isSet: true, version }
+      },
+    },
+    clock: { now: async () => 1_000_000, after: () => ({ cancel: () => undefined }) },
+    agent: { list: async () => [] },
+    store: { get: async () => undefined, set: async () => Promise.reject(new Error('its lock was never free')) },
+  } as unknown as EngineInterface
+  const rest = async (): Promise<void> => {
+    for (let i = 0; i < 200; i++) await Promise.resolve()
+  }
+  await keepCompany($, 1)
+  await rest()
+  // What was held for the conversation goes with it.
+  await hooks.get('session.load')?.($, { messages: [] }, () => (held.clear(), { id: 'new' }))
+  await rest()
+  expect(held.get('company')?.value).toBe(1)
+})
