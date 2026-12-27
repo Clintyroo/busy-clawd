@@ -7,6 +7,8 @@ import type { Plane, Reading, Show } from './mail'
 import { IDLES, OWN } from './idles'
 import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
+import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
+import type { Tiny } from './tiny'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
 /** He moves thirty times a second, and does everything else at a third of that. */
@@ -64,6 +66,8 @@ export const COVER = 6
 const HELPER_HEIGHT = 16
 const DRESSED_HEIGHT = 28
 const APART = 4
+/** Frames a tiny one takes to come up from behind its mini's laptop. */
+const TINY_RISE = 10
 /** A helper whose work came to nothing goes down more slowly, and when several do at once, each starts a little after the last. */
 const SLOWLY = 0.55
 const STAGGER = 2
@@ -124,14 +128,19 @@ export const nextLook = (stays: readonly number[], leaves: readonly number[] = [
 /**
  * A helper on the move: how far it has come up, walked and ducked, in frames, and between which places. One that `awaits` a
  * message stays down until it gets there. `changing` is how far it is with going down and coming up in something else.
+ * `isTall` is one with something on its head, or on its laptop, so that it has further to go.
  */
-export type Mini = Helper & { from: number; to: number; risen: number; walked: number; ducked: number; lids: Lids; awaits?: boolean; look: number; wears: Look; changing?: number }
-export const newMini = ({ doing, helpers, wants }: Pick<Live, 'doing' | 'helpers' | 'wants'>, id: number): Mini => {
+export type Mini = Helper & { from: number; to: number; risen: number; walked: number; ducked: number; lids: Lids; awaits?: boolean; look: number; wears: Look; changing?: number; isTall?: boolean }
+export const newMini = ({ doing, helpers, tiny, wants }: Pick<Live, 'doing' | 'helpers' | 'tiny' | 'wants'>, id: number): Mini => {
   const place = helpers.length
   const look = doing.looks?.find(one => one.id === id)?.look ?? nextLook(helpers.filter(({ leaving }) => leaving === undefined).map(({ look }) => look), helpers.filter(({ leaving }) => leaving !== undefined).map(({ look }) => look))
 
-  return { id, age: 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, isHidden: true, lids: lids(), look, wears: wants.minis[look] ?? NOTHING }
+  // One that sat with another before goes on where it was.
+  return { id, age: tiny.find(one => one.id === id)?.age ?? 0, place, from: place, to: place, risen: 0, walked: WALK, ducked: 0, isHidden: true, lids: lids(), look, wears: wants.minis[look] ?? NOTHING }
 }
+/** One on its mini's laptop: how far it has come up and gone down, in frames, and whether it only goes because its mini does. */
+export type Small = Tiny & { risen: number; ducked: number; lids: Lids; isSwept?: boolean }
+const newSmall = ({ id, of }: { id: number; of: number }): Small => ({ id, of, age: 0, risen: 0, ducked: 0, drop: TINY_HEIGHT, lids: lids() })
 export type Live = {
   doing: Doing
   wanted: Scene
@@ -153,6 +162,8 @@ export type Live = {
   /** The last screen, while the next comes down over it, and for how many frames it has. */
   cover?: { from: Shown | undefined; for: number }
   helpers: Mini[]
+  /** The agents of his agents, each with a place on the laptop of its mini, or waiting for one. */
+  tiny: Small[]
   /** How many of them may stand beside him at most, however much room there is. */
   most: number
   lids: Lids
@@ -302,6 +313,9 @@ export const change = (live: Live): void => {
   if (live.swap !== undefined || seatOf(live.scene, 0) === -1) delete live.cover
 }
 
+/** The first place that nobody has on the laptop of the mini with this number. */
+const freeSeat = ({ tiny }: Live, of: number): number | undefined =>
+  Array.from({ length: SEATS }, (_, seat) => seat).find(seat => !tiny.some(one => one.of === of && one.seat === seat))
 /** Everyone already in place, for when he is first drawn. */
 export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
@@ -312,7 +326,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, turns: { plane: seen % 2 === 0, jelly: seen % 2 === 0 } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], most, lids: lids(), outfit: everyone.him, wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, lids: lids(), outfit: everyone.him, wants: everyone, post, refusals: doing.refusals ?? 0, mailed: 0, planes: [], untilIdle: FIRST_IDLE, lately: [] }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -322,6 +336,11 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   if (live.press !== undefined) live.press.up = live.press.sat = 1
   if (doing.shell === 'running' && isOnFeet(live)) live.leftOn = { risen: RISE, ducked: 0, age: 0, how: doing.shell }
   doing.helpers.forEach((id, i) => live.helpers.push({ ...newMini(live, id), ...(i < most && { risen: RISE, isHidden: false }) }))
+  doing.tiny?.forEach(one => {
+    const seat = freeSeat(live, one.of)
+    const isShown = live.helpers.some(({ id, isHidden }) => id === one.of && isHidden === false)
+    live.tiny.push({ ...newSmall(one), ...(isShown && seat !== undefined && { seat, risen: TINY_RISE, drop: 0 }) })
+  })
 
   return live
 }
@@ -437,6 +456,11 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
     if ((helper.cut === undefined || (helper.leaving ?? 0) < 0) && !isWithMessage(helper)) helper.age += 1
     blink(helper.lids)
     helper.isBlinking = helper.lids.shut > 0
+  })
+  live.tiny.forEach(one => {
+    if (one.leaving === undefined) one.age += 1
+    blink(one.lids)
+    one.isBlinking = one.lids.shut > 0
   })
   blink(live.lids)
   if (live.leftOn !== undefined) live.leftOn.age += 1
@@ -638,6 +662,46 @@ const isSentOff = ({ helpers, most }: Live, helper: Mini, i: number): boolean =>
   return i >= most && helper.risen >= RISE && helper.changing === undefined && !isNextFirst
 }
 
+/**
+ * One frame of the tiny ones, once their minis have moved. They come up one after the other while their mini sits still, and
+ * go down as it does with its laptop. One that has finished hops first, but not one whose mini leaves: that sinks away at
+ * once, and if it still has work it turns up again as a mini of its own.
+ */
+const moveTiny = (live: Live, isStill: boolean): void => {
+  const { doing, helpers } = live
+  const miniOf = (of: number): Mini | undefined => helpers.find(({ id }) => id === of)
+  live.tiny = live.tiny.filter(one => {
+    const mini = miniOf(one.of)
+    const isDown = mini === undefined || mini.risen === 0
+    // Whatever becomes of its mini while it is out of sight, it comes up afresh.
+    if (isDown) Object.assign(one, { seat: undefined, risen: 0 })
+    const isAtWork = doing.tiny?.some(({ id, of }) => id === one.id && of === one.of) === true
+    if (one.leaving === undefined && (!isAtWork || mini?.leaving !== undefined)) {
+      const how = doing.cut?.find(({ id }) => id === one.id)?.how
+      Object.assign(one, { leaving: 0, ...(how !== undefined && { cut: how }) })
+    } else if (one.leaving !== undefined) one.leaving += 1 / FRAMES_PER_TICK
+    one.isSwept = one.leaving !== undefined && (mini?.leaving !== undefined || doing.helpers.includes(one.id) || one.isSwept === true)
+    if (one.leaving === undefined) return true
+    const isOff = one.isSwept || one.leaving >= (one.cut === undefined ? TINY_HOPS : TINY_SHRUGS)
+    // Out of sight its bar on his screen still runs to its end.
+    if (one.seat === undefined || isStill) return !isOff
+    if (isOff) one.ducked += 1
+    return one.ducked < DUCK
+  })
+  doing.tiny?.forEach(one => {
+    if (miniOf(one.of)?.leaving === undefined && !live.tiny.some(({ id }) => id === one.id)) live.tiny.push(newSmall(one))
+  })
+  for (const one of live.tiny) {
+    const mini = miniOf(one.of)
+    const isCalm = mini !== undefined && mini.risen >= RISE && mini.ducked === 0 && mini.changing === undefined && mini.isHidden === false
+    const isNext = !live.tiny.some(({ of, risen }) => of === one.of && risen > 0 && risen < APART)
+    if (one.seat === undefined && isCalm && (isNext || isStill) && one.leaving === undefined) one.seat = freeSeat(live, one.of)
+    if (one.seat === undefined) continue
+    one.risen = isStill ? TINY_RISE : Math.min(TINY_RISE, one.risen + 1)
+    one.drop = Math.max(TINY_HEIGHT * (1 - popUp(one.risen / TINY_RISE)), 0) + TINY_HEIGHT * duck(one.ducked / DUCK)
+  }
+}
+
 /** One frame of moving about. With motion turned down, everyone is simply where they are going. */
 export const move = (live: Live, room: number, isStill: boolean): void => {
   if (live.swap === undefined && live.arriving === undefined) live.part += live.isTicked === true ? 0 : 1 / FRAMES_PER_TICK
@@ -710,10 +774,13 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
       if (helper.ducked >= DUCK && helper.leaving === undefined) Object.assign(helper, { risen: 0, ducked: 0 })
     }
     helper.isHidden = helper.risen === 0
-    const height = isSameLook(helper.wears, NOTHING) ? HELPER_HEIGHT : DRESSED_HEIGHT
+    // It is only measured before it goes, or it would jump if that changed on the way.
+    if ((helper.drop ?? 0) === 0 || helper.risen <= 1 || helper.changing === DUCK) helper.isTall = !isSameLook(helper.wears, NOTHING) || live.tiny.some(({ of, seat }) => of === helper.id && seat !== undefined)
+    const height = helper.isTall === true ? DRESSED_HEIGHT : HELPER_HEIGHT
     helper.drop = height * (helper.ducked > 0 ? duck(Math.min(1, helper.ducked / DUCK)) : helper.changing !== undefined ? downAt(helper.changing) : 1 - popUp(helper.risen / RISE))
     helper.stride = helper.walked < WALK ? 1 + (Math.floor(helper.walked / 3) % 2) : 0
   })
+  moveTiny(live, isStill)
 }
 
 /** The sparks are over before he has landed for good. */
@@ -735,6 +802,7 @@ export const isMoving = (live: Live): boolean =>
   isGesturing(live.scene, live.since) ||
   (live.leftOn !== undefined && (live.leftOn.risen < RISE || live.leftOn.ducked > 0 || live.leftOn.over !== undefined)) ||
   live.idle !== undefined ||
+  live.tiny.some(({ seat, risen, leaving }) => seat !== undefined && (risen < TINY_RISE || leaving !== undefined)) ||
   live.helpers.some(({ risen, walked, ducked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || ducked > 0 || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
 /** What he is passing the time with, drawn as finely as his jump. Once he is putting it away it goes no further. */
 export const idleOf = ({ idle, part }: Live): Idle | undefined =>

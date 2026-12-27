@@ -136,6 +136,7 @@ They keep it on in all your sessions, and after a restart.
 <summary><b>The small print</b></summary>
 
 - **Subagents:** he carries on with his own work beside them. While he only waits, his screen has a bar for each one, up to about 15.
+- **When a subagent starts agents of its own,** each is a tiny Clawd on the laptop of its mini, two at a time. If the mini is done before them, they get minis of their own.
 - **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If a mini isn't beside him, for want of room or because you want fewer, its face on his screen has to do.
 - **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
 - **If Claude won't do something,** he shakes his head, once and kindly. Then he stays at his desk for half a minute, as he does when you interrupt, or stands about if he hadn't sat down yet.
@@ -157,7 +158,7 @@ Mods run code with your permissions, so here is the whole list:
 
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
 - when a response starts and ends, whether you or a finished agent started it, and whether it was answered, refused or cut short
-- the ids and status of subagents, and how each one ended
+- the ids and status of subagents, which of them started which, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
@@ -194,6 +195,7 @@ claude plugin test .
 | `hooks/costumes.ts` | the hats, clothes and accessories themselves |
 | `hooks/crews.ts` | who wears what in each team |
 | `hooks/minis.ts` | how it all looks on a mini |
+| `hooks/tiny.ts` | the tiny ones: agents of an agent |
 | `hooks/closet.ts` | what everyone has on, and keeping it |
 | `hooks/company.ts` | how many minis he may have beside him |
 | `hooks/window.tsx` | the wardrobe's window |

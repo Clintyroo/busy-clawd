@@ -8,6 +8,8 @@ import type { Known, Plane, Reading, Show, Staged } from './mail'
 import { ownHat, worn } from './minis'
 import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
+import { tinyAt } from './tiny'
+import type { Tiny } from './tiny'
 import { dress, sew } from './wardrobe'
 
 export { COMPUTERS, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
@@ -64,7 +66,7 @@ const hatOf = (id: number): string => pick(HATS, id)
 /** What an agent is told by: its color, and what its mini has on. */
 const knownBy = ({ helpers }: Crew, id: number): Known => ({ color: hatOf(id), worn: worn(helpers.find(one => one.id === id)?.wears) })
 /** Whether its work has already come to nothing. When several do at once, some only get to it a moment later. */
-const isCut = ({ cut, leaving = -1, reads }: Helper): boolean => cut !== undefined && leaving >= 0 && reads === undefined
+const isCut = ({ cut, leaving = -1, reads }: Pick<Helper, 'cut' | 'leaving' | 'reads'>): boolean => cut !== undefined && leaving >= 0 && reads === undefined
 
 /** Whether a waiting cursor is showing. */
 const isLit = (t: number): boolean => t % 10 < 6
@@ -210,15 +212,16 @@ const SCREENS: Record<ScreenAct, Screen> = {
     // Where he isn't to have them all about, their faces have no place on his screen either.
     if (room > 0 || allowed < MOST_HELPERS) {
       // One column of bars while they fit, then two, then three.
+      const agents = everyAgent(crew)
       const most = Math.floor((h - 1) / 4)
-      const across = Math.min(3, Math.ceil(helpers.length / most))
-      const down = Math.min(most, Math.ceil(helpers.length / across))
+      const across = Math.min(3, Math.ceil(agents.length / most))
+      const down = Math.min(most, Math.ceil(agents.length / across))
       const gap = Math.min(8, Math.floor((h - 1) / down))
       const thick = gap > 5 ? 3 : 2
       const wide = Math.floor((w - 3) / across)
       const first = y + Math.floor((h - down * gap + gap - thick) / 2)
 
-      return helpers.slice(0, across * down).forEach((helper, i) => {
+      return agents.slice(0, across * down).forEach((helper, i) => {
         const left = x + 2 + Math.floor(i / down) * wide
         const top = first + (i % down) * gap
         // The hat's color starts each bar, unless there are too many to leave room for it.
@@ -544,16 +547,20 @@ const littleScreen = (x: number, y: number, kind: number, t: number): void => {
 }
 /**
  * One helper, half his size, right up against a little laptop. With nothing on it has a hat in the color of its bar. Once
- * it is dressed, its laptop has that color instead, whatever it wears.
+ * it is dressed, its laptop has that color instead, whatever it wears. Agents of its own sit on that laptop.
  */
-const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): void => {
+const helperAt = (left: number, helper: Helper, { color, worn: on }: Known, tiny: readonly Tiny[]): void => {
   const { id, age, cut, drop: down = 0, stride = 0, isBlinking, reads } = helper
   const leaving = cut === undefined && reads === undefined ? helper.leaving : undefined
   const { ey, isNodding } = reads === undefined ? { ey: 0, isNodding: false } : attends(reads)
   const holds = reads !== undefined && isHolding(reads)
   paint.origin = left + INSET
   paint.drop = down
-  if (isCut(helper)) return gaveOut(helper.leaving ?? 0, cut === 'failed', color, isBlinking === true, on)
+  const sitting = (): void => tiny.forEach(one => tinyAt(one, hatOf(one.id)))
+  if (isCut(helper)) {
+    gaveOut(helper.leaving ?? 0, cut === 'failed', color, isBlinking === true, on)
+    return sitting()
+  }
   // Each keeps its own rhythm.
   const t = age + id * 13
   const isDone = leaving !== undefined
@@ -563,6 +570,7 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
   const top = 37 + (isDown || isNodding ? 1 : 0) + give
   r(17, 32, 16, 13, on === undefined ? GRAY : color)
   littleScreen(18, 33, id % 3, t)
+  sitting()
   if (reads?.how === 'face') hisFace(18, 33, reads)
   if (holds) heldPage(reads)
   r(14, 45, 20, 2, PALE)
@@ -617,8 +625,18 @@ export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(S
 
 /** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. `free` is how far there was to wander when he began. */
 export type Idle = { which: number; t: number; into?: number; free?: number }
-/** Every agent at work, how many of them there is room for beside him, and the most he may have there, if he is to have fewer. */
-export type Crew = { helpers: readonly Helper[]; room: number; most?: number }
+/**
+ * Every agent at work, how many of them there is room for beside him, and the most he may have there, if he is to have fewer.
+ * `tiny` are the agents of those agents.
+ */
+export type Crew = { helpers: readonly Helper[]; room: number; most?: number; tiny?: readonly Tiny[] }
+/** Everyone who has a bar on his screen: each agent, and right after it those of its own. */
+const everyAgent = ({ helpers, tiny = [] }: Crew): readonly (Helper | Tiny)[] => {
+  // One that is just getting a mini of its own is among those already.
+  const others = tiny.filter(one => !helpers.some(({ id }) => id === one.id))
+
+  return [...helpers.flatMap(helper => [helper, ...others.filter(({ of }) => of === helper.id)]), ...others.filter(({ of }) => !helpers.some(({ id }) => id === of))]
+}
 const ALONE: Crew = { helpers: [], room: 0 }
 
 /** Where he is between one thing and the next. Left out, he is right in the middle of the one he is at. */
@@ -661,7 +679,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const { cover, aloft = 1, isResting = false, leaving = 0, off = 0, cap = 1, cocoa = 1, show, planes = [] } = between
   const his = room * HELPER_WIDTH
   const isBeside = ({ place, isHidden }: Helper): boolean => place <= room - 1 && isHidden !== true
-  helpers.filter(isBeside).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper, knownBy(crew, helper.id)))
+  helpers.filter(isBeside).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper, knownBy(crew, helper.id), (crew.tiny ?? []).filter(({ of }) => of === helper.id)))
   paint.origin = his + LEFT
   paint.drop = down
   dress(between.outfit, between.cap)

@@ -17,7 +17,8 @@ export type Mail = { id: number; way: 'out' | 'in'; to?: number }
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
  * run in the background. `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
- * wouldn't do something. An older version may have left them out.
+ * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
+ * mini it sits with: those aren't among the helpers. An older version may have left them out.
  */
 export type Doing = {
   act: Act
@@ -31,6 +32,7 @@ export type Doing = {
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]
   refusals?: number
+  tiny?: readonly { id: number; of: number }[]
 }
 
 /** What someone has on: a thing in each slot, by the name it has in `wardrobe.ts`, or nothing in it. */

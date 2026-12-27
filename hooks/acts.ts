@@ -9,6 +9,9 @@ export const TO_SESSION = 'mcp__ccd_session_mgmt__send_message'
  */
 export const FOLLOWED = /^(Bash|PowerShell|TaskStop|Agent|Task|Workflow|mcp__ccd_session_mgmt__send_message)$/
 
+/** Those of them that start an agent. */
+export const STARTS_AGENTS = /^(Agent|Task)$/
+
 /** Housekeeping that shows nothing worth acting out. */
 const QUIET =
   /update_plan|mark_?chapter|AskUserQuestion|wrap_?up|^Todo|^Task(Create|Update|List|Get)$|show_pane|get_layout|dismiss_task|^(Yield|Poll|NoReplyNeeded|EndConversation|WaitForMcpServers|EnterPlanMode|ExitPlanMode)$/i

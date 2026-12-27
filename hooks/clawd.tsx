@@ -17,7 +17,7 @@ const draw = (live: Live, room: number, isStill: boolean): Part[] => {
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room, most: live.most }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? 18 : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** Each drawn Clawd's own progress, kept beside its surface because a surface's state is read-only. */
