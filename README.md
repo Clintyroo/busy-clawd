@@ -261,7 +261,11 @@ To see yours, open his wardrobe in your copy, pick **Animations** and choose **O
 
 Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
 
-**Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a line in `FIRST` there. The type check then asks for a line in `TELLS` in `head.ts`. Last comes how it looks, in `motion.ts` and `scenes.ts`. If he looks at anything new for it, add that to "Exactly what he uses" above.
+**Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a name in `Act`, in `types/index.d.ts`, and a line in `FIRST`. `validate` then asks for a line in `TELLS` in `head.ts`.
+
+Last comes how it looks, which nothing asks for. In `motion.ts`, `live.doing` is all that he was told: hand on what his drawing needs in `betweenOf`, and in `stillOf` for when he holds still. Then draw it in `frame` in `scenes.ts`. A new `Act` has him stand there, unless `seatOf` in `motion.ts` puts him at his desk.
+
+Add your news to `anything` in `mind.test.tsx` as well, which tries all of it in any order. If he looks at anything new for it, add that to "Exactly what he uses" above.
 
 ```ts
 // news.ts
@@ -278,6 +282,10 @@ case 'fills':
 ...(mind.fill !== undefined && { fill: mind.fill }),
 // head.ts, in `TELLS`
 fills: 'told',
+// motion.ts, in `betweenOf`, with `fill?: number | undefined` in `Between` in scenes.ts
+fill: live.doing.fill,
+// scenes.ts, after `sew()` in `frame`: a pile of paper beside him, a sheet for every tenth
+if (scene === 'idle') times(Math.floor((between.fill ?? 0) / 10), i => r(-8, 46 - i * 2, 12, 2, i % 2 === 0 ? PALE : LINE))
 ```
 
 </details>
