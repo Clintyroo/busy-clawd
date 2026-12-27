@@ -343,6 +343,8 @@ function startOver($: EngineInterface): void {
   void lookAgain($).catch(() => undefined)
   void lookAtCompany($).catch(() => undefined)
   void recount($).catch(() => tell($))
+  // Another conversation has no more usage than the last had. But there may be some again since then.
+  if (isSpent) void checkUsage($).catch(() => undefined)
 }
 
 /** A message has gone out or come in. He sits down to it, and from then on he thinks at his desk. */
@@ -401,13 +403,16 @@ function getThrough($: EngineInterface): void {
   isStuck = isSpent = false
   tell($)
 }
-/** Whether the account really is out of usage: too many requests at once are turned away in the same words. */
+/**
+ * Whether the account really is out of usage: too many requests at once are turned away in the same words. If it can't be
+ * looked up, he stays as he is.
+ */
 async function checkUsage($: EngineInterface): Promise<void> {
   const { rateLimits } = await $.session.usage()
   const at = await $.clock.now()
   const isOut = rateLimits.some(({ percentUsed, resetsAt }) => percentUsed >= FULL && !(resetsAt !== undefined && Date.parse(resetsAt) <= at))
-  if (!isOut || isInTurn) return
-  isSpent = true
+  if (isOut === isSpent || isInTurn) return
+  isSpent = isOut
   tell($)
 }
 
