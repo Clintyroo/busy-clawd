@@ -185,13 +185,16 @@ claude plugin test .
 
 | File | What's in it |
 |---|---|
-| `hooks/register.tsx` | follows the session and tells him what is going on |
+| `hooks/mind.ts` | what he knows, what he makes of whatever happens, and which of it wins: **start here** |
+| `hooks/news.ts` | everything that can happen, in his own words |
+| `hooks/register.tsx` | hears it from Claude Code, and only puts it like that |
+| `hooks/head.ts` | where the mind is: takes in the news, tells him, sets the clock |
+| `hooks/lookups.ts` | what nobody says and he has to look up: his agents, and usage |
 | `hooks/spots.tsx` | where he stands, and what his drawing is given |
 | `hooks/team.ts` | his agents: who is there, where each sits, how each ends |
 | `hooks/line.ts` | whether he gets through to Claude |
 | `hooks/aside.ts` | what is left running beside him |
-| `hooks/clock.ts` | everything he waits for meanwhile, by name |
-| `hooks/news.ts` | what can happen, in his own words |
+| `hooks/clock.ts` | what he waits for, by name |
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |

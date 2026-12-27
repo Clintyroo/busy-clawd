@@ -69,7 +69,7 @@ export const pick = <T extends Turn>(kind: Kind<T>, chosen: Chosen, last?: strin
   return from.find((_, i) => (at -= chances[i] ?? 0) < 0) ?? from[from.length - 1]
 }
 /** The same by its place in the list, which is what he is told, or `undefined` for nothing. */
-export const pickPlace = <T extends Turn>(kind: Kind<T>, ...rest: [chosen: Chosen, last?: string, can?: (turn: T) => boolean]): number | undefined => {
+export const pickPlace = <T extends Turn>(kind: Kind<T>, ...rest: [chosen: Chosen, last?: string, can?: (turn: T) => boolean, random?: () => number]): number | undefined => {
   const turn = pick(kind, ...rest)
 
   return turn && kind.turns.indexOf(turn)

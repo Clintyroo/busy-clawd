@@ -284,14 +284,14 @@ export const SILLY: Kind<Silly> = { id: 'silly', title: 'Lost in thought', when:
  * Which of those that are ticked to do for a working word, by its place in the list: the one that goes with it, if he can do
  * that where he is, or else any that he can. Without a word, as in the desktop app, it is any as well.
  */
-export const sillyFor = (act: Act, word = '', chosen: Chosen = {}): number | undefined => {
+export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random): number | undefined => {
   const can = (one: Silly): boolean => act === 'think' || one.isAtDesk !== true
   const named = SILLIES.find(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
-  const one = named ?? choose(SILLY, chosen, undefined, can)
+  const one = named ?? choose(SILLY, chosen, undefined, can, random)
 
   return one && SILLIES.indexOf(one)
 }
 /** How often he does one of them, once he has thought for a while. */
 const SOMETIMES = 1 / 6
 /** Which one it is to be for the think he has just begun, if any. */
-export const maybeSilly = (act: Act, word?: string, chosen?: Chosen): number | undefined => (Math.random() < SOMETIMES ? sillyFor(act, word, chosen) : undefined)
+export const maybeSilly = (act: Act, word?: string, chosen?: Chosen, random = Math.random): number | undefined => (random() < SOMETIMES ? sillyFor(act, word, chosen, random) : undefined)

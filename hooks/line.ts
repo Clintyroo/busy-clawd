@@ -8,8 +8,8 @@ export type Line = {
   /** Whether a request of his is out, and whether he can't get through with it. */
   isAsking: boolean
   isStuck: boolean
-  /** What Claude Code said ended the response. */
-  failure?: string
+  /** Why the response is about to end in an error. */
+  failure?: 'noAnswer' | 'noUsage' | 'other'
   /** Out of usage this is there. `usage.ts` finds that out, and what he does meanwhile. */
   spent?: Spent
   /** Whether his account was out of usage, as far as he heard, and nothing has shown since that there is some again. */
@@ -41,9 +41,8 @@ export const triesAgain = (line: Line): Line => {
 /** Something has arrived, so he can get through and there is usage left. */
 export const getsThrough = (line: Line): Line => {
   if (!line.isStuck && !line.isUnsure && line.spent === undefined && Object.keys(line.waits).length === 0) return line
-  const { spent: _, ...rest } = line
 
-  return { ...rest, isStuck: false, isUnsure: false, waits: {} }
+  return { ...line, isStuck: false, isUnsure: false, spent: undefined, waits: {} }
 }
 /** Something may have arrived. If it isn't reported as failed in a moment, it has. */
 export const mayGetThrough = (line: Line): Line => {
@@ -53,15 +52,16 @@ export const mayGetThrough = (line: Line): Line => {
 }
 
 /** A response begins. The next message wakes him, but an agent reporting back doesn't: not before Claude has answered it. */
-export const begins = ({ isAsking, spent, isUnsure }: Line, isWoken: boolean): Line => ({
-  isAsking,
+export const begins = (line: Line, isWoken: boolean): Line => ({
+  ...line,
   isStuck: false,
-  isUnsure: isUnsure || (isWoken && spent !== undefined),
-  ...(!isWoken && spent !== undefined && { spent }),
+  failure: undefined,
+  isUnsure: line.isUnsure || (isWoken && line.spent !== undefined),
+  spent: isWoken ? undefined : line.spent,
   waits: {},
 })
 /** Whether a response that ended in an error did so because he never got through. */
-export const isLost = ({ isStuck, failure }: Line): boolean => isStuck || failure === 'overloaded' || failure === 'server_error'
+export const isLost = ({ isStuck, failure }: Line): boolean => isStuck || failure === 'noAnswer'
 /**
  * A response is over. Woken for a message that was stopped before anything came of it, he goes back to sleep if there still is
  * no usage. Until something gets through that also goes for the next, which may begin before he has had time to look.
@@ -69,6 +69,6 @@ export const isLost = ({ isStuck, failure }: Line): boolean => isStuck || failur
 export const ends = (line: Line, wasCutShort: boolean): Line => ({
   ...line,
   isStuck: false,
-  isUnsure: wasCutShort && (line.isUnsure || line.failure === 'rate_limit' || line.failure === 'billing_error'),
+  isUnsure: wasCutShort && (line.isUnsure || line.failure === 'noUsage'),
   waits: {},
 })

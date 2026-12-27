@@ -1,7 +1,5 @@
-import { atom, read } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 
-import type { Doing } from '../types'
 import { columnsFor, ROWS } from './cells'
 import { chosenNow } from './choices'
 import { classicNow, visitNow } from './classic'
@@ -9,6 +7,8 @@ import { wornNow } from './closet'
 import { companyNow } from './company'
 import { arrives } from './entrance'
 import { nameOf, stageNow } from './falls'
+import { doingNow } from './head'
+import { seeWhatHeDoes } from './lookups'
 import { movementNow } from './movement'
 import { LOWER, rowsFor } from './perch'
 import { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -18,16 +18,6 @@ import { FROM_RIGHT, roomInClassic, roomInTerminal, styleHere, terminal } from '
  * Where he stands: beside the message box or, in a terminal's classic layout, on rows of his own above it. Here is how much
  * room there is and what his drawing is given. `clawd.tsx` draws him.
  */
-
-/** What he is told before there is anything to tell. */
-export const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
-const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
-/** What he is doing. `/clear` takes it out of `$.state`, and he is drawn again before anything new is there, so then it is what he was last told. */
-async function doingNow($: EngineInterface, latest: () => Doing): Promise<Doing> {
-  const kept = await read($, crew)
-
-  return kept === START ? latest() : kept
-}
 
 /** Columns kept free at the message box's left end, where the app says `5 subagents working`. */
 const WORDS = 30
@@ -39,8 +29,8 @@ const roomFor = (floatColumns: number, gutter: number): number => {
   return Math.max(0, Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / PER_COLUMN))))
 }
 
-/** Beside the message box, or nothing if there is no place for him there. `latest` is what he was last told, and `isSeen` is called once it is clear that he is to be seen. */
-export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePrompt'>, latest: () => Doing, isSeen: () => Promise<void>): Promise<RenderElement | undefined> {
+/** Beside the message box, or nothing if there is no place for him there. */
+export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePrompt'>): Promise<RenderElement | undefined> {
   if (e.surface !== 'desktop' && e.surface !== 'terminal') return undefined
 
   const now = await stageNow($)
@@ -51,12 +41,12 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   const room = isTerminal ? roomInTerminal(floatColumns) : roomFor(floatColumns, maxColumns)
   const rows = isTerminal ? rowsFor(floatRows) : HEIGHT / PER_ROW
   if (room === undefined || rows === undefined) return undefined
-  const doing = await doingNow($, latest)
+  const doing = await doingNow($)
   const [everyone, movement] = await Promise.all([wornNow($), movementNow($)])
   const most = await companyNow($)
   const chosen = await chosenNow($)
   const way = await arrives($, chosen)
-  await isSeen()
+  await seeWhatHeDoes($)
   const columns = isTerminal ? columnsFor(room) : (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
 
   // He stands on the message box's top edge, near its right end, at every window size.
@@ -76,7 +66,7 @@ export async function isReadOut($: EngineInterface): Promise<boolean> {
   return isScreenReader === true
 }
 /** The band above the message box is the only place in a terminal's classic layout. Anywhere else he has a better one. */
-export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, latest: () => Doing): Promise<RenderElement | undefined> {
+export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>): Promise<RenderElement | undefined> {
   terminal.isClassic = e.viewport?.isFullscreen === false
   if (!terminal.isClassic) return undefined
 
@@ -84,7 +74,7 @@ export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePromp
   const room = roomInClassic(e.props.bodyColumns, e.props.maxRows)
   if (now.isOff || here === 'gone' || picked === 'off' || e.props.hasSurvey || room === undefined || (await isReadOut($))) return undefined
   const { Box, Client } = $.ui.resolve(e)
-  const doing = await doingNow($, latest)
+  const doing = await doingNow($)
   const [everyone, movement, most, chosen] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($)])
   const columns = columnsFor(room)
 
