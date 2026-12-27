@@ -229,6 +229,7 @@ const now = (): Doing => ({
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
 let told = ''
+let retelling: Timer | undefined
 function tell($: EngineInterface): void {
   const act = actNow()
   if (isScreenAct(act)) {
@@ -243,7 +244,9 @@ function tell($: EngineInterface): void {
   // Read as it is written, so whichever write lands last holds the latest.
   void update($, crew, () => now()).catch(() => {
     told = ''
-    $.clock.after(1000, () => tell($))
+    // Once for all that was missed, or each of them would go on trying by itself for as long as it can't be written.
+    retelling?.cancel()
+    retelling = $.clock.after(1000, () => tell($))
   })
 }
 /**

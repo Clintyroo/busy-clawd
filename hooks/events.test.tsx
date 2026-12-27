@@ -23,6 +23,8 @@ const session = ($: Engine, on: On) => {
   let answers: () => Promise<object> = async () => ({ result: {} })
   let pieces: readonly Piece[] = []
   let clockIsSlow: Promise<void> | undefined
+  let isRefused = false
+  let tries = 0
   on('clock.now', async () => {
     await clockIsSlow
     return { value: now }
@@ -33,6 +35,8 @@ const session = ($: Engine, on: On) => {
   })
   on('state.get', { key: 'crew' }, () => ({ value: { value: seen.at(-1), version: seen.length } }))
   on('state.set', { key: 'crew' }, (_, e) => {
+    tries += 1
+    if (isRefused) return { deny: 'not now' } as never
     seen.push(e.value as Doing)
     return { value: { isSet: true, version: seen.length } }
   })
@@ -55,6 +59,8 @@ const session = ($: Engine, on: On) => {
     act: (): Act | undefined => seen.at(-1)?.act,
     lists: (by: typeof list) => void (list = by),
     answer: (by: typeof answers) => void (answers = by),
+    refuse: (is: boolean) => void (isRefused = is),
+    tries: () => tries,
     slowClock: (until: Promise<void> | undefined) => void (clockIsSlow = until),
     pass: async (ms: number): Promise<void> => {
       const until = now + ms
@@ -295,6 +301,21 @@ test('a tool he does not follow shows by its name alone, until Claude goes on', 
   expect(act()).toBe('web')
   await steps('t1')
   expect(act()).toBe('think')
+})
+
+test('while he cannot be told of anything he tries again once a second, however much was missed', async ($, on) => {
+  const { submit, starts, runs, ends, pass, refuse, tries, act } = session($, on)
+  await submit('sdk')
+  await starts('t1')
+  refuse(true)
+  for (let i = 0; i < 20; i++) await runs('Bash')
+  await ends('t1')
+  const before = tries()
+  await pass(10_000)
+  expect(tries() - before <= 10).toBe(true)
+  refuse(false)
+  await pass(1000)
+  expect(act()).toBe('done')
 })
 
 test('what a tool is called for is not a word inside another word', () => {
