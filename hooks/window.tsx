@@ -6,7 +6,7 @@ import { cells } from './cells'
 import type { Run, Style } from './cells'
 import { forgetLook, saveLook, wearOn, wornNow } from './closet'
 import { CREWS } from './crews'
-import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniGap, paint, pick, r, RED, stub } from './pixels'
+import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { ownHat, worn } from './minis'
 import { styleHere, terminal } from './terminal'
@@ -18,14 +18,13 @@ import { dress, sew, WARDROBE } from './wardrobe'
  */
 
 const PANE = 'wardrobe'
-/** How high it is above the message box of a terminal: all of it, if that leaves him somewhere to stand. */
-const rowsLeft = (): number => Math.max(6, Math.min(12, (terminal.rows ?? 24) - 16))
 /**
  * Opens it, and answers whether there was anywhere to. Open already, it only comes to the front. In a terminal it takes the
- * keys, unless there is something in the message box, and Escape closes it.
+ * keys, unless there is something in the message box, and Escape closes it. All of it is twelve rows there, and Claude Code
+ * leaves him room on top of it.
  */
 export async function openWardrobe($: EngineInterface): Promise<boolean> {
-  const { isPlaced } = await $.ui.open({ id: PANE, title: 'Clawd’s wardrobe', ...(terminal.isHere ? { columns: 40, rows: rowsLeft(), focus: true, closeOnEscape: true } : { columns: 72 }) })
+  const { isPlaced } = await $.ui.open({ id: PANE, title: 'Clawd’s wardrobe', ...(terminal.isHere ? { columns: 40, rows: 12, focus: true, closeOnEscape: true } : { columns: 72 }) })
 
   return isPlaced
 }
@@ -161,7 +160,7 @@ const miniStanding = (look: Look, who: number, origin = 0): readonly Part[] => {
   if (has === undefined) ownHat(1, 37, pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1))
   else has.body(1, 37, 46)
   has?.face(4, 39)
-  ;[4, 4 + miniGap()].forEach(x => r(x, 39, 1, 2, INK))
+  miniEyes().forEach(x => r(x, 39, 1, 2, INK))
 
   return paint.parts
 }
@@ -328,6 +327,13 @@ export function hangWardrobe(on: On): void {
       const { isFocused, placement } = e.props
       const isTerminal = e.surface === 'terminal'
       const isInline = isTerminal && placement === 'inline'
+      const keepOrUndress = (
+        <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
+          {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
+          {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
+          {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
+        </Box>
+      )
       // Beside the chat it is in front of him, and there is room to show him. Above the message box he stands on top of it.
       const rows = isTerminal && placement === 'dock' ? inCharacters(look, who, await styleHere($)) : []
 
@@ -349,11 +355,7 @@ export function hangWardrobe(on: On): void {
           <Text>
             {titleOf(who)}: {names}
           </Text>
-          <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })}>
-            {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
-            {idOf(look) !== NOTHING && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
-            {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
-          </Box>
+          {!isTerminal && keepOrUndress}
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
               <Button key={`tab-${id}`} plain label={mark(title, id === tab)} onPress={show({ tab: id })} />
@@ -372,6 +374,8 @@ export function hangWardrobe(on: On): void {
               <Button key={key} plain label={mark(name, isOn)} onPress={() => change($, wear)} />
             ))}
           </Box>
+          {/* These come and go, and a terminal goes by how many buttons come before the one that has the keys. */}
+          {isTerminal && keepOrUndress}
         </Box>
       )
     }

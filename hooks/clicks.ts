@@ -3,7 +3,7 @@ import type { ClientPointerEvent } from 'claude-code'
 import { IDLES } from './idles'
 import { FRAMES_PER_TICK, hasMoment, isAway, timeOf, wake } from './motion'
 import type { Live } from './motion'
-import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, miniGap, paint, put } from './pixels'
+import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, miniEyes, paint, put } from './pixels'
 import { frame, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW } from './scenes'
 import type { Idle, Part, Scene } from './scenes'
 
@@ -268,16 +268,18 @@ const drawMini = (hello: Hello, isStill: boolean): boolean => {
   const { frames = -1, letGo } = hello
   const top = (paint.parts.findLast(isMiniBody)?.[1] ?? 0) - paint.drop
   const turn = isStill ? 0 : turnOf(hello)
-  const smile = (from: number): void =>
-    [from, from + miniGap()].forEach(q => {
-      if (paint.isCoarse) return put(q, top + 2, 1, 2, INK)
+  const smile = (by: number): void =>
+    miniEyes().forEach(eye => {
+      // That small, a smile would only be a smudge.
+      if (paint.isCoarse) return put(eye, top + 2, 1, 2, INK)
+      const q = eye - by
       put(q - 1, top + 3, 1, 1, INK)
       put(q, top + 2, 1, 1, INK)
       put(q + 1, top + 3, 1, 1, INK)
     })
   if (isStill && frames >= 0) {
     clicked.face?.(4, top + 2)
-    smile(4)
+    smile(0)
   }
   if (isStill) return frames >= 0
   const by = half(armOf(hello) / 2)
@@ -289,8 +291,8 @@ const drawMini = (hello: Hello, isStill: boolean): boolean => {
   // One that has just finished has its own smile.
   if (turn === 0 || letGo?.isAll === true) return false
   clicked.face?.(half(4 - turn), top + 2)
-  if (turn === 1) smile(3)
-  else [4, 4 + miniGap()].forEach(q => put(half(q - turn), top + 2, 1, 2, INK))
+  if (turn === 1) smile(1)
+  else miniEyes().forEach(q => put(half(q - turn), top + 2, 1, 2, INK))
 
   return true
 }

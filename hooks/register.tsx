@@ -8,7 +8,7 @@ import { columnsFor, ROWS } from './cells'
 import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
-import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal } from './terminal'
+import { FROM_RIGHT, NO_PLACE, NOWHERE, roomInTerminal, styleHere, terminal, TYPE_IT } from './terminal'
 import { hangWardrobe, openWardrobe } from './window'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
@@ -388,13 +388,23 @@ async function arrives($: EngineInterface): Promise<number | undefined> {
   return arrival
 }
 
+/** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had. */
+async function addCommand($: EngineInterface): Promise<void> {
+  await $.command.register({ name: 'clawd', description: 'Open Clawd’s wardrobe', immediate: true })
+}
+
+/** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
+async function answerRightClick($: EngineInterface): Promise<void> {
+  if (!(await openWardrobe($)) && terminal.isHere) $.ui.toast(TYPE_IT)
+}
+
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = (on, options) => {
   terminal.picked = options.style
 
   on('session.start', async ($, e, next) => {
     terminal.isHere = e.surface === 'terminal'
-    void $.command.register({ name: 'clawd', description: 'Open Clawd’s wardrobe', immediate: true }).catch(() => undefined)
+    void addCommand($).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
     void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
@@ -631,7 +641,7 @@ export const register: Register = (on, options) => {
 
   // Comes from his own drawing, on a right-click on him, and only ever says this one thing.
   on('ui.message', ($, e, next) => {
-    if (JSON.stringify(e.data) === '{"wardrobe":true}') void openWardrobe($).catch(() => undefined)
+    if (JSON.stringify(e.data) === '{"wardrobe":true}') void answerRightClick($).catch(() => undefined)
 
     return next(e)
   })
@@ -661,7 +671,6 @@ export const register: Register = (on, options) => {
     const isTerminal = e.surface === 'terminal'
     const { floatColumns, floatRows, maxColumns } = e.props
     const room = isTerminal ? roomInTerminal(floatColumns, floatRows) : roomFor(floatColumns, maxColumns)
-    if (isTerminal && e.viewport !== undefined) terminal.rows = e.viewport.rows
     if (room === undefined) return next(e)
     const everyone = await wornNow($)
     const way = await arrives($)

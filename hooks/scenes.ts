@@ -6,7 +6,7 @@ import { IDLES, isIn } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
 import type { Known, Plane, Reading, Show, Staged } from './mail'
 import { ownHat, worn } from './minis'
-import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniGap, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
+import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
 import { dress, sew } from './wardrobe'
 
@@ -622,7 +622,7 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
   Object.assign(clicked, { arm: [...arm, ...hold], sew: (by: number) => on?.side(13, rightAt + 2 - by, top + 5, true), face: on?.face })
   if (clicked.mini?.(id) === true) return
   on?.face(4, top + 2 + (isDone || isNodding ? 0 : ey))
-  ;[4, 4 + miniGap()].forEach(q => {
+  miniEyes().forEach(q => {
     // A smile that small would only be a smudge, drawn coarsely.
     if (isDone && !paint.isCoarse) {
       r(q - 1, top + 3, 1, 1, INK)

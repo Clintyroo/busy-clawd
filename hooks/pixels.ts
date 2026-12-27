@@ -153,8 +153,8 @@ export const stamp = (x: number, y: number, rows: readonly string[], inks: Reado
     for (const run of row.matchAll(/([^.])\1*/g)) put(x + run.index / 2, y + j / 2, run[0].length / 2, 0.5, inks[run[1] ?? ''] ?? INK)
   })
 
-/** How far a helper's right eye is from its left. Drawn coarsely, it would otherwise be on the very edge of its face. */
-export const miniGap = (): number => (paint.isCoarse ? 6 : 7)
+/** Where a helper's eyes are, from its own left edge. Drawn coarsely they are a little nearer to each other, or one would be on the very edge of its face. */
+export const miniEyes = (): readonly [number, number] => (paint.isCoarse ? [3, 9] : [4, 11])
 
 // ---- Clawd's own pieces ----
 

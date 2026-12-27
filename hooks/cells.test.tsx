@@ -1,11 +1,15 @@
 import { expect, test } from 'claude-code/testing'
 
+import type { Look } from '../types'
+import { ARRIVALS } from './arrivals'
 import { ACROSS, BLOCKS, cells, columnsFor, DOTS, ROWS, styleFor, STYLES } from './cells'
-import type { Run } from './cells'
+import type { Run, Style } from './cells'
+import { CREWS } from './crews'
 import { IDLES } from './idles'
-import { CLAY, GOLD, GRAY, INK, LINE, paint, PAPER } from './pixels'
-import { COMPUTERS, frame, WIDTH } from './scenes'
+import { CLAY, GOLD, GRAY, INK, LINE, paint, PAPER, RED } from './pixels'
+import { COMPUTERS, frame, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
+import { WARDROBE } from './wardrobe'
 
 // How he comes out as characters, in a terminal.
 
@@ -14,14 +18,16 @@ const SCENES: Scene[] = ['idle', 'ponder', 'think', 'pause', 'done', 'sleep', 's
 const MANY = { timeoutMs: 30_000 }
 
 /** Draws as he is drawn in a terminal, and puts it back for whoever is next. */
-const coarsely = <T,>(draw: () => T): T => {
-  paint.isCoarse = true
+const coarsely = <T,>(draw: () => T, style: Style = 'blocks'): T => {
+  Object.assign(paint, { isCoarse: true, isCoarsest: style === 'quarters' })
   try {
     return draw()
   } finally {
-    paint.isCoarse = false
+    Object.assign(paint, { isCoarse: false, isCoarsest: false })
   }
 }
+/** What some terminals leave out though they draw the rest: six that Unicode has apart from the others. */
+const SCARCE = [0x1cea0, 0x1cea3, 0x1cea8, 0x1ceab, 0x1fbe6, 0x1fbe7].map(code => String.fromCodePoint(code))
 /** The color of every dot, read back from the characters: 2 to a column and 4 to a row. */
 const dotsOf = (rows: readonly Run[][]): (string | undefined)[][] =>
   rows.flatMap(runs =>
@@ -46,7 +52,7 @@ test('there is one character for each way to fill eight dots', () => {
 })
 
 test('every frame of every scene fills its characters, in every style, and is little enough to draw', MANY, () => {
-  const known = { blocks: new Set(BLOCKS), dots: new Set(DOTS), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█') }
+  const known = { blocks: new Set(BLOCKS.filter(one => !SCARCE.includes(one))), dots: new Set(DOTS), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█') }
   const helpers: Helper[] = [{ id: 0, age: 30, place: 0 }]
   const wrong: unknown[] = []
   coarsely(() => {
@@ -155,7 +161,7 @@ test('something on his head keeps its color, and something over it is not painte
   // A leaf that has landed, and one still on its way down.
   expect(only([0, 2, 4, 2, GOLD], head)).toEqual({ text: BLOCKS[0b11111100], color: GOLD })
   expect(only([0, 0, 2, 2, GOLD], head)).toEqual({ text: '▄', color: CLAY })
-  expect(only([0, 0, 2, 2, GOLD])).toEqual({ text: BLOCKS[0b1], color: GOLD })
+  expect(only([0, 0, 2, 2, GOLD])).toEqual({ text: '▘', color: GOLD })
 })
 
 test('a character with nothing behind it keeps the two colors that say the most', () => {
@@ -180,7 +186,134 @@ test('all he does to pass the time can be seen, in every style', () => {
   expect(wrong).toEqual([])
 })
 
-test('a style nobody has heard of is the usual one', () => {
-  expect([...STYLES].map(styleFor)).toEqual([...STYLES])
-  expect([undefined, '', 'braille', 3].map(styleFor)).toEqual(['blocks', 'blocks', 'blocks', 'blocks'])
+test('a dot in a corner is still there without the characters that are only that, but a corner of something larger is not blown up', () => {
+  for (const [x, y, instead] of [[0, 0, '▘'], [2, 0, '▝'], [0, 6, '▖'], [2, 6, '▗']] as const) {
+    expect([x, y, only([x, y, 2, 2, GOLD])]).toEqual([x, y, { text: instead, color: GOLD }])
+    // On something else it is that one dot and no more, with its two colors the other way round.
+    const dots = dotsOf([[only([0, 0, 4, 8, PAPER], [x, y, 2, 2, GOLD]) ?? { text: '' }]]).flat()
+    expect([x, y, dots.filter(dot => dot === GOLD).length, dots.filter(dot => dot === PAPER).length]).toEqual([x, y, 1, 7])
+  }
+  // Two characters each with half of something two dots wide: both are there, and of something wide neither end sticks out.
+  const short = dotsOf(cells([[2, 6, 4, 2, GOLD]], 0, 'blocks')).flat().filter(dot => dot === GOLD)
+  expect(short.length > 0).toBe(true)
+  const wide = dotsOf(cells([[2, 6, 12, 4, GOLD]], 0, 'blocks'))
+  expect(wide[2]?.includes(GOLD)).toBe(false)
+})
+
+test('he is made of blocks only where they are sure to be there, and of whatever was picked anywhere', () => {
+  const xterm = 'xterm-256color'
+  const sure = [{ term: 'xterm-kitty' }, { term: 'xterm-ghostty' }, { term: xterm, program: 'ghostty' }, { term: 'foot' }, { term: 'foot-extra' }, { term: xterm, vte: '7800' }, { term: xterm, vte: '8203' }]
+  const unsure = [
+    {},
+    { term: xterm },
+    { term: xterm, program: 'vscode' },
+    { term: xterm, program: 'Apple_Terminal' },
+    { term: xterm, program: 'iTerm.app' },
+    { term: xterm, program: 'WezTerm' },
+    { term: xterm, vte: '7600' },
+    // Started from GNOME's, which leaves its number behind.
+    { term: xterm, program: 'vscode', vte: '8203' },
+    { term: 'alacritty', vte: '8203' },
+    { term: 'tmux-256color', program: 'tmux' },
+  ]
+  expect(sure.map(terminal => styleFor('auto', terminal))).toEqual(sure.map(() => 'blocks'))
+  expect(unsure.map(terminal => styleFor('auto', terminal))).toEqual(unsure.map(() => 'quarters'))
+  for (const terminal of [...sure, ...unsure]) expect(STYLES.map(style => styleFor(style, terminal))).toEqual([...STYLES])
+  expect([undefined, '', 'braille', 3].map(name => styleFor(name, { term: xterm }))).toEqual(['quarters', 'quarters', 'quarters', 'quarters'])
+})
+
+const THINGS: Look[] = (['hat', 'clothes', 'accessory'] as const).flatMap(slot => Object.keys(WARDROBE[slot]).map(id => ({ [slot]: id })))
+const LOOKS: Look[] = [...THINGS, ...Object.values(CREWS).map(({ him }) => him)]
+
+test('whatever he has on can be seen, in every style', MANY, () => {
+  const wrong: unknown[] = []
+  for (const style of STYLES) {
+    const seen = (look?: Look): string => JSON.stringify(cells(coarsely(() => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, look && { outfit: look }), style), 0, style))
+    const bare = seen()
+    for (const look of LOOKS) if (seen(look) === bare) wrong.push([style, look])
+  }
+  // Eight dots only have one color between them, so there these two stay as pale as the rest of him.
+  expect(wrong).toEqual([['dots', { accessory: 'cheeks' }]])
+})
+
+test('nothing he has on his face hides an eye that would show in the app', MANY, () => {
+  const wrong: unknown[] = []
+  for (const style of ['blocks', 'quarters'] as const) {
+    for (const look of LOOKS) {
+      const parts = coarsely(() => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { outfit: look }), style)
+      const dots = dotsOf(cells(parts, 0, style))
+      parts.forEach(([x, y, w, h, color], i) => {
+        if (color !== INK || w !== 2 || h !== 4 || parts.slice(i + 1).some(([left, top, wide, high]) => left < x + w && x < left + wide && top < y + h && y < top + high)) return
+        // Dark, or open to the dark behind him, somewhere right where it is.
+        const isThere = [0, 1].some(a => [0, 1].some(b => ([INK, undefined] as unknown[]).includes(dots[Math.floor(y / 2) + b]?.[Math.floor(x / 2) + a])))
+        if (!isThere) wrong.push([style, look, x])
+      })
+    }
+  }
+  expect(wrong).toEqual([])
+})
+
+/** A mini beside him, dressed or not, in its own characters. */
+const miniIn = (style: Style, look?: Look, age = 30, more: Partial<Helper> = {}): Run[][] =>
+  cells(coarsely(() => frame('idle', 0, 0, undefined, { helpers: [{ id: 0, age, place: 0, ...(look && { wears: look }), ...more }], room: 1 }), style), 1, style)
+
+test('a mini shows its hat, and the color of its clothes, and always both its eyes', MANY, () => {
+  const wrong: unknown[] = []
+  for (const style of ['blocks', 'quarters'] as const) {
+    const bare = JSON.stringify(miniIn(style, {}))
+    // Glasses and the like are left out, as its whole face is six dots wide.
+    for (const look of [...THINGS.filter(({ accessory }) => accessory === undefined), { accessory: 'wings' }, { accessory: 'bat' }]) {
+      const rows = miniIn(style, look)
+      if (JSON.stringify(rows) === bare) wrong.push([style, look, 'is not to be seen'])
+      const face = dotsOf(rows).slice(4 * 4 + 3, 5 * 4 + 2).map(row => row.slice(2, 8))
+      const eyes = [1, 4].map(x => face.some(row => row[x] === undefined || row[x] === INK))
+      if (eyes.includes(false)) wrong.push([style, look, eyes])
+    }
+  }
+  expect(wrong).toEqual([])
+})
+
+test('a mini at work has a laptop with an edge on every side, whatever is on it', () => {
+  for (const style of ['blocks', 'quarters'] as const) {
+    for (const id of [0, 1, 2]) {
+      for (let age = 14; age < 60; age += 3) {
+        const dots = dotsOf(miniIn(style, undefined, age, { id }))
+        const [top, bottom] = [dots.findIndex(row => row[13] === GRAY), 23]
+        const edge = [10, 17].flatMap(x => dots.slice(top, bottom + 1).map(row => row[x])).concat(...[top, bottom].map(y => (dots[y] ?? []).slice(10, 18)))
+        expect([style, id, age, new Set(edge)]).toEqual([style, id, age, new Set([GRAY])])
+      }
+    }
+  }
+})
+
+test('a mini whose work failed has a red laptop, and one that was stopped does not', () => {
+  for (const style of ['blocks', 'quarters'] as const) {
+    const has = (cut: 'failed' | 'stopped'): boolean => dotsOf(miniIn(style, undefined, 30, { leaving: 6, cut })).flat().includes(RED)
+    expect([style, has('failed'), has('stopped')]).toEqual([style, true, false])
+  }
+})
+
+test('every way he turns up can be seen in every style, and ends with him just standing there', MANY, () => {
+  const wrong: unknown[] = []
+  for (const style of STYLES) {
+    const outfits = [undefined, CREWS.wizards?.him, CREWS.space?.him]
+    for (const outfit of outfits) {
+      const draw = (arriving?: { which: number; t: number }): string =>
+        JSON.stringify(cells(coarsely(() => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { ...(outfit && { outfit }), arriving }), style), 0, style))
+      const standing = draw()
+      ARRIVALS.forEach(({ name, lasts }, which) => {
+        const looks = new Set(Array.from({ length: lasts }, (_, t) => draw({ which, t })))
+        if (looks.size < 6) wrong.push([style, name, looks.size])
+        if (draw({ which, t: lasts }) !== standing) wrong.push([style, name, 'does not end standing'])
+      })
+    }
+  }
+  expect(wrong).toEqual([])
+})
+
+test('he is up against the right-hand side, where nothing of him is cut off, with and without a mini', () => {
+  for (const room of [0, 1]) {
+    const dots = dotsOf(cells([[room * HELPER_WIDTH + WIDTH - 2, 0, 2, 2, GOLD]], room, 'quarters'))
+    expect([room, dots[0]?.at(-1)]).toEqual([room, GOLD])
+  }
 })

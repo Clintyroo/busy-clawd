@@ -221,7 +221,7 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
   const height = ROWS * deep
   const dots: Dot[] = Array.from({ length: width * height })
   const writing = style === 'quarters' ? writingIn(parts) : undefined
-  /** Where he has an open eye, if nothing has come in front of it. */
+  /** Where he or a mini has an open eye, if nothing has come in front of it. */
   const eyes = new Set<number>()
 
   /** From which dot to which. Whatever is a pixel of his or more is never lost, such as an eye that is shut. */
@@ -234,6 +234,7 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
   const isPeak = (part: Part, [before, after]: readonly (Part | undefined)[]): boolean =>
     [before, after].every((one, i) => one?.[4] === INK && part[4] === INK && one[2] === part[2] && one[0] === part[0] + (i * 2 - 1) * part[2] && one[1] === part[1] + part[3])
   const isOpenEye = (part?: Part): boolean => part?.[4] === INK && part[2] === 2 && part[3] === 4
+  const isMiniEye = ([, , w, h, color]: Part): boolean => color === INK && w === 1 && h === 2
   const fill = (color: string, left: number, top: number, right: number, bottom: number): void => {
     for (let j = top; j < bottom; j++) if (left < right) dots.fill(color, j * width + left, j * width + right)
   }
@@ -262,7 +263,7 @@ export const cells = (parts: readonly Part[], room: number, style: Style): Run[]
     }
     const ink = style === 'quarters' && color === INK && h === 1 ? LID : color
     fill(ink, left, top, right, bottom)
-    if (isOpenEye(part)) for (let j = top; j < bottom; j++) eyes.add(j * width + left)
+    if (isOpenEye(part) || isMiniEye(part)) for (let j = top; j < bottom; j++) eyes.add(j * width + left)
   })
 
   const isDot = (x: number, y: number): boolean => x >= 0 && x < width && dots[y * width + x] !== undefined

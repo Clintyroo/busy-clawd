@@ -104,7 +104,8 @@ const popsUpAndWaves = (t: number): void => {
 }
 
 const springsUp = (t: number): void => {
-  const x = (hidden() + 1) * Math.exp(-t / 12) * Math.cos((Math.PI * t) / 7.5)
+  // Drawn coarsely the last few bounces would only be a flicker, so he is done as he next passes the middle.
+  const x = paint.isCoarse && t >= 33.75 ? 0 : (hidden() + 1) * Math.exp(-t / 12) * Math.cos((Math.PI * t) / 7.5)
   const up = x < 0 ? Math.min(11, -x) : 0
   if (up > 1) for (let y = 0; y < up + 1; y += 2) r(19 + ((y / 2) % 2) * 2, 47 - y, 8, 1, y % 4 === 0 ? GRAY : LINE)
   him({ down: t <= 7 && x > 0 ? x : -up, squash: t > 7 && x > 0 ? Math.min(6, x) : 0, arms: Math.min(6, up * 0.8), look: up > 5 ? 'happy' : 'open' })
