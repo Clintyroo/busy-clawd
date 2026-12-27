@@ -1,8 +1,9 @@
 import type { Shell } from '../types'
+import { nightcapOn } from './costumes'
 import { during, him, isIn, mug } from './idles'
 import { ownHat } from './minis'
 import type { Worn } from './minis'
-import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, edge, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
+import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
@@ -91,17 +92,13 @@ export const goesOff = (x: number, y: number, w: number, h: number, u: number): 
   r(x, y + h / 2 - 1, w, 2, INK)
   r(x + w / 2 - 24 * (1 - u), y + h / 2 - 1, 48 * (1 - u), 1, PALE)
 }
-/** His nightcap, on a head whose top is at `y`. It comes and goes over the top: `on` is how far down it is, from 0 to 1. */
+/**
+ * His nightcap, on a head whose top is at `y`. It comes and goes over the top: `on` is how far down it is, from 0 to 1. With
+ * the one from his wardrobe on already he needs no other.
+ */
 export const nightcap = (y: number, on: number): void => {
-  if (on <= 0) return
-  const top = y - Math.round(34 * (1 - ease(on, 0, 1)))
-  r(12, top - 5, 22, 3, BLUE)
-  r(11, top - 8, 19, 3, BLUE)
-  r(13, top - 10, 12, 2, BLUE)
-  r(8, top - 6, 4, 7, BLUE)
-  edge(6, Math.round(top) + 1, 5, 5)
-  r(6, top + 1, 5, 5, PAPER)
-  r(11, top - 2, 26, 3, PAPER)
+  if (on <= 0 || dressed.hasNightcap === true) return
+  nightcapOn(12, y - Math.round(34 * (1 - ease(on, 0, 1))))
   dressed.over?.()
 }
 /** One quiet round: a sip of cocoa, and later he nods off for a moment and catches himself. */
@@ -111,7 +108,9 @@ const NODS = [120, 136, 141, 143] as const
 const WIDE_AWAKE = 150
 const isStirring = (t: number): boolean => isIn(t % NIGHT, ...SIPS) || isIn(t % NIGHT, NODS[0], NODS[3])
 /** Standing there with his nightcap and his cocoa, as far as they have come, from 0 to 1. */
-export const goodnight = (t: number, cap: number, cocoa: number, leaving: number): void => {
+export const goodnight = (t: number, comes: number, cocoa: number, leaving: number): void => {
+  // He only looks up for one that is on its way.
+  const cap = dressed.hasNightcap === true ? 1 : comes
   const p = t % NIGHT
   const has = ease(cocoa, 0, 1)
   const sip = during(p, ...SIPS, 5) * (1 - leaving)

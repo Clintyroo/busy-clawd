@@ -193,16 +193,17 @@ const [hatted, hatless] = [fitOf(true), fitOf(false)]
 /** Where his sleeves are among the pieces drawn, how many each takes, and his shoulders on the screen: their height, and his left and right side. */
 let sleeves: [number, number][] = []
 let shoulders: readonly [number, number, number] | undefined
-/** Has him wear something from the next piece of him on. His nightcap, `cap` from 0 to 1, takes the place of any other hat. */
+/** Has him wear something from the next piece of him on. His nightcap, `cap` from 0 to 1, takes the place of any other hat, unless it is what he has on. */
 export const dress = (look: Look = NOTHING, cap = 0): void => {
   for (const key in dressed) delete dressed[key as keyof typeof dressed]
   sleeves = []
   shoulders = undefined
   if (isSameLook(look, NOTHING)) return
   // A hat goes as the nightcap comes, and is gone before that lands.
-  const gone = Math.min(1, cap / 0.8)
+  const hasNightcap = look.hat === 'nightcap'
+  const gone = hasNightcap ? 0 : Math.min(1, cap / 0.8)
   const { garment, extra, hat, line, view, mouth, isCovered, isSealed, its, tall, low, top } = (gone < 1 ? hatted : hatless)(look)
-  Object.assign(dressed, { isCovered, isSealed, isTied: extra?.isTied === true, ...(view && { view }), ...(mouth !== undefined && { mouth }) })
+  Object.assign(dressed, { isCovered, isSealed, isTied: extra?.isTied === true, hasNightcap, ...(view && { view }), ...(mouth !== undefined && { mouth }) })
 
   /** Where something on his shoulder stands: on his arm, or on the laptop he sits behind. */
   let floor: number | undefined

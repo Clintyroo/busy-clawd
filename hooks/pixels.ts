@@ -160,6 +160,7 @@ export type Look = 'open' | 'shut' | 'happy'
  * brim. `mouth` is how far down there his mouth reaches, if not as far as it does with nothing on. It is `isCovered` if it
  * doesn't show even when it is open, and `isSealed` if nothing gets out of it. `sleeve` is how many pieces the arm drawn
  * last has on, and `isTied` is for his clothes: there is something around his neck, so they leave out a tie of their own.
+ * With `hasNightcap` the hat he picked is his nightcap already.
  */
 export const dressed: {
   body?: (x: number, y: number, h: number) => void
@@ -172,6 +173,7 @@ export const dressed: {
   isSealed?: boolean
   sleeve?: number
   isTied?: boolean
+  hasNightcap?: boolean
   hat?: Worn
 } = {}
 export type View = readonly [left: number, right: number, low: number, high?: number]

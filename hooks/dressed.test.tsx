@@ -110,7 +110,7 @@ const colorAt = (parts: readonly Part[], x: number, y: number, before = parts.le
   return undefined
 }
 /** What stands on his arm and goes with it, and the colors of its lower end. */
-const ON_HIS_ARM: Readonly<Record<string, readonly string[]>> = { bird: ['#6aabf1', LINE], sparkler: ['#7f958a'] }
+const ON_HIS_ARM: Readonly<Record<string, readonly string[]>> = { bird: ['#6aabf1', LINE], sparkler: ['#7f958a'], teddy: ['#8f5d3b'] }
 /** The dots under a thought make way for a hat, his eyes stay out of a hood, and his mouth is above a collar. */
 const isDot = (part: Part): boolean => part[4] === PALE && part[2] === part[3] && part[2] <= 3
 const isEye = (part: Part): boolean => part[4] === INK && (part[2] === 2 || part[2] === 4) && part[3] <= 4
@@ -237,7 +237,8 @@ const look = (): Found => {
         if (parts.some(part => part[0] < 0 || part[1] < 0 || part[2] <= 0 || part[3] <= 0 || part[0] + part[2] > his + WIDTH || part[1] + part[3] > HEIGHT)) sticksOut.add(say)
         // Glasses are around them, and a beard comes up between them.
         if (!ON_HIS_FACE.has(outfit.accessory ?? '') && outfit.accessory !== 'beard' && !hasClearEyes(parts, outfit.clothes === 'ghost' ? PAPER : CLAY)) hidesEyes.add(say)
-        if (GOES_BY_IT.includes(name)) continue
+        // With the nightcap from his wardrobe on he puts on no other, which has a test of its own.
+        if (GOES_BY_IT.includes(name) || (cap > 0 && outfit.hat === 'nightcap')) continue
         const { worn, isAllThere } = wornIn(parts, bare)
         if (!isAllThere) changed.add(say)
         if (worn.some(part => part[0] < his)) overHelpers.add(say)
@@ -254,7 +255,7 @@ const look = (): Found => {
           const feet = lowOf(worn.filter(([x, , , , color]) => x < body[0] && feetOf.includes(color)))
           if (outfit.clothes === undefined && !bare.some(([x, y, w]) => Math.abs(y - feet) <= 0.5 && x < body[0] - 1 && x + w > body[0] - 3)) floats.add(say)
         }
-        // Sleeves, a bird and a sparkler go with his arms, and what is on his face with his eyes. Behind the message box, and as his nightcap comes, there is less and less of the rest.
+        // Sleeves and what stands on his arm go with his arms, and what is on his face with his eyes. Behind the message box, and as his nightcap comes, there is less and less of the rest.
         if (Object.keys(outfit).length > 1 || feetOf !== undefined || ON_HIS_FACE.has(accessory ?? '')) continue
         const sleeves = sleevesIn(parts)
         const rest = worn.filter(part => !sleeves.includes(part))
@@ -283,7 +284,7 @@ test('and it is as sharp as he is', MANY, none('blurred'))
 test('what he wears moves with him, and never jumps from one frame to the next', MANY, none('jumps'))
 test('an accessory stays on him: it goes no further past his sides than when he just stands there', MANY, none('slipsOff'))
 test('his eyes stay on his face, clear of a hood, a brim and a collar', MANY, none('hidesEyes'))
-test('a bird and a sparkler always stand on his arm or his laptop', MANY, none('floats'))
+test('a bird, a sparkler and a teddy always stand on his arm or his laptop', MANY, none('floats'))
 
 test('nothing is drawn over a hat while he thinks or passes the time, and nothing of it is missing', MANY, () => {
   const wrong = new Set<string>()
@@ -353,7 +354,8 @@ test('his nightcap takes the place of any other hat, which goes bit by bit and i
     const bare = moment()
     const [, top = 0] = bodyOf(bare) ?? []
     const brim = bare.find(([, , w, h]) => w === 26 && h === 3)
-    for (const [hat, outfit] of HATS) {
+    // The one from his wardrobe stays where it is, which is for the next test.
+    for (const [hat, outfit] of HATS.filter(([name]) => name !== 'nightcap')) {
       const { worn } = wornIn(moment(outfit), bare)
       const now = worn.length === 0 ? ([0, 0] as const) : ([Math.max(0, top - topOf(worn)), Math.max(0, lowOf(worn) - top)] as const)
       const then = high.get(hat)
@@ -368,9 +370,36 @@ test('his nightcap takes the place of any other hat, which goes bit by bit and i
   expect(wrong).toEqual([])
 })
 
+test('with the nightcap from his wardrobe on he never has two, and it stays put as he runs out of usage, dozes off and wakes', () => {
+  const outfit = only('hat', 'nightcap')
+  const its = piecesOf(outfit)
+  const brim = its.find(([, , w, h, color]) => w === 26 && h === 3 && color === PAPER)
+  const wrong: unknown[] = []
+  const caps = new Set<number>()
+  const see = (moment: Moment, { cap, swap, scene }: Live, i: number): void => {
+    const parts = moment(outfit)
+    const [left, top = 0] = bodyOf(parts) ?? []
+    // Down behind the message box there is less of it.
+    if (swap !== undefined || left === undefined) return
+    caps.add(cap)
+    const there = its.map(([x, y, w, h, color]): Part => [x + left, y + top, w, h, color])
+    const isAllThere = there.every(piece => parts.some(part => isSame(part, piece)))
+    const brims = parts.filter(([, , w, h, color]) => w === brim?.[2] && h === brim[3] && color === PAPER).length
+    if (!isAllThere || brims !== 1) wrong.push([scene, i, cap, isAllThere, brims])
+  }
+  // Each goes on until he has done smiling at the click.
+  play({ news: [[5, { act: 'spent' }], [90, { act: 'idle' }]], frames: 140 }, see)
+  play({ from: { act: 'spent' }, click: 60, frames: 160, wears: outfit }, see)
+  for (const cap of [0, 1]) play({ set: { scene: 'sleep', wanted: 'sleep', since: 60, aloft: 6, cap }, click: 60, frames: 160, wears: outfit }, see)
+  expect([wrong, caps.size > 10, caps.has(0), caps.has(1)]).toEqual([[], true, true, true])
+  // It is the very same one that he puts on by himself.
+  const all = (parts: readonly Part[]): string => shows(parts, 0, 0, WIDTH, HEIGHT).map(i => parts[i]?.[4]).join()
+  for (const scene of ['spent', 'sleep'] as const) expect([scene, all(still(scene, outfit, { t: 60, cap: 1 })) === all(still(scene, {}, { t: 60, cap: 1 }))]).toEqual([scene, true])
+})
+
 test('something on his shoulder is in front of his hat, his nightcap and his headphones', () => {
   const wrong: unknown[] = []
-  for (const name of ['bird', 'pencil', 'sparkler']) {
+  for (const name of ['pencil', ...Object.keys(ON_HIS_ARM)]) {
     const its = piecesOf(only('accessory', name))
     const looks: [string, (outfit: Outfit) => Part[]][] = [['standing', standing], ['asleep', outfit => still('sleep', outfit, { cap: 1 })], ['spent', outfit => still('spent', outfit, { cap: 1 })], ['music', outfit => passing('Listens to music', 30, outfit)]]
     for (const [hat] of HATS) {
@@ -389,7 +418,8 @@ test('something on his shoulder is in front of his hat, his nightcap and his hea
 test('he puts on headphones unless there is something on his ears, and then only nods along', () => {
   const cups = (outfit: Outfit, t: number): number => passing('Listens to music', t, outfit).filter(([, , w, h, color]) => w === 4 && h === 6 && color === PALE).length
   const without = HATS.filter(([, outfit]) => cups(outfit, 30) === 0).map(([hat]) => hat)
-  expect(without.sort()).toEqual(['cow', 'frog', 'headphones', 'sheep', 'space'])
+  // The bobble of his nightcap hangs down beside one of them.
+  expect(without.sort()).toEqual(['cow', 'frog', 'headphones', 'nightcap', 'sheep', 'space'])
   for (const hat of without) for (let t = 0; t < 84; t++) expect([hat, t, cups(only('hat', hat), t)]).toEqual([hat, t, 0])
   // They go over a hood or a sheet.
   expect(CLOTHES.filter(([, outfit]) => cups(outfit, 30) !== 2)).toEqual([])
@@ -398,7 +428,7 @@ test('he puts on headphones unless there is something on his ears, and then only
 /** The colors that are only ever on the front of something. */
 const FRONTS: Readonly<Record<string, readonly string[]>> = {
   suit: [PAPER, RED], chef: ['#4d5162', PALE], sheriff: [GOLD], wizard: [GOLD, CLAY], space: [RED, GOLD], robe: [GOLD], gown: [GOLD], tuxedo: [PAPER, RED], waistcoat: ['#2f8560', GOLD], raincoat: ['#d9982b'], skeleton: [PAPER],
-  santa: [GOLD], hoodie: [PAPER, '#6a48a3'], varsity: [PAPER, GOLD], heart: [RED], lab: ['#2f9c9c', RED], scrubs: ['#2f8560'], dungarees: [GOLD, '#6aabf1'], apron: ['#3f70b8'], football: [PAPER], glitter: [PAPER, RED], hero: ['#6aabf1', GOLD], snowman: ['#4d5162'], penguin: [PAPER], duckling: ['#efd291'],
+  santa: [GOLD], hoodie: [PAPER, '#6a48a3'], varsity: [PAPER, GOLD], heart: [RED], lab: ['#2f9c9c', RED], scrubs: ['#2f8560'], dungarees: [GOLD, '#6aabf1'], apron: ['#3f70b8'], football: [PAPER], glitter: [PAPER, RED], hero: ['#6aabf1', GOLD], snowman: ['#4d5162'], penguin: [PAPER], duckling: ['#efd291'], night: [PAPER], bear: ['#efd291'], dino: ['#c3dc35'],
 }
 test('from behind nothing shows of the front of his clothes, his accessories and his hat', () => {
   const wrong: unknown[] = []
@@ -411,7 +441,7 @@ test('from behind nothing shows of the front of his clothes, his accessories and
   for (const t of [9, 20, 33, 45]) {
     for (const [name, outfit] of CLOTHES) for (const color of FRONTS[name] ?? []) if (behind(outfit, t, COLLAR + 1).has(color) && !(name === 'wizard' && color === CLAY)) wrong.push([name, t, color])
     // A hood and a helmet are closed there.
-    for (const [name, outfit] of [['penguin', only('clothes', 'penguin')], ['duckling', only('clothes', 'duckling')]] as const) if (behind(outfit, t, 0).has(CLAY)) wrong.push([name, t, 'his face'])
+    for (const [name, outfit] of ['penguin', 'duckling', 'bear', 'dino'].map(name => [name, only('clothes', name)] as const)) if (behind(outfit, t, 0).has(CLAY)) wrong.push([name, t, 'his face'])
     for (const name of ['space', 'frog']) {
       const parts = passing('Turns round', t, only('hat', name))
       const [left = 0, top = 0] = bodyOf(parts) ?? []
@@ -423,8 +453,8 @@ test('from behind nothing shows of the front of his clothes, his accessories and
       const parts = passing('Turns round', t, outfit)
       const [left = 0] = bodyOf(parts) ?? []
       const { worn } = wornIn(parts, passing('Turns round', t, {}))
-      // A band goes all the way round him, and wings, a bird and a sparkler are beside him: whatever else there was is on his front.
-      const isBeside = ['pencil', 'bird', 'sparkler', 'wings', 'bat'].includes(name)
+      // A band goes all the way round him, and wings and what stands on his arm are beside him: whatever else there was is on his front.
+      const isBeside = ['pencil', 'wings', 'bat', ...Object.keys(ON_HIS_ARM)].includes(name)
       const goesRound = isBeside || ['surgical', 'scarf', 'bandana', 'bell'].includes(name)
       const [many, few] = [piecesOf(outfit).length, worn.length]
       if (goesRound ? few === 0 || (!isBeside && few >= many) : few > 0) wrong.push([name, t, few, many])

@@ -106,6 +106,16 @@ const hat = (name: string, left: number, low: number, rows: readonly string[], i
   }
 }
 
+/** His nightcap, on a head whose top left is there: the one he puts on by himself, out of usage, and the one in his wardrobe. */
+export const nightcapOn = (x: number, y: number): void => {
+  r(x, y - 5, 22, 3, BLUE)
+  r(x - 1, y - 8, 19, 3, BLUE)
+  r(x + 1, y - 10, 12, 2, BLUE)
+  r(x - 4, y - 6, 4, 7, BLUE)
+  edge(x - 6, Math.round(y) + 1, 5, 5)
+  r(x - 6, y + 1, 5, 5, PAPER)
+  r(x - 1, y - 2, 26, 3, PAPER)
+}
 /** The numbers from 0 to 9 beside each other: five wide and seven high for him, and four by five for a mini. */
 const NUMBERS = [
   '.ooo. ..oo. oooo. oooo. oo.oo ooooo .ooo. ooooo .ooo. .ooo.',
@@ -963,6 +973,37 @@ export const HATS: Record<string, Hat> = {
     ['rr......rr', 'r.oooooo.r', '.oWkWkWWo.', '.oWWkkWWo.', '.oWWWWWWo.', '..oooooo..', '.o......o.'],
     { back: { W: 'o', k: 'o' } },
   ),
+  nightcap: { name: 'Nightcap', icon: small(['..bbbbb...', '.bbbbbbbb.', 'bbbbbbbbb.', 'bWWWWWWWWW', 'WW........', 'WW........']), draw: nightcapOn },
+  curlers: hat(
+    'Hair curlers',
+    1,
+    1,
+    [
+      '.......cccccccc.......',
+      '.......CcCcCcCc.......',
+      '.......cccccccc.......',
+      '.cccccc.cccccc.cccccc.',
+      'cCcCcCc.CcCcCc.CcCcCcc',
+      'cCcCcCc.CcCcCc.CcCcCcc',
+      '.cccccc.cccccc.cccccc.',
+    ],
+    ['..cccccc..', '..CcCcCc..', '..cccccc..', 'cccc..cccc', 'CcCc..CcCc', 'cccc..cccc'],
+  ),
+  sleepMask: hat(
+    'Sleep mask',
+    0,
+    3,
+    [
+      '...vvvvvvv....vvvvvvv...',
+      '..vvvvvvvvvvvvvvvvvvvv..',
+      'VVvvWvvvWvvvvvvWvvvWvvVV',
+      'VVvvvWWWvvvvvvvvWWWvvvVV',
+      '..vvvvvvvvvvvvvvvvvvvv..',
+      '...vvvvvvv....vvvvvvv...',
+    ],
+    ['.vvv..vvv.', 'vvvvvvvvvv', 'vWvWvvWvWv', 'vvWvvvvWvv', '.vvv..vvv.'],
+    { view: [0, 24, Infinity, 4] },
+  ),
 }
 
 // ---- Clothes ----
@@ -1028,6 +1069,10 @@ const STRINGS = picture('WW.WW', '.WWW.', 'WW.WW')
 const TEN = picture('W.WWW', 'W.W.W', 'W.W.W', 'W.WWW')
 const STAR = picture('..o..', 'ooooo', '.ooo.', '.o.o.')
 
+const MOON = picture('.YY', 'YY.', 'YY.', '.YY')
+/** What is on the hood of a onesie, from left to right over his head. */
+const EARS = picture('.TTTT..............TTTT.', 'TThhTT............TThhTT', 'TThhTT............TThhTT', 'TTTTTT............TTTTTT')
+const SPIKES = picture('..o......oo......o..', '.ooo....oooo....ooo.', 'ooooo..oooooo..ooooo')
 /** Something he is inside of: wider than he is, from `left` pixels out to each side. */
 const around = (x: number, y: number, h: number, out: number, draw: (hem: number) => void): void =>
   within(x - out, y + COLLAR, x + 24 + out, y + h + 1, () => draw(y + h))
@@ -1414,6 +1459,38 @@ export const CLOTHES: Record<string, Clothes> = {
     },
     sleeve('b', 'w'),
   ),
+  night: clothes(
+    'Moon and stars pyjamas',
+    ['nnxxxxxxnn', 'nYYnnnnnYn', 'nYnnwwnnnn', 'nYYnnnnYYn', 'nnnnwwnnYn', 'nYnnnnnYYn'],
+    'n',
+    (at, top) => {
+      vee(at, top, 8, 2, 'x', 'N')
+      ;[3, 5].forEach(down => r(at + 11, top + down, 2, 1, PAPER))
+      MOON(at + 4, top + 2)
+      allRound(at, [[1, 0], [2, 7], [16, 1], [21, 2], [17, 5], [20, 7], [9, 6]], (x, down) => r(x, top + down, 1, 1, ink('Y')))
+    },
+    sleeve('n', 'N'),
+  ),
+  bear: {
+    name: 'Bear onesie',
+    icon: small(['TT......TT', 'TTTTTTTTTT', 'TTxxxxxxTT', 'TTxixxixTT', 'TTxxxxxxTT', 'TTThhhhTTT', 'TThhhhhhTT']),
+    arm: sleeve('T'),
+    view: HOOD,
+    body: (x, y, h) => {
+      EARS(x, y - 4)
+      hooded(x, y, h, 'T', 'h')
+    },
+  },
+  dino: {
+    name: 'Dinosaur onesie',
+    icon: small(['..o.oo.o..', 'GGGGGGGGGG', 'GGxxxxxxGG', 'GGxixxixGG', 'GGxxxxxxGG', 'GGGLLLLGGG', 'GGLLLLLLGG']),
+    arm: sleeve('G'),
+    view: HOOD,
+    body: (x, y, h) => {
+      SPIKES(x + 2, y - 4)
+      hooded(x, y, h, 'G', 'L')
+    },
+  },
   melon: clothes('Watermelon', ['rrrrrrrrrr', 'rirrrirrir', 'rrrrrrrrrr', 'rrrirrrirr', 'rrrrrrrrrr', 'WWWWWWWWWW', 'gggggggggg'], 'r', (at, top, hem) => {
     allRound(at, [[3, 1], [9, 2], [15, 1], [20, 2], [6, 4], [12, 5], [18, 4]], (x, down) => r(x, top + down, 1, 1, INK))
     r(at - 24, hem - 2, 72, 1, PAPER)
@@ -1584,6 +1661,7 @@ const SNOUT = picture('..cccccc..', '.cccccccc.', 'ccCCccCCcc', 'ccCCccCCcc', '.
 const BEAK = picture('...aaaa...', '.aaaaaaaa.', 'aaaaaaaaaa', 'AAAAAAAAAA', '.AAAAAAAA.')
 /** It is only half blown out. */
 const HORN = picture('..........uu.', '.........u..u', 'ooWWuuWWuu..u', 'ooWWuuWWuu.u.')
+const TEDDY = picture('.TT..TT.', '.TTTTTT.', '.TiTTiT.', '.ThiihT.', '..TTTT..', '.TThhTT.', 'TTThhTTT', '.TTTTTT.', '.TT..TT.')
 const SPARKLER = picture('...a...', '.a.o.a.', '..oYo..', 'aoYWYoa', '..oYo..', '.a.o.a.', '...a...', '...y...', '...y...', '...y...')
 /** The same on either side of him, spelled out as it is on the left, `across` wide and from `up` rows under the top of his head. */
 const pair = (across: number, up: number, ...rows: readonly string[]): ((x: number, y: number) => void) => {
@@ -1828,6 +1906,12 @@ export const ACCESSORIES: Record<string, Accessory> = {
     // By his right eye, so that it never goes further past his side.
     face: (left, y, gap) => HORN(left + gap - 7, y + 3),
   },
+  teddy: {
+    name: 'Teddy',
+    icon: small(['TT....TT', 'TTTTTTTT', 'TTiTTiTT', 'TThiihTT', '.TTTTTT.', 'TTThhTTT', 'TTThhTTT']),
+    view: [2, 24, Infinity],
+    over: (x, _, floor) => TEDDY(x - 6, floor - 9),
+  },
   sparkler: {
     name: 'Sparkler',
     icon: small(['...a...', '.a.Y.a.', '..YWY..', 'aYWWWYa', '..YWY..', '.a.y.a.', '...y...']),
@@ -1841,7 +1925,7 @@ export const ACCESSORIES: Record<string, Accessory> = {
 const REDS = ['robe', 'gift', 'christmas', 'santa', 'varsity', 'strawberry', 'melon', 'hero']
 const YELLOWS = ['bee', 'raincoat', 'duckling']
 const BLUES = ['dungarees', 'apron', 'football']
-const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin']
+const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin', 'night']
 const [DARK_RED, DARK_BLUE, DARK_GOLD] = ['#7a1a26', '#26344f', '#8f5d3b'] as const
 /** What melts into which clothes, and under which hats, and the color of the thin line around it then. */
 const LINED: Readonly<Record<string, readonly (readonly [color: string, on: readonly string[], under?: readonly string[]])[]>> = {

@@ -40,6 +40,8 @@ const clothes = (...rows: readonly string[]): Small => {
 const SMALL_HATS: Readonly<Record<string, Small>> = {
   santa: hat(1, '.......rrr....', '.....rrrrrr...', '....rrrrr.ww..', '....rrrrr.ww..', '..wwwwwwwwww..'),
   year: hat(1, ...smallYearBand(YEAR)),
+  // The bobble has to stay closer to it than his.
+  nightcap: hat(2, '...bbbbbb.....', '..bbbbbbbbb...', '.bbbbbbbbbbb..', 'bbbbbbbbbbbb..', 'bbWWWWWWWWWWWW', 'ww............', 'ww............'),
   clock: hat(1, '...rr....rr...', '....oooooo....', '...oWWkkWWo...', '...oWWWkWWo...', '....oooooo....'),
 }
 const SUIT = clothes('nnnWWWWWWnnn', 'nnnnWrrWnnnn', 'nnnnnrrnnnnn', 'nnnnnrrnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn')
