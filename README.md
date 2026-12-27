@@ -42,7 +42,7 @@ claude plugin update busy-clawd
 </tr>
 </table>
 
-He also shows when a command is still running, when there is no connection, when a subagent fails, when Claude says no and when you are out of usage. Each response gets one of five computers, and he turns up in one of nine ways.
+He also shows when a command is still running, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
 <details>
 <summary><b>See all his screens</b></summary>
@@ -118,9 +118,10 @@ He also shows when a command is still running, when there is no connection, when
 
 - **Favourites** keep the looks you like.
 - **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
-- **Minis beside him** sets how many there may be: five, one or none.
 
 Until you pick something, he wears a Santa hat from 1 to 30 December.
+
+**Under Animations**, in the same window, you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time. **Minis beside him** sets how many there may be: five, one or none.
 
 ## In the terminal
 
@@ -128,7 +129,7 @@ Until you pick something, he wears a Santa hat from 1 to 30 December.
 
 He does the same things there at half his size, made of nothing but text, with room for one mini.
 
-- **He needs the fullscreen layout.** If you don't see him, type `/tui fullscreen`.
+- **He needs the fullscreen layout,** because the classic one has no spot for a mod beside the message box. If you don't see him, type `/tui fullscreen`.
 - **He looks odd?** Type `/config` and change **Look in the terminal**: `blocks` is finer, and `quarters` works with nearly every font.
 - **It's new.** He was tested on Windows. If something is off in your terminal, please [open an issue](https://github.com/samyin999/busy-clawd/issues) and say which one you use.
 
@@ -142,11 +143,11 @@ He does the same things there at half his size, made of nothing but text, with r
 
 - **He needs Claude Code 2.1.334 or newer.** Before 2.1.337 his wardrobe is a plain list.
 - **He hides while Claude asks you something,** and while the app has a session paused. He is back with your next message.
-- **Narrow windows** show fewer minis, and **reduced motion** keeps him still.
+- **Narrow windows** show fewer minis. If **animations are turned off** on your computer he holds still, unless you set **Movement** to **Always** in his wardrobe, under Animations.
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. Between sessions he only keeps what you chose in the wardrobe and which way he last turned up.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. Between sessions he only keeps what you chose in his wardrobe, and what he did last, so that he doesn't repeat himself.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -159,9 +160,9 @@ Mods run code with your permissions, so here is the whole list:
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
-- how full your account's usage windows are, only after an error that says a limit was reached
+- how full your account's usage windows are and when they start over: after an error that says a limit was reached, and while he waits, when that time comes, after `/clear`, a reload or a message you stopped. Until then he follows your computer's clock, and whether it counts to 12 or 24
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, and the number of the way he last turned up, and looks up nothing else
+- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, and the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`)
@@ -202,9 +203,27 @@ claude plugin test .
 | `hooks/planner.tsx` | its Schedule tab |
 | `hooks/schedule.ts` | the rules about time: what they wear when |
 | `hooks/timetable.ts` | keeping the schedule, and the clock |
+| `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
+| `hooks/choices.ts` | keeping what was ticked |
+| `hooks/playbill.tsx` | the Animations side of the window |
+| `hooks/movement.ts` | whether he moves even if animations are turned off |
+| `hooks/spent.ts`, `nap.ts`, `bar.ts`, `usage.ts` | out of usage: the three things he does, the clock, and waking up |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
 | `hooks/cells.ts` | turns a frame into characters for the terminal |
 | `hooks/terminal.ts` | which look goes with which terminal |
+
+**Adding an animation:** every kind of moment is a list, and each animation is one entry in it: its `id`, its `name`, how long it lasts and how it is drawn. Add an entry and it takes its turn, and has its tick and picture in the window.
+
+| Kind | List |
+|---|---|
+| turning up | `ARRIVE` in `arrivals.ts` |
+| computers, celebrations | `COMPUTER`, `CHEER` in `scenes.ts` |
+| silly thinks | `SILLIES` in `thoughts.ts` |
+| messages, letters | `MESSAGE`, `LETTER` in `mail.ts` |
+| out of usage | `SPENT` in `spent.ts` |
+| idles | `IDLES` in `idles.ts` |
+
+Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`.
 
 </details>
 
