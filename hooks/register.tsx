@@ -170,7 +170,7 @@ let failure: string | undefined
 const HICCUP = 8000
 /** A new try and an answer look the same as they start, but a try that failed is reported within this time. */
 const REPORTED = 500
-/** Whether the message he is at came while his account was out of usage, and nothing has shown yet that there is some again. */
+/** Whether his account was out of usage, as far as he heard, and nothing has shown since that there is some again. */
 let isUnsure = false
 /** The compactions of his own conversation now going on, and whether the last one worked. */
 const compactions = new Set<object>()
@@ -691,7 +691,7 @@ export const register: Register = (on, options) => {
       compactions.clear()
       // The next message wakes him, but an agent reporting back doesn't: not before Claude has answered it.
       if (!isCarryingOn) {
-        isUnsure = spentNow() !== undefined
+        isUnsure ||= spentNow() !== undefined
         hasUsage()
       }
       const hasLetter = isByLetter
@@ -813,8 +813,9 @@ export const register: Register = (on, options) => {
       show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
       endedAt = await $.clock.now()
       // Woken for a message that was stopped before anything came of it, he goes back to sleep if there still is none.
-      if (failure === 'rate_limit' || failure === 'billing_error' || (isUnsure && wasCutShort)) void checkUsage($).catch(() => undefined)
-      isUnsure = false
+      // Until something gets through that also goes for the next, which may begin before he has had time to look.
+      isUnsure = wasCutShort && (isUnsure || failure === 'rate_limit' || failure === 'billing_error')
+      if (isUnsure) void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
     } else {
       hears(e.agentId)
