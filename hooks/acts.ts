@@ -33,6 +33,7 @@ const BY_KIND: readonly (readonly [RegExp, Act])[] = [
 const BY_WORD: readonly (readonly [RegExp, Act])[] = [
   [/^(add|append|archive|assign|cancel|clear|close|copy|create|delete|disable|edit|enable|insert|mark|merge|move|new|post|put|remove|rename|replace|reset|save|send|set|share|submit|trash|update|upload|write)$/, 'command'],
   [/^(read|search|list|get|find|query|fetch|view|status)/, 'read'],
+  [/^(reply|comment)/, 'reply'],
 ]
 const wordsOf = (tool: string): readonly string[] => tool.replace(/^mcp__.+?__/, '').replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z]+/)
 
@@ -43,7 +44,7 @@ export const actForTool = (tool: string): Act | undefined => {
   const known = BY_KIND.find(([pattern]) => pattern.test(tool))
   if (known !== undefined) return known[1]
   const words = wordsOf(tool)
-  // A reply or a comment is written, unless they are only being read.
+  // One that is added to something else is still a comment.
   const act = words.flatMap(word => BY_WORD.find(([pattern]) => pattern.test(word))?.[1] ?? []).at(0) ?? 'command'
 
   return act === 'command' && words.some(word => /^(reply|comment)/.test(word)) ? 'reply' : act
