@@ -288,6 +288,39 @@ test('the cards fill the pane at any width without one being pushed off, and as 
   await widget.unmount()
 })
 
+test('whatever has an edge says how much room there is inside it on every side, or the app takes some and squeezes what is in it', { timeoutMs: 30_000 }, async ($, on) => {
+  engine(on)
+  for (const columns of [39, 67]) {
+    const ui = await $.ui.mount(window('desktop', columns))
+    const edges = async (what: string): Promise<void> => {
+      const boxes = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle !== undefined)
+      expect([what, boxes.length > 0]).toEqual([what, true])
+      for (const { props } of boxes) {
+        const across = props.padding ?? props.paddingX
+        const down = props.padding ?? props.paddingY ?? (props.paddingTop !== undefined && props.paddingBottom)
+        expect([columns, what, typeof across, typeof down]).toEqual([columns, what, 'number', 'number'])
+      }
+    }
+    await go(ui, 'side-outfits')
+    for (const tab of TABS) {
+      await go(ui, `tab-${tab}`)
+      await edges(tab)
+    }
+    await go(ui, 'tab-schedule')
+    await edges('nothing scheduled')
+    await go(ui, 'plan-add')
+    await edges('its looks')
+    await go(ui, `look-${first[0]}`, 'plan-which-some')
+    await edges('its time')
+    await go(ui, 'plan-save')
+    await edges('its list')
+    for (const { key = '' } of await buttons(ui, 'plan-remove')) await go(ui, key)
+    await go(ui, 'side-animations', 'kind-idle', 'kind-message')
+    await edges('animations')
+    await ui.unmount()
+  }
+})
+
 test('every tab can be drawn on every surface, with keys and names of their own, and is small enough to send', { timeoutMs: 30_000 }, async ($, on) => {
   engine(on)
   for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {

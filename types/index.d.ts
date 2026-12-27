@@ -83,7 +83,7 @@ export type Step =
   | { is: 'unskipped'; skip: Skipped }
 /** The schedule as the store last had it, whatever that is, and what was done to it here and is not in the store yet. */
 export type Held = { kept: unknown; steps: readonly Step[] }
-/** Something being added to the schedule in the window, or changed if it has the `id` of one: its look, which is picked first, and when it is on. `which` says how its days are picked. */
+/** Something being added to the schedule in the window, or changed if one has its `id` already: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
 /**
  * What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. With `isActing` it

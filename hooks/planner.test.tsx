@@ -235,6 +235,30 @@ for (const surface of SURFACES) {
   })
 }
 
+test('pressed twice before it is drawn again, it is scheduled once', async ($, on) => {
+  const { store } = engine(on, SUNDAY)
+  const ui: Ui = await $.ui.mount(pane('desktop'))
+  const twice = async (key: string): Promise<void> => void (await Promise.all([ui.press({ key }), ui.press({ key })]))
+  await go(ui, 'tab-schedule')
+  await twice('plan-offer-sleepover')
+  expect(entriesIn(store).map(({ crew: team }) => team)).toEqual(['sleepover'])
+  // Taken out, it can be had again.
+  await go(ui, await the(ui, 'plan-remove'))
+  await twice('plan-offer-sleepover')
+  await go(ui, 'plan-add', 'look-pirates')
+  await twice('plan-save')
+  await go(ui, 'plan-add', 'look-pirates', 'plan-save')
+  expect(entriesIn(store).map(({ crew: team }) => team)).toEqual(['pirates', 'pirates', 'sleepover'])
+  await ui.unmount()
+})
+test('in a narrow window the words give way, and not the switch beside them', async ($, on) => {
+  engine(on, SUNDAY)
+  const ui: Ui = await $.ui.mount(pane('desktop', 30))
+  await go(ui, 'tab-schedule', 'plan-offer-sleepover')
+  const boxes = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.flexShrink === 0)
+  expect(boxes.map(({ children }) => JSON.stringify(children).includes('"plan-on-'))).toEqual([true])
+  await ui.unmount()
+})
 test('there is room for twelve, and then no more can be added', { timeoutMs: 30_000 }, async ($, on) => {
   const many = Object.keys(CREWS).slice(0, 14)
   const { store } = engine(on, SUNDAY, { schedule: { entries: many.slice(0, 11).map((team, i) => ({ id: `e${i}`, isOn: i % 3 > 0, crew: team, from: i, to: i + 5, days: [i % 7] })) } })

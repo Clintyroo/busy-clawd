@@ -2,7 +2,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import type { Doing } from '../types'
-import { companyFrom, keepCompany } from './company'
+import { companyFrom, companyNow, keepCompany, lookAtCompany } from './company'
 import { begin, betweenOf, DUCK, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { CLAY, INK, INSET, LEFT } from './pixels'
@@ -322,4 +322,35 @@ test('what was picked still counts after `/clear`, though the store cannot take 
   await hooks.get('session.load')?.($, { messages: [] }, () => (held.clear(), { id: 'new' }))
   await rest()
   expect(held.get('company')?.value).toBe(1)
+})
+
+test('what can not be written counts in the next conversation as well', async () => {
+  const held = new Map<string, { value: unknown; version: number }>()
+  const is = { broken: true }
+  const kept: unknown[] = []
+  const $ = {
+    state: {
+      get: async ({ key }: { key: string }) => held.get(key) ?? { value: undefined, version: 0 },
+      set: async ({ key }: { key: string }, value: unknown) => {
+        const version = (held.get(key)?.version ?? 0) + 1
+        held.set(key, { value, version })
+        return { isSet: true, version }
+      },
+    },
+    store: {
+      get: async () => kept.at(-1),
+      set: async (_: string, value: unknown) => {
+        if (is.broken) throw new Error('its lock was never free')
+        kept.push(value)
+      },
+    },
+  } as unknown as EngineInterface
+  await keepCompany($, 0)
+  // `/clear` forgets what was held for this conversation.
+  held.clear()
+  await lookAtCompany($).catch(() => undefined)
+  expect([await companyNow($), kept]).toEqual([0, []])
+  is.broken = false
+  await lookAtCompany($)
+  expect([await companyNow($), kept]).toEqual([0, [0]])
 })
