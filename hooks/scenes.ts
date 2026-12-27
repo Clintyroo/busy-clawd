@@ -2,12 +2,14 @@ import { arrive } from './arrivals'
 import type { Act, Cut, Look, ScreenAct } from '../types'
 import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, shaking, signal, signalRest, TRY, trying } from './cases'
 import type { LeftOn, Press } from './cases'
-import { IDLES, isIn } from './idles'
+import { him, IDLES, isIn, turnedFace, turning } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
 import type { Known, Plane, Reading, Show, Staged } from './mail'
 import { ownHat, worn } from './minis'
 import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
+import { SILLIES, thought } from './thoughts'
+import type { Daft } from './thoughts'
 import { tinyAt } from './tiny'
 import type { Tiny } from './tiny'
 import { dress, sew } from './wardrobe'
@@ -336,35 +338,11 @@ export const handsRest = (scene: Scene, computer: number, beat: number): number 
   return isFromRight(p + 2) ? 8 : 0
 }
 /** His eyes at a computer. They lift toward the bubble while he thinks. */
-const watch = (left: number, y: number, pose: Pose): void => 
-  eyes(left + paint.lean + (pose.aside ? -3 : (pose.ex ?? 0)), y + (pose.ey ?? 0) - (pose.isThinking === true ? 1 : 0), pose.look ?? 'open')
-/** Where his thought rises from: near the middle of his head, or beside a hat that is in the way there. */
-const risesFrom = (x: number): number => {
-  const { hat } = dressed
-  let at = x + 22
-  while (hat !== undefined && (hat.over(at - hat.x - 1, at - hat.x + 3) > 2 || hat.over(at - hat.x + 1, at - hat.x + 6) > 5)) at -= 1
-
-  return at
+const watch = (left: number, y: number, pose: Pose): void => {
+  const [across, down] = [left + paint.lean + (pose.aside ? -3 : (pose.ex ?? 0)), y + Math.round(paint.dip) + (pose.ey ?? 0) - (pose.isThinking === true ? 1 : 0)]
+  if (paint.turned === 0) eyes(across, down, pose.look ?? 'open')
+  else turnedFace(paint.head[0], Math.round(across), Math.round(down), 12)
 }
-/**
- * His thought, just above a head whose top is at `y`: always there, its dots coming and going one by one. `size` is how
- * much of it is there, from 0 to 1, while it comes up from his head or goes back.
- */
-const thought = (x: number, y: number, t: number, size: number): void => {
-  const top = y - 20
-  if (size > 0.45) {
-    const across = Math.round(12 * ease(size, 0, 1)) * 2
-    const tall = Math.round(10 * ease(size, 0, 1))
-    const left = x + 6 + Math.round((24 - across) * 0.6)
-    r(left, top + 11 - tall, across, tall - 2, PALE)
-    r(left + 2, top + 10 - tall, across - 4, tall, PALE)
-  }
-  const from = risesFrom(x)
-  if (size > 0.3) r(from + 2, top + 12, 3, 3, PALE)
-  if (size > 0) r(from, top + 16, 2, 2, PALE)
-  if (size >= 1) times(pick([1, 2, 3, 2], Math.floor(t / 8)), i => r(x + 11 + i * 5, top + 4, 3, 3, INK))
-}
-
 // ---- The five computers ----
 
 const monitor = (pose: Pose): void => {
@@ -659,6 +637,8 @@ export type Between = {
   /** The message he is at, which plays over it all, and the planes in the air. */
   show?: Show | undefined
   planes?: readonly Plane[]
+  /** What silly thing he does instead of only thinking, how far into it he is, and how much he is still at it, from 1 to 0. */
+  silly?: { which: number; t: number; into: number } | undefined
   /** How far his head is turned as he shakes it, from -1 to 1. */
   shake?: number | undefined
   /** What he has on. */
@@ -710,16 +690,29 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const isCalled = helpers.some(helper => isCut(helper) && isBeside(helper) && isIn(helper.leaving ?? 0, ...NOTICED))
 
   const thoughtAt = (beat: number, at: number, size: number): void => thought(computer === HOPPER && isFromRight(beat) ? 8 : 0, pick(HEADS, computer), at, size)
+  const silly = between.silly && SILLIES[between.silly.which]
+  const { t: into = 0, into: still = 1 } = between.silly ?? {}
+  /** How he is meanwhile, on the way back from it to looking where he otherwise would. */
+  const daft = (ex: number, ey: number): Required<Daft> => {
+    const { dip = 0, lean = 0, turned = 0, arms = [0, 0], feet = [0, 0], offKeys = 0, ex: x = ex, ey: y = ey, look = 'open' } = silly?.pose(into) ?? {}
+    const back = (from: number, to: number): number => from + (to - from) * still
+
+    return { dip: dip * still, lean: lean * still, turned: turned * still, arms: [arms[0] * still, arms[1] * still], feet, offKeys: offKeys * still, ex: back(ex, x), ey: back(ey, y), look: still < 0.5 ? 'open' : look }
+  }
 
   const no = between.shake === undefined ? undefined : shaking(between.shake, scene !== 'idle')
   const refusing = no && { aside: false, ex: no.ex }
   paint.lean = no?.lean ?? 0
   if (scene === 'think' || scene === 'pause' || scene === 'lost') {
     const beat = hisBeat ?? 0
+    const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
+    if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
     pick(AT_COMPUTER, computer)({
       t,
       beat,
       hands: 'still',
+      // He sits turned a little toward his screen, so any further and an eye would be off his face.
+      ...(silly !== undefined && { ex: Math.min(2, ex), ey, look, low: [14 * offKeys, 14 * offKeys] as const }),
       aside: isCalled,
       isPressing: off > 0 && off < 0.4,
       isThinking: scene === 'think',
@@ -727,7 +720,9 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...refusing,
       ...(staged && attending(staged)),
     })
-    if (scene === 'think') thoughtAt(beat, t, aloft)
+    Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0] })
+    if (silly !== undefined) silly.draw(into, { x: computer === HOPPER && isFromRight(beat) ? 8 : 0, y: pick(HEADS, computer), size: aloft, front: computer === 4 ? 12 : 16, into: still, plain: t })
+    else if (scene === 'think') thoughtAt(beat, t, aloft)
   } else if (isScreenAct(scene)) {
     const tries = scene === 'stuck' ? trying(t, shown?.t ?? t, leaving) : undefined
     paint.lean += tries?.lean ?? 0
@@ -747,12 +742,17 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     paint.shrug = 0
   } else if (scene === 'ponder') {
     // On his feet with no computer yet, looking up at the thought and now and then away.
-    legs(12, 44)
-    stub(8, 36)
-    stub(35, 36, true)
-    body(12, 28)
-    eyes(16 + (t % 60 < 34 ? 2 : -1), 31, 'open', 14)
-    thought(0, 28, t, aloft)
+    const looks = t % 60 < 34 ? 2 : -1
+    if (silly === undefined) {
+      him({ ex: looks, ey: -1 })
+      thought(0, 28, t, aloft)
+    } else {
+      const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
+      const pose = { squash: dip, lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }
+      if (Math.round(turned) === 0) him(pose)
+      else turning(turned, pose)
+      silly.draw(into, { x: 0, y: 28, size: aloft, front: 16, into: still, plain: t })
+    }
   } else if (scene === 'done') {
     const { up, squash } = jumpAt(t, 7)
     // A few small sparks off the top of the first hop, gone in under a second.

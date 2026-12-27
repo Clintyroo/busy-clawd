@@ -100,19 +100,24 @@ const note = (x: number, y: number, isWhole: boolean): void => {
   r(x + 3, y, 2, 1, LINE)
 }
 
+/** What shows of his face once it has gone `paint.turned` pixels round to one side. His own left side is at `x`, and his left eye would be at `left`. */
+export const turnedFace = (x: number, left: number, y: number, gap: number): void => {
+  const { turned } = paint
+  within(x, 0, x + 24, 48, () => dressed.face?.(left + turned, y, gap))
+  const [from, to] = dressed.view ?? [0, 24]
+  ;[left, left + gap].forEach(eye => {
+    const at = eye + turned
+    if (at >= x + Math.max(1, from) && at <= x - 2 + Math.min(23, to)) r(at, y, 2, 4, INK)
+  })
+}
 /** Him with his front gone `slide` pixels round to one side: past 12 he has his back to us. */
-const turning = (slide: number, pose: Pose = {}): void => {
+export const turning = (slide: number, pose: Pose = {}): void => {
   const dx = Math.round((pose.dx ?? 0) * paint.into)
   const high = 32 + Math.round((pose.squash ?? 0) * paint.into)
   paint.turned = Math.round(slide)
   him({ ...pose, look: 'none' })
-  within(12 + dx, 0, 36 + dx, 48, () => dressed.face?.(16 + dx + slide, high, 14))
+  turnedFace(12 + dx, 16 + dx, high, 14)
   paint.turned = 0
-  const [from, to] = dressed.view ?? [0, 24]
-  ;[16, 30].forEach(x => {
-    const at = x + slide
-    if (at >= 12 + Math.max(1, from) && at <= 10 + Math.min(23, to)) r(at + dx, high, 2, 4, INK)
-  })
 }
 /** A step every other tenth of a second, for his feet as he walks. */
 const walking = (t: number, isWalking: boolean): readonly [number, number, number, number] => {

@@ -40,11 +40,12 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * it has slipped behind the message box, which hides what is below its edge. `isBlinking` shuts eyes that are open.
  * `window` is all that shows of it for now, if not everything. `into` is how much he is still in the middle of
  * passing the time: 1 while he is, falling to 0 as he puts it away. `lean` is how far he leans toward his screen, off his
- * feet, `shrug` how far his arms are up, and `turned` how far his front has gone round to one side. `head` is where the top
+ * feet, `shrug` how far his arms are up, `raised` how much further each of them is, `dip` how far his head has gone down, and
+ * `turned` how far his front has gone round to one side. `head` is where the top
  * left of him was last drawn, and `lid` the top of a laptop he sits behind. `fit` is there while something of his is drawn
  * on a mini, half as big: where on it his own left side and the top of his head come.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined } = {
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; lid?: number | undefined; fit?: readonly [number, number] | undefined } = {
   parts: [],
   origin: LEFT,
   drop: 0,
@@ -52,6 +53,8 @@ export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: b
   into: 1,
   lean: 0,
   shrug: 0,
+  raised: [0, 0],
+  dip: 0,
   turned: 0,
   head: [0, 0],
 }
@@ -182,15 +185,17 @@ export type View = readonly [left: number, right: number, low: number, high?: nu
  */
 export type Worn = { x: number; y: number; draw: (x: number, y: number) => void; tall: number; over: (from: number, to: number) => number; isOnEars: boolean }
 export const body = (x: number, y: number, h = 16): void => {
-  r(x + paint.lean, y, 24, h, CLAY)
-  paint.head = [Math.round(x + paint.lean), Math.round(y)]
-  dressed.body?.(Math.round(x + paint.lean), Math.round(y), Math.round(h))
+  const dip = Math.round(paint.dip)
+  r(x + paint.lean, y + dip, 24, h - dip, CLAY)
+  paint.head = [Math.round(x + paint.lean), Math.round(y + dip)]
+  dressed.body?.(Math.round(x + paint.lean), Math.round(y + dip), Math.round(h - dip))
 }
 export const stub = (x: number, y: number, isRight = false): void => {
-  r(x + paint.lean, y - paint.shrug, 5, 4, CLAY)
+  const up = paint.shrug + paint.raised[isRight ? 1 : 0]
+  r(x + paint.lean, y - up, 5, 4, CLAY)
   if (dressed.arm === undefined) return
   const { length } = paint.parts
-  dressed.arm(Math.round(x + paint.lean), Math.round(y - paint.shrug), isRight)
+  dressed.arm(Math.round(x + paint.lean), Math.round(y - up), isRight)
   dressed.sleeve = paint.parts.length - length
 }
 export const legs = (x: number, y: number): void => [2, 6, 16, 20].forEach(q => r(x + q, y - 1, 2, 5, CLAY))

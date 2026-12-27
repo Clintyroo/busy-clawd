@@ -8,6 +8,7 @@ import { lookAfterReload, lookAgain, wornNow } from './closet'
 import { companyNow, lookAtCompany } from './company'
 import { LOOKS, nextLook, PAUSE_FOR } from './motion'
 import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { maybeSilly } from './thoughts'
 import { hangWardrobe, openWardrobe } from './window'
 
 const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
@@ -189,6 +190,17 @@ let comingBack: Timer | undefined
 let isAway = false
 const nameOf = ({ take }: Stage): string => `clawd-${take}`
 
+/** What he was last told to do, and which silly thing he is to do in this think, if any and if it lasts. */
+let last: Act = 'idle'
+let silly: number | undefined
+/**
+ * Now and then a think is a silly one. The terminal's own working word could say which: `maybeSilly(act, word)`, with the
+ * `word` of `Spinner`. In the desktop app that is no such word but the name of the step, so there it is any of them.
+ */
+const muse = (act: Act): void => {
+  if (act !== last) silly = act === 'think' || act === 'ponder' ? maybeSilly(act) : undefined
+  last = act
+}
 /** Before any agent has started, he is still writing out what they should do. */
 const actNow = (): Act => {
   if (compactions.size > 0) return 'compact'
@@ -209,6 +221,7 @@ const now = (): Doing => ({
   ...(mail.length > 0 && { mail }),
   ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
   ...(refusals > 0 && { refusals }),
+  ...(silly !== undefined && { silly }),
   ...(sitsWith.size > 0 && { tiny: [...sitsWith].map(([id, host]) => ({ id: numberOf(id), of: numberOf(host) })) }),
 })
 /** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
@@ -220,6 +233,7 @@ function tell($: EngineInterface): void {
     isAtDesk = true
   } else if (act === 'lost') isAtDesk = true
   else if (act === 'spent') isAtDesk = false
+  muse(act)
   const news = JSON.stringify(now())
   if (news === told) return
   told = news

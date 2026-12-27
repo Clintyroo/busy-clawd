@@ -139,6 +139,7 @@ They keep it on in all your sessions, and after a restart.
 - **When a subagent starts agents of its own,** each is a tiny Clawd on the laptop of its mini, two at a time. If the mini is done before them, they get minis of their own.
 - **Messages** to a subagent play for about three seconds, and then his work goes on from where it was. A letter is read for as long as Claude thinks, and for a second at least: one from another session by him, and one to another session by the Clawd on his screen. About a second after that his work is back. Only a message that went through is shown, and he puts it away early if something else comes up before a letter has changed hands, or if you interrupt. If several letters come at once, one is shown, and none while he is out of usage or compacting. If a mini isn't beside him, for want of room or because you want fewer, its face on his screen has to do.
 - **No connection** shows from the second failed try in a row, or eight seconds after a single one. If Claude Code gives up, he stays at his desk for half a minute, as he does when you interrupt.
+- **Now and then a long think gets silly:** about one in six, once it has gone on for a few seconds. He bonks his forehead on the desk, spins slowly round, juggles his three dots, gets tangled in his thought, blows it up until it pops, or gets rained on.
 - **If Claude won't do something,** he shakes his head, once and kindly. Then he stays at his desk for half a minute, as he does when you interrupt, or stands about if he hadn't sat down yet.
 - **The nightcap** is only for a usage window of your account that is full. A limit that Claude Code doesn't report as a full window, such as one for a single model, looks like an interruption.
 - **The small terminal** also covers commands that Claude Code moves to the background itself. It ends with a green tick, or a red cross if the command failed. If nothing has been heard of a command for two hours it goes dark, and it comes back after the next response if the command does still run.
@@ -188,6 +189,7 @@ claude plugin test .
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
 | `hooks/idles.ts` | the 26 idles |
+| `hooks/thoughts.ts` | his thought bubble, and the six silly things he does with it |
 | `hooks/arrivals.ts` | the nine ways he turns up |
 | `hooks/pixels.ts` | colours, sizes and drawing |
 | `hooks/clicks.ts` | how he and the minis answer a click |
