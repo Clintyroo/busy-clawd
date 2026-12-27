@@ -159,7 +159,7 @@ Mods run code with your permissions, so here is the whole list:
 
 - which version of Claude Code this is, for the pictures in his wardrobe
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
-- when a response starts and ends, whether you or a finished agent started it, and whether it was answered, refused or cut short
+- when a response starts and ends, what started it (you, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
 - the ids and status of subagents, which of them started which, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
@@ -168,7 +168,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the app lost his drawing, so that he can come back
 - what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, whether he comes to its classic layout, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
-- the ids of commands running in the background, and whether each one finished, failed or was stopped. When one ends, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
+- the ids of commands and workflows running in the background, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
 - in a terminal's classic layout: how large the window is, whether `on` or `off` comes after `/clawd`, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 
