@@ -38,6 +38,8 @@ let isCarryingOn = false
 /** When the last response ended, and whether it was cut short. */
 let endedAt = Number.NEGATIVE_INFINITY
 let wasCutShort = false
+/** Whether the last one was answered with agents still at work, so that he has yet to celebrate it, once they are done as well. */
+let isOwed = false
 /** How many responses ended because Claude wouldn't do what it was asked. He shakes his head at each, and then sits on as after an interruption. */
 let refusals = 0
 /** A new response this soon after the last one was already waiting to cut in, in milliseconds: nobody types that fast. */
@@ -292,7 +294,9 @@ const leave = ($: EngineInterface, id: string, how?: Cut): void => {
   if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
   if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
   if (working.size > 0 || main !== 'team') return
-  main = isInTurn ? thinking() : how === 'stopped' && wasCutShort ? 'pause' : 'idle'
+  const isAllWell = isOwed && how === undefined && compactions.size === 0
+  isOwed = false
+  main = isInTurn ? thinking() : isAllWell ? 'done' : how === 'stopped' && wasCutShort ? 'pause' : 'idle'
 }
 /** Looks up who started an agent, and gives it its place. It takes no time to speak of, and nothing waits for it. */
 async function place($: EngineInterface, id: string): Promise<void> {
@@ -334,7 +338,7 @@ function startOver($: EngineInterface): void {
   compactions.clear()
   stopWaiting()
   streaming = failure = undefined
-  isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = false
+  isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = isOwed = false
   main = 'idle'
   // What was told is kept with the last conversation.
   told = ''
@@ -617,6 +621,7 @@ export const register: Register = (on, options) => {
       running.clear()
       streaming = undefined
       isInTurn = true
+      isOwed = false
       // Written whatever was told before: his old copy may have written since, if he was reloaded.
       told = ''
       stopWaiting()
@@ -728,6 +733,7 @@ export const register: Register = (on, options) => {
       compactions.clear()
       const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
       wasCutShort = e.reason !== 'answer'
+      isOwed = working.size > 0 && !wasCutShort
       if (e.reason === 'refusal') refusals += 1
       isStuck = false
       // With agents still at work he stays to keep an eye on them.

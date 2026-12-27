@@ -147,7 +147,59 @@ test('an agent that waits for one of its own is still at work', async ($, on) =>
   await pass(60_000)
   expect([last()?.act, last()?.helpers]).toEqual(['team', [0]])
   await ends('a', 'answer', 'a')
-  expect([last()?.act, last()?.helpers]).toEqual(['idle', []])
+  expect([last()?.act, last()?.helpers]).toEqual(['done', []])
+})
+
+test('an answer that was over before his agents is celebrated as the last of them finishes, if that went well', async ($, on) => {
+  const { submit, starts, ends, lists, pass, act, seen } = session($, on)
+  let turns = 0
+  /** A response that ends in some way with two agents at work, and then how the first and the last of them end. */
+  const after = async (response: 'answer' | 'aborted' | 'error', ...ways: ('answer' | 'aborted' | 'error')[]): Promise<Act | undefined> => {
+    const turnId = `t${turns++}`
+    await submit('sdk')
+    await starts(turnId)
+    for (const [i] of ways.entries()) await starts(`${turnId}${i}`, `${turnId}${i}`)
+    await ends(turnId, response)
+    expect(act()).toBe('team')
+    for (const [i, way] of ways.entries()) {
+      expect(act()).toBe('team')
+      await pass(5000)
+      await ends(`${turnId}${i}`, way, `${turnId}${i}`)
+    }
+    return act()
+  }
+  expect(await after('answer', 'answer', 'answer')).toBe('done')
+  // Only the last of them counts.
+  expect(await after('answer', 'error', 'answer')).toBe('done')
+  expect(await after('answer', 'answer', 'error')).toBe('idle')
+  expect(await after('answer', 'answer', 'aborted')).toBe('idle')
+  expect(await after('aborted', 'answer', 'answer')).toBe('idle')
+  expect(await after('error', 'answer')).toBe('idle')
+  // One that ends without a word is only found on the list, and is as good.
+  await submit('sdk')
+  await starts('t')
+  await starts('a', 'a')
+  lists(async () => [{ id: 'a', status: 'completed' }])
+  await ends('t')
+  expect(act()).toBe('done')
+  // An agent that is woken by somebody else later on has no answer to go with it, and that one was celebrated.
+  lists(async () => [])
+  await pass(60_000)
+  await starts('b', 'b')
+  await ends('b', 'answer', 'b')
+  expect(act()).toBe('idle')
+  // With a response going on he goes on with that, and it is celebrated once, at its own end.
+  await submit('sdk')
+  await starts('t8')
+  await starts('c', 'c')
+  await ends('t8')
+  await submit('sdk')
+  await starts('t9')
+  const from = seen.length
+  await ends('c', 'answer', 'c')
+  expect(act()).toBe('think')
+  await ends('t9')
+  expect(seen.slice(from).filter((one, i, all) => one.act === 'done' && all[i - 1]?.act !== 'done')).toHaveLength(1)
 })
 
 test('an agent that ends while the list is on its way does not come back', async ($, on) => {
@@ -162,7 +214,7 @@ test('an agent that ends while the list is on its way does not come back', async
   arrive()
   await settle()
   await pass(60 * 60_000)
-  expect([last()?.act, last()?.helpers]).toEqual(['idle', []])
+  expect([last()?.act, last()?.helpers]).toEqual(['done', []])
 })
 
 test('an agent whose end was heard before the list says so does not come back', async ($, on) => {

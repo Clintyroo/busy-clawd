@@ -738,7 +738,7 @@ test('there is one helper for each agent at work, and he watches them until the 
   await $.turn.start({ text: '', turnId: 'b2', agentId: 'b' })
   expect(last()).toEqual(['team', [0, 2, 1]])
   for (const id of ['a', 'b', 'c']) await $.turn.complete({ turnId: id, agentId: id, ...ended })
-  expect(last()).toEqual(['idle', []])
+  expect(last()).toEqual(['done', []])
 })
 
 /** Lets everything he is told, which nobody waits on, land. */
@@ -926,10 +926,10 @@ test('he never leaves his desk or changes it while anyone is working for him', a
   expect(while_.every(({ helpers }) => helpers.length > 0)).toBe(true)
   expect(while_.filter(({ act }) => ['ponder', 'idle', 'done'].includes(act))).toEqual([])
   expect(new Set(while_.map(({ computer }) => computer))).toEqual(new Set([desk]))
-  // Once the last is done he is free to get up, and the next message is a fresh start.
+  // Once the last is done he is free to get up and celebrate, and the next message is a fresh start.
   await $.turn.complete({ turnId: 'b', agentId: 'b', ...ended })
   await settle()
-  expect(last()[0]).toBe('idle')
+  expect(last()[0]).toBe('done')
   await clock.advance(A_WHILE)
   await say('t5')
   expect(last()[0]).toBe('ponder')
@@ -991,8 +991,9 @@ test('interrupted at his desk he stays there, and picks up again at the same com
 
 test('with a follow-up waiting he neither gets up nor celebrates, and without one he does', () => {
   // However soon after the end the next message starts, up to nearly a second.
-  for (const wait of [1, 6, 15, 26]) {
-    const live = begin(at('reply', [], 2))
+  for (const [i, wait] of [1, 6, 15, 26, 1, 6, 15, 26].entries()) {
+    // At the end of his own work, or of the last of his agents', which Claude Code may well tell Claude of at once.
+    const live = begin(i < 4 ? at('reply', [], 2) : at('team', [0], 2))
     play(live, 120, () => undefined)
     let ducks = 0
     const scenes = new Set<Scene>()
@@ -1006,11 +1007,13 @@ test('with a follow-up waiting he neither gets up nor celebrates, and without on
     play(live, 90, see)
     expect([wait, live.scene, live.computer, ducks, scenes.has('done')]).toEqual([wait, 'think', 2, 0, false])
   }
-  const live = begin(at('reply', [], 2))
-  play(live, 120, () => undefined)
-  hear(live, at('done', [], 2))
-  play(live, 75, () => undefined)
-  expect(live.scene).toBe('done')
+  for (const before of [at('reply', [], 2), at('team', [0], 2)]) {
+    const live = begin(before)
+    play(live, 120, () => undefined)
+    hear(live, at('done', [], 2))
+    play(live, 75, () => undefined)
+    expect(live.scene).toBe('done')
+  }
 })
 
 test('paused he sits still with no bubble, and gets up after half a minute', () => {

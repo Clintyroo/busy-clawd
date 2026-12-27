@@ -307,7 +307,7 @@ test('an agent of an agent sits with it from the first, and so does one of its o
   for (const id of ['a', 'b', 'c']) await ends(id)
   expect([told.at(-1)?.act, now()]).toEqual(['team', ['a2', '']])
   await ends('a2')
-  expect([told.at(-1)?.act, now()]).toEqual(['idle', ['', '']])
+  expect([told.at(-1)?.act, now()]).toEqual(['done', ['', '']])
 })
 
 test('if the one it sits with is done first it gets a mini of its own, or goes on up to the next', async () => {
