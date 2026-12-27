@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { holds, keeper, oneOf } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 import { MOST_HELPERS } from './pixels'
 
 /**
@@ -19,7 +19,7 @@ const company = atom({ plugin: 'busy-clawd', key: 'company' } as const, null as 
 /** How many there may be, whatever was kept or sent: as many as fit, unless it is one of the others. */
 export const companyFrom: (kept: unknown) => number = oneOf<number>(COMPANY)
 const kept = keeper({ from: companyFrom })
-function held($: EngineInterface): Held<number> {
+function held($: EngineInterface): Access<number> {
   return holds($, 'company', () => read($, company), latest => update($, company, latest))
 }
 

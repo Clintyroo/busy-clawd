@@ -1,10 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { Everyone, Held as Plans, Step, Timetable } from '../types'
+import type { Everyone, Held, Step, Timetable } from '../types'
 import { lookAgain } from './closet'
 import { holds, isSame, keeper } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 import { HERE, hasPlans, isInSeason, nextAt, nextEdge, seasonEdge, skipOf, stepped, timetableFrom, wearsAt } from './schedule'
 import type { Now, Span } from './schedule'
 
@@ -14,17 +14,17 @@ import type { Now, Span } from './schedule'
  */
 
 /** Both what the store last had and what isn't in there yet, so that a reload loses nothing. */
-const plans = atom({ plugin: 'busy-clawd', key: 'schedule' } as const, null as Plans | null)
+const plans = atom({ plugin: 'busy-clawd', key: 'schedule' } as const, null as Held | null)
 /** Changes when it is time for something else, so that they are drawn again. */
 const rings = atom({ plugin: 'busy-clawd', key: 'rings' } as const, '')
 
 const kept = keeper<Timetable, Step>({ from: timetableFrom, merge: stepped })
-function held($: EngineInterface): Held<Timetable, Step> {
+function held($: EngineInterface): Access<Timetable, Step> {
   return {
     ...holds<Timetable, Step>($, 'schedule'),
     read: () => read($, plans),
     tell: async latest => {
-      const now = (): Plans => ({ kept: latest().kept ?? null, steps: latest().steps })
+      const now = (): Held => ({ kept: latest().kept ?? null, steps: latest().steps })
       try {
         if (!isSame((await read($, plans)) ?? { kept: null, steps: [] }, now())) await update($, plans, now)
       } finally {

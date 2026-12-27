@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Movement } from '../types'
 import { holds, keeper, oneOf } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 
 /**
  * Whether he moves although less motion was asked for, which is picked in his wardrobe. Some have animations turned off on
@@ -18,7 +18,7 @@ const movement = atom({ plugin: 'busy-clawd', key: 'movement' } as const, null a
 /** Which it is, whatever was kept or sent: only this one word has him move. */
 export const movementFrom: (kept: unknown) => Movement = oneOf<Movement>(MOVEMENT)
 const kept = keeper({ from: movementFrom })
-function held($: EngineInterface): Held<Movement> {
+function held($: EngineInterface): Access<Movement> {
   return holds($, 'movement', () => read($, movement), latest => update($, movement, latest))
 }
 

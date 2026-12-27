@@ -6,7 +6,7 @@ import { classicNow, keepClassic } from './classic'
 import { favouritesNow, pickedNow, saveLook, wearOn } from './closet'
 import { companyNow } from './company'
 import { holds, keeper, oneOf } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 import { materialNow } from './style'
 import { movementNow } from './movement'
 import { lookAtFirst, lookAtPicked, settingsNow } from './settings'
@@ -159,7 +159,7 @@ type Size = (typeof SIZES)[number][0]
 const sizes = (store?: Store) => {
   const here = session(store)
   let copy = 0
-  const held = (mine = copy): Held<Size> => {
+  const held = (mine = copy): Access<Size> => {
     const all = holds(
       here.$,
       'size',
@@ -168,7 +168,7 @@ const sizes = (store?: Store) => {
     )
     // A copy that was replaced gets nothing done any more.
     const alive = <A extends unknown[], R>(does: (...what: A) => Promise<R>) => (...what: A): Promise<R> => (mine === copy ? does(...what) : Promise.reject(new Error('loaded afresh since')))
-    return { ...all, put: alive(all.put), tell: alive(all.tell), note: alive(all.note) }
+    return { ...all, put: alive(all.put), tell: alive(all.tell), writeDown: alive(all.writeDown) }
   }
   let own = keeper({ from: oneOf<Size>(SIZES) })
 

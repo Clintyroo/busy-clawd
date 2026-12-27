@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Material } from '../types'
 import { holds, keeper, oneOf } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 
 /**
  * What he is to be made of in a terminal, which is picked in his wardrobe there. `auto` is whatever goes with the terminal,
@@ -20,7 +20,7 @@ const style = atom({ plugin: 'busy-clawd', key: 'style' } as const, null as Mate
 /** Which it is, whatever was kept or sent. */
 export const materialFrom: (kept: unknown) => Material = oneOf<Material>(MATERIALS)
 const kept = keeper({ from: materialFrom })
-function held($: EngineInterface): Held<Material> {
+function held($: EngineInterface): Access<Material> {
   return holds($, 'style', () => read($, style), latest => update($, style, latest))
 }
 

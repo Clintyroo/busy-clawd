@@ -224,7 +224,7 @@ const frozen = <T,>(value: T): T => {
 const anything = (random: () => number, mind: Mind, at: number): News => {
   const one = <T,>(all: readonly T[]): T => all[Math.floor(random() * all.length)] as T
   const id = one(['a', 'b', 'c', 'd', 'e', 'f', '__proto__', 'constructor'])
-  const all = (): Listed[] => ['a', 'b', 'c', 'd', 'e', 'f'].filter(() => random() < 0.7).map(id => isAt(id, random() < 0.5 ? one(['a', 'b', 'c', 'd']) : undefined, one(['working', 'working', 'waiting', 'done', 'failed', 'stopped'])))
+  const all = (): Listed[] => ['a', 'b', 'c', 'd', 'e', 'f'].filter(() => random() < 0.7).map(id => isAt(id, random() < 0.5 ? one(['a', 'b', 'c', 'd']) : undefined, one(['working', 'working', 'notYet', 'done', 'failed', 'stopped'])))
   const act = one<Act>(['command', 'reply', 'code', 'read', 'web', 'team'])
   const kinds: (() => News)[] = [
     () => asked(one(['person', 'session', 'agent', 'schedule', 'note']), { over: random() < 0.5 ? [id] : [], isOngoing: random() < 0.3, isMeanwhile: mind.isInTurn }),

@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Classic, Visit } from '../types'
 import { holds, keeper, oneOf } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 
 /**
  * A terminal's classic layout has no place beside the message box, so there he can only have rows of his own above it. They
@@ -18,7 +18,7 @@ const classic = atom({ plugin: 'busy-clawd', key: 'classic' } as const, null as 
 /** Which it is, whatever was kept or sent: only this one word has him there. */
 export const classicFrom: (kept: unknown) => Classic = oneOf<Classic>(CLASSIC)
 const kept = keeper({ from: classicFrom })
-function held($: EngineInterface): Held<Classic> {
+function held($: EngineInterface): Access<Classic> {
   return holds($, 'classic', () => read($, classic), latest => update($, classic, latest))
 }
 

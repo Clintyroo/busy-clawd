@@ -20,7 +20,7 @@ import type { EngineInterface } from 'claude-code'
 export type Known<T, Step> = { kept: unknown; steps: readonly Step[]; now: T }
 
 /** How a keeper gets at what is kept: in the store, and in this session. */
-export type Held<T, Step = T> = {
+export type Access<T, Step = T> = {
   look: () => Promise<unknown>
   /** The same with its version, and a write that only counts if it still has that one, which says whether it did. */
   lookClosely: () => Promise<{ value?: unknown; version: number }>
@@ -31,7 +31,7 @@ export type Held<T, Step = T> = {
   tell: (latest: () => Known<T, Step>) => Promise<unknown>
   /** What the store didn't have yet before a reload, and how that is written down. */
   left: () => Promise<readonly Step[]>
-  note: (latest: () => Known<T, Step>) => Promise<unknown>
+  writeDown: (latest: () => Known<T, Step>) => Promise<unknown>
 }
 
 // ---- Where it is ----
@@ -44,7 +44,7 @@ export const isSame = (one: unknown, other: unknown): boolean => JSON.stringify(
 const isNothing = (now: unknown): boolean => typeof now === 'object' && Object.keys(Object(now)).length === 0
 
 /** With only a key it is held in the store alone, for what nobody picks and nothing is drawn by. `get` and `set` are for its atom. */
-export function holds<T, Step = T>($: EngineInterface, key: string, get?: () => Promise<T | null>, set?: (latest: () => T) => Promise<unknown>): Held<T, Step> {
+export function holds<T, Step = T>($: EngineInterface, key: string, get?: () => Promise<T | null>, set?: (latest: () => T) => Promise<unknown>): Access<T, Step> {
   return {
     look: () => $.store.get(key),
     lookClosely: () => $.store.get(key, { isVersioned: true }),
@@ -62,7 +62,7 @@ export function holds<T, Step = T>($: EngineInterface, key: string, get?: () => 
       if (there === null ? !isNothing(latest().now) : !isSame(there, latest().now)) await set?.(() => latest().now)
     },
     left: async () => (get === undefined ? [] : (((await read($, waiting))[key] ?? []) as readonly Step[])),
-    note: async latest => {
+    writeDown: async latest => {
       // Only what can be written down of them.
       const now = (): unknown[] => JSON.parse(JSON.stringify(latest().steps)) as unknown[]
       if (get === undefined || isSame((await read($, waiting))[key] ?? [], now())) return
@@ -83,13 +83,13 @@ export const oneOf =
 const TRIES = 20
 /** What couldn't be put away, of everything that is kept, to be tried again. */
 const stuck = new Set<() => void>()
-/** Whether a session has begun here, and what has to be forgotten if another one does. */
-let hasBegun = false
+/** Whether a session has started here, and what has to be forgotten if another one does. */
+let hasStarted = false
 const forgets: (() => void)[] = []
-/** A session begins. Whatever was known before that was of another one, but for what the store doesn't have yet. */
-export const begins = (): void => {
-  if (hasBegun) forgets.forEach(forget => forget())
-  hasBegun = true
+/** A session starts. Whatever was known before that was of another one, but for what the store doesn't have yet. */
+export const startSession = (): void => {
+  if (hasStarted) forgets.forEach(forget => forget())
+  hasStarted = true
 }
 
 /**
@@ -98,7 +98,7 @@ export const begins = (): void => {
  * counts. `until` is what it is for as long as there is no telling, if that isn't the same as when nothing was ever picked.
  */
 export const keeper = <T, Step = T>({ from, merge, until = from(undefined) }: { from: (kept: unknown) => T; merge?: (kept: unknown, step: Step) => unknown; until?: T }) => {
-  type At = Held<T, Step>
+  type At = Access<T, Step>
   const NOTHING: Known<T, Step> = { kept: undefined, steps: [], now: until }
   let known = NOTHING
   const latest = (): Known<T, Step> => known
@@ -124,7 +124,7 @@ export const keeper = <T, Step = T>({ from, merge, until = from(undefined) }: { 
     recalling = undefined
   })
 
-  const tell = async (at: At): Promise<void> => void (await Promise.all([at.tell(latest), at.note(latest)]))
+  const tell = async (at: At): Promise<void> => void (await Promise.all([at.tell(latest), at.writeDown(latest)]))
 
   /** How many times it was changed in the store from here: what was looked up before that is old. */
   let turns = 0
@@ -155,7 +155,7 @@ export const keeper = <T, Step = T>({ from, merge, until = from(undefined) }: { 
       if (turns !== before) stuck.forEach(tryAgain => tryAgain !== again && tryAgain())
       // What came of it with what others did there meanwhile, if it got there at all. A whole thing is as it was picked, and
       // the session knows that. Since then it may know better: he may have been loaded afresh, and given something else.
-      await (turns === before || merge === undefined ? at.note(latest) : tell(at)).catch(() => undefined)
+      await (turns === before || merge === undefined ? at.writeDown(latest) : tell(at)).catch(() => undefined)
     }
   }
 

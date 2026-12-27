@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Change, Everyone, Picked, Unkept } from '../types'
 import { holds, isSame, keeper } from './keeper'
-import type { Held } from './keeper'
+import type { Access } from './keeper'
 import { isInSeason } from './schedule'
 import { dressOver, followSeason, lookAtSchedule, scheduledNow } from './timetable'
 import { everyoneFrom, favouritesFrom, isSameEveryone, NOBODY } from './wardrobe'
@@ -32,25 +32,25 @@ const saved = keeper<readonly Everyone[], Change>({
 
 /** What isn't in the store yet of the two, which was written down like this before anything else was. Each only sees to its own. */
 const unkept = atom({ plugin: 'busy-clawd', key: 'unkept' } as const, null as Unkept | null)
-function heldWorn($: EngineInterface): Held<Picked, Everyone> {
+function heldWorn($: EngineInterface): Access<Picked, Everyone> {
   return {
     ...holds<Picked, Everyone>($, 'outfit', () => read($, closet), latest => update($, closet, latest)),
     left: async () => {
       const last = (await read($, unkept))?.worn
       return last === undefined ? [] : [everyoneFrom(last)]
     },
-    note: async latest => {
+    writeDown: async latest => {
       const last = (): Everyone | undefined => latest().steps.at(-1)
       if (isSame((await read($, unkept))?.worn, last())) return
       await update($, unkept, was => ({ ...(last() !== undefined && { worn: last() }), changes: was?.changes ?? [] }))
     },
   }
 }
-function heldSaved($: EngineInterface): Held<readonly Everyone[], Change> {
+function heldSaved($: EngineInterface): Access<readonly Everyone[], Change> {
   return {
     ...holds<readonly Everyone[], Change>($, 'favourites', () => read($, favourites), latest => update($, favourites, latest)),
     left: async () => ((await read($, unkept))?.changes ?? []).map(({ is, everyone }) => ({ is, everyone: everyoneFrom(everyone) })),
-    note: async latest => {
+    writeDown: async latest => {
       if (!isSame((await read($, unkept))?.changes ?? [], latest().steps)) await update($, unkept, was => ({ ...was, changes: latest().steps }))
     },
   }

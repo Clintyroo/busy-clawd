@@ -8,31 +8,31 @@ import type { Waits } from './clock'
  */
 
 /** What there is of that. Another kind has its line here, in `SURE_FOR`, and where Claude Code's list is read. */
-export type Kind = 'command'
+export type JobKind = 'command'
 /** For how long he is sure that one still runs, after he last heard so, in milliseconds. */
-const SURE_FOR: Readonly<Record<Kind, number>> = { command: 2 * 60 * 60_000 }
+const SURE_FOR: Readonly<Record<JobKind, number>> = { command: 2 * 60 * 60_000 }
 /** How long the note about one that is no longer listed may take, in milliseconds. */
 const NOTED = 10_000
 
 /** How one of them ended. */
 export type How = Exclude<Shell, 'running'>
-export type Running = { id: string; kind: Kind }
+export type Running = { id: string; kind: JobKind }
 export type Aside = {
   /** All that still runs, the oldest first. */
   running: readonly Running[]
   /** How the last of a kind went, once none is left. */
-  ended: Readonly<Partial<Record<Kind, How>>>
+  ended: Readonly<Partial<Record<JobKind, How>>>
   /** Those that an agent left running. They are the agent's own: the note that says how one went goes to it, and never comes by here. */
   theirs: readonly string[]
   waits: Waits
 }
 export const NOTHING_ASIDE: Aside = { running: [], ended: {}, theirs: [], waits: {} }
 
-const forgets = (kind: Kind): string => `forgets every ${kind}`
-const note = (id: string): string => `a note about ${id}`
-const ofKind = ({ running }: Aside, kind: Kind): readonly Running[] => running.filter(one => one.kind === kind)
+const forgetting = (kind: JobKind): string => `forgets every ${kind}`
+const noteAbout = (id: string): string => `a note about ${id}`
+const ofKind = ({ running }: Aside, kind: JobKind): readonly Running[] => running.filter(one => one.kind === kind)
 /** All of a kind as one: still going, or how the last of them went. Nothing, if there never was any. */
-export const stateOf = (aside: Aside, kind: Kind): Shell | undefined => (ofKind(aside, kind).length > 0 ? 'running' : aside.ended[kind])
+export const stateOf = (aside: Aside, kind: JobKind): Shell | undefined => (ofKind(aside, kind).length > 0 ? 'running' : aside.ended[kind])
 
 /** These are known to be running, and whatever else is there may be as well. */
 export const goesOn = (aside: Aside, known: readonly Running[]): Aside => {
@@ -40,28 +40,28 @@ export const goesOn = (aside: Aside, known: readonly Running[]): Aside => {
   if (running.length === 0) return aside
   const kinds = [...new Set(running.map(({ kind }) => kind))]
 
-  return { ...aside, running, waits: { ...aside.waits, ...Object.fromEntries(kinds.map(kind => [forgets(kind), { ms: SURE_FOR[kind], then: { is: 'forgotten', kind } }])) } }
+  return { ...aside, running, waits: { ...aside.waits, ...Object.fromEntries(kinds.map(kind => [forgetting(kind), { ms: SURE_FOR[kind], then: { is: 'forgotten', kind } }])) } }
 }
 /** One of them is over. Only the last one shows how it went. */
-export const isOver = (aside: Aside, id: string, how: How): Aside => {
+export const endsOne = (aside: Aside, id: string, how: How): Aside => {
   const one = aside.running.find(other => other.id === id)
   if (one === undefined) return aside
-  const left = { ...aside, running: aside.running.filter(other => other !== one), waits: without(aside.waits, note(id)) }
+  const left = { ...aside, running: aside.running.filter(other => other !== one), waits: without(aside.waits, noteAbout(id)) }
   if (ofKind(left, one.kind).length > 0) return left
 
-  return { ...left, ended: { ...aside.ended, [one.kind]: how }, waits: without(left.waits, forgets(one.kind)) }
+  return { ...left, ended: { ...aside.ended, [one.kind]: how }, waits: without(left.waits, forgetting(one.kind)) }
 }
 /** Nothing was heard of any of a kind for so long that they are as good as stopped. */
-export const isForgotten = (aside: Aside, kind: string): Aside => aside.running.filter(one => one.kind === kind).reduce((left, { id }) => isOver(left, id, 'stopped'), aside)
+export const forgetsAll = (aside: Aside, kind: string): Aside => aside.running.filter(one => one.kind === kind).reduce((left, { id }) => endsOne(left, id, 'stopped'), aside)
 /** The list of all that still runs, whoever started it. The note that says how one ended may only come after this. */
-export const isListed = (aside: Aside, all: readonly Running[]): Aside => {
+export const goesByList = (aside: Aside, all: readonly Running[]): Aside => {
   if (all.length === 0 && aside.running.length === 0 && aside.theirs.length === 0) return aside
   const theirs = aside.theirs.filter(id => all.some(one => one.id === id))
   const his = all.filter(({ id }) => !theirs.includes(id))
-  const gone = aside.running.filter(({ id }) => !his.some(one => one.id === id) && !(note(id) in aside.waits))
-  const waits = { ...aside.waits, ...Object.fromEntries(gone.map(({ id }) => [note(id), { ms: NOTED, then: { is: 'over', id, how: 'stopped' } }] as const)) }
+  const gone = aside.running.filter(({ id }) => !his.some(one => one.id === id) && !(noteAbout(id) in aside.waits))
+  const waits = { ...aside.waits, ...Object.fromEntries(gone.map(({ id }) => [noteAbout(id), { ms: NOTED, then: { is: 'over', id, how: 'stopped' } }] as const)) }
 
   return goesOn({ ...aside, theirs, waits }, his)
 }
 /** An agent left this running. */
-export const isTheirs = (aside: Aside, id: string): Aside => (aside.theirs.includes(id) ? aside : { ...aside, theirs: [...aside.theirs, id] })
+export const addsTheirs = (aside: Aside, id: string): Aside => (aside.theirs.includes(id) ? aside : { ...aside, theirs: [...aside.theirs, id] })

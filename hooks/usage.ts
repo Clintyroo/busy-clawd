@@ -64,7 +64,7 @@ export async function chooseAgain($: EngineInterface, isRoom: boolean): Promise<
   return true
 }
 /** He was at his computer when it ran out, or came back to it since. */
-export const isAtComputer = (): void => {
+export const rememberDesk = (): void => {
   if (spent !== undefined && !spent.isAtDesk) spent = { ...spent, isAtDesk: true }
 }
 
@@ -87,7 +87,7 @@ export async function waitsFor($: EngineInterface): Promise<number | undefined> 
   // Past its time there was no telling whether there is any, so he tries again in a while.
   return left > 0 ? Math.min(left, LOOKS_EVERY) : LOOKS_EVERY
 }
-export const hasWaited = (ms: number): void => void (least += ms)
+export const countWait = (ms: number): void => void (least += ms)
 export async function isTime($: EngineInterface): Promise<boolean> {
   const now = await timeNow($)
 
@@ -95,7 +95,7 @@ export async function isTime($: EngineInterface): Promise<boolean> {
 }
 
 /** The next message, or something that got through: there is usage, or he will soon hear that there still is none. */
-export const hasUsage = (): void => {
+export const wakeUp = (): void => {
   least = Number.NEGATIVE_INFINITY
   before = spent ?? before
   spent = undefined
@@ -115,7 +115,7 @@ export async function lookAtUsage($: EngineInterface, isBusy: () => boolean, isR
   if (full.length === 0) {
     // Right after a reload nothing may be known yet.
     if (spent === undefined || (rateLimits.length === 0 && (spent.until ?? now) > now)) return false
-    hasUsage()
+    wakeUp()
     return true
   }
   const how = spent?.how ?? (await choose($, isRoom))

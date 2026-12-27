@@ -1,7 +1,7 @@
 import type { EngineInterface, On, Register } from 'claude-code'
 
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
-import type { Kind } from './aside'
+import type { JobKind } from './aside'
 import { classicNow, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
@@ -36,7 +36,7 @@ const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<sta
 const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)*?\s*<summary>/
 
 /** What there is of what he follows in Claude Code's list of all that runs in the background. */
-const KINDS: Readonly<Record<string, Kind>> = { shell: 'command' }
+const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command' }
 /** Who wants something, if it isn't somebody who has written it here. */
 const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule'>> = { 'task-notification': 'note', peer: 'agent', 'scheduled-trigger': 'schedule' }
 /** Why a response ended in an error, as far as that matters to him. */

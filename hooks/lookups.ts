@@ -5,12 +5,12 @@ import { stateOf } from './aside'
 import { callOff, waitFor } from './clock'
 import { stayOn } from './entrance'
 import { comeBack } from './falls'
-import { mindNow, note, report, startOver, tell } from './head'
+import { learn, mindNow, report, startOver, tell } from './head'
 import { lookAtPicked } from './settings'
 import { isUnplaced } from './team'
 import type { Listed } from './team'
 import { terminal } from './terminal'
-import { chooseAgain, hasWaited, isOutdated, isTime, lookAtUsage, spentNow, waitsFor } from './usage'
+import { chooseAgain, countWait, isOutdated, isTime, lookAtUsage, spentNow, waitsFor } from './usage'
 
 /** What nobody says, so that it has to be looked up: who his agents are, and whether there is any usage. What comes of it is news like any other. */
 
@@ -27,12 +27,12 @@ async function listed($: EngineInterface): Promise<Listed[]> {
     parent: parentId,
     // One that waits, such as for an agent of its own, is still in the middle of its turn. Or that is over, and it only
     // waits for something it left running, such as a server.
-    is: status === 'running' || (status === 'waiting' && taskStatus !== 'completed') ? 'working' : status === 'pending' ? 'waiting' : (HOW_CUT[status] ?? 'done'),
+    is: status === 'running' || (status === 'waiting' && taskStatus !== 'completed') ? 'working' : status === 'pending' ? 'notYet' : (HOW_CUT[status] ?? 'done'),
   }))
 }
 /** An agent begins to work. If somebody has to look up who started it, he is told once that is known. It takes no time to speak of, and nothing waits for it. */
 export async function welcome($: EngineInterface, id: string): Promise<void> {
-  if (!isUnplaced(note($, { is: 'agentBegan', id }).team, id)) return tell($)
+  if (!isUnplaced(learn($, { is: 'agentBegan', id }).team, id)) return tell($)
   report($, { is: 'placed', id, all: await listed($).catch(() => []) })
 }
 /** Checks the count against the session's own list, for an agent that ended without a word or was already running. */
@@ -59,7 +59,7 @@ export async function waitForUsage($: EngineInterface): Promise<void> {
   const wait = await waitsFor($)
   if (wait === undefined) return callOff('there may be usage again')
   waitFor($, 'there may be usage again', wait, () => {
-    hasWaited(wait)
+    countWait(wait)
     void lookAtTime($).catch(() => undefined)
   })
 }

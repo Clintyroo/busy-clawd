@@ -39,8 +39,8 @@ export type Team = {
   waits: Waits
 }
 export const NOBODY: Team = { agents: [], working: [], born: 0, heard: 0, since: 0, isDeep: false, looks: [], lingering: [], cut: [], sending: 0, waits: {} }
-/** An agent as it is listed: at work, only `waiting` to begin, or how it ended. */
-export type Listed = { id: string; name?: string; parent?: string; is: 'working' | 'waiting' | 'done' | Cut }
+/** An agent as it is listed: at work, one that has yet to begin, or how it ended. */
+export type Listed = { id: string; name?: string; parent?: string; is: 'working' | 'notYet' | 'done' | Cut }
 
 const REMEMBERED = 24
 /** About how long a mini takes to leave: one that is done, one whose work came to nothing, and one that only came for a message. In milliseconds. */
@@ -78,13 +78,13 @@ const numbered = (team: Team, id: string): [team: Team, number: number] => {
 // ---- Looks ----
 
 /** The mini of one without work has left by now, or has work again. */
-export const hasLeft = (team: Team, number: number): Team => ({ ...team, lingering: team.lingering.filter(other => other !== number), waits: without(team.waits, `${number} leaves`) })
+export const stopsLingering = (team: Team, number: number): Team => ({ ...team, lingering: team.lingering.filter(other => other !== number), waits: without(team.waits, `${number} leaves`) })
 /** It is still there for a while, and so its look is taken. Only the last few can matter. */
 const linger = (team: Team, number: number, ms: number): Team => {
-  const left = hasLeft(team, number)
+  const left = stopsLingering(team, number)
   const now: Team = { ...left, lingering: [...left.lingering, number], waits: { ...left.waits, [`${number} leaves`]: { ms, then: { is: 'left', number } } } }
 
-  return now.lingering.length > LOOKS ? hasLeft(now, now.lingering[0] ?? number) : now
+  return now.lingering.length > LOOKS ? stopsLingering(now, now.lingering[0] ?? number) : now
 }
 /** Gives an agent the look it had, or else the first that nobody there has. It keeps it for as long as it is there. */
 const withLook = (team: Team, number: number): Team => {
@@ -129,13 +129,14 @@ const seat = (team: Team, { isUnplaced: _, with: __, ...one }: AtWork): Team => 
 /** One was heard to begin or to end, which is newer than any list that was asked for before. */
 const hears = (team: Team, id: string): Team => ({ ...known(team, id, { heardAt: team.heard + 1 }), heard: team.heard + 1 })
 const joins = (team: Team, id: string): Team => {
-  const isSure = team.isDeep || agentOf(team, id)?.parent !== undefined
-  const [there, number] = numbered(isSure ? team : known(team, id, { parent: null }), id)
+  // Until one of them starts agents itself, nobody has to look: it is taken to be Claude's own.
+  const isAssumed = !team.isDeep && agentOf(team, id)?.parent === undefined
+  const [there, number] = numbered(isAssumed ? known(team, id, { parent: null }) : team, id)
   const now = { ...there, cut: there.cut.filter(one => one.id !== number) }
-  if (workOf(now, id) !== undefined) return hasLeft(now, number)
+  if (workOf(now, id) !== undefined) return stopsLingering(now, number)
   const one: AtWork = { id, number, ...(now.sending > 0 && { isWoken: true }) }
 
-  return hasLeft(agentOf(now, id)?.parent === undefined ? { ...now, working: [...now.working, { ...one, isUnplaced: true }] } : seat(now, one), number)
+  return stopsLingering(agentOf(now, id)?.parent === undefined ? { ...now, working: [...now.working, { ...one, isUnplaced: true }] } : seat(now, one), number)
 }
 const leaves = (team: Team, id: string, how?: Cut): Team => {
   const one = workOf(team, id)
@@ -145,12 +146,12 @@ const leaves = (team: Team, id: string, how?: Cut): Team => {
   // Those that sat with it and are still at work find another place.
   return left.working.filter(other => other.with === id).reduce(seat, hasMini(one) ? linger(left, one.number, how === undefined ? LEAVES : GIVES_OUT) : left)
 }
-export const hasBegun = (team: Team, id: string): Team => joins(hears(team, id), id)
-export const hasEnded = (team: Team, id: string, how?: Cut): Team => leaves(hears(team, id), id, how)
+export const hearsStart = (team: Team, id: string): Team => joins(hears(team, id), id)
+export const hearsEnd = (team: Team, id: string, how?: Cut): Team => leaves(hears(team, id), id, how)
 /** One of them starts agents, so from now on it matters who starts one. */
 export const startsAgents = (team: Team): Team => (team.isDeep ? team : { ...team, isDeep: true })
 /** It was looked up who started this one, so that it gets its place. One that isn't listed is taken to be Claude's own. */
-export const isPlaced = (team: Team, id: string, all: readonly Listed[]): Team => {
+export const places = (team: Team, id: string, all: readonly Listed[]): Team => {
   const now = withParents(team, all)
   const sure = agentOf(now, id)?.parent === undefined ? known(now, id, { parent: null }) : now
   const one = workOf(sure, id)
@@ -158,14 +159,14 @@ export const isPlaced = (team: Team, id: string, all: readonly Listed[]): Team =
   return one?.isUnplaced ? seat(sure, one) : sure
 }
 /** They were counted, for one that ended without a word or was already at work. `asOf` is how much was heard when the list was asked for. */
-export const areCounted = (team: Team, all: readonly Listed[], asOf: number): Team => {
+export const recounts = (team: Team, all: readonly Listed[], asOf: number): Team => {
   if (asOf < team.since) return team
   const heard = new Map(team.agents.map(({ id, heardAt }) => [id, heardAt]))
 
   return all.reduce((now, { id, is }) => {
     const heardAt = heard.get(id)
     // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
-    if (is === 'waiting' || (heardAt ?? 0) > asOf || (is === 'working' && heardAt !== undefined)) return now
+    if (is === 'notYet' || (heardAt ?? 0) > asOf || (is === 'working' && heardAt !== undefined)) return now
 
     // It may be in the middle of starting one.
     return is === 'working' ? joins(startsAgents(now), id) : leaves(now, id, is === 'done' ? undefined : is)
@@ -175,7 +176,7 @@ export const areCounted = (team: Team, all: readonly Listed[], asOf: number): Te
 /** A message goes out, to one of them or to somebody else. */
 export const sends = (team: Team): Team => ({ ...team, sending: team.sending + 1 })
 /** It is there, or came to nothing. */
-export const hasSent = (team: Team): Team => (team.sending > 1 ? { ...team, sending: team.sending - 1 } : { ...team, sending: 0, working: team.working.map(({ isWoken: _, ...one }) => one) })
+export const stopsSending = (team: Team): Team => (team.sending > 1 ? { ...team, sending: team.sending - 1 } : { ...team, sending: 0, working: team.working.map(({ isWoken: _, ...one }) => one) })
 /** Which of them it went to, by its number, if any goes by that id or name. For an agent of an agent it goes to the mini that one sits with. */
 export const reads = (team: Team, to: string, all: readonly Listed[]): [team: Team, number?: number] => {
   const now = withParents(team, all)

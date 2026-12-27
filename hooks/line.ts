@@ -27,13 +27,13 @@ const REPORTED = 500
 
 /** A request goes out, and after it nothing more is to come. */
 export const asks = (line: Line): Line => (line.isAsking ? line : { ...line, isAsking: true })
-export const isAnswered = (line: Line): Line => ({ ...line, isAsking: false, waits: {} })
+export const stopsAsking = (line: Line): Line => ({ ...line, isAsking: false, waits: {} })
 /** He can't get through. */
-export const isStuck = (line: Line): Line => ({ ...line, isStuck: true, waits: {} })
+export const getsStuck = (line: Line): Line => ({ ...line, isStuck: true, waits: {} })
 /** A request of his has failed, and Claude Code is going to try again. */
 export const triesAgain = (line: Line): Line => {
   if (!line.isAsking) return line
-  if (FAILING in line.waits) return isStuck(line)
+  if (FAILING in line.waits) return getsStuck(line)
   const waits = without(line.waits, ARRIVING)
 
   return { ...line, waits: line.isStuck ? waits : { ...waits, [FAILING]: { ms: HICCUP, then: { is: 'stuck' } } } }

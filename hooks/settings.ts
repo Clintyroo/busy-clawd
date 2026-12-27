@@ -4,7 +4,7 @@ import { lookAtChoices } from './choices'
 import { CLASSIC, classicNow, keepClassic, lookAtClassic } from './classic'
 import { lookAgain } from './closet'
 import { COMPANY, companyNow, keepCompany, lookAtCompany } from './company'
-import { begins } from './keeper'
+import { startSession } from './keeper'
 import { keepMovement, lookAtMovement, MOVEMENT, movementNow } from './movement'
 import { keepMaterial, lookAtMaterial, materialNow, MATERIALS } from './style'
 import { terminal } from './terminal'
@@ -14,11 +14,11 @@ import { terminal } from './terminal'
 /** One thing to choose: what its button is known by, what it says, and whether it is how things are. */
 type Choice = { key: string; name: string; isChosen: boolean; choose: () => Promise<void> }
 /**
- * `title` is what the window says by it, and `note` what it says under it where there is room, with `more` of that beside
+ * `title` is what the window says by it, and `hint` what it says under it where there is room, with `more` of that beside
  * pictures. `aside` is only said in a list. `only` is for what nobody but a terminal asks.
  */
-export type Setting = { title: string; aside?: string; note?: string; more?: string; choices: readonly Choice[] }
-type Entry<T> = Omit<Setting, 'choices'> & {
+export type Setting = { title: string; aside?: string; hint?: string; more?: string; choices: readonly Choice[] }
+type SettingOf<T> = Omit<Setting, 'choices'> & {
   id: string
   only?: 'terminal'
   options: readonly (readonly [is: T, name: string])[]
@@ -27,8 +27,8 @@ type Entry<T> = Omit<Setting, 'choices'> & {
   look: () => Promise<void>
 }
 /** One of them in the list, whatever there is to choose from. */
-type Listed = Pick<Entry<unknown>, 'only' | 'look'> & { shown: () => Promise<Setting> }
-const entry = <T extends string | number>({ id, only, options, now, keep, look, ...said }: Entry<T>): Listed => ({
+type AnySetting = Pick<SettingOf<unknown>, 'only' | 'look'> & { shown: () => Promise<Setting> }
+const settingOf = <T extends string | number>({ id, only, options, now, keep, look, ...said }: SettingOf<T>): AnySetting => ({
   ...(only !== undefined && { only }),
   look,
   shown: async () => {
@@ -38,9 +38,9 @@ const entry = <T extends string | number>({ id, only, options, now, keep, look, 
   },
 })
 /** Made with `$` at hand, as Claude Code lets it go to nothing but a function that is called by its name. */
-function settings($: EngineInterface): readonly Listed[] {
+function settings($: EngineInterface): readonly AnySetting[] {
   return [
-    entry<number>({
+    settingOf<number>({
       id: 'company',
       title: 'Minis beside him',
       ...(!terminal.isClassic && { aside: '(one fits here)' }),
@@ -49,27 +49,27 @@ function settings($: EngineInterface): readonly Listed[] {
       keep: many => keepCompany($, many),
       look: () => lookAtCompany($),
     }),
-    entry({
+    settingOf({
       id: 'movement',
       title: 'Movement',
-      note: 'Always: even if animations are off',
+      hint: 'Always: even if animations are off',
       more: ' on your computer',
       options: MOVEMENT,
       now: () => movementNow($),
       keep: which => keepMovement($, which),
       look: () => lookAtMovement($),
     }),
-    entry({
+    settingOf({
       id: 'style',
       title: 'Look in the terminal',
-      note: 'Empty boxes? Pick Quarters.',
+      hint: 'Empty boxes? Pick Quarters.',
       only: 'terminal',
       options: MATERIALS,
       now: () => materialNow($),
       keep: which => keepMaterial($, which),
       look: () => lookAtMaterial($),
     }),
-    entry({
+    settingOf({
       id: 'classic',
       title: 'In the classic layout',
       only: 'terminal',
@@ -91,8 +91,8 @@ export async function lookAtPicked($: EngineInterface): Promise<void> {
   const all = [lookAgain($), ...settings($).map(({ look }) => look()), lookAtChoices($)]
   await Promise.all(all.map(looking => looking.catch(() => undefined)))
 }
-/** The same as a session begins, also after a reload: what was picked just before that may not have been put away yet. */
+/** The same as a session starts, also after a reload: what was picked just before that may not have been put away yet. */
 export async function lookAtFirst($: EngineInterface): Promise<void> {
-  begins()
+  startSession()
   await lookAtPicked($)
 }

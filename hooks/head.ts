@@ -9,7 +9,7 @@ import { actOf, AT_FIRST, doingOf, hear, isBusy, waitsOf, wasStopped } from './m
 import type { Mind } from './mind'
 import type { News } from './news'
 import { terminal } from './terminal'
-import { hasUsage, isAtComputer, takeUp } from './usage'
+import { wakeUp, rememberDesk, takeUp } from './usage'
 
 /**
  * Where the mind is. Whatever happens comes by here: `mind.ts` says what he makes of it, the clock is set for what he waits for
@@ -23,14 +23,14 @@ export const START: Doing = doingOf(AT_FIRST)
 const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
 
 /** Takes in what has happened, when there is nothing to tell him yet. */
-export function note($: EngineInterface, news: News): Mind {
+export function learn($: EngineInterface, news: News): Mind {
   const was = mind
   mind = hear(was, news, { chosen: chosenHere(), random: Math.random })
   if (mind === was) return mind
   if (waitsOf(mind).some((waits, i) => waits !== waitsOf(was)[i])) keepTo($, waitsOf(mind), then => void report($, then))
   // `usage.ts` finds out whether there is any, but he may know better: something got through, or someone has written.
-  if (was.line.spent !== undefined && mind.line.spent === undefined) hasUsage()
-  if (mind.line.spent?.isAtDesk) isAtComputer()
+  if (was.line.spent !== undefined && mind.line.spent === undefined) wakeUp()
+  if (mind.line.spent?.isAtDesk) rememberDesk()
 
   return mind
 }
@@ -43,7 +43,7 @@ const AGAIN: readonly News['is'][] = ['thinks', 'writes']
 /** Takes in what has happened, and tells him if that is news to him. */
 export function report($: EngineInterface, news: News): Mind {
   const was = mind
-  note($, news)
+  learn($, news)
   if (ANEW.includes(news.is)) told = ''
   const isTold = !QUIET.includes(news.is) || actOf(mind) !== actOf(was) || mind.moments !== was.moments
   if (mind === was ? AGAIN.includes(news.is) : isTold) tell($)
@@ -84,11 +84,11 @@ const tellNow = (was: Doing): Doing => {
 /** Takes in something he hears while something is being drawn. Nothing can be told then, so he is told in a moment. */
 export function reportSoon($: EngineInterface, news: News): void {
   const was = mind
-  if (note($, news).silly !== was.silly) waitFor($, 'tells him in a moment', 1, () => tell($))
+  if (learn($, news).silly !== was.silly) waitFor($, 'tells him in a moment', 1, () => tell($))
 }
 /** Another conversation has taken this one's place. What was told is kept with the last one, and he is only told once it is clear who works in this. */
 export function startOver($: EngineInterface): void {
-  note($, { is: 'startsOver' })
+  learn($, { is: 'startsOver' })
   told = ''
 }
 
@@ -103,5 +103,5 @@ export async function pickUp($: EngineInterface): Promise<void> {
   const last = await read($, crew)
   if (last === START) return
   if (last.spent !== undefined) takeUp(last.spent)
-  note($, { is: 'reloaded', last })
+  learn($, { is: 'reloaded', last })
 }

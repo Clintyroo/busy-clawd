@@ -125,14 +125,14 @@ type Plain = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
 export const marked = (name: string, isOn: boolean): string => (isOn ? `${name} (on)` : name)
 /** The settings, which are above it. In a terminal there is more to say by some of them, and `isShort` leaves out what is under them. */
 export const listSettings = ({ Box, Button, Text }: Plain, settings: readonly Setting[], isTerminal: boolean, isShort: boolean) =>
-  settings.map(({ title, aside, note, choices }) => [
+  settings.map(({ title, aside, hint, choices }) => [
     <Box flexWrap="wrap" columnGap={2}>
       <Text>{isTerminal && aside !== undefined ? `${title} ${aside}` : title}:</Text>
       {choices.map(({ key, name, isChosen, choose }) => (
         <Button key={key} plain label={marked(name, isChosen)} onPress={choose} />
       ))}
     </Box>,
-    !isShort && note !== undefined && <Text dimColor>{note}</Text>,
+    !isShort && hint !== undefined && <Text dimColor>{hint}</Text>,
   ])
 /** The whole of it. Whatever is pressed, there are as many buttons before it as there were, or a terminal's keys would end up on another one. */
 export const listPlaybill = ({ Box, Button, Text }: Plain, folds: Playbill, isNarrow: boolean) => (
@@ -185,9 +185,9 @@ const [COLUMN, AROUND] = [8, 0.4] as const
 
 /** The settings, which are above it, each with a few small words to choose from. */
 export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button' | 'Text'>, settings: readonly Setting[], isNarrow: boolean) =>
-  settings.map(({ title, note, more = '', choices }, i) => {
+  settings.map(({ title, hint, more = '', choices }, i) => {
     const under = i === settings.length - 1 ? 1 : 0.4
-    const says = isNarrow ? undefined : note
+    const says = isNarrow ? undefined : hint
 
     return [
       <Box marginBottom={says === undefined ? under : 0.3} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>

@@ -1,15 +1,15 @@
 import type { Act, Doing, Mail, OwnWork } from '../types'
-import { goesOn, isForgotten, isListed, isOver, isTheirs, NOTHING_ASIDE, stateOf } from './aside'
+import { addsTheirs, endsOne, forgetsAll, goesByList, goesOn, NOTHING_ASIDE, stateOf } from './aside'
 import type { Aside } from './aside'
 import type { Waits } from './clock'
-import { asks, begins, ends, getsThrough, isAnswered, isLost, isStuck, mayGetThrough, OPEN_LINE, triesAgain } from './line'
+import { asks, begins, ends, getsStuck, getsThrough, isLost, mayGetThrough, OPEN_LINE, stopsAsking, triesAgain } from './line'
 import type { Line } from './line'
 import { DUCK, FRAME_MS, LINGER, PAUSE_FOR } from './motion'
 import type { News } from './news'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, isScreenAct } from './scenes'
-import { areCounted, hasBegun, hasEnded, hasLeft, hasSent, helpersOf, isPlaced, NOBODY, reads, sends, startsAgents, startsOver, tinyOf } from './team'
+import { hearsEnd, hearsStart, helpersOf, NOBODY, places, reads, recounts, sends, startsAgents, startsOver, stopsLingering, stopsSending, tinyOf } from './team'
 import type { Team } from './team'
 import { maybeSilly, sillyFor } from './thoughts'
 
@@ -314,7 +314,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return { ...now, main: whatIsLeft(now) }
     }
     case 'answered': {
-      const now = { ...mind, writes: undefined, line: isAnswered(mind.line) }
+      const now = { ...mind, writes: undefined, line: stopsAsking(mind.line) }
 
       // A tool can start before he has finished writing, and then it is all that is left.
       return now.tools.length > 0 ? { ...now, main: whatIsLeft(now) } : now
@@ -357,7 +357,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     case 'triesAgain':
       return withLine(mind, triesAgain(mind.line))
     case 'stuck':
-      return withLine(mind, isStuck(mind.line))
+      return withLine(mind, getsStuck(mind.line))
     case 'maybeThrough':
       return mind.isInTurn ? withLine(mind, mayGetThrough(mind.line)) : mind
     case 'through':
@@ -370,24 +370,24 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
 
     // ---- His agents ----
     case 'agentBegan':
-      return withTeam(mind, hasBegun(mind.team, news.id), given)
+      return withTeam(mind, hearsStart(mind.team, news.id), given)
     case 'agentEnded':
-      return withTeam(mind, hasEnded(mind.team, news.id, news.how), given)
+      return withTeam(mind, hearsEnd(mind.team, news.id, news.how), given)
     case 'startsAgents':
       return { ...mind, team: startsAgents(mind.team) }
     case 'placed':
-      return { ...mind, team: isPlaced(mind.team, news.id, news.all) }
+      return { ...mind, team: places(mind.team, news.id, news.all) }
     case 'counted':
-      return withTeam(mind, areCounted(mind.team, news.all, news.asOf), given)
+      return withTeam(mind, recounts(mind.team, news.all, news.asOf), given)
     case 'left':
-      return { ...mind, team: hasLeft(mind.team, news.number) }
+      return { ...mind, team: stopsLingering(mind.team, news.number) }
 
     // ---- Messages ----
     case 'sends':
       return { ...mind, team: sends(mind.team) }
     // It went to one of his own agents or, if none goes by that id or name, to another session.
     case 'sent': {
-      const team = hasSent(mind.team)
+      const team = stopsSending(mind.team)
       if (news.to === undefined) return { ...mind, team }
       const [now, number] = reads(team, news.to, news.all)
 
@@ -400,13 +400,13 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     case 'leftRunning':
       return withAside(mind, goesOn(mind.aside, [news.one]))
     case 'theirs':
-      return withAside(mind, isTheirs(mind.aside, news.id))
+      return withAside(mind, addsTheirs(mind.aside, news.id))
     case 'listed':
-      return withAside(mind, isListed(mind.aside, news.all))
+      return withAside(mind, goesByList(mind.aside, news.all))
     case 'over':
-      return withAside(mind, isOver(mind.aside, news.id, news.how))
+      return withAside(mind, endsOne(mind.aside, news.id, news.how))
     case 'forgotten':
-      return withAside(mind, isForgotten(mind.aside, news.kind))
+      return withAside(mind, forgetsAll(mind.aside, news.kind))
   }
 }
 /** Takes in what has happened. The very same mind comes back if that changes nothing. */
