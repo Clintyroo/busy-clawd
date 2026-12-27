@@ -12,11 +12,12 @@ export type Style = (typeof STYLES)[number]
 /** What a terminal says about itself: `TERM`, `TERM_PROGRAM` and `VTE_VERSION`. */
 export type Terminal = { term?: string | undefined; program?: string | undefined; vte?: string | undefined }
 /**
- * Whether it is sure to have the blocks, because it draws them itself and never asks a font for them: kitty, Ghostty and
- * foot, and since 0.78 the ones made with VTE, such as GNOME's. Anywhere else they could come out as empty boxes.
+ * Whether it is sure to have the blocks, because it draws them itself and never asks a font for them: Ghostty, and since
+ * 0.78 the ones made with VTE, such as GNOME's. Anywhere else they could come out as empty boxes. So they do in a kitty
+ * before 0.40 and a foot before 1.20, such as those of Ubuntu 24.04, and neither of them says which it is.
  */
 const hasBlocks = ({ term = '', program, vte }: Terminal): boolean =>
-  /^(xterm-kitty|xterm-ghostty|foot)/.test(term) || program === 'ghostty' || (program === undefined && term.startsWith('xterm') && Number(vte) >= 7800)
+  term.startsWith('xterm-ghostty') || program === 'ghostty' || (program === undefined && term.startsWith('xterm') && Number(vte) >= 7800)
 /** The style by that name, or else the best one that is sure to look right in this terminal. */
 export const styleFor = (name: unknown, terminal: Terminal = {}): Style => STYLES.find(style => style === name) ?? (hasBlocks(terminal) ? 'blocks' : 'quarters')
 
