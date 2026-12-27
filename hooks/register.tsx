@@ -190,7 +190,8 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       report($, { is: 'comesUp' })
-      report($, { is: 'begins', at: isTimeAsked(mindNow()) ? await $.clock.now() : undefined })
+      // If nobody can say what time it is, it is taken to be long after the last one.
+      report($, { is: 'begins', at: isTimeAsked(mindNow()) ? await $.clock.now().catch(() => undefined) : undefined })
       if (!isComingBack()) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
       void lookAtPicked($).catch(() => undefined)

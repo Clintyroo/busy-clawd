@@ -581,6 +581,21 @@ test('a response that begins before the end of the last has been dealt with is n
   expect(act()).toBe('think')
 })
 
+test('a response begins all the same if nobody can say what time it is', async ($, on) => {
+  const { submit, starts, steps, ends, slowClock, act } = session($, on)
+  await submit('sdk')
+  await starts('t1')
+  await steps('t1', WRITES)
+  await ends('t1')
+  expect(act()).toBe('done')
+  const never = Promise.reject(new Error('no clock'))
+  never.catch(() => undefined)
+  slowClock(never)
+  await submit('sdk')
+  await starts('t2').catch(() => undefined)
+  expect(act()).toBe('ponder')
+})
+
 test('a tool he does not follow shows by its name alone, until Claude goes on', async ($, on) => {
   const { submit, starts, steps, runs, act } = session($, on)
   await submit('sdk')

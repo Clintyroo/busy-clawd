@@ -71,10 +71,12 @@ export type Mind = {
   line: Line
   aside: Aside
 }
-type Happening =
-  | { is: 'message'; way: Mail['way']; to?: number }
-  /** Claude wouldn't do what it was asked. He shakes his head at it, and then sits on as after an interruption. */
-  | { is: 'headshake' }
+/** Those of which he is only told how many there were so far, and by which name. A reload goes on counting from there. */
+const COUNTED = [
+  // Claude wouldn't do what it was asked. He shakes his head at it, and then sits on as after an interruption.
+  ['headshake', 'refusals'],
+] as const
+type Happening = { is: 'message'; way: Mail['way']; to?: number } | { is: (typeof COUNTED)[number][0] }
 export type Moment = { id: number } & Happening
 const BY_MESSAGE = { isCarryingOn: false, isByItself: false, isByLetter: false }
 export const AT_FIRST: Mind = {
@@ -126,7 +128,7 @@ export const doingOf = (mind: Mind): Doing => {
   const { task, computer, isCompacted, moments, silly, copy, team, line, aside } = mind
   const shell = stateOf(aside, 'command')
   const mail = moments.flatMap(one => (one.is === 'message' ? [{ id: one.id, way: one.way, ...(one.to !== undefined && { to: one.to }) }] : []))
-  const refusals = moments.findLast(({ is }) => is === 'headshake')?.id
+  const counts = COUNTED.map(([kind, name]) => [name, moments.findLast(({ is }) => is === kind)?.id] as const).filter(([, many]) => many !== undefined)
   const tiny = tinyOf(team)
 
   return {
@@ -140,7 +142,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(isCompacted !== undefined && { isCompacted }),
     ...(mail.length > 0 && { mail }),
     ...(team.looks.length > 0 && { looks: team.looks }),
-    ...(refusals !== undefined && { refusals }),
+    ...Object.fromEntries(counts),
     ...(silly !== undefined && { silly }),
     ...(line.spent !== undefined && { spent: line.spent }),
     ...(copy > 0 && { copy }),
@@ -297,8 +299,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     }
     // He picks up where he was, but counts his agents afresh.
     case 'reloaded': {
-      const { task, computer, born, mail = [], refusals = 0, spent, copy = 0 } = news.last
-      const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...(refusals > 0 ? [{ is: 'headshake' as const, id: refusals }] : [])]
+      const { task, computer, born, mail = [], spent, copy = 0 } = news.last
+      const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...COUNTED.map(([is, name]) => ({ is, id: news.last[name] ?? 0 })).filter(({ id }) => id > 0)]
 
       // What an older version left there may still be the bars, which are no work of his.
       return { ...mind, computer, before: computer, moments, copy: copy + 1, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }

@@ -205,6 +205,9 @@ test('loaded afresh he picks up where he was', () => {
   const was = after(...BUSY, writes('code'), { is: 'letter', way: 'in' }, began('a'), ends('refusal'))
   const now = after({ is: 'reloaded', last: doingOf(was) })
   expect(doingOf(now)).toEqual({ act: 'idle', task: 'code', computer: was.computer, helpers: [], born: 1, mail: [{ id: 1, way: 'in' }], refusals: 1, copy: 1 })
+  // And he goes on counting from there, or one of them would be taken for the last.
+  const { mail, refusals } = doingOf(from(now, ...BUSY, { is: 'letter', way: 'in' }, ends('refusal')))
+  expect([mail?.map(({ id }) => id), refusals]).toEqual([[1, 2], 2])
 })
 
 const generator = (seed: number) => () => {
