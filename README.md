@@ -39,7 +39,7 @@ Installing and updating need [Git](https://git-scm.com).
 </tr>
 <tr>
 <td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
-<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>26 small things to do while he waits, and then a nap</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>27 small things to do while he waits, and then a nap</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
 </tr>
 </table>
@@ -90,7 +90,7 @@ He also shows when a command is still running, when there is no connection, when
 <td align="center" width="33%"><img src="docs/usage.gif" alt="Clawd is asleep with his face on the keyboard, which fills the screen with the letter z, beside a small clock"><br><b>Out of usage</b><br>Asleep on his keyboard, until the clock rings</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 26 small idles, every 40 seconds or so</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 27 small idles, every 40 seconds or so</td>
 <td align="center"><img src="docs/asleep.gif" alt="Clawd sleeps standing up"><br><b>Five quiet minutes</b><br>He falls asleep</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>You click him</b><br>A smile and a wave. The minis do it too</td>
 </tr>
@@ -192,7 +192,7 @@ claude plugin test .
 | `hooks/cases.ts` | no connection, a refusal, out of usage, a subagent that fails, a command left running, compacting |
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
-| `hooks/idles.ts` | the 26 idles |
+| `hooks/idles.ts` | the 27 idles |
 | `hooks/thoughts.ts` | his thought bubble, and the six silly things he does with it |
 | `hooks/arrivals.ts` | the nine ways he turns up |
 | `hooks/pixels.ts` | colours, sizes and drawing |
