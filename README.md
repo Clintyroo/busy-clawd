@@ -4,8 +4,6 @@ A small Clawd who stands on Claude Code's message box and acts out what Claude i
 
 ![Clawd thinks, edits code, writes a reply, works beside three helpers, sends one a paper plane and celebrates](docs/response.gif)
 
-<sub>His real size next to the message box. The pictures further down are enlarged.</sub>
-
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
 ## Install
