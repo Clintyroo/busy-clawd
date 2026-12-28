@@ -225,6 +225,8 @@ const mouse = (x: number, down: number, low: number, at = 1): void => {
   r(x + 6, 42 + down, 1, 2, GRAY)
   hand(x + at, 38 + down + low)
 }
+/** Whether the mouse is on his left there, as his other hand is on the keys. */
+export const isOnLeft = (way: number, computer: number): boolean => seatFor(way) === 1 && computer === 0
 const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: number): void => {
   const [px, py] = aimAt(glass, t)
   // His hand goes along with the pointer, as far as it can reach.

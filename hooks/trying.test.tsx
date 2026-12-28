@@ -8,6 +8,7 @@ import { AT_FIRST, doingOf, hear as hears } from './mind'
 import type { Mind } from './mind'
 import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { isOnLeft, MOUSE, seatFor } from './mouse'
 import type { News } from './news'
 import { test } from './patient'
 import { drawnBy, GOLD, LINE, MINT, PAPER, RED } from './pixels'
@@ -539,6 +540,35 @@ test('he has eyes for one thing at a time: the note on his forehead, the phone, 
     play(waits, 60)
     hear(waits, at({ act: 'lost', computer, note: true, isLocked: true, calls: 1 }))
     expect([computer, orderOf(waits, 400)]).toEqual([computer, ['padlock', 'note']])
+  }
+})
+
+test('the pile makes room for the phone, and for his mouse where he has that on his left', () => {
+  const live = start({ pile: 12 })
+  play(live, 30)
+  hear(live, at({ act: 'ponder', pile: 12, pings: 1 }))
+  let isSeen = false
+  play(live, 40, () => {
+    const { phone, trying } = betweenOf(live)
+    // Gone by the time it buzzes.
+    if (phone === undefined || phone.t < 4) return
+    isSeen = true
+    expect(trying?.pile).toBe(undefined)
+  })
+  expect([isSeen, highOf(play(live, 90))]).toEqual([true, 24.5])
+
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    for (const mouse of MOUSE.turns.keys()) {
+      const works = start({ act: 'command', computer, pile: 12 })
+      play(works, 30)
+      hear(works, at({ act: 'mouse', task: 'mouse', computer, pile: 12, mouse }))
+      play(works, 120)
+      const has = betweenOf(works).trying?.pile !== undefined
+      expect([computer, mouse, works.scene, has]).toEqual([computer, mouse, 'mouse', !isOnLeft(mouse, computer)])
+      // Nothing of his reaches the pile while it is there.
+      const reaches = Array.from({ length: 200 }, (_, t) => frame('mouse', t, computer, { act: 'mouse', t, way: mouse }, undefined, 0, undefined, false, { mouse: seatFor(mouse), beat: seatFor(mouse) === undefined ? t : -1 })).some(parts => parts.some(([x, y, , h]) => x < 12 && y + h > HEIGHT - 24))
+      expect([computer, mouse, reaches]).toEqual([computer, mouse, isOnLeft(mouse, computer)])
+    }
   }
 })
 

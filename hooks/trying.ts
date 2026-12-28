@@ -1,7 +1,8 @@
 import type { Doing } from '../types'
 import type { Page, Scene, Shown } from './scenes'
-import { isAtNote } from './motion'
+import { isAtNote, seatOf } from './motion'
 import type { Live } from './motion'
+import { isOnLeft } from './mouse'
 import { ease } from './pixels'
 import { computerAt, isScreenAct, printedAt, roundAt } from './scenes'
 import { isFull, isLockMoving, isTrying, nods, OPENS, PAGE, SLIPS, STAYS_OPEN, STILL_LOCK, STILL_PLAN, WINCES, winces } from './trials'
@@ -49,8 +50,12 @@ const wants = (live: Live): number => (isOn(live, 'pile') ? (live.doing.pile ?? 
 export const THROUGH_IT: readonly string[] = ['stroll', 'moonwalk', 'trip']
 export const isInWay = (live: Live, { id }: { id: string }): boolean => THROUGH_IT.includes(id) && (live.trials.pile.high > 0 || wants(live) > 0)
 const isSitting = ({ scene, swap, press }: Live): boolean => scene === 'compact' && swap === undefined && press !== undefined && press.up === 1 && press.isLeaving !== true
-/** Whether something else has its place: one of the two beside him at the bar, or his clock where that is on his left as he sleeps. */
-const isPlaceTaken = ({ scene, computer }: Live): boolean => scene === 'bar' || (scene === 'nap' && computerAt(computer).bed(false).clock < 0)
+/**
+ * Whether something else has its place: one of the two beside him at the bar, his clock where that is on his left as he sleeps, a message
+ * from the phone, or his mouse, which he has on his left at the laptop.
+ */
+const isPlaceTaken = ({ scene, computer, mouse, phone }: Live): boolean =>
+  scene === 'bar' || (scene === 'nap' && computerAt(computer).bed(false).clock < 0) || (phone !== undefined && phone.t > 0) || (mouse !== undefined && seatOf(scene, 0) !== -1 && isOnLeft(mouse, computer))
 const movePile = (live: Live, isStill: boolean, walksThrough: boolean): void => {
   const { pile } = live.trials
   const high = wants(live)
@@ -164,6 +169,8 @@ const notice = (live: Live, isStill: boolean): void => {
   // A command that failed comes before a page, once he can see that it did.
   const what = due.mishap !== undefined ? 'mishap' : due.page !== undefined ? 'page' : undefined
   if (what === undefined || !isFree(live) || (what === 'mishap' && !hasSeen(live))) return
+  // The pile may have made room for something, and is on its way up again.
+  if (what === 'page' && pile.high > 0 && pile.risen < RISES && !isPlaceTaken(live)) return
   // Whatever silly thing he is at he puts away first.
   if (live.silly !== undefined) return void (live.silly.away ??= 0)
   const isOnto = what === 'page' && pile.high > 0 && pile.risen === RISES
