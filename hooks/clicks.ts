@@ -109,8 +109,8 @@ const restOfMini = (id: number, now: number): number => {
 
 const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const { him } = of(live)
-  // Nor once there is something else for him to do: he is finishing off already, or about to shake his head.
-  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || live.scene === 'done' || isAtNote(live) || isNoticing(live)) return
+  // Nor once there is something else for him to do: he is finishing off already.
+  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.scene === 'done' || isAtNote(live) || isNoticing(live)) return
   const isAsleep = live.scene === 'sleep'
   // Work that has just come in gets him up by itself.
   if (isAsleep && live.wanted !== 'sleep') return

@@ -2,7 +2,7 @@ import type { Act, Doing, Mail, OwnWork } from '../types'
 import { addsTheirs, endsOne, forgetsAll, goesByList, NOTHING_ASIDE, startsOne, stateOf } from './aside'
 import type { Aside } from './aside'
 import type { Waits } from './clock'
-import { asks, begins, ends, getsStuck, getsThrough, isLost, mayGetThrough, OPEN_LINE, stopsAsking, triesAgain } from './line'
+import { asks, begins, ends, getsStuck, getsThrough, isFlagged, isLost, isUpToYou, mayGetThrough, OPEN_LINE, stopsAsking, triesAgain } from './line'
 import type { Line } from './line'
 import { DUCK, FRAME_MS, LINGER, PAUSE_FOR } from './motion'
 import { MOUSE } from './mouse'
@@ -83,8 +83,6 @@ export type Mind = {
 }
 /** Those of which he is only told how many there were so far, and by which name. A reload goes on counting from there. */
 const COUNTED = [
-  // Claude wouldn't do what it was asked. He shakes his head at it, and then sits on as after an interruption.
-  ['headshake', 'refusals'],
   // Something that is being watched has news.
   ['news', 'news'],
   // A loop or a reminder went off, and there was a note about it.
@@ -132,6 +130,8 @@ const isAnyoneAtWork = ({ team }: Mind): boolean => team.working.length > 0
 const FIRST: readonly (readonly [act: Act, isSo: (mind: Mind) => boolean])[] = [
   ['compact', ({ compactions }) => compactions.length > 0],
   ['spent', mind => mind.line.spent !== undefined && !isAnyoneAtWork(mind)],
+  // His agents go on beside him meanwhile.
+  ['shielded', ({ line }) => line.shield === 'down'],
   ['stuck', ({ line }) => line.isStuck],
   // Before any agent has started, he is still writing out what they should do.
   ['reply', mind => mind.main === 'team' && !isAnyoneAtWork(mind)],
@@ -214,7 +214,7 @@ const takesMouse = (mind: Mind, { chosen, random, isInTerminal }: Given): Mind =
 const settles = (mind: Mind, given: Given): Mind => {
   const act = actOf(mind)
   const isWork = isScreenAct(act)
-  let now = isWork || act === 'lost' ? sitsDown(mind, given) : mind
+  let now = isWork || act === 'lost' || act === 'shielded' ? sitsDown(mind, given) : mind
   // Out of usage he falls asleep wherever he was, and the next message finds him somewhere else.
   if (act === 'spent' && now.isAtDesk) now = { ...now, isAtDesk: false, line: { ...now.line, ...(now.line.spent && { spent: { ...now.line.spent, isAtDesk: true } }) } }
   if (isWork && act !== 'team' && act !== 'stuck' && act !== now.task) now = { ...now, task: act }
@@ -275,8 +275,8 @@ export const isTimeAsked = (mind: Mind): boolean => mayCelebrateYet(mind) || may
 const beginsResponse = (mind: Mind, at: number | undefined, given: Given): Mind => {
   const { next, computer } = mind
   const isWithin = (ms: number): boolean => at !== undefined && mind.endedAt !== undefined && at - mind.endedAt < ms
-  // A new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after.
-  const isInterrupting = maySitOn(mind) && isWithin(mind.wasCutShort ? PAUSE_FOR * 100 : CUTS_IN)
+  // A new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after, as he does for as long as it takes with a shield there.
+  const isInterrupting = maySitOn(mind) && (mind.line.shield === 'down' || isWithin(mind.wasCutShort ? PAUSE_FOR * 100 : CUTS_IN))
   const now: Mind = {
     ...mind,
     isInTurn: true,
@@ -303,9 +303,8 @@ const endsResponse = (mind: Mind, how: 'answer' | 'refusal' | 'error' | 'aborted
   const isAllWell = !wasCutShort && (!mind.isUnasked || mind.isOwed)
   // With agents still at work he stays to keep an eye on them. After mere news he sits on for a while, as there may be more.
   const main = isAnyoneAtWork(mind) ? 'team' : isAllWell ? 'done' : how === 'error' && isLost(mind.line) ? 'lost' : mind.isAtDesk ? 'pause' : 'idle'
-  const now: Mind = { ...mind, main, isInTurn: false, tools: [], writes: undefined, compactions: [], wasCutShort, isOwed: isAllWell && isAnyoneAtWork(mind), line: ends(mind.line, wasCutShort) }
 
-  return how === 'refusal' ? happens(now, { is: 'headshake' }) : now
+  return { ...mind, main, isInTurn: false, tools: [], writes: undefined, compactions: [], wasCutShort, isOwed: isAllWell && isAnyoneAtWork(mind), line: ends(mind.line, wasCutShort, how === 'refusal') }
 }
 
 const takesIn = (mind: Mind, news: News, given: Given): Mind => {
@@ -334,6 +333,10 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return endsResponse(mind, news.how)
     case 'endedAt':
       return { ...mind, endedAt: news.at }
+    case 'flagged':
+      return mind.isInTurn ? withLine(mind, isFlagged(mind.line)) : mind
+    case 'waitsForYou':
+      return withLine(mind, isUpToYou(mind.line))
     case 'toldNo':
       return { ...mind, wasToldNo: true }
     // Nothing of the last conversation goes on, but for what runs beside him, and agents that are on the list of this one as well.
@@ -349,7 +352,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
 
       // What an older version left there may still be the bars, which are no work of his.
       // How many wait he only hears at the end of the next response, but that something does is known.
-      return { ...mind, computer, before: computer, mouse, moments, copy: copy + 1, pile, isPlanning, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }) } }
+      return { ...mind, computer, before: computer, mouse, moments, copy: copy + 1, pile, isPlanning, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }), ...(news.last.act === 'shielded' && { shield: 'down' }) } }
     }
 
     // ---- His own work ----
@@ -391,7 +394,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return mind.isUnasked ? { ...mind, byTheWay: [...mind.byTheWay, ...news.ids] } : mind
     case 'compacts':
       // Whatever the last response left him with is over by now, so that he doesn't celebrate it again afterwards.
-      return { ...mind, main: mind.isInTurn || mind.main === 'team' ? mind.main : 'idle', compactions: [...mind.compactions, news.id], isCompacted: false }
+      return { ...mind, main: mind.isInTurn || mind.main === 'team' ? mind.main : 'idle', compactions: [...mind.compactions, news.id], isCompacted: false, line: { ...mind.line, shield: undefined } }
     case 'compacted':
       return { ...mind, compactions: mind.compactions.filter(id => id !== news.id), isCompacted: news.isDone ?? mind.isCompacted, pile: news.isDone === true ? 0 : mind.pile }
     // Each response has a word of its own, which may only be known once he has begun to think. He does nothing silly for a

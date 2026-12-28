@@ -102,16 +102,27 @@ const hearInterruptions = (on: On): void => {
   })
 }
 
+/** The same for what the session waits for: only that it is you, and never for what. A permission is no news to him. */
+const hearWaiting = (on: On): void => {
+  on('session.state', ($, e, next) => {
+    if (e.waitingFor === 'dialog open' || e.waitingFor === 'input needed') report($, { is: 'waitsForYou' })
+
+    return next(e)
+  })
+}
+
 /** Which compaction this is, as two may overlap. */
 let round = 0
 
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    try {
-      hearInterruptions(on)
-    } catch {
-      // An older one, where he can't tell a no from an answer.
+    for (const hears of [hearInterruptions, hearWaiting]) {
+      try {
+        hears(on)
+      } catch {
+        // An older one, where he can't tell a no from an answer, or that you are asked how to go on.
+      }
     }
     terminal.isHere = e.surface === 'terminal'
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
@@ -245,6 +256,7 @@ export const register: Register = on => {
       for await (const piece of next(e)) {
         if (isHis) {
           report($, { is: piece.kind === 'engine' ? 'maybeThrough' : 'through' })
+          if (piece.kind === 'stop' && piece.stopReason === 'refusal') report($, { is: 'flagged' })
           if (piece.kind === 'thinking') report($, { is: 'thinks' })
           else if (piece.kind === 'text') report($, { is: 'writes', act: 'reply' })
           else if (piece.kind === 'tool') {

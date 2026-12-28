@@ -20,6 +20,10 @@ export type News =
   | { is: 'begins'; at: number | undefined }
   | { is: 'ends'; how: 'answer' | 'refusal' | 'error' | 'aborted' }
   | { is: 'endedAt'; at: number }
+  /** Claude's safeguards stopped a request of his. Claude Code may try again or go on with another model by itself, or ask you to choose. */
+  | { is: 'flagged' }
+  /** Claude Code waits until you have answered something. */
+  | { is: 'waitsForYou' }
   /** Someone said no to a permission, and the response is about to end because of that. */
   | { is: 'toldNo' }
   /** Another conversation takes this one's place. */
