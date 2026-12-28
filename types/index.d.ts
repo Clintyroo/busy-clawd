@@ -182,6 +182,8 @@ declare module 'claude-code' {
       places: Places | null
       here: Here | null
       schedule: Held | null
+      /** Changes whenever there is something else of what people made themselves. Without anything of that it stays empty. */
+      own: string
       rings: string
       draft: Draft | null
     }

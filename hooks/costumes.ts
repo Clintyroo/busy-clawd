@@ -45,13 +45,16 @@ const INKS: Readonly<Record<string, string>> = {
   x: CLAY,
 }
 const ink = (letter: string): string => INKS[letter] ?? INK
+/** The same for a costume of somebody's own, which may have colors besides these, or none if there is no such letter. */
+export const inkOf = (letter: string, colors: Readonly<Record<string, string>> = {}): string | undefined => (Object.hasOwn(colors, letter) ? colors[letter] : Object.hasOwn(INKS, letter) ? INKS[letter] : undefined)
 
 type Picture = (x: number, y: number) => void
 /**
  * A little picture spelled out in rows, a letter for each of his pixels and `.` for none. The same run in one row after
  * another is one piece, and whatever is white (`w`) gets its thin edge first, which the rest then covers.
  */
-export const picture = (...rows: readonly string[]): Picture => {
+export const picture = (...rows: readonly string[]): Picture => pictureIn(rows, ink)
+export const piecesIn = (rows: readonly string[]): readonly { x: number; y: number; w: number; h: number; letter: string }[] => {
   const pieces: { x: number; y: number; w: number; h: number; letter: string }[] = []
   rows.forEach((row, y) => {
     for (const run of row.matchAll(/([^.])\1*/g)) {
@@ -62,10 +65,16 @@ export const picture = (...rows: readonly string[]): Picture => {
     }
   })
 
+  return pieces
+}
+/** The same in other colors. Only what is spelled `w` has the edge, unless that is another color there. */
+export const pictureIn = (rows: readonly string[], ink: (letter: string) => string): Picture => {
+  const pieces = piecesIn(rows)
+
   return (left, top) => {
     const x = Math.round(left)
     const y = Math.round(top)
-    pieces.forEach(one => one.letter === 'w' && edge(x + one.x, y + one.y, one.w, one.h))
+    pieces.forEach(one => one.letter === 'w' && ink('w') === PAPER && edge(x + one.x, y + one.y, one.w, one.h))
     pieces.forEach(one => put(x + one.x, y + one.y, one.w, one.h, ink(one.letter)))
   }
 }
@@ -80,7 +89,7 @@ const small = (rows: readonly string[]): Picture => {
 
 const isRows = (back: object): back is readonly string[] => Array.isArray(back)
 /** `view` is what it leaves of his face for his eyes to go about in, as in `pixels.ts`, and `isSealed` if nothing gets out of it. */
-type Hat = { name: string; draw: (x: number, y: number, away: number) => void; icon: Picture; view?: View; isSealed?: boolean }
+export type Hat = { name: string; draw: (x: number, y: number, away: number) => void; icon: Picture; view?: View; isSealed?: boolean }
 type Fit = {
   /** The same from behind, or which letters in it are another one there. */
   back?: readonly string[] | Readonly<Record<string, string>>
@@ -1039,7 +1048,7 @@ export const HATS: Record<string, Hat> = {
 // ---- Clothes ----
 
 /** `view` is there if his eyes have more room above it, or less, than above a collar. */
-type Clothes = { name: string; body: (x: number, y: number, h: number) => void; arm?: (x: number, y: number, isRight: boolean) => void; icon: Picture; view?: View }
+export type Clothes = { name: string; body: (x: number, y: number, h: number) => void; arm?: (x: number, y: number, isRight: boolean) => void; icon: Picture; view?: View }
 /** How far under the top of his head clothes begin. His eyes stay clear of them. */
 const COLLAR = 10
 /**
@@ -1069,11 +1078,11 @@ const allRound = (at: number, spots: readonly (readonly [number, number])[], dra
   [-24, 0, 24].forEach(by => spots.forEach(([x, down], i) => draw(at + by + x, down, i)))
 /** A whole sleeve, up to his hand, with a cuff of another color if it has one. */
 export const sleeve =
-  (letter: string, cuff = letter): Clothes['arm'] =>
+  (letter: string, cuff = letter, color = ink(letter)): Clothes['arm'] =>
   (x, y, isRight) => {
     const from = isRight ? x : x + 2
     if (letter === 'w') r(from, y, 3, 4, LINE)
-    put(from, letter === 'w' ? y + thin() : y, 3, letter === 'w' ? 4 - 2 * thin() : 4, ink(letter))
+    put(from, letter === 'w' ? y + thin() : y, 3, letter === 'w' ? 4 - 2 * thin() : 4, color)
     if (cuff !== letter) r(x + 2, y, 1, 4, ink(cuff))
   }
 /** The opening at the neck: `rows` rows, the first `wide` wide and each two less, in the middle of him. */
@@ -1628,7 +1637,7 @@ export const CLOTHES: Record<string, Clothes> = {
  * far under the top of his head his mouth is with it, if that isn't up above it, and `isOnMouth` for what is right where it is.
  * `isTied` is something around his neck.
  */
-type Accessory = {
+export type Accessory = {
   name: string
   body?: (x: number, y: number, h: number) => void
   face?: (left: number, y: number, gap: number) => void
@@ -1641,9 +1650,9 @@ type Accessory = {
   isTied?: boolean
 }
 /** Around his neck, just above where his clothes begin. */
-const NECK = { view: [0, 24, 9], isTied: true } as const
+export const NECK = { view: [0, 24, 9], isTied: true } as const
 /** What hangs down his front goes round one side of him as he turns. */
-const onFront = (x: number, draw: (x: number) => void): void => {
+export const onFront = (x: number, draw: (x: number) => void): void => {
   if (isBack()) return
   if (paint.turned === 0) draw(x)
   else within(x, -100, x + 24, 100, () => draw(x + paint.turned))

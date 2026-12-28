@@ -10,6 +10,7 @@ import { keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
 import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
+import { handOver, hearOwn } from './own'
 import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
@@ -117,6 +118,8 @@ let round = 0
 
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
+  hearOwn(on)
+
   on('session.start', async ($, e, next) => {
     try {
       hearInterruptions(on)
@@ -334,9 +337,11 @@ export const register: Register = on => {
   // What the classic layout drew last stays in the terminal, so there he goes first.
   on('command.run', { command: ['exit', 'quit', 'tui'] }, ($, e, next) => (terminal.isClassic ? goFirst($, () => next(e)) : next(e)))
 
-  // Comes from his own drawing, and only ever says one of two things: he was right-clicked, or he is on the screen, and somebody may
-  // have picked something else for him in another session.
+  // Comes from his own drawing, and only ever says one of three things: he was right-clicked, he is on the screen, and somebody may
+  // have picked something else for him in another session, or he is to have something on that they made themselves and he hasn't got.
   on('ui.message', ($, e, next) => {
+    const handed = handOver(e.data)
+    if (handed !== undefined) return { props: handed }
     const said = JSON.stringify(e.data)
     if (said === '{"look":true}') {
       void lookAtPicked($).catch(() => undefined)

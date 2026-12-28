@@ -10,6 +10,7 @@ import type { DialId, Is } from './dials'
 import { FULLSCREEN, fullscreenNow, keepFullscreen, lookAtFullscreen } from './fullscreen'
 import { startSession } from './keeper'
 import { keepMovement, lookAtMovement, MOVEMENT, movementNow } from './movement'
+import { lookAtOwn } from './own'
 import { keepMaterial, lookAtMaterial, materialNow, MATERIALS } from './style'
 import { terminal } from './terminal'
 
@@ -165,9 +166,9 @@ export async function settingsNow($: EngineInterface, isTerminal: boolean): Prom
     back: { key: 'back-to-normal', label: 'Back to normal', isIdle: !all.some(({ setting }) => setting.isChanged), press: inTurn(async () => void (await Promise.all(asked.map(({ goBack }) => goBack())))) },
   }
 }
-/** Takes over whatever was picked, in this session or another: what they wear, what is ticked, and every setting. */
+/** Takes over whatever was picked, in this session or another: what they wear, what is ticked, and every setting. And whatever somebody made themselves by now. */
 export async function lookAtPicked($: EngineInterface): Promise<void> {
-  const all = [lookAgain($), ...settings($).flatMap(({ look }) => look?.() ?? []), lookAtDials($), lookAtChoices($)]
+  const all = [lookAgain($), ...settings($).flatMap(({ look }) => look?.() ?? []), lookAtDials($), lookAtChoices($), lookAtOwn($)]
   await Promise.all(all.map(looking => looking.catch(() => undefined)))
 }
 /** The same as a session starts, also after a reload: what was picked just before that may not have been put away yet. */

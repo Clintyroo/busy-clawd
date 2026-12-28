@@ -13,6 +13,7 @@ import { fullscreenNow } from './fullscreen'
 import { doingNow } from './head'
 import { seeWhatHeDoes } from './lookups'
 import { movementNow } from './movement'
+import { ownFor } from './own'
 import { LOWER, rowsFor } from './perch'
 import { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import { FROM_RIGHT, roomInClassic, roomInTerminal, styleHere, terminal } from './terminal'
@@ -57,9 +58,10 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   const rows = isTerminal ? rowsFor(floatRows) : (HEIGHT * size) / PER_ROW
   if (room === undefined || rows === undefined) return undefined
   const doing = await doingNow($)
-  const [everyone, movement] = await Promise.all([wornNow($), movementNow($)])
+  const [worn, movement] = await Promise.all([wornNow($), movementNow($)])
   const most = await companyNow($)
   const chosen = await chosenNow($)
+  const dressed = await ownFor($, worn, chosen)
   const way = await arrives($, chosen)
   await seeWhatHeDoes($)
   const columns = isTerminal ? columnsFor(room) : ((WIDTH + room * HELPER_WIDTH) * size) / PER_COLUMN
@@ -68,7 +70,7 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   return (
     <Box width={0} height={0}>
       <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={isTerminal ? -LOWER : 0} width={columns} height={rows}>
-        <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(Object.keys(dials).length > 0 && { dials }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { rows, style: await styleHere($), ...(terminal.isPlain && { isPlain: true }) }) }} />
+        <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...doing, room, most, ...dressed, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(Object.keys(dials).length > 0 && { dials }), ...(way !== undefined && { arrives: way }), ...(isTerminal && { rows, style: await styleHere($), ...(terminal.isPlain && { isPlain: true }) }) }} />
       </Box>
     </Box>
   )
@@ -90,12 +92,13 @@ export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePromp
   if (now.isOff || here === 'gone' || picked === 'off' || e.props.hasSurvey || room === undefined || (await isReadOut($))) return undefined
   const { Box, Client } = $.ui.resolve(e)
   const doing = await doingNow($)
-  const [everyone, movement, most, chosen, dials] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($), dialsNow($)])
+  const [worn, movement, most, chosen, dials] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($), dialsNow($)])
+  const dressed = await ownFor($, worn, chosen)
   const columns = columnsFor(room)
 
   return (
     <Box width={e.props.bodyColumns} height={ROWS} justifyContent="flex-end">
-      <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={ROWS} props={{ ...doing, room, most, everyone, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(Object.keys(dials).length > 0 && { dials }), style: await styleHere($), ...(terminal.isPlain && { isPlain: true }), isUp: here === 'here' }} />
+      <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={ROWS} props={{ ...doing, room, most, ...dressed, ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(Object.keys(dials).length > 0 && { dials }), style: await styleHere($), ...(terminal.isPlain && { isPlain: true }), isUp: here === 'here' }} />
     </Box>
   )
 }

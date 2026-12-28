@@ -13,6 +13,7 @@ import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repert
 import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, computerAt, frame } from './scenes'
 import type { Scene, Shown } from './scenes'
+import { asYours } from './stall'
 import { SPENT } from './spent'
 import { terminal } from './terminal'
 import { SWARM, swarmOf } from './swarm'
@@ -105,7 +106,7 @@ export async function playbill($: EngineInterface, open: readonly string[], turn
   return SHELVES.filter(isChoice).map(shelf => foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver))
 }
 /** What it is called here. In a terminal it says so of one that he only does in the app. */
-const nameHere = ({ name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : name)
+const nameHere = ({ id, name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : asYours(id, name))
 function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Fold {
   const { kind } = shelf
   const { id, title, when, turns } = kind

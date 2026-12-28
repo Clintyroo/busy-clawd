@@ -9,6 +9,7 @@ import { lookout } from './lookout'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, isSwarming, isTypingAway, move, putsOffArriving, setDials, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
+import { withOwn } from './parcel'
 import { bestUp, perched, SETTLES, slide } from './perch'
 import type { Perch } from './perch'
 import { fitting, paint } from './pixels'
@@ -184,4 +185,4 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
   )
 }
 
-export default Clawd
+export default withOwn(Clawd)

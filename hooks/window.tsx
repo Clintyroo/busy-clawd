@@ -13,12 +13,14 @@ import { drawPlaybill, listPlaybill, marked, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
+import { lookAtOwn, ownNow } from './own'
 import { frame } from './scenes'
 import { BESIDE, drawScopes, editedFrom, listScopes, PANEL, scopesOf } from './scopes'
 import { settingsNow } from './settings'
+import { asYours, drawStall, gone, isOwn, listStall, stallFor, yoursFirst } from './stall'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
-import { dress, sew, WARDROBE } from './wardrobe'
+import { dress, sew, timesFitted, WARDROBE } from './wardrobe'
 
 /**
  * His wardrobe, a pane beside the chat. It has three sides. The first is what they wear: the whole team as it is now, and under
@@ -34,6 +36,7 @@ const PANE = 'wardrobe'
  * leaves him room on top of it.
  */
 export async function openWardrobe($: EngineInterface): Promise<boolean> {
+  void lookAtOwn($).catch(() => undefined)
   const { isPlaced } = await $.ui.open({ id: PANE, title: 'Clawd’s wardrobe', ...(terminal.isHere ? { columns: 40, rows: 12, focus: true, closeOnEscape: true } : { columns: 72 }) })
 
   return isPlaced
@@ -74,11 +77,13 @@ export const RACKS: { readonly [slot in Slot]-?: { readonly [id: string]: { read
 const SLOTS = ['hat', 'clothes', 'accessory'] as const
 /** What there is of a look. Something kept by another version may not be there any more. */
 const partsOf = (look: Look): { slot: Slot; id: string; name: string }[] =>
-  SLOTS.flatMap(slot => {
+  SLOTS.flatMap((slot, i) => {
     const id = look[slot] ?? ''
+    // One costume in more than one slot is still one.
+    if (isOwn(id) && SLOTS.slice(0, i).some(other => look[other] === id)) return []
     const thing = Object.hasOwn(RACKS[slot], id) ? RACKS[slot][id] : undefined
 
-    return thing === undefined ? [] : [{ slot, id, name: thing.name }]
+    return thing !== undefined ? [{ slot, id, name: thing.name }] : isOwn(id) ? [{ slot, id, name: gone(id) }] : []
   })
 const namesOf = (look: Look): string[] => partsOf(look).map(({ name }) => name)
 /** The same for two that are the same, whatever order they were put on in. */
@@ -166,7 +171,11 @@ const figureOf = (parts: readonly Part[], feet = FEET_X, reach = REACH, tall = T
 /** Everyone in every look, worked out the first time it is shown. */
 const drawn = new Map<string, Figure>()
 const MOST_DRAWN = 600
+let drawnWith = 0
 const once = (key: string, draw: () => Figure): Figure => {
+  // Something of one's own may look different by now.
+  if (drawnWith !== timesFitted()) drawn.clear()
+  drawnWith = timesFitted()
   const before = drawn.get(key)
   if (before !== undefined) return before
   if (drawn.size >= MOST_DRAWN) drawn.clear()
@@ -275,21 +284,27 @@ const crewCard = (key: string, name: string, crew: Everyone, now: Everyone, part
 const nameOf = (everyone: Everyone): string =>
   idOfAll(everyone) === idOfAll(NOBODY)
     ? 'Nothing on'
-    : (Object.values(CREWS).find(crew => idOfAll(crew) === idOfAll(everyone))?.name ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
+    : (Object.entries(CREWS).flatMap(([id, crew]) => (idOfAll(crew) === idOfAll(everyone) ? [asYours(id, crew.name)] : []))[0] ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
 /** Every different look in the crews for him or for a mini. A crew whose minis aren't all alike has its number on each. */
 const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
   const seen = new Set<string>()
+  const yours = Object.keys(RACKS.hat).concat(Object.keys(RACKS.clothes)).filter(isOwn).flatMap((id, i, all) => {
+    const slots = SLOTS.filter(slot => Object.hasOwn(RACKS[slot], id))
+    const name = slots.map(slot => RACKS[slot][id]?.name)[0] ?? ''
 
-  return Object.entries(CREWS).flatMap(([id, { name, him, minis }]) => {
+    return slots.length < 2 || all.indexOf(id) !== i ? [] : [{ key: `set-${id}`, name: asYours(id, name), look: Object.fromEntries(slots.map(slot => [slot, id])) as Look }]
+  })
+
+  return yours.concat(Object.entries(CREWS).filter(([id]) => !isOwn(id)).flatMap(([id, { name, him, minis }]) => {
     const looks = (who === 0 ? [him] : minis).filter(look => !seen.has(idOf(look)) && seen.add(idOf(look)))
 
     return looks.map((look, i) => ({ key: `set-${id}-${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, look }))
-  })
+  }))
 }
 const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, part }: Shown, photoSize: number): Card[] => {
   if (tab === 'favourites') return favourites.map(one => crewCard(`saved-${idOfAll(one)}`, nameOf(one), one, now, part, photoSize))
   if (tab === 'schedule') return []
-  if (tab === 'crews') return Object.entries(CREWS).map(([id, crew]) => crewCard(`crew-${id}`, crew.name, crew, now, part, photoSize))
+  if (tab === 'crews') return yoursFirst(Object.entries(CREWS)).map(([id, crew]) => crewCard(`crew-${id}`, asYours(id, crew.name), crew, now, part, photoSize))
   const look = lookOf(now, who)
   if (tab === 'sets')
     return setsFor(who).map(({ key, name, look: set }) => ({
@@ -300,9 +315,9 @@ const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, par
       wear: before => withLook(before, who, set),
     }))
 
-  return Object.entries(RACKS[tab]).map(([id, { name }]) => ({
+  return yoursFirst(Object.entries(RACKS[tab])).map(([id, { name }]) => ({
     key: `${tab}-${id}`,
-    name,
+    name: asYours(id, name),
     isOn: look[tab] === id,
     picture: alone(who, { [tab]: id }, tab === 'hat' ? HEAD : REST, CARD_SIZE),
     wear: before => withLook(before, who, withThis(lookOf(before, who), tab, id)),
@@ -382,6 +397,7 @@ export function hangWardrobe(on: On): void {
     // The schedule is for all sessions, so what it says of today only goes with those.
     const lines = scope === 'all' ? plans.lines : []
     const undressAll = (): Promise<void> => (scope === 'all' ? wearOn($, NOBODY) : change($, scope, () => NOBODY))
+    const own = stallFor($, await ownNow($), side === 'animations' ? 'animations' : side !== 'cosmetics' ? undefined : tab === 'crews' ? 'teams' : tab === 'sets' || !(isForAll || isPlanning) ? 'costumes' : undefined, e.surface)
     const none = 'None yet. Dress them up and press ☆ Save this look.'
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = side === 'animations' ? await playbill($, view.open ?? [], turnOver) : undefined
@@ -427,6 +443,7 @@ export function hangWardrobe(on: On): void {
           <Box flexDirection="column">
             {top}
             {picture}
+            {listStall({ Box, Button, Text }, own)}
             {folds !== undefined && listPlaybill({ Box, Button, Text }, folds, isTerminal)}
             {settings !== undefined && (
               <Box marginTop={rows.length > 0 ? 1 : 0}>{listSettings({ Box, Button, Text }, settings, { columns, isTerminal, isShort: isInline, isOld: !canHold })}</Box>
@@ -462,6 +479,7 @@ export function hangWardrobe(on: On): void {
               ))}
             </Box>
           )}
+          {listStall({ Box, Button, Text }, own)}
           {isPlanning ? (
             listPlanner({ Box, Button, Text }, plans)
           ) : (
@@ -528,6 +546,7 @@ export function hangWardrobe(on: On): void {
       return (
         <Box flexDirection="column">
           {sides}
+          {drawStall({ Box, Button, Text }, own)}
           {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
           {settings !== undefined && drawSettings({ Box, Button, Text }, settings, { columns, isNarrow })}
         </Box>
@@ -588,6 +607,7 @@ export function hangWardrobe(on: On): void {
             ))}
           </Box>
         )}
+        {drawStall({ Box, Button, Text }, own)}
         {isPlanning && drawPlanner({ Box, Button, Svg, Text }, { photoOf, cardWidth, linesOf, columns, isNarrow }, plans)}
         {!isPlanning && cards.length === 0 && (
           <Box justifyContent="center">

@@ -150,6 +150,22 @@ Until you pick something, he wears a Santa hat from 1 to 30 December.
 
 **Under Settings** you set how large he is in the app, how many minis may stand beside him, how often he finds something to do or gets silly, which answers he celebrates, when he falls asleep, how long he stays at his desk after you stop Claude, and how long each screen stays up at least. **Back to normal** undoes all of it.
 
+### Make your own
+
+Tell Claude what you'd like:
+
+> make busy-clawd a costume of a beekeeper
+
+> make busy-clawd an animation in which he flies a kite
+
+A few seconds later it is in the same window, marked "(yours)": a costume for him and for the minis, in favourites and in the schedule, an animation with its tick. No restart.
+
+- **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The window says where that is on your computer. Updates never touch it.
+- **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It dresses all six at once, under Teams, and can be scheduled like the others.
+- **To give one to a friend,** send the file. It goes into the same folder there.
+- **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, the window says what, and everything else is still there.
+- **Claude Code asks you** before it writes there, as it does for anything in that folder.
+
 ### Experimental
 
 Five small touches are being tried out. They are off until you tick them: right-click him, pick **Animations**, and they are at the very end.
@@ -190,7 +206,7 @@ He does the same things there at half his size, made of nothing but text, with r
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. He opens no files, uses no network and has no dependencies. Between sessions he only keeps what you chose in his wardrobe, and what he did last, so that he doesn't repeat himself.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. The only files he opens are the costumes and animations you made yourself. He uses no network and has no dependencies. Between sessions he only keeps what you chose in his wardrobe, and what he did last, so that he doesn't repeat himself.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -211,6 +227,8 @@ Mods run code with your permissions, so here is the whole list:
 - which folder and which session this is, but only once you tick **Costumes by folder and session**: the folder's path (its repository's, if it is in one) and the session's id. He saves them with what you picked for them, on this computer only
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
+- the costumes and animations you made yourself: which files are in their two folders, and what is in them. He looks at the list again with every message, every two seconds while he is on the screen, and when you open the wardrobe, and only opens a file again if it has changed. To find the folder he looks at where your home folder and Claude Code's settings are (`CLAUDE_CONFIG_DIR`, `USERPROFILE` and `HOME`)
+- when Claude writes or changes one of those files, and no other: he tells Claude what is wrong with it or how it looks, and puts a picture of it in `pictures` beside them. **Copy path** in the wardrobe makes the folder, with a short text on how to make one
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
 - in a terminal: whether `on` or `off` comes after `/clawd`
@@ -285,6 +303,15 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/planner.tsx` | its Schedule tab |
 | `hooks/schedule.ts` | the rules about time: what they wear when |
 | `hooks/timetable.ts` | the schedule and its clock |
+| `hooks/own.ts` | what people made themselves: where the folder is, what is in it, and what Claude is told as it writes one |
+| `hooks/format.ts`, `json.ts` | what may be in such a file, and the sentence that says what is wrong with it |
+| `hooks/tailor.ts` | makes something to wear of a costume in a file |
+| `hooks/teams.ts` | puts a team in a file together |
+| `hooks/puppet.ts` | plays an animation in a file |
+| `hooks/parcel.ts` | how that gets to his drawing |
+| `hooks/proof.ts` | the drawing and the picture that Claude gets of it |
+| `hooks/stall.tsx` | what the window says about it |
+| `skills/make/SKILL.md` | how Claude makes one |
 | `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
 | `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
