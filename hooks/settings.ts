@@ -4,6 +4,7 @@ import { lookAtChoices } from './choices'
 import { CLASSIC, classicNow, keepClassic, lookAtClassic } from './classic'
 import { lookAgain } from './closet'
 import { COMPANY, companyNow, keepCompany, lookAtCompany } from './company'
+import { FULLSCREEN, fullscreenNow, keepFullscreen, lookAtFullscreen } from './fullscreen'
 import { startSession } from './keeper'
 import { keepMovement, lookAtMovement, MOVEMENT, movementNow } from './movement'
 import { keepMaterial, lookAtMaterial, materialNow, MATERIALS } from './style'
@@ -69,6 +70,15 @@ function settings($: EngineInterface): readonly AnySetting[] {
       keep: which => keepMaterial($, which),
       // Nothing in the app goes by it.
       look: () => (terminal.isHere ? lookAtMaterial($) : Promise.resolve()),
+    }),
+    settingOf({
+      id: 'fullscreen',
+      title: 'In the fullscreen layout',
+      only: 'terminal',
+      options: FULLSCREEN,
+      now: () => fullscreenNow($),
+      keep: which => keepFullscreen($, which),
+      look: () => (terminal.isHere ? lookAtFullscreen($) : Promise.resolve()),
     }),
     settingOf({
       id: 'classic',

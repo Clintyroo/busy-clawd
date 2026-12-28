@@ -7,6 +7,7 @@ import { wornNow } from './closet'
 import { companyNow } from './company'
 import { arrives } from './entrance'
 import { nameOf, stageNow } from './falls'
+import { fullscreenNow } from './fullscreen'
 import { doingNow } from './head'
 import { seeWhatHeDoes } from './lookups'
 import { movementNow } from './movement'
@@ -37,6 +38,7 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   if (now.isOff) return undefined
   const { Box, Client } = $.ui.resolve(e)
   const isTerminal = e.surface === 'terminal'
+  if (isTerminal && (await fullscreenNow($)) === 'off') return undefined
   const { floatColumns, floatRows, maxColumns } = e.props
   const room = isTerminal ? roomInTerminal(floatColumns) : roomFor(floatColumns, maxColumns)
   const rows = isTerminal ? rowsFor(floatRows) : HEIGHT / PER_ROW

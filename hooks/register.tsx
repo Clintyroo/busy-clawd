@@ -5,12 +5,13 @@ import type { JobKind } from './aside'
 import { classicNow, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
+import { keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
 import { checkUsage, HOW_CUT, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
-import { COMES, NO_PLACE, NOWHERE, READ_OUT, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
+import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, SENT_AWAY, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import { lookAtLast } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
 
@@ -56,6 +57,15 @@ async function answerInClassic($: EngineInterface, typed: string): Promise<strin
   if (word === 'on' || word === 'off') await keepClassic($, word)
 
   return word === 'on' ? COMES : word === 'off' ? STAYS_AWAY : (await classicNow($)) === 'on' ? undefined : NO_PLACE
+}
+
+/** The same in the fullscreen layout, where he is unless he was sent away. */
+async function answerInFullscreen($: EngineInterface, typed: string): Promise<string | undefined> {
+  const word = typed.trim().toLowerCase()
+  if (word !== 'on' && word !== 'off') return undefined
+  await keepFullscreen($, word)
+
+  return word === 'on' ? HERE_AGAIN : SENT_AWAY
 }
 
 /** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
@@ -279,7 +289,7 @@ export const register: Register = on => {
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
   on('command.run', { command: 'clawd' }, async ($, e, next) => {
     if (!hasCommand) return next(e)
-    const text = terminal.isHere && !e.presentation.isFullscreen ? await answerInClassic($, e.args) : undefined
+    const text = !terminal.isHere ? undefined : e.presentation.isFullscreen ? await answerInFullscreen($, e.args) : await answerInClassic($, e.args)
     if (text !== undefined) return { text, isTextDisplayOnly: true }
     const isOpen = await openWardrobe($).catch(() => false)
 

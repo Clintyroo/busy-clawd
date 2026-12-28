@@ -299,6 +299,41 @@ test('`/clawd` is there from the start, and opens the wardrobe where it can be u
   expect(opened).toEqual([expect.objectContaining({ id: 'wardrobe', focus: true, closeOnEscape: true })])
 })
 
+test('`/clawd off` sends him away in the fullscreen layout and `/clawd on` has him back, but not in the app', async ($, on) => {
+  const { opened } = engine(on)
+  await $.session.start(START)
+  const isThere = async (ui: { find: (query: { type: 'Client' }) => Promise<unknown> }): Promise<boolean> => (await ui.find({ type: 'Client' })) !== undefined
+  const says = async (args: string): Promise<string> => (await $.command.run({ ...typed(true), args })).text ?? ''
+  const ui = await $.ui.mount(beside())
+  expect(await isThere(ui)).toBe(true)
+  // In one line that says how to undo it, and nothing opens.
+  const away = await says(' Off ')
+  await ui.advance(1)
+  expect([away.includes('/clawd on'), away.includes('\n'), await isThere(ui), opened]).toEqual([true, false, false, []])
+  const app = await $.ui.mount({ ...beside({ floatColumns: 150, floatRows: 14 }), surface: 'desktop' })
+  expect(await isThere(app)).toBe(true)
+  await app.unmount()
+  // His wardrobe opens all the same, and has him back as well.
+  expect(await says('')).toBe('')
+  const window = await $.ui.mount(pane('dock'))
+  await window.press({ key: 'side-animations' })
+  const labels = async (): Promise<unknown[]> => (await window.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith('fullscreen-')).map(({ props }) => props.label)
+  expect((await labels()).map(label => String(label).includes('(on)'))).toEqual([false, true])
+  await window.press({ key: 'fullscreen-on' })
+  await ui.advance(1)
+  expect(await isThere(ui)).toBe(true)
+  await window.unmount()
+  await ui.unmount()
+})
+
+test('sent away before, he does not turn up for a moment as a session starts', async ($, on) => {
+  engine(on, GHOSTTY, true, { fullscreen: 'off' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(beside())
+  expect(await ui.find({ type: 'Client' })).toBe(undefined)
+  await ui.unmount()
+})
+
 test('in the classic layout, where he has no place, it says in one line how to get one, and opens nothing', async ($, on) => {
   const { opened } = engine(on)
   await $.session.start(START)

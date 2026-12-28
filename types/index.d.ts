@@ -105,6 +105,8 @@ export type Shown = {
 export type Movement = 'system' | 'always'
 /** Whether he comes to a terminal's classic layout while Claude works, and whether he is there just now: not at all, there, or on his way down behind the message box. */
 export type Classic = 'off' | 'on'
+/** Whether he is there in a terminal's fullscreen layout. */
+export type Fullscreen = 'on' | 'off'
 export type Visit = 'gone' | 'here' | 'leaving'
 /** What he is to be made of in a terminal, or `auto` for whatever goes with that. */
 export type Material = 'auto' | 'blocks' | 'quarters'
@@ -125,6 +127,8 @@ declare module 'claude-code' {
       isHere: boolean
       company: number | null
       movement: Movement | null
+      /** Whether he is there in a terminal's fullscreen layout. */
+      fullscreen: Fullscreen | null
       classic: Classic | null
       visit: Visit
       style: Material | null

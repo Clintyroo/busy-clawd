@@ -212,7 +212,7 @@ test('he gives way to a survey, and stays away where he could be pushed off the 
 })
 
 test('the fullscreen layout has him where he always was, and nothing in the band', async ($, on) => {
-  const { clock, opened } = engine(on, ON())
+  const { clock, opened, kept } = engine(on, ON())
   await $.session.start(START)
   const above = await $.ui.mount(band({ isFullscreen: true }))
   const him = await $.ui.mount(beside)
@@ -220,9 +220,18 @@ test('the fullscreen layout has him where he always was, and nothing in the band
   await pass(him, clock, 600)
   expect([await isThere(above), await above.keepsBeneath(), await isThere(him)]).toEqual([false, true, true])
   expect('isUp' in ((await him.find({ type: 'Client' }))?.props.props as object)).toBe(false)
-  // There the command only ever opens his wardrobe.
-  for (const args of ['', 'on', 'off']) expect(await type($, args, true)).toBe(undefined)
-  expect(opened).toHaveLength(3)
+  // There the command opens his wardrobe, or sends him away from there and has him back. The classic layout keeps what it has.
+  expect([await type($, '', true), opened.length]).toEqual([undefined, 1])
+  for (const [args, isHis] of [['off', false], ['on', true]] as const) {
+    expect(await type($, args, true)).toContain(isHis ? '/clawd off' : '/clawd on')
+    await him.advance(1)
+    expect([await isThere(him), kept.get('fullscreen'), kept.get('classic'), opened.length]).toEqual([isHis, args, 'on', 1])
+  }
+  // Sent away in another session, he goes from here with the next message.
+  kept.set('fullscreen', 'off')
+  await begin($)
+  await him.advance(1)
+  expect(await isThere(him)).toBe(false)
   await above.unmount()
   await him.unmount()
 })
