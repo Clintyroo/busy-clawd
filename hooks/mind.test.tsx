@@ -85,9 +85,38 @@ test('how a response ends', () => {
   expect(actOf(from(working, ends()))).toBe('done')
   expect(actOf(from(working, ends('aborted')))).toBe('pause')
   expect(actOf(after(...BUSY, ends('aborted')))).toBe('idle')
-  expect(actOf(from(working, 'toldNo', ends()))).toBe('pause')
+  expect(actOf(from(working, 'toldNo', ends()))).toBe('idle')
   expect(actOf(from(working, { is: 'failed', why: 'noAnswer' }, ends('error')))).toBe('lost')
   expect(actOf(from(working, { is: 'failed', why: 'other' }, ends('error')))).toBe('pause')
+})
+
+test('after a no to a permission he is on his feet at once, and the next message is like any other', () => {
+  const working = after(...BUSY, writes('code'), 'answered')
+  const saysNo = ['toldNo', ends(), { is: 'endedAt', at: 100_000 }] as const
+  const isToldNo = (mind: Mind): boolean => doingOf(mind).isToldNo === true
+  const told = from(working, ...saysNo)
+  expect([actOf(told), isToldNo(told), told.isAtDesk, doingOf(told).refusals]).toEqual(['idle', true, false, undefined])
+  // He isn't told before the response is over: until then nobody knows whether it is.
+  expect(isToldNo(from(working, 'toldNo'))).toBe(false)
+  // However soon the next one comes, he thinks about it on his feet, and it is another job.
+  for (const at of [100_100, 120_000, 900_000]) {
+    const next = from(told, asked(), begins(at))
+    expect([at, actOf(next), isToldNo(next), next.computer === told.computer]).toEqual([at, 'ponder', false, false])
+    expect([at, actOf(from(next, 'asks', writes('reply'), 'answered', ends()))]).toEqual([at, 'done'])
+  }
+  // Also if he had only news to look at, or hadn't sat down yet.
+  expect(actOf(from(told, asked('schedule'), begins(200_000), 'asks', writes('command'), ...saysNo))).toBe('idle')
+  expect(actOf(after(...BUSY, ...saysNo))).toBe('idle')
+  // Claude goes on after all, and he with it.
+  const goesOn = from(working, 'toldNo', 'asks', 'thinks')
+  expect([actOf(goesOn), actOf(from(goesOn, 'answered', ends())), isToldNo(from(goesOn, 'answered', ends()))]).toEqual(['think', 'done', false])
+  // While anyone is still working for him he stays at his desk with them, and gets up as he always does afterwards.
+  const watching = from(working, tool('1', 'team'), began('a'), over('1'), ...saysNo)
+  expect([actOf(watching), isToldNo(watching), watching.isAtDesk]).toEqual(['team', false, true])
+  expect([actOf(from(watching, ended('a'))), isToldNo(from(watching, ended('a')))]).toEqual(['idle', false])
+  // Stopped by hand is something else.
+  const stopped = from(working, ends('aborted'))
+  expect([actOf(stopped), isToldNo(stopped), stopped.isAtDesk]).toEqual(['pause', false, true])
 })
 
 test('with agents still at work he keeps an eye on them, and only celebrates once they are done as well', () => {

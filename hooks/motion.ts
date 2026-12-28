@@ -15,8 +15,8 @@ import { LANDS, PHONE_LASTS } from './phone'
 import { seatFor } from './mouse'
 import { isTicked, pickPlace, tickedOf } from './repertoire'
 import type { Chosen, Kind } from './repertoire'
-import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
-import type { Between, Helper, Idle, Scene, Shown } from './scenes'
+import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf, STANDS_UP } from './scenes'
+import type { Between, Helper, Idle, Rising, Scene, Shown } from './scenes'
 import { isTwelve, QUIET, untilText } from './spent'
 import { isEnding, swarmOn } from './swarm'
 import type { Swarm } from './swarm'
@@ -224,8 +224,8 @@ export type Live = {
   press?: Press
   /** Tenths of a second he has been sitting on at his desk with the response over. */
   lingered: number
-  /** How he is turning up, how many frames into it he is, and for how many the app hasn't kept up. */
-  arriving?: { which: number; t: number; held: number }
+  /** How he is turning up, how many frames into it he is, and for how many the app hasn't kept up. The same when he only gets `up`, and then `which` is none of them. */
+  arriving?: { which: number; t: number; held: number; up?: Rising }
   /**
    * How many times Claude wouldn't do something, as far as he knows, and his shaking his head at the last: for how many
    * frames he has had it to do, how many he is into it, and how many he has been leaving off for something else.
@@ -343,21 +343,23 @@ const isShowing = ({ leftOn, scene, wanted }: Live): boolean =>
   leftOn !== undefined && (leftOn.news !== undefined || (leftOn.over !== undefined && leftOn.over < showsEnd(leftOn.how))) && seatOf(scene, 0) === -1 && seatOf(wanted, 0) !== -1
 /** Whether he has his hands and his eyes free for the note, on his feet or at his desk, and no work is waiting. */
 const isFreeForNote = (live: Live): boolean => {
-  const { scene, wanted, idle, silly, show, stop, swap, shake, off, cap } = live
+  const { scene, wanted, idle, silly, show, stop, swap, shake, off, cap, arriving } = live
   if (isScreenAct(wanted) || wanted === 'compact' || isSpent(wanted)) return false
   const isCalm = scene === 'idle' || scene === 'ponder' || (scene === 'sleep' && cap === 0) || scene === 'think' || scene === 'pause' || scene === 'lost' || (scene === 'done' && !isJumping(live))
 
-  return isCalm && idle === undefined && silly === undefined && show === undefined && stop === undefined && swap === undefined && shake === undefined && off === undefined && !isTaken(live)
+  return isCalm && idle === undefined && silly === undefined && show === undefined && stop === undefined && swap === undefined && shake === undefined && off === undefined && arriving?.up === undefined && !isTaken(live)
 }
 /** Whether he is at the note, or it flaps and he is about to be. */
 export const isAtNote = (live: Live): boolean => live.note?.t !== undefined && (live.note.t >= TAKES_IT || isFreeForNote(live))
 /** Whether he stays on his feet to read it. As soon as there is more to do than to think he is off, and it is back on when he comes up at his desk. */
 const isReadingNote = (live: Live): boolean => isAtNote(live) && seatOf(live.scene, 0) === -1 && !isAway(live) && (live.wanted === 'think' || live.wanted === 'pause' || live.wanted === 'lost')
+/** Whether someone has just said no to a permission, and he is to stand there again at once: he finishes nothing, and never goes out of sight. */
+const isUpAtOnce = ({ doing, wanted, scene }: Live): boolean => doing.isToldNo === true && wanted === 'idle' && !isSpent(scene)
 /**
  * For how long he is at a scene at least. A message that has him put the mouse down doesn't wait for that, or Claude may have read it
  * by then, nor does he before he has it back.
  */
-const leastHere = (live: Live): number => ((live.mouse !== undefined && isAtPost(live)) || (live.scene === 'mouse' && live.wanted === 'mouse') ? 0 : leastFor(live.scene))
+const leastHere = (live: Live): number => ((live.mouse !== undefined && isAtPost(live)) || (live.scene === 'mouse' && live.wanted === 'mouse') || isUpAtOnce(live) ? 0 : leastFor(live.scene))
 /**
  * Whether he has to stay as he is a little longer: he has only just started, the response may not really be over, he is
  * shaking his head, or his screen was going off and has to come back on.
@@ -400,7 +402,7 @@ export const isFinished = (live: Live): boolean => {
   if (hasAloft(live.scene)) return live.aloft === 0
   if (live.scene === 'done') return live.since >= cheersFor(live)
 
-  return !isScreenAct(live.scene) || (live.isResting === true && (live.shown === undefined || restOf(live.shown) === live.shown.t))
+  return !isScreenAct(live.scene) || (live.isResting === true && (live.shown === undefined || restOf(live.shown) === live.shown.t || isUpAtOnce(live)))
 }
 
 /** Puts something else on his screen, over what was there. */
@@ -469,6 +471,15 @@ export const change = (live: Live): void => {
   if (live.scene === 'think' || live.scene === 'pause') recall(live)
   // Out of sight, or on his feet, there is no screen to see changing.
   if (live.swap !== undefined || seatOf(live.scene, 0) === -1) delete live.cover
+}
+
+/** Gets up where he is, from his desk or on his way there or back, without going down behind the message box. */
+const getUp = (live: Live): void => {
+  const { scene, computer, mouse, beat, shown } = live
+  const up = { down: dropOf(live), ...(seatOf(scene, 0) !== -1 && { desk: { computer, mouse, beat, shown } }) }
+  delete live.swap
+  change(live)
+  live.arriving = { which: -1, t: 0, held: 0, up }
 }
 
 /** The first place that nobody has on the laptop of the mini with this number. */
@@ -580,6 +591,8 @@ export const hear = (live: Live, doing: Doing): void => {
   doing.helpers.forEach(id => {
     if (!live.helpers.some(helper => helper.id === id)) live.helpers.push(newMini(live, id))
   })
+  // He may be on his way to his desk only now, and turns round, unless he goes down to change.
+  if (isUpAtOnce(live) && live.swap !== undefined && live.isChanging !== true) getUp(live)
 }
 
 /** Woken by a click: up, with five more quiet minutes before he next falls asleep. */
@@ -690,6 +703,7 @@ const moveOn = (live: Live): void => {
   }
   if (isHeld(live) || (live.scene === 'compact' ? !isOffLaptop(live) : isThrough(live) ? live.finishing < GETS_THROUGH : live.finishing < FINISH && !isFinished(live))) return
   if (isSameSeat(live)) change(live)
+  else if (isUpAtOnce(live)) getUp(live)
   // Before he knocks off he switches off his screen.
   else if (isSpent(live.wanted) && seatOf(live.scene, 0) !== -1 && live.scene !== 'nap' && (live.off ?? 0) < GOES_OFF) live.off ??= 0
   else live.swap = 0
@@ -1117,7 +1131,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   } else {
     if (live.arriving !== undefined) {
       live.arriving.t += 1
-      if (live.arriving.t >= (ARRIVALS[live.arriving.which]?.lasts ?? 0)) delete live.arriving
+      if (live.arriving.t >= (live.arriving.up === undefined ? (ARRIVALS[live.arriving.which]?.lasts ?? 0) : STANDS_UP)) delete live.arriving
     } else if (live.swap !== undefined) {
       live.swap += 1
       if (live.swap === DUCK) {
