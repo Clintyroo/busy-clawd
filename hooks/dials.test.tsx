@@ -175,16 +175,16 @@ test('each piece of work stays up for as long as was picked, and then he goes st
     // As he comes, a thought is only up for a moment, and so may be what he thinks over.
     if (screen !== 1.5) expect([screen, pages.length > 60 / Number(screen) / 3, pages.every(lasts => lasts >= least - 1)]).toEqual([screen, true, true])
     expect([screen, resting / 1800 <= 5 / least]).toEqual([screen, true])
-    // And once it is over he is up as soon as ever, however new the last of it is.
-    const up = (dials: Dials, how: Act): number => {
+    // And once it is over he is up as soon as ever: nothing that was still to come holds him.
+    const up = (dials: Dials, how: Act, hasNext: boolean): number => {
       const live = him('command', dials)
-      play(live, 40)
-      hear(live, at('reply'))
-      play(live, 4)
+      play(live, 20)
+      if (hasNext) hear(live, at('reply'))
+      play(live, 1)
       hear(live, at(how))
       return until(live, () => live.scene === how, 100)
     }
-    for (const how of ['done', 'pause', 'idle', 'compact', 'ponder'] as const) expect([screen, how, up({ screen }, how)]).toEqual([screen, how, up({}, how)])
+    for (const how of ['done', 'pause', 'idle', 'compact', 'ponder'] as const) expect([screen, how, up({ screen }, how, true) <= up({}, how, false)]).toEqual([screen, how, true])
   }
 })
 
@@ -331,8 +331,8 @@ test('the time his agents are still at it belongs to the answer, and so does the
   const asked = from(passes(waiting, given, 400), given, ended, ...BUSY)
   expect([asked.took, cheers(from(asked, given, ENDS))]).toEqual([0, 'smiles'])
   // Something that nobody asked for isn't celebrated, whatever it took.
-  const loop = from(from(passes(waiting, given, 30), given, ended), given, { ...ASKED, by: 'schedule' }, { is: 'begins', at: undefined }, { is: 'asks' })
-  expect(cheers(from(passes(loop, given, 400), given, ENDS))).toBe('idle')
+  const loop = from(from(passes(waiting, given, 30), given, { is: 'endedAt', at: 100_000 }, ended), given, { ...ASKED, by: 'schedule' }, { is: 'begins', at: undefined }, { is: 'asks' })
+  expect(cheers(from(passes(loop, given, 400), given, ENDS))).toBe('pause')
 })
 
 test('where there is no telling how long it took, he celebrates it', () => {

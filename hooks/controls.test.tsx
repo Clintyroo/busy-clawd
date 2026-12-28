@@ -25,7 +25,7 @@ const engine = (on: On, which: Which, kept = new Map<string, unknown>()): Map<st
   return kept
 }
 type Ui = Pick<Mounted<'desktop', 'Pane'>, 'find' | 'findAll' | 'press' | 'unmount'>
-const open = async ($: Engine, which: Which, bodyColumns = which === 'terminal' ? 38 : 67, placement: 'dock' | 'inline' = 'dock', side: string | undefined = 'side-settings'): Promise<Ui> => {
+const open = async ($: Engine, which: Which, bodyColumns = which === 'terminal' ? 38 : 67, placement: 'dock' | 'inline' = 'dock', side: string | null = 'side-settings'): Promise<Ui> => {
   const ui: Ui = await $.ui.mount({
     plugin: 'busy-clawd',
     component: 'Pane',
@@ -33,7 +33,7 @@ const open = async ($: Engine, which: Which, bodyColumns = which === 'terminal' 
     props: { title: 'Clawd’s wardrobe', isFocused: which === 'terminal', bodyColumns, placement, scroll: { offset: 0, bodyRows: 40 }, view: {} },
     surface: which === 'old' ? 'desktop' : which,
   } as never)
-  if (side !== undefined) await ui.press({ key: side })
+  if (side !== null) await ui.press({ key: side })
 
   return ui
 }
@@ -162,7 +162,7 @@ test('a window that was left open by an older version is on the side it was, and
   on('state.get', (_, e, next) => (e.key === 'window' ? { value: { value: { tab: 'hat', who: 2, part: 'him', ...left }, version: 1 } } : next(e)))
   engine(on, 'desktop')
   const showing = async (which: Which): Promise<string | undefined> => {
-    const ui = await open($, which, 67, 'dock', undefined)
+    const ui = await open($, which, 67, 'dock', null)
     const on = (await buttons(ui)).slice(0, 3).find(({ props }) => /, showing$|\(on\)$/.test(String(props.label)))
     await ui.unmount()
     return on?.key
