@@ -3,8 +3,8 @@ import { expect, mock } from 'claude-code/testing'
 import type { MockClock } from 'claude-code/testing'
 
 import type { Act, Dials, Doing } from '../types'
-import { dialsHere, turn, turnBack } from './dialled'
-import { DIAL_IDS, DIALS, dialsFrom, nextTo, setTo, withTurned } from './dials'
+import { dialsHere, setDial } from './dialled'
+import { DIAL_IDS, DIALS, dialsFrom, setTo, withTurned } from './dials'
 import type { DialId, Is } from './dials'
 import { actOf, AT_FIRST, doingOf, hear as takeIn, waitsOf } from './mind'
 import type { Given, Mind } from './mind'
@@ -16,6 +16,7 @@ import { deliver } from './post'
 import { register } from './register'
 import { frame } from './scenes'
 import type { Part } from './scenes'
+import { settingsNow } from './settings'
 
 // How often he does things, how soon and for how long: the steps there are, what each does to him, and how it is kept. The rows
 // in the window have a test of their own, in `timing.test.tsx`.
@@ -25,27 +26,19 @@ const tenths = (is: Is): number => (typeof is === 'number' ? is * 10 : Infinity)
 
 // ---- The steps ----
 
-test('each goes from one end of its steps to the other, a step at a time and no further, and comes as one of them', () => {
+test('each has the steps it should, all of them told apart, and comes as one of them', () => {
   const ladders: { [id in DialId]: Is[] } = {
     idle: [20, 30, 40, 60, 90, 120, 180, 300, 600, 'never'],
     first: [4, 10, 20, 30, 'same'],
-    sleep: [60, 120, 180, 300, 600, 900, 1800, 3600, 'never'],
     silly: ['never', 20, 10, 6, 3, 2, 1],
     cheer: [0, 30, 60, 300],
+    sleep: [60, 120, 180, 300, 600, 900, 1800, 3600, 'never'],
     pause: [5, 10, 30, 60, 120, 300],
     screen: [1.5, 3, 5],
   }
   expect(DIAL_IDS).toEqual(Object.keys(ladders) as DialId[])
-  expect(DIAL_IDS.map(id => setTo(id, {}))).toEqual([60, 4, 300, 6, 0, 30, 1.5])
-  for (const id of DIAL_IDS) {
-    const walk = (from: Is, by: -1 | 1): Is[] => {
-      const next = nextTo(id, dialsFrom({ [id]: from }), by)
-      return next === undefined ? [from] : [from, ...walk(next, by)]
-    }
-    const [first = 0, last = 0] = [ladders[id][0], ladders[id].at(-1)]
-    expect([id, walk(first, 1), walk(last, -1).reverse()]).toEqual([id, ladders[id], ladders[id]])
-    expect([id, new Set(DIALS[id].steps.map(([, says]) => says)).size]).toEqual([id, ladders[id].length])
-  }
+  expect(DIAL_IDS.map(id => setTo(id, {}))).toEqual([60, 4, 6, 0, 300, 30, 1.5])
+  for (const id of DIAL_IDS) expect([id, of(id), new Set(DIALS[id].steps.map(([, says]) => says)).size, of(id).includes(DIALS[id].comes)]).toEqual([id, ladders[id], ladders[id].length, true])
 })
 
 test('whatever nonsense is kept, only what makes sense counts, and nothing is ever out of range', () => {
@@ -62,9 +55,8 @@ test('turning one leaves the others as they are, also what only a newer version 
   expect(withTurned('x', { idle: 20 })).toEqual({ idle: 20 })
   expect(withTurned({ idle: 45, sleep: 1e9, pause: 'x', nap: 7, dance: 'slowly', junk: { a: 1 }, long: 'x'.repeat(99) }, { cheer: 30 })).toEqual({ idle: 45, cheer: 30, nap: 7, dance: 'slowly' })
   expect(withTurned({ idle: 20, sleep: 60 }, { idle: 60 })).toEqual({ sleep: 60 })
-  expect(withTurned({ idle: 20, sleep: 60, nap: 7 }, null)).toEqual({})
   // Done twice it is as if done once.
-  for (const turned of [{ idle: 90 }, { idle: 60 }, null] as const) {
+  for (const turned of [{ idle: 90 }, { idle: 60 }] as const) {
     const once = withTurned({ idle: 20, first: 10 }, turned)
     expect(withTurned(once, turned)).toEqual(once)
   }
@@ -457,13 +449,18 @@ const session = (store: Store) => {
     say: () => call('turn.start', { turnId: 't', text: '' }),
     /** As his drawing asks for it every two seconds. */
     look: () => call('ui.message', { data: { look: true } }),
-    turn: async (id: DialId, ...by: (-1 | 1)[]): Promise<void> => {
-      // All at once, as fast as anyone can click.
-      await Promise.all(by.map(way => turn($, id, way)))
+    set: async (id: DialId, is: Is): Promise<void> => {
+      await setDial($, id, is)
+      await rest()
+    },
+    /** Presses it so many times, all at once, as fast as anyone can click. */
+    press: async (id: DialId, which: 'less' | 'more', times = 1): Promise<void> => {
+      const one = (await settingsNow($, false)).groups.flatMap(({ settings }) => settings).find(one => 'says' in one && one[which].key === `${which}-${id}`)
+      await Promise.all(Array.from({ length: times }, () => one !== undefined && 'says' in one && one[which].press()))
       await rest()
     },
     back: async (): Promise<void> => {
-      await turnBack($)
+      await (await settingsNow($, false)).back.press()
       await rest()
     },
     /** What his drawing is given. */
@@ -488,24 +485,25 @@ test('whoever never picked anything has nothing kept, and his drawing is told no
   await here.start()
   await here.say()
   await here.back()
-  await here.turn('first', -1)
+  await here.press('first', 'less')
   expect([await here.given(), here.held.has('dials'), store.has('dials')]).toEqual([undefined, false, false])
 })
 test('each press is a step, several at once are as many, and at its end it stays where it is', async () => {
   const store = new Store()
   const here = session(store)
   await here.start()
-  await here.turn('idle', 1)
+  await here.press('idle', 'more')
   expect([store.get('dials'), await here.given(), dialsHere()]).toEqual([{ idle: 90 }, { idle: 90 }, { idle: 90 }])
-  await here.turn('idle', 1, 1, 1)
+  await here.press('idle', 'more', 3)
   expect(store.get('dials')).toEqual({ idle: 300 })
-  await here.turn('idle', 1, 1, 1, 1, 1)
+  await here.press('idle', 'more', 5)
   expect(store.get('dials')).toEqual({ idle: 'never' })
-  await here.turn('idle', -1, -1, -1, -1, -1, -1)
+  await here.press('idle', 'less', 6)
   // Back where it came from there is nothing left of it.
   expect([store.get('dials'), await here.given()]).toEqual([{}, undefined])
-  await here.turn('screen', 1, 1, 1)
-  await here.turn('sleep', -1)
+  await here.press('screen', 'more', 3)
+  await here.press('sleep', 'less')
+  expect(store.get('dials')).toEqual({ sleep: 180, screen: 5 })
   await here.back()
   expect([store.get('dials'), await here.given()]).toEqual([{}, undefined])
 })
@@ -519,10 +517,10 @@ test('two sessions that turn different ones at once lose neither, and what a new
     () => store.set('dials', { ...(store.get('dials') as object), sleep: 60 }),
     () => store.set('dials', { ...(store.get('dials') as object), cheer: 30 }),
   )
-  await here.turn('idle', 1)
+  await here.set('idle', 90)
   expect([store.get('dials'), await here.given()]).toEqual([{ idle: 90, sleep: 60, cheer: 30, nap: 7 }, { idle: 90, sleep: 60, cheer: 30 }])
   await here.back()
-  expect(store.get('dials')).toEqual({})
+  expect(store.get('dials')).toEqual({ nap: 7 })
 })
 test('picked in another session, it is there two seconds later or with the next message, and rubbish is as if nothing had been', async () => {
   const store = new Store()
@@ -545,8 +543,8 @@ test('what can not be written counts here all the same, and is written once it c
   const here = session(store)
   await here.start()
   here.is.unwritten = true
-  await here.turn('pause', 1)
-  await here.turn('first', 1)
+  await here.press('pause', 'more')
+  await here.press('first', 'more')
   await here.say()
   expect([await here.given(), store.has('dials')]).toEqual([{ first: 10, pause: 60 }, false])
   here.is.unwritten = false

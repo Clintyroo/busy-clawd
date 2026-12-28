@@ -154,7 +154,7 @@ test('what he is made of is picked in his wardrobe there, and he is it at once, 
     const window = await $.ui.mount(pane(placement))
     const chosen = async (): Promise<string[]> => (await window.findAll({ type: 'Button' })).filter(({ key, props }) => key?.startsWith('style-') === true && String(props.label).endsWith('(on)')).map(({ key }) => key ?? '')
     const picture = async (): Promise<string> => (await window.findAll({ type: 'Text' })).map(({ text }) => text).join('')
-    await window.press({ key: 'side-animations' })
+    await window.press({ key: 'side-settings' })
     expect([placement, await chosen(), await isCoarse()]).toEqual([placement, ['style-auto'], false])
     const before = await picture()
     await window.press({ key: 'style-quarters' })
@@ -186,7 +186,7 @@ test('it means nothing in the app, so it is not in the window there', async ($, 
   await $.session.start({ ...START, surface: 'desktop' })
   for (const surface of ['desktop', 'vscode'] as const) {
     const window = await $.ui.mount({ ...pane('dock'), surface } as never)
-    await window.press({ key: 'side-animations' })
+    await window.press({ key: 'side-settings' })
     const keys = (await window.findAll({ type: 'Button' })).map(({ key = '' }) => key)
     expect([surface, keys.includes('movement-always'), keys.some(key => key.startsWith('style-'))]).toEqual([surface, true, false])
     await window.unmount()
@@ -316,7 +316,7 @@ test('`/clawd off` sends him away in the fullscreen layout and `/clawd on` has h
   // His wardrobe opens all the same, and has him back as well.
   expect(await says('')).toBe('')
   const window = await $.ui.mount(pane('dock'))
-  await window.press({ key: 'side-animations' })
+  await window.press({ key: 'side-settings' })
   const labels = async (): Promise<unknown[]> => (await window.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith('fullscreen-')).map(({ props }) => props.label)
   expect((await labels()).map(label => String(label).includes('(on)'))).toEqual([false, true])
   await window.press({ key: 'fullscreen-on' })

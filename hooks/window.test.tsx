@@ -302,7 +302,7 @@ test('whatever has an edge says how much room there is inside it on every side, 
         expect([columns, what, typeof across, typeof down]).toEqual([columns, what, 'number', 'number'])
       }
     }
-    await go(ui, 'side-outfits')
+    await go(ui, 'side-cosmetics')
     for (const tab of TABS) {
       await go(ui, `tab-${tab}`)
       await edges(tab)
@@ -318,6 +318,8 @@ test('whatever has an edge says how much room there is inside it on every side, 
     for (const { key = '' } of await buttons(ui, 'plan-remove')) await go(ui, key)
     await go(ui, 'side-animations', 'kind-idle', 'kind-message')
     await edges('animations')
+    await go(ui, 'side-settings')
+    expect((await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle !== undefined && props.borderColor === 'claude')).toHaveLength(1)
     await ui.unmount()
   }
 })

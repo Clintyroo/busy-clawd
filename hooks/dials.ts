@@ -11,11 +11,12 @@ export type DialId = keyof Dials
 export type Is = NonNullable<Dials[DialId]>
 /**
  * One of them. Its `steps` go from − to +, each with how the window says it, and it `comes` set to one of those. `less` and `more`
- * are what the two buttons do, as it is read out loud.
+ * are what the two buttons do, as it is read out loud. `group` is where in the window it is: how often, or how long.
  */
-export type Dial = { title: string; comes: Is; steps: readonly (readonly [is: Is, says: string])[]; less: string; more: string }
+export type Dial = { group: 'often' | 'long'; title: string; comes: Is; steps: readonly (readonly [is: Is, says: string])[]; less: string; more: string }
 export const DIALS: { readonly [id in DialId]-?: Dial } = {
   idle: {
+    group: 'often',
     title: 'Idles come',
     comes: 60,
     steps: [
@@ -34,6 +35,7 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
     more: 'Idles come less often',
   },
   first: {
+    group: 'often',
     title: 'The first after an answer comes',
     comes: 4,
     steps: [
@@ -46,7 +48,37 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
     less: 'The first idle after an answer comes sooner',
     more: 'The first idle after an answer comes later',
   },
+  silly: {
+    group: 'often',
+    title: 'Gets silly in a long think',
+    comes: 6,
+    steps: [
+      ['never', 'never'],
+      [20, '1 time in 20'],
+      [10, '1 time in 10'],
+      [6, '1 time in 6'],
+      [3, '1 time in 3'],
+      [2, '1 time in 2'],
+      [1, 'every time'],
+    ],
+    less: 'Gets silly in a long think less often',
+    more: 'Gets silly in a long think more often',
+  },
+  cheer: {
+    group: 'often',
+    title: 'Celebrates answers',
+    comes: 0,
+    steps: [
+      [0, 'of any length'],
+      [30, 'over 30 seconds'],
+      [60, 'over 1 minute'],
+      [300, 'over 5 minutes'],
+    ],
+    less: 'Celebrates shorter answers too',
+    more: 'Celebrates only longer answers',
+  },
   sleep: {
+    group: 'long',
     title: 'Falls asleep',
     comes: 300,
     steps: [
@@ -63,34 +95,8 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
     less: 'Falls asleep sooner',
     more: 'Falls asleep later',
   },
-  silly: {
-    title: 'Gets silly in a long think',
-    comes: 6,
-    steps: [
-      ['never', 'never'],
-      [20, '1 time in 20'],
-      [10, '1 time in 10'],
-      [6, '1 time in 6'],
-      [3, '1 time in 3'],
-      [2, '1 time in 2'],
-      [1, 'every time'],
-    ],
-    less: 'Gets silly in a long think less often',
-    more: 'Gets silly in a long think more often',
-  },
-  cheer: {
-    title: 'Celebrates answers',
-    comes: 0,
-    steps: [
-      [0, 'of any length'],
-      [30, 'over 30 seconds'],
-      [60, 'over 1 minute'],
-      [300, 'over 5 minutes'],
-    ],
-    less: 'Celebrates shorter answers too',
-    more: 'Celebrates only longer answers',
-  },
   pause: {
+    group: 'long',
     title: 'Stays at his desk if you stop Claude',
     comes: 30,
     steps: [
@@ -105,6 +111,7 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
     more: 'Stays at his desk longer if you stop Claude',
   },
   screen: {
+    group: 'long',
     title: 'Each screen stays up for at least',
     comes: 1.5,
     steps: [
@@ -143,11 +150,8 @@ export const dialsFrom = (kept: unknown): Dials =>
     }),
   )
 
-/** Something done to them: each of these set to that. `null` has all of them back as they came. */
-export type Turned = Dials | null
-/** What is then to be kept. A setting of a newer version stays in there as it is, though this one makes nothing or something else of it. */
-export const withTurned = (kept: unknown, turned: Turned): Record<string, unknown> => {
-  if (turned === null) return {}
+/** What is to be kept with some of them `turned` to something else. A setting of a newer version stays in there as it is, though this one makes nothing or something else of it. */
+export const withTurned = (kept: unknown, turned: Dials): Record<string, unknown> => {
   const own = DIAL_IDS.flatMap(id => {
     const [was, to] = [ownIn(kept, id), stepFor(DIALS[id], ownIn(turned, id))]
     const is = to ?? (stepFor(DIALS[id], was) === undefined ? undefined : was)
@@ -161,12 +165,6 @@ export const withTurned = (kept: unknown, turned: Turned): Record<string, unknow
 
 /** Where one is set to now. */
 export const setTo = (id: DialId, dials: Dials): Is => dials[id] ?? DIALS[id].comes
-/** The step next to that on one side, or nothing at the end of them. */
-export const nextTo = (id: DialId, dials: Dials, by: -1 | 1): Is | undefined => {
-  const { steps } = DIALS[id]
-
-  return steps[steps.findIndex(([is]) => is === setTo(id, dials)) + by]?.[0]
-}
 
 // ---- What he makes of it ----
 

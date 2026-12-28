@@ -5,23 +5,24 @@ import type { Everyone, Look, Shown } from '../types'
 import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
 import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
+import { drawSettings, listSettings } from './controls'
 import { CREWS } from './crews'
 import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
-import { drawPlaybill, drawSettings, listPlaybill, listSettings, marked, playbill } from './playbill'
+import { drawPlaybill, listPlaybill, marked, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
 import { frame } from './scenes'
 import { settingsNow } from './settings'
 import { styleHere, terminal } from './terminal'
-import { drawTiming, listTiming, timing, TIMING } from './timing'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
- * His wardrobe, a pane beside the chat. It has two sides. One is what they wear: the whole team as it is now, and under that
- * everything there is to put on, for all of them or for the one who is selected. The other is what he does: how many of the
- * minis may be about, whether he always moves, how often and for how long he does things, and a tick for each of his animations.
+ * His wardrobe, a pane beside the chat. It has three sides. The first is what they wear: the whole team as it is now, and under
+ * that everything there is to put on, for all of them or for the one who is selected. The next is what he does, with a tick for
+ * each of his animations. The last is everything else there is to set, such as how many of the minis may be about, whether he
+ * always moves, and how often he does things.
  */
 
 const PANE = 'wardrobe'
@@ -315,11 +316,13 @@ const linesOf = (name: string, width: number): string[] => {
 
   return at === undefined ? [name] : [name.slice(0, at), name.slice(at + 1)]
 }
-/** The two sides, and what is asked for by each. */
 const SIDES = [
-  ['outfits', 'Outfits', false],
-  ['animations', 'Animations', true],
+  ['cosmetics', 'Cosmetics'],
+  ['animations', 'Animations'],
+  ['settings', 'Settings'],
 ] as const
+/** Which of them is showing. There were only two once, and a session may still have it as it was put then. */
+const sideOf = ({ side, isActing }: Shown): (typeof SIDES)[number][0] => SIDES.find(([id]) => id === side)?.[0] ?? (isActing === true ? 'animations' : 'cosmetics')
 /** Under this many columns the team stands in two rows, and the first tab is only its star. */
 const NARROW = 65
 const CLEAR = '#00000000'
@@ -341,7 +344,8 @@ export function hangWardrobe(on: On): void {
     const now = await wornNow($)
     const favourites = await favouritesNow($)
     const view = await read($, shown)
-    const { tab, who, part, isActing = false } = view
+    const { tab, who, part } = view
+    const side = sideOf(view)
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const look = lookOf(now, who)
     const names = namesOf(look).join(', ') || 'nothing on'
@@ -362,12 +366,12 @@ export function hangWardrobe(on: On): void {
     const plans = await planner($, now, favourites, nameOf)
     const none = 'None yet. Dress them up and press ☆ Save this look.'
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
-    const folds = isActing ? await playbill($, view.open ?? [], turnOver) : []
-    const settings = isActing ? await settingsNow($, e.surface === 'terminal') : []
-    const times = isActing ? await timing($, view.open?.includes(TIMING) === true, turnOver) : undefined
+    const folds = side === 'animations' ? await playbill($, view.open ?? [], turnOver) : undefined
+    const settings = side === 'settings' ? await settingsNow($, e.surface === 'terminal') : undefined
+    const canHold = await hasPictures($)
 
     // They aren't drawn anywhere else, so there it is only lists.
-    if (e.surface !== 'desktop' || !(await hasPictures($))) {
+    if (e.surface !== 'desktop' || !canHold) {
       const { Box, Button, Text } = $.ui.resolve(e)
       const { isFocused, placement } = e.props
       const isTerminal = e.surface === 'terminal'
@@ -381,7 +385,8 @@ export function hangWardrobe(on: On): void {
         </Box>
       )
       // Beside the chat it is in front of him, and there is room to show whom it dresses, or what he is made of. Above the message box he stands on top of it.
-      const rows = isTerminal && placement === 'dock' ? inCharacters(isActing ? atWork : () => (who === 0 ? standing(look) : miniStanding(look, who, 18)), await styleHere($)) : []
+      const shows = side === 'settings' ? atWork : side === 'cosmetics' ? () => (who === 0 ? standing(look) : miniStanding(look, who, 18)) : undefined
+      const rows = isTerminal && placement === 'dock' && shows !== undefined ? inCharacters(shows, await styleHere($)) : []
       const picture = rows.map(row => (
         <Box height={1}>
           {row.map(inked).map(({ text, ...colors }) => (
@@ -392,21 +397,20 @@ export function hangWardrobe(on: On): void {
       const top = (
         <Box flexDirection="column">
           {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
-          <Box flexWrap="wrap" columnGap={2} marginBottom={rows.length > 0 && !isActing ? 0 : 1}>
-            {SIDES.map(([id, title, isIt]) => (
-              <Button key={`side-${id}`} plain label={marked(title, isIt === isActing)} onPress={show({ isActing: isIt })} />
+          <Box flexWrap="wrap" columnGap={2} marginBottom={rows.length > 0 || side === 'animations' ? 0 : 1}>
+            {SIDES.map(([id, title]) => (
+              <Button key={`side-${id}`} plain label={marked(title, id === side)} onPress={show({ side: id })} />
             ))}
           </Box>
         </Box>
       )
-      if (isActing) {
+      if (folds !== undefined || settings !== undefined) {
         return (
           <Box flexDirection="column">
             {top}
-            {listSettings({ Box, Button, Text }, settings, isTerminal, isInline)}
             {picture}
-            {times !== undefined && listTiming({ Box, Button, Text }, times, columns, times.isOpen && !(await hasPictures($)))}
-            {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
+            {folds !== undefined && listPlaybill({ Box, Button, Text }, folds, isTerminal)}
+            {settings !== undefined && listSettings({ Box, Button, Text }, settings, { columns, isTerminal, isShort: isInline, isOld: !canHold })}
           </Box>
         )
       }
@@ -485,10 +489,10 @@ export function hangWardrobe(on: On): void {
     const sides = (
       <Box marginBottom={1} justifyContent="center">
         <Box borderStyle="round" borderColor="subtle" padding={0} columnGap={0.25}>
-          {SIDES.map(([id, title, isIt]) => (
-            <Button key={`side-${id}`} plain label={isIt === isActing ? `${title}, showing` : title} onPress={show({ isActing: isIt })}>
-              <Box borderStyle="round" borderColor={isIt === isActing ? 'claude' : CLEAR} paddingX={2} paddingY={0.15}>
-                <Text weight="medium" dimColor={isIt !== isActing}>
+          {SIDES.map(([id, title]) => (
+            <Button key={`side-${id}`} plain label={id === side ? `${title}, showing` : title} onPress={show({ side: id })}>
+              <Box borderStyle="round" borderColor={id === side ? 'claude' : CLEAR} paddingX={isNarrow ? 0.7 : 2} paddingY={0.15}>
+                <Text weight="medium" dimColor={id !== side}>
                   {title}
                 </Text>
               </Box>
@@ -497,13 +501,12 @@ export function hangWardrobe(on: On): void {
         </Box>
       </Box>
     )
-    if (isActing) {
+    if (folds !== undefined || settings !== undefined) {
       return (
         <Box flexDirection="column">
           {sides}
-          {drawSettings({ Box, Button, Text }, settings, isNarrow)}
-          {times !== undefined && drawTiming({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, times)}
-          {drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
+          {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
+          {settings !== undefined && drawSettings({ Box, Button, Text }, settings, { columns, isNarrow })}
         </Box>
       )
     }
