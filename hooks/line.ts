@@ -9,7 +9,9 @@ export type Line = {
   isAsking: boolean
   isStuck: boolean
   /** Why the response is about to end in an error. */
-  failure?: 'noAnswer' | 'noUsage' | 'other'
+  failure?: 'noAnswer' | 'noUsage' | 'noEntry' | 'other'
+  /** Being tried out: he wasn't let in the last time, as you are signed out or the key is wrong, and nothing has got through since. */
+  isLocked?: true
   /** Out of usage this is there. `usage.ts` finds that out, and what he does meanwhile. */
   spent?: Spent
   /** Whether his account was out of usage, as far as he heard, and nothing has shown since that there is some again. */
@@ -40,13 +42,14 @@ export const triesAgain = (line: Line): Line => {
 }
 /** Something has arrived, so he can get through and there is usage left. */
 export const getsThrough = (line: Line): Line => {
-  if (!line.isStuck && !line.isUnsure && line.spent === undefined && Object.keys(line.waits).length === 0) return line
+  if (!line.isStuck && !line.isUnsure && line.isLocked === undefined && line.spent === undefined && Object.keys(line.waits).length === 0) return line
+  const { isLocked: _, ...open } = line
 
-  return { ...line, isStuck: false, isUnsure: false, spent: undefined, waits: {} }
+  return { ...open, isStuck: false, isUnsure: false, spent: undefined, waits: {} }
 }
 /** Something may have arrived. If it isn't reported as failed in a moment, it has. */
 export const mayGetThrough = (line: Line): Line => {
-  const isInDoubt = line.isStuck || line.isUnsure || line.spent !== undefined || FAILING in line.waits
+  const isInDoubt = line.isStuck || line.isUnsure || line.isLocked === true || line.spent !== undefined || FAILING in line.waits
 
   return !isInDoubt || ARRIVING in line.waits ? line : { ...line, waits: { ...line.waits, [ARRIVING]: { ms: REPORTED, then: { is: 'through' } } } }
 }
@@ -60,8 +63,8 @@ export const begins = (line: Line, isWoken: boolean): Line => ({
   spent: isWoken ? undefined : line.spent,
   waits: {},
 })
-/** Whether a response that ended in an error did so because he never got through. */
-export const isLost = ({ isStuck, failure }: Line): boolean => isStuck || failure === 'noAnswer'
+/** Whether a response that ended in an error did so because he never got through, or wasn't let in. */
+export const isLost = ({ isStuck, failure }: Line): boolean => isStuck || failure === 'noAnswer' || failure === 'noEntry'
 /**
  * A response is over. Woken for a message that was stopped before anything came of it, he goes back to sleep if there still is
  * no usage. Until something gets through that also goes for the next, which may begin before he has had time to look.
@@ -70,5 +73,6 @@ export const ends = (line: Line, wasCutShort: boolean): Line => ({
   ...line,
   isStuck: false,
   isUnsure: wasCutShort && (line.isUnsure || line.failure === 'noUsage'),
+  ...(line.failure === 'noEntry' && { isLocked: true }),
   waits: {},
 })

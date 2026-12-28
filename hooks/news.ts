@@ -49,8 +49,8 @@ export type News =
   | { is: 'stuck' }
   | { is: 'maybeThrough' }
   | { is: 'through' }
-  /** Why a response is about to end in an error: there was no answer, there is no usage left, or something else. */
-  | { is: 'failed'; why: 'noAnswer' | 'noUsage' | 'other' }
+  /** Why a response is about to end in an error: there was no answer, there is no usage left, he isn't let in (which is being tried out), or something else. */
+  | { is: 'failed'; why: 'noAnswer' | 'noUsage' | 'noEntry' | 'other' }
   /** What was found out about usage: he is out of it, or there is some. */
   | { is: 'usage'; spent: Spent | undefined }
 
@@ -86,3 +86,13 @@ export type News =
   // ---- What waits for its time ----
   /** All the loops and reminders there are: how many that go off once, and how many that do so again and again. */
   | { is: 'planned'; once: number; often: number }
+
+  // ---- What is being tried out: it only comes if that is ticked ----
+  /** How full the conversation is, where 1 is when Claude Code compacts it. */
+  | { is: 'fills'; full: number }
+  /** You wrote something while he works, and Claude has it now. */
+  | { is: 'page' }
+  /** A command of his has failed. */
+  | { is: 'mishap' }
+  /** Whether Claude is in plan mode. */
+  | { is: 'plans'; isPlanning: boolean }

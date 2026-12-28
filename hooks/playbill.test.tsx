@@ -83,8 +83,8 @@ for (const which of WINDOWS) {
       await go(ui, `kind-${kind.id}`)
       expect(await ticked(ui, kind, which)).toEqual(idsOf(kind))
       const keys = await keysOf(ui)
-      expect([kind.id, keys.length - new Set(keys).size, keys.includes(`none-${kind.id}`)]).toEqual([kind.id, 0, kind.mayBeNone === true])
-      expect(keys.filter(key => key.startsWith('only-')).length).toBe(kind.turns.length > 1 ? kind.turns.length : 0)
+      expect([kind.id, keys.length - new Set(keys).size, keys.includes(`none-${kind.id}`)]).toEqual([kind.id, 0, kind.mayBeNone === true && kind.isEach !== true])
+      expect(keys.filter(key => key.startsWith('only-')).length).toBe(kind.turns.length > 1 && kind.isEach !== true ? kind.turns.length : 0)
       await go(ui, `kind-${kind.id}`)
       expect(await keysOf(ui)).toEqual(folded)
     }
@@ -98,7 +98,8 @@ for (const which of WINDOWS) {
   test(`${which}: a press ticks or unticks one, only this one is one press, and all of them come back with one more`, async ($, on) => {
     const kept = engine(on, which)
     const ui = await open($, which)
-    for (const kind of kinds) {
+    // Those that are each a thing of their own have a test in `trials.test.tsx`.
+    for (const kind of kinds.filter(({ isEach }) => isEach !== true)) {
       const [first, second] = kind.turns
       if (first === undefined) throw new Error('an empty kind')
       const has = (): string[] => tickedOf(kind, chosenFrom(kept.get('choices'))).map(({ id }) => id)

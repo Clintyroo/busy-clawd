@@ -144,6 +144,20 @@ Until you pick something, he wears a Santa hat from 1 to 30 December.
 
 **Under Animations**, in the same window, you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time. **Minis beside him** sets how many there may be: five, one or none.
 
+### Experimental
+
+Five small touches are being tried out. They are off until you tick them: right-click him, pick **Animations**, and they are at the very end.
+
+| Tick | What he does then |
+|---|---|
+| **A pile grows as the conversation fills up** | From 60% on, one page at a time. It is full when Claude Code compacts the conversation, and that squashes it |
+| **Your page comes up if you write while he works** | He looks at it and nods. It goes down again, or onto the pile |
+| **A red line if a command fails** | On his screen, and he winces. Only for commands, not for a search that finds nothing |
+| **A padlock if you are signed out** | On his screen, also if the key is wrong. It springs open when it works again |
+| **A blueprint while Claude plans** | In plan mode a small house is drawn on his screen, line by line |
+
+They may still change, or go again. If you try them, [say what you think](https://github.com/samyin999/busy-clawd/issues).
+
 ## In the terminal
 
 ![In a terminal, Clawd thinks, runs a command, edits code beside a mini, sends it a paper plane, writes a reply and celebrates](docs/terminal.gif)
@@ -191,6 +205,12 @@ Mods run code with your permissions, so here is the whole list:
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
+- only if you ticked it under **Experimental**, and not before:
+  - for the pile: how many tokens the conversation has, and at how many Claude Code compacts it. That comes in a list of what takes up how much of it, of which he looks at nothing else
+  - for your page: whether it was you who wrote something while Claude works, never what
+  - for the red line: whether a command failed, by the first words of its answer, such as `Exit code 1`
+  - for the padlock: whether the error that ended a response means that you aren't let in
+  - for the blueprint: whether Claude is in plan mode
 - in a terminal: whether `on` or `off` comes after `/clawd`
 - in a terminal's classic layout: how large the window is, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 
@@ -254,6 +274,8 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
 | `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
+| `hooks/trials.ts` | what is being tried out: its ticks and its drawings |
+| `hooks/trying.ts` | when each of those comes and goes |
 | `hooks/movement.ts` | whether he moves even if animations are turned off |
 | `hooks/lookout.tsx` | noticing what was changed in another session |
 | `hooks/fullscreen.ts` | whether he is in a terminal's fullscreen layout |
@@ -283,7 +305,9 @@ To see yours, open his wardrobe in your copy, pick **Animations** and choose **O
 
 Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
 
-**Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a name in `Act`, in `types/index.d.ts`, and a line in `FIRST`. `validate` then asks for a line in `TELLS` in `head.ts`.
+**Trying something out first:** add it to `TRIALS` in `trials.ts`, and it has a tick under Experimental and is off. Ask `isTried` in `choices.ts` before you look at anything for it, and `isTrying` before you draw it, as somebody may untick it at any time. `trying.test.tsx` holds that without the tick nothing is looked at and he is drawn as before.
+
+**Adding a state:** something new that he notices, such as how much usage is left. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a name in `Act`, in `types/index.d.ts`, and a line in `FIRST`. `validate` then asks for a line in `TELLS` in `head.ts`.
 
 Something that only happens once, such as news from a monitor, is a line in `COUNTED` in `mind.ts` instead: he is told how often it was so far, and `hear` in `motion.ts` sees that there is one more. And a screen of its own for some of Claude's tools takes no news at all: a name in `OwnWork`, in `types/index.d.ts`, the tools in `acts.ts`, how it looks in `SCREENS` and where it can stop in `RESTS`, both in `scenes.ts`.
 
@@ -293,23 +317,24 @@ Add your news to `anything` in `mind.test.tsx` as well, which tries all of it in
 
 ```ts
 // news.ts
-| { is: 'fills'; percent: number }
+| { is: 'runsLow'; percent: number }
 // register.tsx
 on('session.measure', ($, e, next) => {
-  if (e.context.percent !== undefined) report($, { is: 'fills', percent: e.context.percent })
+  const usage = e.rateLimits.find(({ kind }) => kind === 'five_hour')
+  if (usage !== undefined) report($, { is: 'runsLow', percent: usage.percentUsed })
 
   return next(e)
 })
-// mind.ts, with `fill?: number` in `Mind` and in `Doing`: first in `takesIn`, then in `doingOf`
-case 'fills':
-  return news.percent === mind.fill ? mind : { ...mind, fill: news.percent }
-...(mind.fill !== undefined && { fill: mind.fill }),
+// mind.ts, with `used?: number` in `Mind` and in `Doing`: first in `takesIn`, then in `doingOf`
+case 'runsLow':
+  return news.percent === mind.used ? mind : { ...mind, used: news.percent }
+...(mind.used !== undefined && { used: mind.used }),
 // head.ts, in `TELLS`
-fills: 'told',
-// motion.ts, in `betweenOf`, with `fill?: number | undefined` in `Between` in scenes.ts
-fill: live.doing.fill,
-// scenes.ts, after `sew()` in `frame`: a pile of paper beside him, a sheet for every tenth
-if (scene === 'idle') times(Math.floor((between.fill ?? 0) / 10), i => r(-8, 46 - i * 2, 12, 2, i % 2 === 0 ? PALE : LINE))
+runsLow: 'told',
+// motion.ts, in `betweenOf`, with `used?: number | undefined` in `Between` in scenes.ts
+used: live.doing.used,
+// scenes.ts, after `sew()` in `frame`: a candle on his other side, which burns down
+if (scene === 'idle' && between.used !== undefined) r(46, 48 - (100 - between.used) / 5, 4, (100 - between.used) / 5, PAPER)
 ```
 
 </details>

@@ -16,6 +16,7 @@ import type { Chosen } from './repertoire'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { TINY_HOPS } from './tiny'
+import { stillPage, STILL_RED } from './trying'
 import { everyoneFrom } from './wardrobe'
 
 /** How many helpers there is room for, in a terminal what he is made of there, whether that has no colors, how many rows he has to go up and down in, and, where he only comes by, whether he is to be there, and whether he moves whatever was asked for. */
@@ -27,7 +28,7 @@ type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: numb
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
   paint.isCoarsest = style === 'quarters'
-  const shown = isStill && live.shown !== undefined ? { ...live.shown, t: live.shown.act === 'zeds' ? STILL_PAGE : 18 } : live.shown
+  const shown = isStill && live.shown !== undefined ? { ...live.shown, t: live.shown.act === 'zeds' ? STILL_PAGE : stillPage(live.shown.act), ...(live.shown.red !== undefined && { red: STILL_RED }) } : live.shown
   const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: helper.cut === undefined ? JUMP : 3 }) })) : typing(live)
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)

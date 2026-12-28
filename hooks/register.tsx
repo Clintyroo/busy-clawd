@@ -2,12 +2,13 @@ import type { EngineInterface, On, Register } from 'claude-code'
 
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import type { JobKind } from './aside'
+import { isTried } from './choices'
 import { classicNow, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
-import { checkUsage, HOW_CUT, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
+import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
@@ -48,8 +49,16 @@ const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule' | 'phone'>> = {
   'slack-ping': 'phone',
   channel: 'phone',
 }
+/** What a command answers that failed, at the very beginning. One that you stopped says so right after it, and one that wasn't allowed to run begins in another way. */
+const COMMAND = /^(Bash|PowerShell)$/
+const FAILED = /^Exit code \d+(?!\d|\s*\[Request interrupted)/
+/** Somebody who writes here himself, on this computer or another of his. */
+const YOU: readonly string[] = ['composer', 'bridge', 'sdk']
 /** Why a response ended in an error, as far as that matters to him. */
 const WHY: Readonly<Record<string, 'noAnswer' | 'noUsage'>> = { overloaded: 'noAnswer', server_error: 'noAnswer', rate_limit: 'noUsage', billing_error: 'noUsage' }
+
+/** And why he isn't let in: you are signed out, the key is wrong or has run out, or this model isn't there for you. It is only told apart from the others if that is ticked. */
+const NO_ENTRY: readonly string[] = ['authentication_failed', 'oauth_org_not_allowed', 'account_on_hold', 'verification_required', 'cloud_credential_error', 'model_not_found']
 
 /** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had: someone may have a command of their own by that name. */
 let hasCommand = false
@@ -140,6 +149,7 @@ export const register: Register = on => {
     const over = by === 'note' ? [...e.text.matchAll(ENDED)].map(([, id = '', , status = '']) => ({ id, how: status === 'completed' || status === 'failed' ? status : 'stopped' }) as const) : []
     report($, { is: 'asked', by, over: over.map(({ id }) => id), isOngoing: by === 'note' && over.length === 0 && NEWS.test(e.text), isMeanwhile: e.turnId !== undefined })
     over.forEach(({ id, how }) => report($, { is: 'over', id, how }))
+    if (isTried('page') && e.turnId !== undefined && e.isMeta !== true && YOU.includes(e.origin.kind)) report($, { is: 'page' })
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)
     if (done.drop === undefined) report($, { is: 'letter', way: 'in' })
@@ -187,7 +197,7 @@ export const register: Register = on => {
 
   // Says what kind of error ended a response, just before it is over.
   on('classic.StopFailure', ($, e, next) => {
-    if (e.agent_id === undefined) report($, { is: 'failed', why: WHY[e.error] ?? 'other' })
+    if (e.agent_id === undefined) report($, { is: 'failed', why: WHY[e.error] ?? (isTried('lock') && NO_ENTRY.includes(e.error) ? 'noEntry' : 'other') })
 
     return next(e)
   })
@@ -228,6 +238,9 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     const isHis = e.agentId === undefined
     if (isHis) report($, { is: 'asks' })
+    // How full the conversation is and whether Claude plans may change with every request. Neither is looked at if that isn't ticked.
+    if (isHis) void lookAtFill($).catch(() => undefined)
+    if (isHis) void lookAtPlan($).catch(() => undefined)
     try {
       for await (const piece of next(e)) {
         if (isHis) {
@@ -270,6 +283,8 @@ export const register: Register = on => {
       if (e.tool === 'Monitor' && typeof taskId === 'string' && endsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: taskId, kind: 'watch' }, ...(typeof timeoutMs === 'number' && timeoutMs > 0 && { lasts: timeoutMs }) })
       if (e.tool === 'TaskStop' && typeof task_id === 'string') report($, { is: 'over', id: task_id, how: 'stopped' })
       if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) report($, { is: 'letter', way: 'out' })
+      // Claude Code says itself that a search which found nothing is no failure.
+      if (isTried('mishap') && COMMAND.test(e.tool) && done.isError === true && FAILED.test(done.text ?? '')) report($, { is: 'mishap' })
 
       return done
     } finally {
@@ -282,6 +297,7 @@ export const register: Register = on => {
       report($, { is: 'ends', how: e.reason })
       if (report($, { is: 'endedAt', at: await $.clock.now() }).line.isUnsure) void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
+      void lookAtFill($).catch(() => undefined)
     } else report($, { is: 'agentEnded', id: e.agentId, how: HOW_CUT[e.reason] })
 
     return next(e)

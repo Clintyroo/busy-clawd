@@ -10,9 +10,10 @@
 export type Turn = { id: string; name: string; isExtra?: boolean; share?: number; still?: number; isInApp?: boolean }
 /**
  * A kind of moment. With `mayBeNone` he does nothing special if nothing is ticked, which is what `without` says, and otherwise
- * one always stays ticked.
+ * one always stays ticked. With `isEach` they aren't different ways to do the same: each is a thing of its own, and he does all
+ * that are ticked.
  */
-export type Kind<T extends Turn = Turn> = { id: string; title: string; when: string; turns: readonly T[]; mayBeNone?: boolean; without?: string }
+export type Kind<T extends Turn = Turn> = { id: string; title: string; when: string; turns: readonly T[]; mayBeNone?: boolean; without?: string; isEach?: boolean }
 /**
  * What someone ticked or unticked, and only that: whatever isn't in here is as it comes. So something new is there for
  * everyone, whatever they chose before it was, but for whoever wanted only one of a kind every time, or none.

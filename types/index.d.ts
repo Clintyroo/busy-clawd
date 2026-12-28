@@ -30,6 +30,10 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * mini it sits with: those aren't among the helpers. `silly` says which silly thing he is to do in
  * this think, if it lasts. `spent` is there while the account is out of usage. `copy` says how many times he was loaded
  * afresh, once he was. An older version may have left them out.
+ *
+ * The rest is being tried out, and only there if it is ticked. `pile` is how many pages the conversation comes to, once it fills up. `written` counts
+ * the times you wrote something while he was at work, and `mishaps` the commands that failed. `isLocked` is there while you are
+ * signed out, as far as he knows, and `isPlanning` while Claude is in plan mode.
  */
 export type Doing = {
   act: Act
@@ -53,6 +57,11 @@ export type Doing = {
   silly?: number
   spent?: Spent
   copy?: number
+  pile?: number
+  written?: number
+  mishaps?: number
+  isLocked?: true
+  isPlanning?: true
 }
 
 /** What someone has on: a thing in each slot, by the name it has in `wardrobe.ts`, or nothing in it. */
