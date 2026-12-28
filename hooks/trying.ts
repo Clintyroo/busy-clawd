@@ -148,9 +148,9 @@ const redden = (live: Live, isStill: boolean): void => {
 const hasSeen = ({ trials, shown }: Live): boolean => shown?.act === 'plan' || (trials.failed === undefined && (shown?.red === undefined || shown.red.by > 0))
 /** Whether he only sits at his work or thinks, and has his eyes and hands to himself. */
 const isFree = (live: Live): boolean => {
-  const { scene, swap, arriving, show, stop, isLookingUp, isChanging, shake, phone } = live
+  const { scene, swap, arriving, show, stop, isLookingUp, isChanging, phone } = live
 
-  return (scene === 'ponder' || scene === 'think' || isScreenAct(scene)) && swap === undefined && arriving === undefined && show === undefined && stop === undefined && isLookingUp !== true && isChanging !== true && shake === undefined && phone === undefined && !isAtNote(live)
+  return (scene === 'ponder' || scene === 'think' || isScreenAct(scene)) && swap === undefined && arriving === undefined && show === undefined && stop === undefined && isLookingUp !== true && isChanging !== true && phone === undefined && !isAtNote(live)
 }
 const notice = (live: Live, isStill: boolean): void => {
   const { trials } = live

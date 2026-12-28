@@ -5,7 +5,7 @@ import type { Reading, Show } from './mail'
 import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isAtNote, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
 import type { Live, Mini } from './motion'
 import { pick } from './repertoire'
-import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
+import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct, isSitting } from './scenes'
 import { isNoticing } from './trying'
 
 /**
@@ -32,7 +32,7 @@ const setMoment = (show: Show, isStill: boolean): void => {
 }
 
 /** Whether what he is to do next takes him from his work, so that no message may keep him. */
-const mustGo = (live: Live): boolean => seatOf(live.wanted, 0) === -1 || live.wanted === 'nap' || !isSameSeat(live) || live.wanted === 'pause' || live.wanted === 'lost'
+const mustGo = (live: Live): boolean => seatOf(live.wanted, 0) === -1 || live.wanted === 'nap' || !isSameSeat(live) || (isSitting(live.wanted) && live.wanted !== 'think')
 const isForSession = (mail: Mail): boolean => mail.to === undefined
 const helperOf = (live: Live, id: number | undefined): Mini | undefined => live.helpers.find(helper => helper.id === id)
 /** Whether a helper can be seen beside him, now or once it comes up. */

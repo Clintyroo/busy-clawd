@@ -363,23 +363,6 @@ test('every silly thing he does as he thinks can be seen in every style, begins 
   expect(wrong).toEqual([])
 })
 
-test('as he shakes his head both his eyes go to either side of his face, and stay in it', () => {
-  coarsely(() => {
-    for (const style of STYLES) {
-      for (const [scene, computer] of [['idle', 0], ['pause', 2], ['pause', 4]] as const) {
-        const places = [-1, -0.6, 0, 0.6, 1].map(shake => {
-          const dots = dotsOf(cells(frame(scene, 5, computer, undefined, undefined, 0, undefined, false, { shake }), 0, style))
-          // With some of his face on either side of each.
-          const eyes = new Set(dots.flatMap(row => row.flatMap((color, i) => (color === INK && i > row.indexOf(CLAY) && i < row.lastIndexOf(CLAY) && row.includes(CLAY) ? [i] : []))))
-          expect([style, scene, computer, shake, eyes.size]).toEqual([style, scene, computer, shake, 2])
-          return Math.min(...eyes)
-        })
-        expect([style, scene, computer, new Set(places).size > 1]).toEqual([style, scene, computer, true])
-      }
-    }
-  })
-})
-
 test('the agents of an agent are left out, as nothing of them could be made out, but they have their bars', () => {
   const tiny = [0, 1].map(seat => ({ id: 8 + seat, of: 0, age: 30, seat }))
   const draw = (more: { tiny?: typeof tiny } = {}): Part[] => coarsely(() => frame('team', 60, 0, undefined, { helpers: [{ id: 0, age: 30, place: 0 }], room: 1, ...more }))

@@ -309,7 +309,7 @@ test('after a no to a permission he stands there again at once, and doesn’t ce
   await runs('Bash')
   const desk = last()?.computer
   await saysNo('t1')
-  expect([act(), last()?.isToldNo, last()?.refusals]).toEqual(['idle', true, undefined])
+  expect([act(), last()?.isToldNo]).toEqual(['idle', true])
   // He never sat on at his desk for it, and nothing more comes of it.
   await pass(20_000)
   expect([act(), seen.some(({ act }) => act === 'pause' || act === 'done')]).toEqual(['idle', false])
@@ -687,7 +687,7 @@ test('`/clear` does not have him begin afresh for a moment, with agents at work 
   await raise('turn.start', { turnId: 'a1', text: '', agentId: 'a' })
   await raise('turn.complete', { turnId: 't1', ...ended, reason: 'refusal' })
   const before = await drawn()
-  expect(before).toMatchObject({ act: 'team', refusals: 1 })
+  expect(before).toMatchObject({ act: 'shielded', helpers: [0] })
   // Claude Code forgets what was held for the last conversation, and has him drawn again at once.
   let meanwhile: unknown
   await raise('session.load', { messages: [] }, async () => {
@@ -695,7 +695,8 @@ test('`/clear` does not have him begin afresh for a moment, with agents at work 
     meanwhile = await drawn()
     return { id: 'new' }
   })
-  expect([meanwhile, await drawn()]).toEqual([before, before])
+  // Then he only has his agent to look after: the shield was for the last one.
+  expect([meanwhile, await drawn()]).toEqual([before, { ...(before as Doing), act: 'team' }])
   await raise('turn.complete', { turnId: 'a1', ...ended, agentId: 'a' })
 })
 

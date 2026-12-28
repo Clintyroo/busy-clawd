@@ -5,12 +5,12 @@ import { nightcapOn } from './costumes'
 import { during, him, isIn, mug } from './idles'
 import { miniLegs, ownHat } from './minis'
 import type { Worn } from './minis'
-import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, hand, INK, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
+import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, half, hand, INK, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
- * The times something is out of the ordinary: he can't get through to Claude, Claude won't do something, the usage has run
- * out, a helper's work comes to nothing, a command still runs after he has left his desk, and the conversation is being
+ * The times something is out of the ordinary: he can't get through to Claude, Claude's safeguards stop a response, the usage has
+ * run out, a helper's work comes to nothing, a command still runs after he has left his desk, and the conversation is being
  * compacted.
  */
 
@@ -83,21 +83,80 @@ export const trying = (t: number, screen: number, leaving: number): { lean: numb
   look: screen >= THROUGH + 8 ? 'happy' : 'open',
 })
 
-// ---- Claude won't do it ----
+// ---- Claude's safeguards stopped it ----
 
-/** Frames he takes to shake his head, and how many are left of it if something else comes up. */
-export const SHAKES = 45
-export const STOPS_SHAKING = 8
-const EACH_WAY = 19
-/** How far his head is turned `t` frames into it, from -1 to 1: twice to either side, less and less, and he is back where he was. */
-export const shakeAt = (t: number): number => -Math.sin((t / EACH_WAY) * Math.PI * 2) * ease(t, 0, 5) * (1 - 0.35 * ease(t, 10, 26)) * (1 - ease(t, SHAKES - 13, SHAKES))
+/** When the shield has landed, in tenths of a second, for how long it still gives, and from when on nothing moves any more. */
+const [THUD, GIVES] = [2.2, 2.4] as const
+const STANDS = 9
+/** A glint goes across it, for so long: once it stands there, and then once a minute, as it may stand there for hours. */
+const [GLINTS, AGAIN, GLINT] = [30, 600, 7] as const
+const glintAt = (t: number): number => (t - GLINTS) % AGAIN
+/** Whether anything about it moves. For most of the time nothing does. */
+export const isShieldMoving = (t: number): boolean => t < STANDS || (t >= GLINTS && glintAt(t) <= GLINT)
+/** The moment to have it at if it was there already, as he is drawn anew. */
+export const SHIELD_IS_UP = 10
+
+const [STEEL, SHINE] = ['#5b7487', '#7b93a5'] as const
+/** How wide it is so far down, both from 0 to 1: straight sides, and from there on round to a point. */
+const widthAt = (down: number): number => (down < 0.42 ? 1 : 1 - ((down - 0.42) / 0.58) ** 2.3)
+/** One plain shield with its top in the middle at `cx`, in halves of his pixels. What there is of each row is `cut` to what a glint takes in. */
+const plate = (cx: number, top: number, wide: number, high: number, color: string, cut?: (y: number) => readonly [number, number]): void => {
+  let last: readonly [from: number, to: number, y: number] | undefined
+  const lay = (y: number): void => last && put(last[0], last[2], last[1] - last[0], y - last[2], color)
+  for (let y = 0; y <= high; y += 0.5) {
+    const side = y < high ? half((wide / 2) * widthAt((y + 0.25) / high)) : 0
+    const [from, to] = cut === undefined ? [cx - side, cx + side] : [Math.max(cx - side, cut(y)[0]), Math.min(cx + side, cut(y)[1])]
+    if (last !== undefined && last[0] === from && last[1] === to) continue
+    lay(top + y)
+    last = from < to ? [from, to, top + y] : undefined
+  }
+}
+/** In a terminal, how far in from either side it is, a row of dots at a time: of two colors in a character there is one left for it, so it has no rim. */
+const [ROWS, COARSEST_ROWS] = [[0, 0, 0, 0, 0, 0, 2, 2, 4, 4, 6, 10], [0, 0, 0, 2, 4, 8]] as const
+const coarseEmblem = (cx: number, y: number, h: number): void => {
+  const [left, top] = [Math.round((cx - 12 + paint.origin) / 4) * 4 - paint.origin, Math.ceil(y / DOWN) * DOWN]
+  const [rows, tall] = paint.isCoarsest ? [COARSEST_ROWS, 4] : [ROWS, 2]
+  // On a low screen its sides are shorter, and its point is still there.
+  const fit = rows.slice(Math.max(0, rows.length - Math.round((y + h - top) / tall)))
+  fit.forEach((by, i) => r(left + by, top + i * tall, 24 - 2 * by, tall, STEEL))
+}
+const emblem = (cx: number, top: number, high: number, glint: number | undefined): void => {
+  const wide = 2 * Math.round(high * 0.55)
+  plate(cx, top, wide, high, PALE)
+  plate(cx, top + 2, wide - 4, high - 4.5, STEEL)
+  if (glint === undefined) return
+  const at = cx - wide + 2 * wide * (glint / GLINT)
+  plate(cx, top + 2, wide - 4, high - 4.5, SHINE, y => [half(at - y / 2), half(at - y / 2) + 3.5])
+}
 /**
- * How that shows on him, who has no neck: his eyes go across, and the rest of him gives a little with them. At his desk he
- * looks a little toward his screen already, so there they go less far that way and further the other. Drawn coarsely it is
- * only his eyes, and never as far as the edge of his face.
+ * A shield as large as his screen. It comes down over `behind`, what he had there, and once he is `leaving`, from 0 to 1, it goes back up
+ * the way it came.
  */
-export const shaking = (turned: number, isAtDesk: boolean): { lean: number; ex: number } =>
-  paint.isCoarse ? { lean: 0, ex: Math.round(isAtDesk ? 4 * Math.min(0, turned) : 2 * turned) } : { lean: 1.2 * turned, ex: Math.round(2.6 * turned - (isAtDesk ? 1.2 * Math.abs(turned) : 0)) }
+export const shield = (x: number, y: number, w: number, h: number, t: number, leaving: number, behind: () => void): void => {
+  const there = Math.min(1, t / THUD) ** 2 * (1 - leaving ** 2)
+  if (there < 1) behind()
+  // In a terminal it goes by whole rows.
+  const step = paint.isCoarse ? DOWN : 1
+  const up = Math.round((h * (1 - there)) / step) * step
+  const low = up === 0 ? y + h : Math.round((y + h - up) / step) * step
+  const gives = t > THUD && t < THUD + GIVES ? Math.sin(((t - THUD) / GIVES) * Math.PI) : 0
+  within(x, y, x + w, low, () => {
+    r(x, y, w, h, INK)
+    if (paint.isCoarse) coarseEmblem(x + w / 2, y - up, h)
+    else emblem(x + w / 2, y + 1 - up - half(gives), h - 2, t >= GLINTS && glintAt(t) <= GLINT ? glintAt(t) : undefined)
+  })
+}
+/**
+ * How he sits there. It gives him a start, small as it is: he shuts his eyes, leans back and has his hands up off the keys. Then they are in his lap, and
+ * he only looks at it.
+ */
+export const facing = (t: number, leaving: number): { lean: number; shrug: number; low: number; ex: number; ey: number; look: Look } => {
+  const start = ease(t, THUD - 0.4, THUD + 0.8) - ease(t, THUD + 2, THUD + 4.8)
+  const stays = 1 - ease(leaving, 0, 1)
+  const isLooking = t >= THUD + 1.6 && leaving < 0.5
+
+  return { lean: -1.4 * start, shrug: 3 * start, low: 14 * ease(t, THUD + 2, THUD + 5) * stays, ex: isLooking ? 2 : 0, ey: isLooking ? -1 : 0, look: isIn(t, THUD, THUD + 1.4) ? 'shut' : 'open' }
+}
 
 // ---- The usage has run out ----
 
@@ -153,7 +212,7 @@ export const goodnight = (t: number, comes: number, cocoa: number, leaving: numb
 }
 
 /** Whether he is in the middle of a movement there that is worth drawing between one tenth of a second and the next. */
-export const isGesturing = (scene: string, t: number): boolean => (scene === 'stuck' ? isPeering(t) || isAsking(t) : scene === 'spent' && isStirring(t))
+export const isGesturing = (scene: string, t: number): boolean => (scene === 'stuck' ? isPeering(t) || isAsking(t) : scene === 'shielded' ? isShieldMoving(t) : scene === 'spent' && isStirring(t))
 
 // ---- A helper's work comes to nothing ----
 
@@ -349,7 +408,6 @@ const coarseMonitor = ({ t, over, how, news }: LeftOn): void => {
 // ---- The conversation is being compacted ----
 
 const mix = (a: number, b: number, p: number): number => a + (b - a) * p
-const half = (n: number): number => Math.round(n * 2) / 2
 /** A small bump, up and back down, between two moments. */
 const bump = (t: number, from: number, to: number): number => (t <= from || t >= to ? 0 : Math.sin(((t - from) / (to - from)) * Math.PI))
 /** A rectangle whose edges go to the nearest half pixel, so that those that touch still do as they move. */

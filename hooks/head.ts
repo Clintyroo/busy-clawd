@@ -47,6 +47,8 @@ const TELLS: Readonly<Record<News['is'], 'told' | 'quiet' | 'anew' | 'again'>> =
   begins: 'anew',
   ends: 'anew',
   endedAt: 'quiet',
+  flagged: 'quiet',
+  waitsForYou: 'told',
   toldNo: 'quiet',
   startsOver: 'told',
   reloaded: 'told',

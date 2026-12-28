@@ -3,8 +3,9 @@ export type OwnWork = 'command' | 'reply' | 'code' | 'read' | 'web' | 'mouse'
 /** What his screen can show: his own work, how his agents are getting on while he has none, or that he can't get through. */
 export type ScreenAct = OwnWork | 'team' | 'stuck'
 /** What Clawd is acting out. He ponders on his feet before the work starts, and thinks at his computer after that.
- * Interrupted there, he pauses where he is; `lost` is the same after he never got through. Out of usage, he is `spent`. */
-export type Act = 'idle' | 'ponder' | 'think' | 'pause' | 'lost' | 'spent' | 'compact' | 'done' | ScreenAct
+ * Interrupted there, he pauses where he is; `lost` is the same after he never got through, and `shielded` once Claude's safeguards have
+ * stopped it, with a shield down over his screen. Out of usage, he is `spent`. */
+export type Act = 'idle' | 'ponder' | 'think' | 'pause' | 'lost' | 'shielded' | 'spent' | 'compact' | 'done' | ScreenAct
 /** How an agent ended that didn't finish: something went wrong, or it was stopped. */
 export type Cut = 'failed' | 'stopped'
 /** The commands he left running in the background, as one: still going, or how the last of them ended. The same for monitors. */
@@ -25,8 +26,8 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * messages that the person sent from somewhere else, such as their phone. `mouse` says which of the ways in `MOUSE` it is
  * when he uses the mouse and the keyboard, once he has.
  * `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
- * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
- * wouldn't do something, and `isToldNo` is there once a response is over because someone said no to a permission. `swarm` is
+ * oldest first. `looks` says which of the five looks each of the latest agents goes by. `isToldNo` is there
+ * once a response is over because someone said no to a permission. `swarm` is
  * there once a workflow has started more agents than there is room for beside him: the how-manieth such swarm it is, how many of
  * them are `done`, which of the ways in `SWARM` it is, and once nobody of it is at work how that ended. `tiny` has
  * the agents that an agent of his started itself, each with the number of the one whose mini it sits with: those aren't
@@ -55,7 +56,6 @@ export type Doing = {
   isCompacted?: boolean
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]
-  refusals?: number
   swarm?: { run: number; done: number; way: number; over?: 'done' | 'stopped' }
   isToldNo?: true
   tiny?: readonly { id: number; of: number }[]

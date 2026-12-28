@@ -1,7 +1,7 @@
 import { arrive } from './arrivals'
 import { atTheBar } from './bar'
 import type { Act, Cut, Look, ScreenAct } from '../types'
-import { callDrops, compacting, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, shaking, signal, signalRest, TRY, trying } from './cases'
+import { callDrops, compacting, facing, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, shield, SHIELD_IS_UP, signal, signalRest, TRY, trying } from './cases'
 import type { LeftOn, Press } from './cases'
 import { him, IDLES, isIn, turnedFace, turning } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
@@ -112,8 +112,8 @@ const sweep = (x: number, y: number, w: number, by: number, before: () => void, 
   within(edge, y, x + w, y + 4, before)
 }
 
-/** What a screen can show: what he does there, or the page his face holds a key down on. The last two are being tried out: the plan that Claude makes, and a padlock. */
-export type Page = ScreenAct | 'zeds' | 'plan' | 'lock'
+/** What a screen can show: what he does there, a shield, or the page his face holds a key down on. The last two are being tried out: the plan that Claude makes, and a padlock. */
+export type Page = ScreenAct | 'shield' | 'zeds' | 'plan' | 'lock'
 /** The last line that the first command prints on a terminal. Each round has five more. */
 const LAST_LINE = 44
 const SCREENS: Record<ScreenAct, Screen> = {
@@ -309,8 +309,8 @@ const SCREENS: Record<ScreenAct, Screen> = {
   mouse: (x, y, w, h, t, _, __, way) => mouseScreen(x, y, w, h, t, way),
 }
 
-/** What a screen was last showing, and how far along it was. `way` is which one it is of those with the mouse, and a terminal may have red lines on it. */
-export type Shown = { act: Page; t: number; way?: number | undefined; red?: Red }
+/** What a screen was last showing, and how far along it was. `way` is which one it is of those with the mouse, a terminal may have red lines on it, and a shield comes down over what was there `before`. */
+export type Shown = { act: Page; t: number; way?: number | undefined; red?: Red; before?: Shown | undefined }
 /**
  * Where each screen can stop with nothing left half done, from `t` on: a command that has answered, a line written to its
  * end, a new line of code in, a page that is not scrolling or loading. He gets there before he does something else, and
@@ -326,7 +326,7 @@ const RESTS: Record<ScreenAct, (t: number, way?: number) => number> = {
   stuck: signalRest,
   mouse: mouseRest,
 }
-export const restOf = ({ act, t, way }: Shown): number => (act === 'zeds' || act === 'plan' || act === 'lock' ? t : RESTS[act](t, way))
+export const restOf = ({ act, t, way }: Shown): number => (act === 'shield' || act === 'zeds' || act === 'plan' || act === 'lock' ? t : RESTS[act](t, way))
 /** Which command on a terminal is the last, by its round. At rest there is only a prompt after it. And from when on its last line is there. */
 export const roundAt = (t: number, isAtRest: boolean): number => Math.floor(t / 60) - (isAtRest && t > 0 && t % 60 === 0 ? 1 : 0)
 export const printedAt = (round: number): number => round * 60 + 48
@@ -818,8 +818,10 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known, tiny
     else r(q, top + 2 + ey, 1, 2, INK)
   })
 }
+/** Whether he only sits there with his hands still, and looks at his screen or thinks. */
+export const isSitting = (scene: Scene): boolean => scene === 'think' || scene === 'pause' || scene === 'lost' || scene === 'shielded'
 /** Whether a scene has him at a computer, so that his eyes are turned toward it a little. */
-const isAtComputer = (scene: Scene): boolean => scene === 'think' || scene === 'pause' || scene === 'lost' || scene === 'nap' || isScreenAct(scene)
+export const isAtComputer = (scene: Scene): boolean => isSitting(scene) || scene === 'nap' || isScreenAct(scene)
 export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(SCREENS, scene)
 
 /** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. `free` is how far there was to wander when he began. */
@@ -863,8 +865,6 @@ export type Between = {
   planes?: readonly Plane[]
   /** What silly thing he does instead of only thinking, how far into it he is, and how much he is still at it, from 1 to 0. */
   silly?: { which: number; t: number; into: number } | undefined
-  /** How far his head is turned as he shakes it, from -1 to 1. */
-  shake?: number | undefined
   /** What he has on. */
   outfit?: Look
   /** How he is turning up, and how many frames into it he is, or into getting `up` where he is. */
@@ -907,7 +907,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   if (note !== undefined) stick(note, noteAt)
   /** A screen he is only looking at: at rest, with a cursor waiting. */
   const resting = (x: number, y: number, w: number, h: number, what: Shown | undefined): void =>
-    what === undefined ? blank(x, y, w, h, t) : what.act === 'zeds' ? zeds(x, y, w, h, what.t) : what.act === 'plan' ? blueprint(x, y, w, h, what.t) : what.act === 'lock' ? padlock(x, y, w, h, what.t) : SCREENS[what.act](x, y, w, h, restOf(what), crew, t, what.way, what.red)
+    what === undefined ? blank(x, y, w, h, t) : what.act === 'shield' ? shield(x, y, w, h, scene === 'shielded' ? t : SHIELD_IS_UP, leaving, () => resting(x, y, w, h, what.before)) : what.act === 'zeds' ? zeds(x, y, w, h, what.t) : what.act === 'plan' ? blueprint(x, y, w, h, what.t) : what.act === 'lock' ? padlock(x, y, w, h, what.t) : SCREENS[what.act](x, y, w, h, restOf(what), crew, t, what.way, what.red)
   const covering = (now: Pose['screen']): Pose['screen'] => (x, y, w, h) => {
     if (cover === undefined) now(x, y, w, h)
     else {
@@ -951,9 +951,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     return { dip: dip * still, lean: lean * still, turned: turned * still, arms: [arms[0] * still, arms[1] * still], feet, offKeys: offKeys * still, ex: back(ex, x), ey: back(ey, y), look: still < 0.5 ? 'open' : look }
   }
 
-  const no = between.shake === undefined ? undefined : shaking(between.shake, scene !== 'idle')
-  const refusing = no && { aside: false, ex: no.ex }
-  paint.lean = no?.lean ?? 0
+  paint.lean = 0
   const isNews = between.leftOn?.news !== undefined
   // What he minds of whatever is being tried out: a padlock, your page, or a command that failed. The note goes before that.
   const locked = shown?.act === 'lock' ? shown.t : undefined
@@ -968,10 +966,12 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     Object.assign(paint, { dip, raised })
   }
   if (notes !== undefined && !isAtComputer(scene)) standsWith(notes)
-  else if (scene === 'think' || scene === 'pause' || scene === 'lost') {
+  else if (isSitting(scene)) {
     const beat = hisBeat ?? 0
+    const stares = scene === 'shielded' ? facing(t, leaving) : undefined
     const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
     if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
+    if (stares !== undefined) Object.assign(paint, { lean: stares.lean, shrug: stares.shrug })
     const isPressing = locked !== undefined && scene === 'lost' && isTryingKey(locked)
     heeds(() => sits({
       t,
@@ -983,12 +983,12 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       isPressing: isPressing || (off > 0 && off < 0.4),
       isThinking: scene === 'think',
       screen: covering((x, y, w, h) => resting(x, y, w, h, shown)),
+      ...(stares && { ex: stares.ex, ey: stares.ey, look: stares.look, low: [stares.low, stares.low] as const }),
       ...(notes && { ex: notes.isSquinting ? 1 : notes.ex, ey: notes.isSquinting ? (paint.isCoarse ? 0 : -2) : notes.ey, look: notes.look, low: [14 * notes.hands, 14 * notes.hands] as const }),
-      ...refusing,
       ...minding,
       ...(staged && attending(staged)),
     }))
-    Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0] })
+    Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0], shrug: 0 })
     if (silly !== undefined) silly.draw(into, { x: moved(beat), y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
     else if (scene === 'think') thoughtAt(beat, t, aloft)
   } else if (isScreenAct(scene)) {
@@ -1005,7 +1005,6 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       look: tries?.look,
       aside: isCalled || (scene === 'team' && helpers.some(isBeside) && t % 70 > 44),
       screen: covering((x, y, w, h) => (shown?.act === 'plan' ? blueprint(x, y, w, h, shown.t) : SCREENS[scene](x, y, w, h, shown?.t ?? t, crew, undefined, shown?.way, shown?.red))),
-      ...refusing,
       ...minding,
       ...(staged && attending(staged)),
     }))
@@ -1049,7 +1048,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   else if (scene === 'bar') atTheBar({ t, rung, leaving }, guests, between.clock)
   else if (between.arriving?.up !== undefined) {
     // What was on his screen goes down as it was, in the middle of a line or not.
-    standsUp(between.arriving.up, between.arriving.t, left => (x, y, w, h) => (left === undefined || left.act === 'zeds' || left.act === 'plan' || left.act === 'lock' ? resting(x, y, w, h, left) : SCREENS[left.act](x, y, w, h, left.t, crew, undefined, left.way, left.red)))
+    standsUp(between.arriving.up, between.arriving.t, left => (x, y, w, h) => (left === undefined || left.act === 'zeds' || left.act === 'plan' || left.act === 'lock' || left.act === 'shield' ? resting(x, y, w, h, left) : SCREENS[left.act](x, y, w, h, left.t, crew, undefined, left.way, left.red)))
   } else if (between.arriving !== undefined) arrive(between.arriving.which, between.arriving.t)
   else if (scene === 'compact') compacting(between.press ?? { n: Math.floor(t / ROUND), p: t % ROUND, up: 1, sat: 1 }, batchLine, isCalled)
   else {
@@ -1058,7 +1057,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     // He looks across at a helper whose work comes to nothing, and at what he left running once it is over or has news.
     const { over, how } = between.leftOn ?? {}
     const isGlad = over !== undefined && over > 5 && how === 'completed'
-    if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', no !== undefined ? no.ex + no.lean : isCalled ? -3 : isGlad ? 1 : over !== undefined || isNews ? 3 : 0)
+    if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', isCalled ? -3 : isGlad ? 1 : over !== undefined || isNews ? 3 : 0)
     else {
       paint.into = idle.into ?? 1
       // In a window that has become narrower there is less of it.
