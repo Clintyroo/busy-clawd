@@ -81,6 +81,8 @@ const COUNTED = [
   ['news', 'news'],
   // A loop or a reminder went off, and there was a note about it.
   ['goesOff', 'calls'],
+  // The person has written from somewhere else, and there is nothing else going on.
+  ['ping', 'pings'],
 ] as const
 type Happening = { is: 'message'; way: Mail['way']; to?: number } | { is: (typeof COUNTED)[number][0] }
 export type Moment = { id: number } & Happening
@@ -289,7 +291,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     // ---- A response ----
     case 'asked': {
       const { by, over } = news
-      const was = by === 'schedule' ? goesOff(mind) : mind
+      const was = by === 'schedule' ? goesOff(mind) : by === 'phone' && !news.isMeanwhile ? happens(mind, { is: 'ping' }) : mind
       const now = { ...was, byTheWay: mind.byTheWay.filter(id => !over.includes(id)) }
       // A session that begins with something scheduled was only opened for it, so there it is as good as a message.
       const isByItself = by === 'schedule' ? mind.endedAt !== undefined : by === 'note' && (news.isOngoing || (over.length > 0 && over.every(id => mind.byTheWay.includes(id))))

@@ -38,7 +38,15 @@ const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)
 /** What there is of what he follows in Claude Code's list of all that runs in the background. */
 const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command', monitor: 'watch' }
 /** Who wants something, if it isn't somebody who has written it here. */
-const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule'>> = { 'task-notification': 'note', peer: 'agent', 'scheduled-trigger': 'schedule' }
+const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule' | 'phone'>> = {
+  'task-notification': 'note',
+  peer: 'agent',
+  'scheduled-trigger': 'schedule',
+  // Remote Control: the Claude app on a phone, or a browser or an app on another computer. Then Slack, Telegram and the like.
+  bridge: 'phone',
+  'slack-ping': 'phone',
+  channel: 'phone',
+}
 /** Why a response ended in an error, as far as that matters to him. */
 const WHY: Readonly<Record<string, 'noAnswer' | 'noUsage'>> = { overloaded: 'noAnswer', server_error: 'noAnswer', rate_limit: 'noUsage', billing_error: 'noUsage' }
 

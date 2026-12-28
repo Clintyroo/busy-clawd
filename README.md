@@ -171,7 +171,7 @@ Mods run code with your permissions, so here is the whole list:
 
 - which version of Claude Code this is, for the pictures in his wardrobe
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, monitors, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
-- when a response starts and ends, what started it (you, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
+- when a response starts and ends, what started it (you, here or from somewhere else such as your phone, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
 - the ids and status of subagents, which of them started which, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
@@ -213,6 +213,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/line.ts` | whether he gets through to Claude |
 | `hooks/aside.ts` | what is left running beside him |
 | `hooks/note.ts` | the note on his forehead, while a loop or a reminder is waiting |
+| `hooks/phone.ts` | a message that you send from your phone |
 | `hooks/clock.ts` | what he waits for, by name |
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |

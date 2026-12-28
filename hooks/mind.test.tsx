@@ -13,7 +13,7 @@ import type { Listed } from './team'
 const GIVEN: Given = { chosen: {}, random: () => 0.5 }
 const after = (...all: (News | News['is'])[]): Mind => from(AT_FIRST, ...all)
 const from = (mind: Mind, ...all: (News | News['is'])[]): Mind => all.reduce((now, news) => hear(now, typeof news === 'string' ? ({ is: news } as News) : news, GIVEN), mind)
-const asked = (by: 'person' | 'session' | 'agent' | 'schedule' | 'note' = 'person', more: { over?: readonly string[]; isOngoing?: boolean; isMeanwhile?: boolean } = {}): News => ({ is: 'asked', by, over: [], isOngoing: false, isMeanwhile: false, ...more })
+const asked = (by: 'person' | 'phone' | 'session' | 'agent' | 'schedule' | 'note' = 'person', more: { over?: readonly string[]; isOngoing?: boolean; isMeanwhile?: boolean } = {}): News => ({ is: 'asked', by, over: [], isOngoing: false, isMeanwhile: false, ...more })
 const begins = (at?: number): News => ({ is: 'begins', at })
 const ends = (how: 'answer' | 'refusal' | 'error' | 'aborted' = 'answer'): News => ({ is: 'ends', how })
 const writes = (act: Act, id?: string): News => ({ is: 'writes', act, ...(id !== undefined && { id }) })
@@ -234,6 +234,12 @@ test('there is a note while anything waits for its time, through `/clear` and a 
   expect(says(after({ is: 'reloaded', last: doingOf(from(once, asked('schedule'))) }))).toEqual([true, 1])
 })
 
+test('a message from the person’s phone is one like any other, but for being counted if nothing else goes on', () => {
+  const [here, there] = [after(asked(), 'comesUp', begins()), after(asked('phone'), 'comesUp', begins())]
+  expect([doingOf(there), doingOf(there).pings]).toEqual([{ ...doingOf(here), pings: 1 }, 1])
+  expect(doingOf(from(there, asked('phone', { isMeanwhile: true }))).pings).toBe(1)
+})
+
 const generator = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -251,7 +257,7 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
   const all = (): Listed[] => ['a', 'b', 'c', 'd', 'e', 'f'].filter(() => random() < 0.7).map(id => isAt(id, random() < 0.5 ? one(['a', 'b', 'c', 'd']) : undefined, one(['working', 'working', 'notYet', 'done', 'failed', 'stopped'])))
   const act = one<Act>(['command', 'reply', 'code', 'read', 'web', 'team'])
   const kinds: (() => News)[] = [
-    () => asked(one(['person', 'session', 'agent', 'schedule', 'note']), { over: random() < 0.5 ? [id] : [], isOngoing: random() < 0.3, isMeanwhile: mind.isInTurn }),
+    () => asked(one(['person', 'phone', 'session', 'agent', 'schedule', 'note']), { over: random() < 0.5 ? [id] : [], isOngoing: random() < 0.3, isMeanwhile: mind.isInTurn }),
     () => begins(random() < 0.8 ? at : undefined),
     () => ({ is: 'comesUp' }),
     () => ends(one(['answer', 'answer', 'refusal', 'error', 'aborted'])),

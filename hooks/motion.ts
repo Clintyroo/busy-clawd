@@ -10,6 +10,7 @@ import { IDLE, IDLES, OWN } from './idles'
 import { BEFORE_KEY, CLEARS, CLOCK_COMES, FULL_PAGE, isTyping, LIES, LOOKS_AGAIN, STILL_ASLEEP, STILL_PAGE, WAKES, WAKES_ON_BOX } from './nap'
 import { NOTE_LASTS, TAKES_IT, WAKES_HIM } from './note'
 import type { Note } from './note'
+import { LANDS, PHONE_LASTS } from './phone'
 import { isTicked, pickPlace, tickedOf } from './repertoire'
 import type { Chosen, Kind } from './repertoire'
 import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
@@ -257,6 +258,9 @@ export type Live = {
    */
   note?: { on: number; t?: number; flaps: number; away: number }
   calls: number
+  /** A message from the person's phone: how far it is, in tenths of a second, and for how many frames it has waited, or been going away for something else. */
+  phone?: { t: number; waits: number; ducked: number }
+  pings: number
 }
 
 /** Starts off quickly, goes a touch too far and settles. */
@@ -432,7 +436,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, last: { message: lastOf(MESSAGE, seen), letter: lastOf(LETTER, seen) } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, news: doing.news ?? 0, calls: doing.calls ?? 0, ...(doing.note === true && { note: { on: STICKS, flaps: 0, away: 0 } }), mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, news: doing.news ?? 0, calls: doing.calls ?? 0, pings: doing.pings ?? 0, ...(doing.note === true && { note: { on: STICKS, flaps: 0, away: 0 } }), mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -517,6 +521,8 @@ export const hear = (live: Live, doing: Doing): void => {
   live.news = doing.news ?? 0
   if ((doing.calls ?? 0) > live.calls && live.note !== undefined) Object.assign(live.note, { t: 0, flaps: 0, away: 0 })
   live.calls = doing.calls ?? 0
+  if ((doing.pings ?? 0) > live.pings) live.phone = { t: 0, waits: 0, ducked: 0 }
+  live.pings = doing.pings ?? 0
   doing.helpers.forEach(id => {
     if (!live.helpers.some(helper => helper.id === id)) live.helpers.push(newMini(live, id))
   })
@@ -705,7 +711,7 @@ const finish = (live: Live): void => {
 /** One frame of his thought coming or going, and of the next screen coming down over the last. */
 const passOver = (live: Live): void => {
   // On his way up it waits until he is nearly there.
-  const isThere = hasAloft(live.scene) && !isAtNote(live) && live.finishing === undefined && live.stop === undefined && (live.swap === undefined || live.swap > DUCK + RISE - ALOFT)
+  const isThere = hasAloft(live.scene) && !isAtNote(live) && (live.phone === undefined || live.phone.t >= LANDS) && live.finishing === undefined && live.stop === undefined && (live.swap === undefined || live.swap > DUCK + RISE - ALOFT)
   live.aloft = Math.max(0, Math.min(ALOFT, live.aloft + (isThere ? 1 : -1)))
   if (live.cover !== undefined && ++live.cover.for >= COVER) delete live.cover
 }
@@ -858,6 +864,25 @@ const minds = (live: Live, isStill: boolean): void => {
     }
   } else if (note.flaps > FLAPS_FOR) return ends()
   if (note.t >= NOTE_LASTS) ends()
+}
+/** Frames he may take to get up from his desk for a message from the person's phone. After that nobody would know what it is about. */
+const GETS_UP_IN = 45
+/**
+ * One frame of that. It only plays while he stands there to think about it, which it never holds up: what hops out of the
+ * phone is his thought, from then on. With other things to do he does those, and it goes.
+ */
+const rings = (live: Live, isStill: boolean): void => {
+  const { phone, wanted, scene, swap } = live
+  if (phone === undefined) return
+  const isPondering = wanted === 'ponder' || wanted === 'idle' || wanted === 'sleep'
+  if (phone.t === 0 && isPondering && (!isOnFeet(live) || isAway(live) || scene === 'compact' || isSpent(scene)) && phone.waits < GETS_UP_IN) return void (phone.waits += 1)
+  if (isStill || (phone.t === 0 && (!isPondering || phone.waits >= GETS_UP_IN)) || phone.t >= PHONE_LASTS || phone.ducked >= DUCK) return void delete live.phone
+  if (!isPondering || (swap !== undefined && swap < DUCK)) phone.ducked += 1
+  else {
+    const was = phone.t
+    phone.t += 1 / FRAMES_PER_TICK
+    if (was < LANDS && phone.t >= LANDS && scene === 'ponder') live.aloft = ALOFT
+  }
 }
 /** The note as it is to be drawn. */
 const noteOf = (live: Live): Note | undefined =>
@@ -1055,6 +1080,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   leaveOn(live, isStill)
   pressOn(live, isStill)
   minds(live, isStill)
+  rings(live, isStill)
 
   live.helpers = live.helpers.filter(helper => (helper.leaving ?? 0) < leavesIn(helper) || (helper.risen > 0 && helper.ducked < DUCK && !isStill))
   live.helpers.forEach((helper, i) => {
@@ -1119,6 +1145,7 @@ export const isMoving = (live: Live): boolean =>
   live.stop !== undefined ||
   live.planes.length > 0 ||
   isGesturing(live.scene, live.since) ||
+  live.phone !== undefined ||
   (live.note !== undefined && (live.note.t !== undefined || live.note.on < STICKS)) ||
   (live.leftOn !== undefined && (live.leftOn.risen < RISE || live.leftOn.ducked > 0 || live.leftOn.over !== undefined || live.leftOn.news !== undefined)) ||
   live.idle !== undefined ||
@@ -1171,6 +1198,7 @@ export const betweenOf = (live: Live): Between => {
     rung: live.rung,
     guests: live.guests,
     note: noteOf(live),
+    phone: live.phone && live.phone.t > 0 ? { t: live.phone.t, gone: duck(live.phone.ducked / DUCK) } : undefined,
   }
 }
 /** Frames he puts off arriving while the app can't keep up, so that it is seen. After that he is simply there. */

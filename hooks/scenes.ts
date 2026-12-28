@@ -21,6 +21,7 @@ import type { Clock } from './spent'
 import { dress, sew } from './wardrobe'
 import { attendsTo, holdNote, standsWith, stick } from './note'
 import type { Note } from './note'
+import { looksAt, phone } from './phone'
 
 export { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
 export type { Part } from './pixels'
@@ -817,6 +818,8 @@ export type Between = {
   guests?: readonly [Look, Look]
   /** The note on his forehead, while a loop or a reminder waits. */
   note?: Note | undefined
+  /** A message from the person's phone: how far it is, and how far it has been put away for something else, from 0 to 1. */
+  phone?: { t: number; gone: number } | undefined
 }
 
 /**
@@ -922,7 +925,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     // On his feet with no computer yet, looking up at the thought and now and then away.
     const looks = t % 60 < 34 ? 2 : -1
     if (silly === undefined) {
-      him({ ex: looks, ey: -1 })
+      him(between.phone === undefined ? { ex: looks, ey: -1 } : looksAt(between.phone.t))
       thought(0, 28, t, aloft)
     } else {
       const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
@@ -977,6 +980,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   sew()
   if (note !== undefined) holdNote(note, noteAt)
   if (between.leftOn !== undefined) leftOn(between.leftOn)
+  if (between.phone !== undefined) phone(between.phone.t, between.phone.gone)
   // In front of the little terminal, as it is of his monitor. At his computer and at the bar it is drawn with the rest.
   if (between.clock !== undefined && (scene === 'flop' || scene === 'spent' || scene === 'sleep')) clock(between.clock)
   staged?.front?.()

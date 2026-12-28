@@ -21,7 +21,8 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * for this response, and a number for each agent now working for him, oldest first. `born` counts every agent so far,
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
  * run in the background. `watch` is the same for monitors, and `news` counts the times one of those had something new.
- * `note` is there while a loop or a reminder waits, and `calls` counts the times one of those went off.
+ * `note` is there while a loop or a reminder waits, and `calls` counts the times one of those went off. `pings` counts the
+ * messages that the person sent from somewhere else, such as their phone.
  * `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
  * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
@@ -41,6 +42,7 @@ export type Doing = {
   news?: number
   note?: true
   calls?: number
+  pings?: number
   isCompacted?: boolean
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]
