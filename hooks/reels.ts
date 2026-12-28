@@ -39,7 +39,7 @@ export type Shelf = {
 const through = (from: number, to: number, step = 1): number[] => Array.from({ length: Math.floor((to - from) / step + 0.001) + 1 }, (_, i) => from + i * step)
 type Timed = Turn & { lasts?: number }
 /** Right in the middle of it, unless it says otherwise. */
-const stillOf = ({ still, lasts = 0 }: Timed): number => still ?? lasts / 2
+const clearest = ({ still, lasts = 0 }: Timed): number => still ?? lasts / 2
 /** One of a kind, by its place in the list, with how long it takes if it says so. */
 const timed = (kind: Kind, which: number): Timed => kind.turns[which] ?? { id: '', name: '' }
 /** How far something is on its way from one moment to another, from 0 to 1. */
@@ -227,7 +227,7 @@ export const SHELVES: readonly Shelf[] = [
     reel: which => {
       const { lasts = 0 } = timed(SILLY, which)
 
-      return { moments: through(0, Math.ceil((lasts + THINKS_ON) / DOT) * DOT - 1), rests: 0, still: stillOf(timed(SILLY, which)) }
+      return { moments: through(0, Math.ceil((lasts + THINKS_ON) / DOT) * DOT - 1), rests: 0, still: clearest(timed(SILLY, which)) }
     },
     view: [6, 0, 60, 48],
     sizes: [2, 4 / 3],
@@ -239,7 +239,7 @@ export const SHELVES: readonly Shelf[] = [
     reel: which => {
       const { lasts = 0 } = timed(CHEER, which)
 
-      return { moments: through(0, Math.max(lasts + 1, SMILED), 10 / QUICK), rests: 15, still: stillOf(timed(CHEER, which)), pace: QUICK }
+      return { moments: through(0, Math.max(lasts + 1, SMILED), 10 / QUICK), rests: 15, still: clearest(timed(CHEER, which)), pace: QUICK }
     },
     view: ABOUT_HIM,
     sizes: [2, 4 / 3],
@@ -248,7 +248,7 @@ export const SHELVES: readonly Shelf[] = [
   {
     kind: IDLE,
     draw: (which, t) => alone({ which, t }),
-    reel: which => ({ moments: through(0, timed(IDLE, which).lasts ?? 0), rests: 12, still: stillOf(timed(IDLE, which)) }),
+    reel: which => ({ moments: through(0, timed(IDLE, which).lasts ?? 0), rests: 12, still: clearest(timed(IDLE, which)) }),
     view: ABOUT_HIM,
     sizes: [2, 4 / 3],
     row: { id: 'book', view: HIMSELF, size: 1 },
@@ -257,7 +257,7 @@ export const SHELVES: readonly Shelf[] = [
     kind: ARRIVE,
     draw: (which, t) => alone(undefined, false, { arriving: { which, t } }),
     // There is a moment with nobody there before he comes.
-    reel: which => ({ moments: [0, 0, 0, 0, ...through(0, (timed(ARRIVE, which).lasts ?? 0) + 1, 2)], rests: 14, still: stillOf(timed(ARRIVE, which)), pace: QUICK }),
+    reel: which => ({ moments: [0, 0, 0, 0, ...through(0, (timed(ARRIVE, which).lasts ?? 0) + 1, 2)], rests: 14, still: clearest(timed(ARRIVE, which)), pace: QUICK }),
     view: [9, 0, 54, 48],
     sizes: [2, 4 / 3],
     row: { id: 'lift', view: [LEFT, 2, 48, 46], size: SMALL },
@@ -265,7 +265,7 @@ export const SHELVES: readonly Shelf[] = [
   {
     kind: MESSAGE,
     draw: messaging,
-    reel: which => ({ moments: through(0, 38), rests: 0, still: stillOf(timed(MESSAGE, which)) }),
+    reel: which => ({ moments: through(0, 38), rests: 0, still: clearest(timed(MESSAGE, which)) }),
     view: [0, 0, 134, 48],
     sizes: [4 / 3, 1],
     row: { id: 'plane', view: [0, 0, 134, 48], size: SMALL },
@@ -273,7 +273,7 @@ export const SHELVES: readonly Shelf[] = [
   {
     kind: LETTER,
     draw: writing,
-    reel: which => ({ moments: through(0, SENDS + GETS + 2 * PAUSE), rests: 0, still: stillOf(timed(LETTER, which)) + 1.5 }),
+    reel: which => ({ moments: through(0, SENDS + GETS + 2 * PAUSE), rests: 0, still: clearest(timed(LETTER, which)) + 1.5 }),
     view: AT_WORK,
     sizes: [2, 4 / 3],
     row: { id: 'walk', view: AT_WORK, size: SMALL },
@@ -281,7 +281,7 @@ export const SHELVES: readonly Shelf[] = [
   {
     kind: MOUSE,
     draw: (way, t) => frame('mouse', t, 2, { act: 'mouse', t, way }, undefined, 0, undefined, false, { mouse: seatFor(way) }),
-    reel: way => ({ moments: through(0, (MOUSE_ROUNDS[way] ?? ROUND) - 1), rests: 0, still: stillOf(timed(MOUSE, way)) }),
+    reel: way => ({ moments: through(0, (MOUSE_ROUNDS[way] ?? ROUND) - 1), rests: 0, still: clearest(timed(MOUSE, way)) }),
     view: AT_WORK,
     sizes: [2, 4 / 3],
     row: { id: 'pointer', view: AT_WORK, size: SMALL },
