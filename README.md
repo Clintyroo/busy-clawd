@@ -48,12 +48,8 @@ claude plugin update busy-clawd
 </tr>
 </table>
 
-**[Click here](https://samyin999.github.io/busy-clawd/)** to see everything he does.
-
-He also shows when a command or a monitor is still running, when a loop or a reminder is waiting, when there is no connection, when a subagent fails and when Claude's safeguards stop an answer. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
-
 <details>
-<summary><b>See all his screens</b></summary>
+<summary><b>See all his animations</b></summary>
 <br>
 
 <table>
@@ -131,6 +127,8 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 ![All nine arrivals, each with its name](docs/arrivals.gif)
 
 </details>
+
+**[Click here](https://samyin999.github.io/busy-clawd/)** for a wiki of all his animations.
 
 ## The wardrobe
 
