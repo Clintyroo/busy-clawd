@@ -95,4 +95,4 @@ export type News =
   /** A command of his has failed. */
   | { is: 'mishap' }
   /** Whether Claude is in plan mode. */
-  | { is: 'plans'; isPlanning: boolean }
+  | { is: 'planMode'; isPlanning: boolean }

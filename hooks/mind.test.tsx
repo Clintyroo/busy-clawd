@@ -288,7 +288,7 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
     () => ({ is: 'planned', once: Math.floor(random() * 3), often: Math.floor(random() * 2) }),
     () => ({ is: 'fills', full: random() * 1.2 }),
     () => ({ is: one(['page', 'mishap']) }),
-    () => ({ is: 'plans', isPlanning: random() < 0.5 }),
+    () => ({ is: 'planMode', isPlanning: random() < 0.5 }),
   ]
   // What he waits for comes as well, sooner or later.
   const due = waitsOf(mind).flatMap(some => Object.values(some))

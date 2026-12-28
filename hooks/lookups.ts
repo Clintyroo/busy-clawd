@@ -100,7 +100,7 @@ export async function lookAtFill($: EngineInterface): Promise<void> {
 export async function lookAtPlan($: EngineInterface): Promise<void> {
   if (!isTried('plan')) return
   const { value } = await $.state.get({ plugin: 'engine', key: 'mode' })
-  report($, { is: 'plans', isPlanning: value === 'plan' })
+  report($, { is: 'planMode', isPlanning: value === 'plan' })
 }
 
 /** Another conversation has taken this one's place: nothing of the last one goes on, but for agents that are on its list as well. */

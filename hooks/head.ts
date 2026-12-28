@@ -91,7 +91,7 @@ const TELLS: Readonly<Record<News['is'], 'told' | 'quiet' | 'anew' | 'again'>> =
   fills: 'told',
   page: 'quiet',
   mishap: 'quiet',
-  plans: 'told',
+  planMode: 'told',
 }
 /** Takes in what has happened, and tells him if that is news to him. */
 export function report($: EngineInterface, news: News): Mind {

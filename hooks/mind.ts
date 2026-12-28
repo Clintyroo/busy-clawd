@@ -471,7 +471,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     case 'page':
     case 'mishap':
       return mind.isInTurn ? happens(mind, { is: news.is }) : mind
-    case 'plans':
+    case 'planMode':
       return news.isPlanning === mind.isPlanning ? mind : { ...mind, isPlanning: news.isPlanning }
   }
 }
