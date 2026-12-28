@@ -17,11 +17,13 @@ const arc = (t: number, from: number, to: number): number => (t <= from || t >= 
 
 // ---- The plain one ----
 
-/** Where his thought rises from: near the middle of his head, or beside a hat that is in the way there. */
+/** Where his thought rises from: near the middle of his head, or beside a hat that is in the way there, and whatever he holds beside that. */
 const risesFrom = (x: number): number => {
-  const { hat } = dressed
+  const { hat, held } = dressed
+  const [left] = paint.head
+  const over = (from: number, to: number): number => Math.max(hat?.over(from - hat.x, to - hat.x) ?? 0, held?.(from - left, to - left) ?? 0)
   let at = x + 22
-  while (hat !== undefined && (hat.over(at - hat.x - 1, at - hat.x + 3) > 2 || hat.over(at - hat.x + 1, at - hat.x + 6) > 5)) at -= 1
+  while (over(at - 1, at + 3) > 2 || over(at + 1, at + 6) > 5) at -= 1
 
   return at
 }

@@ -205,7 +205,8 @@ export type Look = 'open' | 'shut' | 'happy' | 'peek' | 'stir'
  * doesn't show even when it is open, and `isSealed` if nothing gets out of it. `sleeve` is how many pieces the arm drawn
  * last has on, and `isTied` is for his clothes: there is something around his neck, so they leave out a tie of their own.
  * With `hasNightcap` the hat he picked is his nightcap already. `hang` draws the sleeve on an arm that hangs straight down
- * from there, and `beard` is how far what is on his face reaches down from the top of his eyes.
+ * from there, and `beard` is how far what is on his face reaches down from the top of his eyes. `held` is how far something in
+ * his hand reaches above his head, if it does, between two places counted from the left of that.
  */
 export const dressed: {
   body?: (x: number, y: number, h: number) => void
@@ -219,6 +220,7 @@ export const dressed: {
   isSealed?: boolean
   sleeve?: number
   beard?: number
+  held?: (from: number, to: number) => number
   isTied?: boolean
   hasNightcap?: boolean
   hat?: Worn

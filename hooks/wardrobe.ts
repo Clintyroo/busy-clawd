@@ -191,6 +191,7 @@ const fitOf = (hasHat: boolean) =>
     const mouth = reaches === Infinity ? undefined : reaches
     const its = hat === undefined ? [] : hatOf(hat)
     const all = [...its, ...(garment === undefined ? [] : hoodOf(garment))]
+    const holds = extra?.over === undefined ? [] : piecesOf((x, y) => extra.over?.(x, y, y + 8))
 
     return {
       garment,
@@ -203,6 +204,7 @@ const fitOf = (hasHat: boolean) =>
       isCovered: extra?.isSealed === true || (mouth !== undefined && (extra?.isOnMouth === true || mouth > (hat?.view?.[2] ?? Infinity))),
       isSealed: extra?.isSealed === true || hat?.isSealed === true,
       its,
+      held: reach(holds) > 0 ? (from: number, to: number) => reach(holds, from, to) : undefined,
       tall: reach(its),
       low: Math.max(0, ...its.map(([, y, , h]) => y + h)),
       top: all.length === 0 ? undefined : { tall: reach(all), over: (from: number, to: number) => reach(all, from, to), isOnEars: its.some(([x, y, , h]) => x < 0 && y + h > 3) },
@@ -222,8 +224,8 @@ export const dress = (look: Look = NOTHING, cap = 0): void => {
   // A hat goes as the nightcap comes, and is gone before that lands.
   const hasNightcap = look.hat === 'nightcap'
   const gone = hasNightcap ? 0 : Math.min(1, cap / 0.8)
-  const { garment, extra, hat, line, view, mouth, isCovered, isSealed, its, tall, low, top } = (gone < 1 ? hatted : hatless)(look)
-  Object.assign(dressed, { isCovered, isSealed, isTied: extra?.isTied === true, hasNightcap, ...(view && { view }), ...(mouth !== undefined && { mouth }) })
+  const { garment, extra, hat, line, view, mouth, isCovered, isSealed, its, held, tall, low, top } = (gone < 1 ? hatted : hatless)(look)
+  Object.assign(dressed, { isCovered, isSealed, isTied: extra?.isTied === true, hasNightcap, ...(view && { view }), ...(mouth !== undefined && { mouth }), ...(held && { held }) })
 
   /** Where something on his shoulder stands: on his arm, or on the laptop he sits behind. */
   let floor: number | undefined
