@@ -179,6 +179,14 @@ const coarseYear = (x: number, y: number): void => {
   else COARSE_YEAR(x + 5, top)
 }
 const withCoarse = (one: Hat, coarse: Hat['draw']): Hat => ({ ...one, draw: orCoarse(one.draw, coarse) })
+/** White in a terminal, where nothing has an edge around it: as white as paper it would be gone on a white background. */
+export const WHITISH = '#d8ded8'
+/** A helmet without its ribs. Its brim has a color of its own only where that is as high as half a character, or there would be three in one with him under it. */
+const coarseHelmet = (x: number, y: number, color: string, brim: string): void => {
+  r(x + 6, y - 10, 12, 2, color)
+  r(x + 2, y - 8, 20, 4, color)
+  r(x, y - 4, 24, 4, paint.isCoarsest ? brim : color)
+}
 /** Has something drawn in a simpler way where there is no room for the finer one. */
 const orCoarse =
   <A extends readonly number[]>(draw: (...at: A) => void, coarse: (...at: A) => void) =>
@@ -1043,6 +1051,89 @@ export const HATS: Record<string, Hat> = {
     ['.vvv..vvv.', 'vvvvvvvvvv', 'vWvWvvWvWv', 'vvWvvvvWvv', '.vvv..vvv.'],
     { view: [0, 24, Infinity, 4] },
   ),
+  helmet: withCoarse(
+    hat(
+      'Builder’s helmet',
+      -1,
+      1,
+      [
+        '...........YYYY...........',
+        '.......YYYOYYYYOYYY.......',
+        '.....YYYYYOYYYYOYYYYY.....',
+        '....YYYYYYOYYYYOYYYYYY....',
+        '....YYYYYYOYYYYOYYYYYY....',
+        '....YYYYYYOYYYYOYYYYYY....',
+        '....YYYYYYYYYYYYYYYYYY....',
+        '..YYYYYYYYYYYYYYYYYYYYYY..',
+        '..OOOOOOOOOOOOOOOOOOOOOO..',
+      ],
+      ['....YY....', '..YOYYOY..', '.YYOYYOYY.', '.YYOYYOYY.', 'YYYYYYYYYY', 'OOOOOOOOOO'],
+    ),
+    (x, y) => coarseHelmet(x, y, ink('Y'), ink('O')),
+  ),
+  foreman: withCoarse(
+    hat(
+      'Foreman’s helmet',
+      -1,
+      1,
+      [
+        '...........wwww...........',
+        '.......wwwlwwwwlwww.......',
+        '.....wwwwwlwwwwlwwwww.....',
+        '....wwwwwwlwwwwlwwwwww....',
+        '....wwwwwwlwwwwlwwwwww....',
+        '....wwwwwwlwwwwlwwwwww....',
+        '....wwwwwwwwwwwwwwwwww....',
+        '..wwwwwwwwwwwwwwwwwwwwww..',
+        '..yyyyyyyyyyyyyyyyyyyyyy..',
+      ],
+      ['....ww....', '..wlwwlw..', '.wwlwwlww.', '.wwlwwlww.', 'wwwwwwwwww', 'yyyyyyyyyy'],
+    ),
+    (x, y) => coarseHelmet(x, y, WHITISH, GRAY),
+  ),
+  welder: withCoarse(
+    hat(
+      'Welding mask',
+      0,
+      12,
+      [
+        '.........YYYYYY.........',
+        '.....YYYYYYYYYYYYYY.....',
+        '...YYYYYYYYYYYYYYYYYY...',
+        '...YYYYYYYYYYYYYYYYYY...',
+        '..YYYYYYYYYYYYYYYYYYYY..',
+        '.OOOOOOOOOOOOOOOOOOOOOO.',
+        ...Array<string>(2).fill('kkkkkkkkkkkkkkkkkkkkkkkk'),
+        ...Array<string>(7).fill('kkGGGGGGGGGGGGGGGGGGGGkk'),
+        'kkkkkkkkkkkkkkkkkkkkkkkk',
+        '.kkkkkkkkkkkkkkkkkkkkkk.',
+        '...kkkkkkkkkkkkkkkkkk...',
+      ],
+      ['..YYYYYY..', '.YYYYYYYY.', 'OOOOOOOOOO', 'kkkkkkkkkk', 'kGGGGGGGGk', 'kGGGGGGGGk', '.kkkkkkkk.'],
+      {
+        view: [2, 22, 9, 2],
+        isSealed: true,
+        // Only the strap goes round the back of his head.
+        back: [
+          '.........YYYYYY.........',
+          '.....YYYYYYYYYYYYYY.....',
+          '...YYYYYYYYYYYYYYYYYY...',
+          '...YYYYYYYYYYYYYYYYYY...',
+          '..YYYYYYYYYYYYYYYYYYYY..',
+          '.OOOOOOOOOOOOOOOOOOOOOO.',
+          ...Array<string>(4).fill('.'.repeat(24)),
+          ...Array<string>(2).fill('k'.repeat(24)),
+          ...Array<string>(6).fill('.'.repeat(24)),
+        ],
+      },
+    ),
+    (x, y) => {
+      coarseHelmet(x, y, ink('Y'), ink('O'))
+      if (isBack()) return
+      r(x, y, 24, 12, ink('k'))
+      r(x + 2, y + 2, 20, 8, ink('G'))
+    },
+  ),
 }
 
 // ---- Clothes ----
@@ -1112,6 +1203,11 @@ const MOON = picture('.YY', 'YY.', 'YY.', '.YY')
 /** What is on the hood of a onesie, from left to right over his head. */
 const EARS = picture('.TTTT..............TTTT.', 'TThhTT............TThhTT', 'TThhTT............TThhTT', 'TTTTTT............TTTTTT')
 const SPIKES = picture('..o......oo......o..', '.ooo....oooo....ooo.', 'ooooo..oooooo..ooooo')
+/** Dungarees with a check shirt under them, from a row above his collar down. The last row goes on to the hem, however far he stretches. */
+const checked = (...rows: readonly string[]): Picture => picture(...rows, ...Array<string>(12).fill('u'.repeat(24)))
+const CHECKED = checked('aarruuu..........uuurraa', 'aarruuurra....arruuurraa', 'rraauouuuuuuuuuuuuouaarr', 'rraauuuubbbbbbbbuuuuaarr', 'uuuuuuuubbbbbbbbuuuuuuuu')
+const CHECKED_BACK = checked('aarruuurraarraarruuurraa', 'aarruuurraarraarruuurraa', 'rraauuuuuuuuuuuuuuuuaarr', 'rraauuuuuuuuuuuuuuuuaarr')
+const APRON_STRINGS = picture('........dd....dd........', 'dddddddddddddddddddddddd', '........ddd..ddd........')
 /** Something he is inside of: wider than he is, from `left` pixels out to each side. */
 const around = (x: number, y: number, h: number, out: number, draw: (hem: number) => void): void =>
   within(x - out, y + COLLAR, x + 24 + out, y + h + 1, () => draw(y + h))
@@ -1628,6 +1724,77 @@ export const CLOTHES: Record<string, Clothes> = {
         ;[[3, 2], [15, 1], [9, 4], [20, 4]].forEach(([left = 0, top = 0]) => r(x + left + paint.turned, y + 10 + top, 3, 1, LINE))
       }),
   },
+  builder: {
+    name: 'Builder’s dungarees',
+    icon: small(['ruuxxxxuur', 'auuxxxxuua', 'ruuuuuuuur', 'auobbbboua', 'uuubbbbuuu', 'uuuuuuuuuu', 'uuuuuuuuuu']),
+    view: [0, 24, COLLAR - 1],
+    arm: (x, y, isRight) => {
+      const from = isRight ? x : x + 2
+      r(from, y, 3, 4, RED)
+      r(isRight ? from : from + 1, y, 2, 2, ink('a'))
+      r(isRight ? from + 2 : from, y + 2, 1, 2, ink('a'))
+    },
+    body: (x, y, h) =>
+      within(x, y + COLLAR - 1, x + 24, y + h, () => {
+        if (paint.turned !== 0) CHECKED_BACK(x, y + COLLAR - 1)
+        if (!isBack()) CHECKED(x + paint.turned, y + COLLAR - 1)
+      }),
+  },
+  toolBelt: clothes(
+    'Check shirt and tool belt',
+    ['rrRrrrrRrr', 'RRRRRRRRRR', 'rrRrrrrRrr', 'ddddoodddd', 'dttdoodttd', 'rttrrrrttr'],
+    'r',
+    (at, top) => {
+      times(12, i => r(at - 24 + i * 6, top, 2, 3, ink('R')))
+      r(at - 24, top + 1, 72, 1, ink('R'))
+      r(at - 24, top + 3, 72, 2, ink('d'))
+      r(at + 10, top + 3, 4, 2, GOLD)
+      ;[2, 17].forEach(x => r(at + x, top + 3, 5, 5, ink('t')))
+    },
+    sleeve('r'),
+  ),
+  foreman: clothes(
+    'Foreman’s vest and tie',
+    ['LLWWuuWWLL', 'LLWWuuWWLL', 'ppWWuuWWpp', 'ppWWuuWWpp', 'LLWuuuuWLL', 'LLWuuuuWLL'],
+    '',
+    (at, top) => {
+      r(at - 24, top, 72, 20, ink('L'))
+      r(at - 24, top + 3, 72, 2, PALE)
+      r(at + 7, top, 10, 20, PAPER)
+      if (dressed.isTied === true) return
+      r(at + 11, top, 2, 5, ink('u'))
+      r(at + 10, top + 4, 4, 2, ink('u'))
+    },
+    sleeve('w'),
+  ),
+  painter: clothes(
+    'Painter’s overalls',
+    ['wwwxxxxwww', 'wbbwwwwooo', 'bbbbwwwwow', 'wwwwwccwww', 'wwwwwccwww', 'wwwwwwwwww'],
+    'w',
+    (at, top) => {
+      r(at + 8, top, 8, 1, CLAY)
+      r(at + 3, top + 2, 4, 2, BLUE)
+      r(at + 4, top + 1, 2, 1, BLUE)
+      r(at + 12, top + 3, 3, 2, ink('c'))
+      r(at + 18, top + 1, 4, 2, GOLD)
+      r(at + 19, top + 3, 2, 1, GOLD)
+    },
+    sleeve('w'),
+  ),
+  welder: clothes(
+    'Leather apron',
+    ['wdwxxxxwdw', 'wdwwwwwwdw', 'wTTTTTTTTw', 'wTTddddTTw', 'wTTddddTTw', 'wTTTTTTTTw'],
+    'w',
+    (at, top) => {
+      ;[5, 17].forEach(x => r(at + x, top, 2, 3, ink('d')))
+      r(at + 9, top, 6, 1, CLAY)
+      r(at + 4, top + 2, 16, 20, ink('T'))
+      r(at + 9, top + 3, 6, 2, ink('d'))
+      // It is tied behind him.
+      if (isBack()) APRON_STRINGS(at - paint.turned, top + 2)
+    },
+    sleeve('w'),
+  ),
 }
 
 // ---- Accessories ----
@@ -1720,6 +1887,12 @@ const pair = (across: number, up: number, ...rows: readonly string[]): ((x: numb
 }
 const WINGS = pair(9, 1, '.www.....', 'wwwww....', 'wwwwwww..', '.wwwwwwww', '.wwwwwwww', '...wwwwww', '....wwwww')
 const BAT_WINGS = pair(9, 1, 'v........', 'vv.....vv', 'vvvv.vvvv', 'vvvvvvvvv', '.vvvvvvvv', '.vv.vv.vv', '.v...v..v')
+/** A tool in his left hand. It stands on that arm, or on the laptop he sits behind, and reaches a little over his side. */
+const tool = (name: string, icon: readonly string[], ...rows: readonly string[]): Accessory => {
+  const draw = picture(...rows)
+
+  return { name, icon: small(icon), view: [2, 24, Infinity], over: (x, _, floor) => draw(x - 6, floor - rows.length) }
+}
 
 export const ACCESSORIES: Record<string, Accessory> = {
   monocleChain: {
@@ -1964,13 +2137,18 @@ export const ACCESSORIES: Record<string, Accessory> = {
     view: [2, 24, Infinity],
     over: orCoarse((x, _, floor) => SPARKLER(x - 6, floor - 10), (x, _, floor) => coarseSparkler(x - 6, floor - 4)),
   },
+  hammer: tool('Builder’s hammer', ['.yyyyyyy', 'yyyyyyyy', 'y..tt...', '...tt...', '...tt...', '...tt...'], '.yyyyyyy', 'yyyyyyyy', 'yyyyyyyy', 'y..tt...', ...Array<string>(6).fill('...tt...')),
+  wrench: tool('Wrench', ['ll..ll', 'll..ll', 'llllll', '..rr..', '..rr..', '..rr..', '..rr..'], '.ll..ll.', 'll....ll', 'll....ll', 'llllllll', '.llllll.', ...Array<string>(7).fill('...rr...')),
+  roller: tool('Paint roller', ['cccccccc', 'CCCCCCCC', '.......k', '...kkkkk', '...kk...', '..rrrr..', '..rrrr..'], ...Array<string>(3).fill('cccccccc'), 'CCCCCCCC', '.......k', '...kkkkk', '...kk...', '...kk...', ...Array<string>(3).fill('..rrrr..')),
+  clipboard: tool('Clipboard', ['..yyyy..', 'TTyyyyTT', 'TWWWWWWT', 'TGGWlllT', 'TWWWWWWT', 'TGGWlllT', 'TTTTTTTT'], '..yyyy..', 'TTyyyyTT', 'TWWWWWWT', 'TGGWlllT', 'TWWWWWWT', 'TGGWlllT', 'TWWWWWWT', 'TGGWlllT', 'TWWWWWWT', 'TTTTTTTT'),
+  torch: tool('Welding torch', ['...a...', '.a.o.a.', '..oYo..', 'aoYWYoa', '..oYo..', '...l...', '..KKK..'], '...a....', '.a.o.a..', '..oYo...', 'aoYWYoa.', '..oYo...', '.a.o.a..', '...a....', '...ll...', '...ll...', '..KKKK..', '..KKKK..'),
 }
 
 // ---- One thing on another ----
 
-const REDS = ['robe', 'gift', 'christmas', 'santa', 'varsity', 'strawberry', 'melon', 'hero']
+const REDS = ['robe', 'gift', 'christmas', 'santa', 'varsity', 'strawberry', 'melon', 'hero', 'toolBelt']
 const YELLOWS = ['bee', 'raincoat', 'duckling']
-const BLUES = ['dungarees', 'apron', 'football']
+const BLUES = ['dungarees', 'apron', 'football', 'builder']
 const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin', 'night']
 const [DARK_RED, DARK_BLUE, DARK_GOLD] = ['#7a1a26', '#26344f', '#8f5d3b'] as const
 /** What melts into which clothes, and under which hats, and the color of the thin line around it then. */

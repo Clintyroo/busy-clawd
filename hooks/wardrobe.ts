@@ -207,7 +207,7 @@ const fitOf = (hasHat: boolean) =>
       held: reach(holds) > 0 ? (from: number, to: number) => reach(holds, from, to) : undefined,
       tall: reach(its),
       low: Math.max(0, ...its.map(([, y, , h]) => y + h)),
-      top: all.length === 0 ? undefined : { tall: reach(all), over: (from: number, to: number) => reach(all, from, to), isOnEars: its.some(([x, y, , h]) => x < 0 && y + h > 3) },
+      top: all.length === 0 ? undefined : { tall: reach(all), over: (from: number, to: number) => reach(all, from, to), isOnEars: hat?.isSealed === true || its.some(([x, y, , h]) => x < 0 && y + h > 3) },
     }
   })
 const [hatted, hatless] = [fitOf(true), fitOf(false)]
