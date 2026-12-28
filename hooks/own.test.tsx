@@ -150,7 +150,7 @@ test('of a file nothing is taken over but what is known, and a name is only ever
   expect(Object.keys(costume({ hat: HAT }))).toEqual(['name', 'colors', 'hat'])
   expect([isOwn('own:bee'), isOwn('own:Ünï 2-_'), isOwn('own:'), isOwn('own:../x'), isOwn('own:a.b'), isOwn('santa')]).toEqual([true, true, false, false, false, false])
   // In a pack, which is one folder deep and no more.
-  expect(['own:sam/bee', 'own:a/b/c', 'own:/bee', 'own:sam/', 'own:../bee', 'sam/bee'].map(isOwn)).toEqual([true, false, false, false, false, false])
+  expect(['own:picnic/bee', 'own:a/b/c', 'own:/bee', 'own:picnic/', 'own:../bee', 'picnic/bee'].map(isOwn)).toEqual([true, false, false, false, false, false])
   expect([ownId('Bee Keeper.JSON'), ownId('Bee.json', 'My Pack'), packOf('own:my pack/bee'), packOf('own:bee'), packOf('santa')]).toEqual(['own:bee keeper', 'own:my pack/bee', 'my pack', '', null])
 })
 
@@ -270,13 +270,13 @@ test('a team stands with the others: him and as many minis as there are, which t
 
 test('a team takes its costumes from its own pack, or from another one by the name of that', () => {
   const [mine, other, loose] = [costume({ hat: HAT }), costume({ clothes: SUIT }), costume({ accessory: HELD })]
-  withOwn({ 'own:sam/bee': mine, 'own:other/bee': other, 'own:bee': loose, 'own:only here': loose }, {}, () => {
+  withOwn({ 'own:picnic/bee': mine, 'own:other/bee': other, 'own:bee': loose, 'own:only here': loose }, {}, () => {
     const team = teamFrom({ him: 'bee', minis: ['other/bee', { hat: 'Bee.json', clothes: 'Other/Bee' }, 'only here', { hat: 'Top hat' }] })
-    const { teams, missing } = gather({ 'own:sam/gang': team, 'own:gang': team })
-    expect(teams['own:sam/gang']).toMatchObject({ him: { hat: 'own:sam/bee' }, minis: [{ clothes: 'own:other/bee' }, { hat: 'own:sam/bee', clothes: 'own:other/bee' }, {}, { hat: 'top' }, { clothes: 'own:other/bee' }] })
+    const { teams, missing } = gather({ 'own:picnic/gang': team, 'own:gang': team })
+    expect(teams['own:picnic/gang']).toMatchObject({ him: { hat: 'own:picnic/bee' }, minis: [{ clothes: 'own:other/bee' }, { hat: 'own:picnic/bee', clothes: 'own:other/bee' }, {}, { hat: 'top' }, { clothes: 'own:other/bee' }] })
     expect(teams['own:gang']).toMatchObject({ him: { accessory: 'own:bee' }, minis: [{ clothes: 'own:other/bee' }, { clothes: 'own:other/bee' }, { accessory: 'own:only here' }, { hat: 'top' }, { clothes: 'own:other/bee' }] })
     expect(missing).toEqual([
-      { id: 'own:sam/gang', says: 'there is no costume “only here”, so mini 3 has nothing on' },
+      { id: 'own:picnic/gang', says: 'there is no costume “only here”, so mini 3 has nothing on' },
       { id: 'own:gang', says: 'there is no hat “Bee.json”, so mini 2 goes without' },
     ])
     gather({})
