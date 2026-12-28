@@ -65,5 +65,7 @@ export const STAYS_AWAY = 'Clawd stays away from this layout. Type /clawd on to 
 /** And in the fullscreen one. */
 export const HERE_AGAIN = 'Clawd is back. Type /clawd off to send him away, or /clawd for his wardrobe.'
 export const SENT_AWAY = 'Clawd is gone from the terminal. Type /clawd on to have him back.'
+/** What it says after `/clawd left` and the like. */
+export const STANDS = { right: 'Clawd now stands at the right end.', center: 'Clawd now stands in the middle.', left: 'Clawd now stands on the left.' } as const
 export const TYPE_IT = 'Type /clawd to open Clawd’s wardrobe'
 export const NOWHERE = 'Clawd’s wardrobe can’t be opened here. He is in the desktop app, and in a terminal’s fullscreen layout.'
