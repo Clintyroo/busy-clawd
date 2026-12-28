@@ -85,6 +85,9 @@ const clothesFrom = (name: string, colors: Colors, { picture, back, up, sleeves 
   const behind = back === undefined ? undefined : drawn(cut(back, out, out + WIDE), colors)
   const whites = (rows: Rows) => [out, out + WIDE - 1].map((at, side) => ({ side, pieces: piecesIn(longer(rows).map(row => (isWhite(row[at]) ? 'l' : '.'))) }))
   const [edges, edgesBehind] = [whites(picture), whites(back ?? picture)]
+  /** And along the hem, wherever the last row is white. */
+  const hemOf = (rows: Rows) => piecesIn([[...(rows[rows.length - 1] ?? '').slice(out, out + WIDE)].map(letter => (isWhite(letter) ? 'l' : '.')).join('')])
+  const [hem, hemBehind] = [hemOf(picture), hemOf(back ?? picture)]
   const [{ [out]: edge = '.' } = '.'] = picture
   const letter = sleeves ?? (edge === '.' ? '' : edge)
   const arm = letter === '' ? undefined : sleeve(isWhite(letter) ? 'w' : 'W', undefined, inkOf(letter, colors))
@@ -108,6 +111,7 @@ const clothesFrom = (name: string, colors: Colors, { picture, back, up, sleeves 
           if (isBack()) behind?.(x, y + top)
         }
         if (!isBack()) front(x + paint.turned, y + top)
+        if (paint.turned === 0 || isBack()) (isBack() ? hemBehind : hem).forEach(one => put(x + one.x, y + h - thin(), one.w, thin(), LINE))
         if (out > 0) return
         ;(isBack() ? edgesBehind : edges).forEach(({ side, pieces }) => pieces.forEach(one => put(side === 0 ? x : x + WIDE - thin(), y + top + one.y, thin(), one.h, LINE)))
       })
