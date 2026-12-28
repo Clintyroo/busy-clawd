@@ -44,9 +44,11 @@ claude plugin update busy-clawd
 <tr>
 <td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>27 small things to do while he waits, and then a nap</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
-<td align="center"><img src="docs/usage.gif" alt="Clawd is asleep on his keyboard and fills page after page with the letter z"><br><b>65 animations for you to discover</b><br>Or <a href="https://samyin999.github.io/busy-clawd/">click here</a> to see everything he does</td>
+<td align="center"><img src="docs/usage.gif" alt="Clawd is asleep on his keyboard and fills page after page with the letter z"><br><b>65 animations for you to discover</b></td>
 </tr>
 </table>
+
+Or **[click here](https://samyin999.github.io/busy-clawd/)** to see everything he does.
 
 He also shows when a command or a monitor is still running, when a loop or a reminder is waiting, when there is no connection, when a subagent fails and when Claude's safeguards stop an answer. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
