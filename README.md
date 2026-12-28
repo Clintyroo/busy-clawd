@@ -151,7 +151,7 @@ Five small touches are being tried out. They are off until you tick them: right-
 | Tick | What he does then |
 |---|---|
 | **A pile grows as the conversation fills up** | From 60% on, one page at a time. It is full when Claude Code compacts the conversation, and that squashes it |
-| **Your page comes up if you write while he works** | He looks at it and nods. It goes down again, or onto the pile |
+| **Your page comes up if you write while he works** | He looks at it and nods. It goes down again, or onto the pile. Only for what you write here, not on your phone |
 | **A red line if a command fails** | On his screen, and he winces. Only for commands, not for a search that finds nothing |
 | **A padlock if you are signed out** | On his screen, also if the key is wrong. It springs open when it works again |
 | **A blueprint while Claude plans** | In plan mode a small house is drawn on his screen, line by line |
@@ -205,14 +205,14 @@ Mods run code with your permissions, so here is the whole list:
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
+- in a terminal: whether `on` or `off` comes after `/clawd`
+- in a terminal's classic layout: how large the window is, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 - only if you ticked it under **Experimental**, and not before:
   - for the pile: how many tokens the conversation has, and at how many Claude Code compacts it. That comes in a list of what takes up how much of it, of which he looks at nothing else
-  - for your page: whether it was you who wrote something while Claude works, never what
+  - for your page: whether it was you, right here, who wrote something while Claude works, never what
   - for the red line: whether a command failed, by the first words of its answer, such as `Exit code 1`
   - for the padlock: whether the error that ended a response means that you aren't let in
   - for the blueprint: whether Claude is in plan mode
-- in a terminal: whether `on` or `off` comes after `/clawd`
-- in a terminal's classic layout: how large the window is, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 
 </details>
 
@@ -236,7 +236,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/news.ts` | everything that can happen, in his own words |
 | `hooks/register.tsx` | hears it from Claude Code, and only puts it like that |
 | `hooks/head.ts` | where the mind is: takes in the news, tells him, sets the clock |
-| `hooks/lookups.ts` | what nobody says and he has to look up: his agents, and usage |
+| `hooks/lookups.ts` | what nobody says and he has to look up: his agents, usage, and how full the conversation is |
 | `hooks/spots.tsx` | where he stands, and what his drawing is given |
 | `hooks/team.ts` | his agents: who is there, where each sits, how each ends |
 | `hooks/line.ts` | whether he gets through to Claude |
