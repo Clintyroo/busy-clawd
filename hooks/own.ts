@@ -212,7 +212,7 @@ export const hearOwn = (on: On): void => {
     const done = await next(e)
     const folder = await ownFolder($).catch(() => '~/.claude/busy-clawd')
 
-    return { ...done, text: done.text.replaceAll('{{folder}}', folder) }
+    return { ...done, text: done.text.replace(/\{\{folder\}\}([\w/]*)/g, (_, rest: string) => tidy(folder + rest)) }
   })
 
   on('tool.call', { tool: ['Write', 'Edit'], file_path: IS_ONE }, async ($, e, next) => {
