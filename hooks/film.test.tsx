@@ -21,11 +21,11 @@ const seenIn = (source: string): { lasts: number; stops: readonly { at: number; 
   const [under = '', strip = ''] = source.replace(`<style>${style}</style>`, '').split('<g>')
   type Piece = readonly [x: number, y: number, w: number, h: number, color: string]
   const piecesOf = (paths: string): Piece[] =>
-    [...paths.matchAll(/<path stroke="([^"]+)" stroke-width="(\d+)" d="M0 [\d.]+([^"]+)"\/>/g)].flatMap(([, color = '', high, d = '']) => {
+    [...paths.matchAll(/<path fill="([^"]+)" d="M0 0([^"]+)"\/>/g)].flatMap(([, color = '', d = '']) => {
       let [x, y] = [0, 0]
-      return [...d.matchAll(/m(-?\d+) ?(-?\d+)h(\d+)/g)].map(([, dx, dy, long]) => {
-        const piece = [x + Number(dx), (y += Number(dy)), Number(long), Number(high), color] as const
-        x = piece[0] + piece[2]
+      return [...d.matchAll(/m(-?\d+) ?(-?\d+)h(\d+)v(\d+)h-\3/g)].map(([, dx, dy, long, high]) => {
+        const piece = [(x += Number(dx)), y + Number(dy), Number(long), Number(high), color] as const
+        y = piece[1] + piece[3]
         return piece
       })
     })
@@ -81,9 +81,9 @@ for (const shelf of SHELVES) {
       })
       expect([name, wrong]).toEqual([name, []])
       // Only shapes and the one rule that moves them, and enough of him to know him by.
-      expect([name, film.plays.replace(/<style>[^<>]*<\/style>/, '').replace(/<path stroke="#[0-9a-f]{6}" stroke-width="\d+" d="M0 [\d.]+(m-?\d+[ -]\d+h\d+)+"\/>/g, '')]).toEqual([
+      expect([name, film.plays.replace(/<style>[^<>]*<\/style>/, '').replace(/<path fill="#[0-9a-f]{6}" d="M0 0(m-?\d+[ -]\d+h\d+v\d+h-\d+)+"\/>/g, '')]).toEqual([
         name,
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${view[2] * 2} ${view[3] * 2}" shape-rendering="crispEdges" fill="none"><g></g></svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${view[2] * 2} ${view[3] * 2}" shape-rendering="crispEdges"><g></g></svg>`,
       ])
       expect([name, stops.filter(({ seen }) => isSeen(seen)).length >= stops.length / 2, stops.length > 1]).toEqual([name, true, true])
       expect([name, film.plays.length <= MOST, film.always.length < film.plays.length]).toEqual([name, true, true])
@@ -172,6 +172,6 @@ test('something that never moves is a film as well, and whatever is under the re
   const reel: Reel = { moments: [0, 1, 2, 3], rests: 1, still: 0 }
   expect(seenIn(filmOf(() => [wall], reel, [0, 0, 40, 40]).plays).stops.length).toBe(1)
   const { plays } = filmOf(t => [wall, dot(t)], reel, [0, 0, 40, 40])
-  expect(plays.split('h80').length - 1).toBe(1)
+  expect(plays.split('h80v').length - 1).toBe(1)
   expect(seenIn(plays).stops.map(({ seen }, i) => differs(seen, drawnAs([wall, dot(i)], [0, 0, 40, 40])))).toEqual([0, 0, 0, 0])
 })

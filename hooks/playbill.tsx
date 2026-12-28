@@ -125,6 +125,10 @@ export const boxAt = (isOn: boolean): Picture =>
 const arrowAt = (isOpen: boolean): Picture => icon(12, `<path d="${isOpen ? 'M3 5.5 8 10.5 13 5.5' : 'M5.5 3 10.5 8 5.5 13'}" fill="none" stroke="${EDGE}" stroke-width="2"/>`)
 /** How wide a column is, in pixels, and what a card has besides its picture. */
 const [COLUMN, AROUND] = [8, 0.4] as const
+/** What the tick takes of the room for a name, how many letters go in a column, and the most room that is made for a name. */
+const [TICK, LETTERS, MOST_FOR_NAMES] = [2.4, 1.3, 14] as const
+/** How wide a card has to be for the longest name of them to go on two lines. */
+const roomFor = (cards: readonly Card[]): number => Math.min(MOST_FOR_NAMES, Math.max(...cards.map(({ name }) => name.length)) / 2 / LETTERS + TICK)
 
 /**
  * What was made for each of them, which is only done once, when a kind is first unfolded. One of one's own is another as soon as its file
@@ -167,7 +171,7 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { cardWidth, lin
     <Box flexDirection="column" rowGap={0.5}>
       {folds.map(({ shelf, moves, title, when, count, isOpen, always, note, fold, all, none, cards }) => {
         const size = shelf.sizes[isNarrow ? 1 : 0]
-        const width = cardWidth(inside, (shelf.view[2] * size) / COLUMN + AROUND)
+        const width = cardWidth(inside, Math.max((shelf.view[2] * size) / COLUMN + AROUND, roomFor(cards)))
         const small = isNarrow ? undefined : standing(shelf, cards)
 
         return (
@@ -221,7 +225,7 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { cardWidth, lin
                           <Box marginTop={0.5} alignItems="center" columnGap={0.7}>
                             <Svg {...boxAt(isOn)} alt="" />
                             <Box flexDirection="column">
-                              {linesOf(name, width - 2).map(line => (
+                              {linesOf(name, width - TICK).map(line => (
                                 <Text size="caption" dimColor={!isOn}>
                                   {line}
                                 </Text>

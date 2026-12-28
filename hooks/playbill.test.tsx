@@ -189,7 +189,7 @@ for (const which of WINDOWS) {
 
 /** The pictures in the window that have him in them, those that play and those that don't. */
 const picturesIn = async (ui: Ui): Promise<{ playing: string[]; standing: string[] }> => {
-  const all = (await ui.findAll({ type: 'Svg' })).map(({ props }) => String(props.source)).filter(source => source.includes(`<path stroke="${CLAY}"`))
+  const all = (await ui.findAll({ type: 'Svg' })).map(({ props }) => String(props.source)).filter(source => source.includes(`<path fill="${CLAY}"`))
 
   return { playing: all.filter(source => source.includes('<style>')), standing: all.filter(source => !source.includes('<style>')) }
 }
@@ -290,7 +290,7 @@ test('one that is added to a list is there by itself: he does it, and it has its
 
     const [pictures, words] = [ownWindow('desktop'), ownWindow('terminal')]
     const has = async ({ drawn }: typeof words, ...what: string[]): Promise<boolean[]> => (tree => what.map(one => tree.includes(one)))(await drawn())
-    expect(await has(pictures, `Waiting for you, ${many} of ${many}, unfolded`, '"Does a cartwheel, ticked"', '"Only this one: Does a cartwheel"', 'stroke=\\"#123456\\"')).toEqual([true, true, true, true])
+    expect(await has(pictures, `Waiting for you, ${many} of ${many}, unfolded`, '"Does a cartwheel, ticked"', '"Only this one: Does a cartwheel"', 'fill=\\"#123456\\"')).toEqual([true, true, true, true])
     expect(await has(words, `Waiting for you: ${many} of ${many}`, '"[x] Does a cartwheel"')).toEqual([true, true])
     await choose(pictures.$, now => flip(IDLE, cartwheel, now))
     expect(await has(pictures, `Waiting for you, ${many - 1} of ${many}, unfolded`, '"Does a cartwheel"')).toEqual([true, true])

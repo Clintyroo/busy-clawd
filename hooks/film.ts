@@ -171,15 +171,14 @@ const groundOf = (book: Book, cells: readonly Cell[]): Cell => {
 
 // ---- Writing it down ----
 
-/** One line for every piece, as thick as that is high, by its color and how high it is. */
-type Line = { d: string; x: number; y: number }
-type Lines = Map<number, Map<number, Line>>
-/** From where one ends to where the next begins, which is mostly near. A minus needs no space before it. */
-const lineTo = (lines: Lines, { from, to, ink }: Run, y: number, high: number): void => {
-  const line = once(once(lines, ink, () => new Map<number, Line>()), high, () => ({ d: `M0 ${high / 2}`, x: 0, y: 0 }))
-  line.d += `m${from - line.x}${y < line.y ? '' : ' '}${y - line.y}h${to - from}`
-  line.x = to
-  line.y = y
+/** All pieces of a color in one go, and where the last of them ended. */
+type Shapes = Map<number, { d: string; x: number; y: number }>
+/** From where one ends it goes on to the next, which is mostly near. A minus needs no space before it, and a piece closes by itself. */
+const add = (shapes: Shapes, { from, to, ink }: Run, y: number, high: number): void => {
+  const shape = once(shapes, ink, () => ({ d: 'M0 0', x: 0, y: 0 }))
+  shape.d += `m${from - shape.x}${y < shape.y ? '' : ' '}${y - shape.y}h${to - from}v${high}h${from - to}`
+  shape.x = from
+  shape.y = y + high
 }
 /**
  * All that has to be drawn in a row that `is` one way to have it another. The color there is most of goes first, and right on under
@@ -206,7 +205,7 @@ const changes = (book: Book, is: Row, wants: Row, ranks: readonly number[]): Row
   return pieces
 }
 /** Draws a cell over the ground, `down` from the top. The same piece in one row after another is only one. */
-const drawOver = (lines: Lines, book: Book, ground: Cell, cell: Cell, ranks: readonly number[], known: Map<number, Row>, down: number): void => {
+const drawOver = (shapes: Shapes, book: Book, ground: Cell, cell: Cell, ranks: readonly number[], known: Map<number, Row>, down: number): void => {
   /** What there is just now, and since which row. */
   let above = new Map<Run, number>()
   const go = (at: number, pieces: Row): void => {
@@ -214,7 +213,7 @@ const drawOver = (lines: Lines, book: Book, ground: Cell, cell: Cell, ranks: rea
     const here = new Map<Run, number>()
     for (const piece of pieces) here.set(piece, above.get(piece) ?? at)
     above.forEach((began, piece) => {
-      if (!here.has(piece)) lineTo(lines, piece, down + began, at - began)
+      if (!here.has(piece)) add(shapes, piece, down + began, at - began)
     })
     above = here
   }
@@ -230,25 +229,25 @@ const drawOver = (lines: Lines, book: Book, ground: Cell, cell: Cell, ranks: rea
   }
   go(cell.at(-1)?.to ?? 0, [])
 }
-const pathsOf = (lines: Lines, ranks: readonly number[], { inks }: Book): string => {
+const pathsOf = (shapes: Shapes, ranks: readonly number[], { inks }: Book): string => {
   const colors = [...inks.keys()]
 
-  return ranks.flatMap(ink => [...(lines.get(ink) ?? [])].map(([high, { d }]) => `<path stroke="${colors[ink - 1]}" stroke-width="${high}" d="${d}"/>`)).join('')
+  return ranks.map(ink => (shapes.has(ink) ? `<path fill="${colors[ink - 1]}" d="${shapes.get(ink)?.d}"/>` : '')).join('')
 }
-const svgOf = ([, , wide, high]: View, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide * 2} ${high * 2}" shape-rendering="crispEdges" fill="none">${inside}</svg>`
+const svgOf = ([, , wide, high]: View, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide * 2} ${high * 2}" shape-rendering="crispEdges">${inside}</svg>`
 
 /** One moment alone, as a picture that never moves. */
 export const stillOf = (parts: readonly Part[], view: View): string => {
-  const [book, lines]: [Book, Lines] = [newBook(), new Map()]
+  const [book, shapes]: [Book, Shapes] = [newBook(), new Map()]
   const cell = cellOf(book, parts, parts.map(String), view)
   const ranks = ranksOf(book, [cell])
-  drawOver(lines, book, [], cell, ranks, new Map(), 0)
+  drawOver(shapes, book, [], cell, ranks, new Map(), 0)
 
-  return svgOf(view, pathsOf(lines, ranks, book))
+  return svgOf(view, pathsOf(shapes, ranks, book))
 }
 
-/** The most characters there may be to one. The app takes twice as many, and none of his own needs all of these. */
-export const MOST = 65_000
+/** The most characters there may be to one. The app takes 131,072, and none of his own needs all of these. */
+export const MOST = 80_000
 /** One that is too long loses every other picture, and takes just as long. */
 const thinned = ({ moments, rests, still, pace = PACE }: Reel): Reel => ({ moments: moments.filter((_, i) => i % 2 === 0), rests: rests / 2, still, pace: pace / 2 })
 const round = (n: number): number => Math.round(n * 1000) / 1000
@@ -272,7 +271,7 @@ export const filmOf = (draw: (moment: number) => readonly Part[], reel: Reel, vi
     })
   })
   const [ranks, ground] = [ranksOf(book, cells), groundOf(book, cells)]
-  const [under, strip, known]: [Lines, Lines, Map<number, Row>] = [new Map(), new Map(), new Map()]
+  const [under, strip, known]: [Shapes, Shapes, Map<number, Row>] = [new Map(), new Map(), new Map()]
   const down = view[3] * 2
   drawOver(under, book, [], ground, ranks, known, 0)
   cells.forEach((cell, i) => drawOver(strip, book, ground, cell, ranks, known, i * down))
