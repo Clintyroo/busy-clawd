@@ -1,5 +1,5 @@
 import type { Doing } from '../types'
-import type { Page, Shown } from './scenes'
+import type { Page, Scene, Shown } from './scenes'
 import type { Live } from './motion'
 import { ease } from './pixels'
 import { isScreenAct, printedAt, roundAt } from './scenes'
@@ -29,6 +29,8 @@ export type Trials = {
   /** For how many frames a command that failed has yet to be marked on his terminal, and how many it is since he last winced. */
   failed?: number
   calm: number
+  /** How far the plan has got that he had in front of him last. He goes on with it whenever he comes back to it. */
+  plan: number
 }
 const isOn = (live: Live, id: Trial): boolean => isTrying(id, live.chosen)
 
@@ -112,6 +114,8 @@ export const hearTrials = (live: Live): void => {
     if (what !== 'mishap' || trials.calm >= MINUTE) trials.due[what] ??= 0
   }
   trials.seen = counts
+  // The next one begins with an empty sheet.
+  if (doing.isPlanning !== true) trials.plan = 0
 }
 /** Frames for the red line to go across. */
 const REDDENS = 6
@@ -181,6 +185,17 @@ const isAtLock = ({ scene, shown }: Live): boolean => shown?.act === 'lock' && (
 export const keepsLock = (live: Live): boolean => isAtLock(live) && (live.doing.isLocked === true || (live.shown?.t ?? 0) < OPENS + STAYS_OPEN)
 /** Whether it has just sprung open, and he has yet to see that. */
 export const isOpening = (live: Live): boolean => isAtLock(live) && live.shown !== undefined && live.shown.t >= OPENS && isLockMoving(live.shown.t)
+/** What he has the plan in front of him for: he reads up on it, thinks it over and writes it down. For anything else he has his screen as always. */
+const PLANS: readonly Scene[] = ['read', 'code', 'think', 'pause']
+export const isPlanning = (live: Live): boolean => live.doing.isPlanning === true && isOn(live, 'plan') && PLANS.includes(live.scene)
+/** The page that goes with what he does. Thinking over his work has none of its own. */
+export const pageFor = (live: Live): Shown | undefined => (isPlanning(live) ? { act: 'plan', t: live.trials.plan } : isScreenAct(live.scene) ? { act: live.scene, t: 0 } : undefined)
+/** The plan goes on while he thinks as well, where his screen would wait for him. */
+const movePlan = ({ doing, trials, shown, scene, swap, finishing, stop }: Live): void => {
+  if (shown?.act !== 'plan' || doing.isPlanning !== true) return
+  if (scene === 'think' && swap === undefined && finishing === undefined && stop === undefined) shown.t += FRAME
+  trials.plan = shown.t
+}
 const moveLock = (live: Live, isStill: boolean): void => {
   const { doing, shown, swap } = live
   if (shown?.act !== 'lock' || swap !== undefined) return
@@ -195,13 +210,14 @@ const moveLock = (live: Live, isStill: boolean): void => {
 export const trialsFrom = (live: Pick<Live, 'doing' | 'chosen' | 'scene' | 'arriving'>): Trials => {
   const high = isTrying('pile', live.chosen) && live.arriving === undefined ? (live.doing.pile ?? 0) * PAGE : 0
 
-  return { pile: { high, told: high, risen: live.scene === 'bar' ? 0 : RISES, ducked: 0, isLess: false, rests: 0, give: 0 }, seen: countsOf(live.doing), due: {}, calm: MINUTE }
+  return { pile: { high, told: high, risen: live.scene === 'bar' ? 0 : RISES, ducked: 0, isLess: false, rests: 0, give: 0 }, seen: countsOf(live.doing), due: {}, calm: MINUTE, plan: 0 }
 }
 /** One frame of all that. `walksThrough` is while he passes the time where the pile would be. */
 export const tryOn = (live: Live, isStill: boolean, walksThrough: boolean): void => {
   live.trials.calm += 1
   redden(live, isStill)
   moveLock(live, isStill)
+  movePlan(live)
   notice(live, isStill)
   movePile(live, isStill, walksThrough)
 }

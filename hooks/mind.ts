@@ -67,8 +67,9 @@ export type Mind = {
   moments: readonly Moment[]
   /** Which copy of him this is. Loaded afresh there is a new one, while the last is still in the middle of what it went round. */
   copy: number
-  /** What is being tried out, and only there if it is ticked: how many pages the conversation comes to by now. */
+  /** What is being tried out, and only there if it is ticked: how many pages the conversation comes to by now, and whether Claude plans. */
   pile: number
+  isPlanning: boolean
 
   team: Team
   line: Line
@@ -106,6 +107,7 @@ export const AT_FIRST: Mind = {
   moments: [],
   copy: 0,
   pile: 0,
+  isPlanning: false,
   team: NOBODY,
   line: OPEN_LINE,
   aside: NOTHING_ASIDE,
@@ -159,6 +161,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(tiny.length > 0 && { tiny }),
     ...(mind.pile > 0 && { pile: mind.pile }),
     ...(line.isLocked === true && { isLocked: true }),
+    ...(mind.isPlanning && { isPlanning: true }),
   }
 }
 /** All that he waits for meanwhile. */
@@ -313,11 +316,11 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     }
     // He picks up where he was, but counts his agents afresh.
     case 'reloaded': {
-      const { task, computer, born, mail = [], spent, copy = 0, pile = 0, isLocked } = news.last
+      const { task, computer, born, mail = [], spent, copy = 0, pile = 0, isPlanning = false, isLocked } = news.last
       const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...COUNTED.map(([is, name]) => ({ is, id: news.last[name] ?? 0 })).filter(({ id }) => id > 0)]
 
       // What an older version left there may still be the bars, which are no work of his.
-      return { ...mind, computer, before: computer, moments, copy: copy + 1, pile, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }) } }
+      return { ...mind, computer, before: computer, moments, copy: copy + 1, pile, isPlanning, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }) } }
     }
 
     // ---- His own work ----
@@ -432,6 +435,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     case 'page':
     case 'mishap':
       return mind.isInTurn ? happens(mind, { is: news.is }) : mind
+    case 'plans':
+      return news.isPlanning === mind.isPlanning ? mind : { ...mind, isPlanning: news.isPlanning }
   }
 }
 /** Takes in what has happened. If the very same mind comes back, nothing has changed. Another one may still know just the same. */

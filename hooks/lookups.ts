@@ -13,7 +13,7 @@ import { terminal } from './terminal'
 import { chooseAgain, countWait, isOutdated, isTime, lookAtUsage, spentNow, waitsFor } from './usage'
 
 /**
- * What nobody says, so that it has to be looked up: who his agents are, whether there is any usage, and, if that is ticked, how full the conversation is.
+ * What nobody says, so that it has to be looked up: who his agents are, whether there is any usage, and, if that is ticked, how full the conversation is and whether Claude plans.
  * What comes of it is news like any other.
  */
 
@@ -94,6 +94,13 @@ export async function lookAtFill($: EngineInterface): Promise<void> {
   // If it never does, there is still an end to it.
   const most = breakdown === undefined ? window - LEFT_FREE : (breakdown.autoCompactThreshold ?? breakdown.rawMaxTokens)
   report($, { is: 'fills', full: tokens / Math.max(1, most) })
+}
+
+/** Whether Claude is in plan mode, which may change in the middle of a response. An older Claude Code doesn't say. */
+export async function lookAtPlan($: EngineInterface): Promise<void> {
+  if (!isTried('plan')) return
+  const { value } = await $.state.get({ plugin: 'engine', key: 'mode' })
+  report($, { is: 'plans', isPlanning: value === 'plan' })
 }
 
 /** Another conversation has taken this one's place: nothing of the last one goes on, but for agents that are on its list as well. */

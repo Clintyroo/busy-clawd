@@ -17,7 +17,7 @@ import { isTwelve, QUIET, untilText } from './spent'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
 import { SILLIES, SILLY } from './thoughts'
-import { hearTrials, isInWay, isMinding, isOpening, isTryingOn, keepsLock, locks, stillPage, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
+import { hearTrials, isInWay, isMinding, isOpening, isPlanning, isTryingOn, keepsLock, locks, pageFor, stillPage, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
 import type { Trials } from './trying'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
@@ -351,10 +351,16 @@ const show = (live: Live, shown: Shown | undefined): void => {
   if (shown === undefined) delete live.shown
   else live.shown = shown
 }
+/** Turns to the page that goes with what he does, unless it is there already: his work, or the plan he has for it. */
+const turnTo = (live: Live): void => {
+  const page = pageFor(live)
+  if (page !== undefined && live.shown?.act !== page.act) show(live, page)
+}
 /** Puts his own last work on his screen, unless it is there already: an empty prompt if he has done none. */
 const recall = (live: Live): void => {
   // Something that is being tried out may have his screen instead.
   if (keepsLock(live)) return
+  if (isPlanning(live)) return turnTo(live)
   const { task } = live.doing
   if (live.shown?.act !== (task ?? undefined)) show(live, task === null ? undefined : { act: task, t: 100 })
   if (live.shown !== undefined) live.shown.t = restOf(live.shown)
@@ -388,7 +394,7 @@ export const change = (live: Live): void => {
   if (isWoken) live.idle = { which: STRETCHES, t: 0, free: 0 }
   if (live.scene === 'nap') show(live, { act: 'zeds', t: BEFORE_KEY })
   if (live.scene === 'done') live.cheer = pickPlace(CHEER, live.chosen, CHEER.turns[live.cheer ?? -1]?.id)
-  if (isScreenAct(live.scene) && live.shown?.act !== live.scene) show(live, { act: live.scene, t: 0 })
+  if (isScreenAct(live.scene)) turnTo(live)
   // Once he has given up, what he sees is still that he didn't get through.
   if (live.scene === 'lost' && live.doing.isLocked === true) locks(live, show)
   else if (live.scene === 'lost' && live.shown?.act !== 'stuck') show(live, { act: 'stuck', t: 0 })
@@ -595,6 +601,8 @@ const moveOn = (live: Live): void => {
     if (live.scene === 'stuck' && live.shown !== undefined && live.shown.t >= THROUGH) live.shown.t = live.beat
     // What he did may have been too quick to show, but it is still what he is thinking over now.
     if (live.scene === 'think' && live.cover === undefined) recall(live)
+    // Claude may begin to plan in the middle of it, or be done with that.
+    else if (isScreenAct(live.scene) && live.cover === undefined) turnTo(live)
     return
   }
   // Too far off to be back in time, he goes down where he is and comes up where he is wanted.

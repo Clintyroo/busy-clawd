@@ -10,11 +10,11 @@ import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, stillOf,
 import type { Live } from './motion'
 import type { News } from './news'
 import { test } from './patient'
-import { GOLD, LINE, MINT, PAPER, RED } from './pixels'
+import { drawnBy, GOLD, LINE, MINT, PAPER, RED } from './pixels'
 import type { Chosen } from './repertoire'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
-import { atLock, PAGES, pagesFor, TRIAL } from './trials'
+import { atLock, blueprint, PAGES, pagesFor, TRIAL } from './trials'
 import { isTryingOn, stillPage, STILL_RED, THROUGH_IT } from './trying'
 
 // What is being tried out: what he hears of each if it is ticked, what comes of it, and that there is nothing of it if it isn't.
@@ -414,6 +414,62 @@ test('with less motion, and drawn anew, the padlock is only there', () => {
   expect(still.shown?.act).toBe('reply')
 })
 
+// ---- A plan ----
+
+/** The blue of the plan, and how much of the house is there. */
+const isBlue = (parts: readonly Part[]): boolean => parts.some(([, , , , color]) => color === '#2a5b93')
+const houseOf = (parts: readonly Part[]): number => parts.filter(([, , , , color]) => color === '#e4edf6').reduce((sum, [, , w, h]) => sum + w * h, 0)
+
+test('while Claude plans there is a blueprint on his screen, and a house is drawn on it line by line', () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const live = start({ act: 'read', task: 'read', computer })
+    play(live, 60, parts => expect(isBlue(parts)).toBe(false))
+    hear(live, at({ act: 'read', task: 'read', computer, isPlanning: true }))
+    let [before, jumps] = [0, 0]
+    const see = (parts: Part[]): void => {
+      const now = houseOf(parts)
+      if (now < before || now - before > 5) jumps += 1
+      before = now
+    }
+    play(live, 30)
+    // It goes on through reading, thinking and writing it down, wherever it had got to.
+    for (const act of ['read', 'think', 'code', 'think'] as const) {
+      hear(live, at({ act, task: act === 'think' ? 'read' : act, computer, isPlanning: true }))
+      play(live, 200, see)
+      expect([computer, act, live.scene, isBlue(drawn(live)), jumps]).toEqual([computer, act, act, true, 0])
+    }
+    expect(before > 60).toBe(true)
+    // A command has a terminal as always, and after it he is back at the same plan.
+    const { plan } = live.trials
+    hear(live, at({ act: 'command', computer, isPlanning: true }))
+    play(live, 60)
+    expect(isBlue(drawn(live))).toBe(false)
+    hear(live, at({ act: 'think', computer, isPlanning: true }))
+    play(live, 60)
+    expect([isBlue(drawn(live)), live.trials.plan - plan < 30]).toEqual([true, true])
+    // Then it is built, and the next plan begins with an empty sheet.
+    hear(live, at({ act: 'think', computer }))
+    play(live, 30)
+    expect([isBlue(drawn(live)), live.shown?.act, live.trials.plan]).toEqual([false, 'command', 0])
+  }
+})
+
+test('an empty sheet comes down over a house that has stood there for a while, and nothing of it ever jumps', () => {
+  let last: string[][] | undefined
+  const inks = (t: number): string[][] => {
+    const rows = Array.from({ length: 26 }, () => Array.from({ length: 32 }, () => ''))
+    for (const [x, y, w, h, color] of drawnBy(() => blueprint(0, 0, 32, 26, t))) for (let j = Math.max(0, y); j < Math.min(26, y + h); j++) rows[j]?.fill(color, Math.max(0, x), Math.max(0, x + w))
+    return rows
+  }
+  for (let t = 0; t < 1000; t++) {
+    const now = inks(t)
+    const changed = now.flat().filter((color, i) => color !== last?.flat()[i]).length
+    if (last !== undefined) expect([t, changed <= 40]).toEqual([t, true])
+    last = now
+  }
+  expect(isBlue(frame('think', 0, 0, { act: 'plan', t: stillPage('plan') }))).toBe(true)
+})
+
 // ---- Two at once ----
 
 test('he winces first and then nods, and never both at once', () => {
@@ -432,7 +488,7 @@ test('he winces first and then nods, and never both at once', () => {
 // ---- Whatever isn't ticked ----
 
 test('without a tick he is drawn exactly as if there were nothing of it, whatever he is told', () => {
-  const more: Partial<Doing> = { pile: PAGES, written: 3, mishaps: 3 }
+  const more: Partial<Doing> = { pile: PAGES, written: 3, mishaps: 3, isPlanning: true }
   for (const act of ['idle', 'think', 'command', 'compact', 'ponder'] as const) {
     const [plain, told] = [start({ act }, { 'idle/*': false }), start({ act, ...more }, { 'idle/*': false })]
     const frames: string[] = []
@@ -443,7 +499,7 @@ test('without a tick he is drawn exactly as if there were nothing of it, whateve
 
 // ---- What he hears of it ----
 
-const NEW = ['pile', 'written', 'mishaps', 'isLocked']
+const NEW = ['pile', 'written', 'mishaps', 'isLocked', 'isPlanning']
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 400; i++) await Promise.resolve()
@@ -461,6 +517,10 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
   on('state.set', { key: 'crew' }, (_, e, next) => {
     seen.push(e.value as Doing)
     return next(e)
+  })
+  on('state.get', { plugin: 'engine', key: 'mode' }, () => {
+    asked.push('mode')
+    return { value: { value: now.mode, version: 1 } } as never
   })
   on('session.usage', (_, e) => {
     asked.push(`usage ${String((e as { breakdown?: string }).breakdown)}`)
@@ -589,6 +649,17 @@ test('he is only told that he isn’t let in for a wrong key, being signed out, 
     const isLocked = !['invalid_request', 'max_output_tokens', 'unknown'].includes(why)
     if (isLocked) expect([why, last()?.act, last()?.isLocked]).toEqual([why, 'lost', true])
     else expect([why, last()?.act === 'lost']).toEqual([why, false])
+  }
+})
+
+test('whether Claude plans is looked at before each request, as that changes in the middle of a response', async ($, on) => {
+  const { starts, begins, asks, last, now } = session($, on, only('plan'))
+  await starts()
+  await begins()
+  for (const [mode, isPlanning] of [['default', undefined], ['plan', true], ['plan', true], ['acceptEdits', undefined]] as const) {
+    now.mode = mode
+    await asks()
+    expect([mode, last()?.isPlanning]).toEqual([mode, isPlanning])
   }
 })
 
