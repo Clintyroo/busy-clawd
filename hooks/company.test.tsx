@@ -264,8 +264,8 @@ for (const surface of ['desktop', 'vscode'] as const) {
 }
 
 test('whatever nonsense is kept, he has as many as fit', () => {
-  for (const kept of [undefined, null, -1, 2, 5, 6, '1', [], {}, NaN, true]) expect(companyFrom(kept)).toBe(MOST_HELPERS)
-  expect([companyFrom(0), companyFrom(1)]).toEqual([0, 1])
+  for (const kept of [undefined, null, -1, 2.5, 5, 6, '1', [], {}, NaN, true]) expect(companyFrom(kept)).toBe(MOST_HELPERS)
+  expect([0, 1, 2, 3, 4].map(companyFrom)).toEqual([0, 1, 2, 3, 4])
 })
 
 test('something picked while he looks at a slow store is not undone by what it says', async () => {

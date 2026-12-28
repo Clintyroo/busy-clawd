@@ -59,7 +59,7 @@ export const listTiming = ({ Box, Button, Text }: Plain, { isOpen, changed, fold
   const value = ({ says, isChanged }: Row) => (isChanged ? <Text color="claude">{says}</Text> : <Text dimColor>{says}</Text>)
   const button = ({ key, label, press, isEnd }: Press, sign: string) => (
     <Button key={key} plain dimColor={isEnd} label={label} onPress={press}>
-      <Text dimColor={isEnd}>{` ${sign} `}</Text>
+      {` ${sign} `}
     </Button>
   )
 

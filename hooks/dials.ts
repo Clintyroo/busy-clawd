@@ -34,7 +34,7 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
     more: 'Idles come less often',
   },
   first: {
-    title: 'The first one after an answer comes',
+    title: 'The first after an answer comes',
     comes: 4,
     steps: [
       [4, 'after 4 seconds'],
@@ -91,7 +91,7 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
     more: 'Celebrates only longer answers',
   },
   pause: {
-    title: 'If you stop Claude, he stays at his desk',
+    title: 'Stays at his desk if you stop Claude',
     comes: 30,
     steps: [
       [5, 'for 5 seconds'],
@@ -101,8 +101,8 @@ export const DIALS: { readonly [id in DialId]-?: Dial } = {
       [120, 'for 2 minutes'],
       [300, 'for 5 minutes'],
     ],
-    less: 'If you stop Claude, he leaves his desk sooner',
-    more: 'If you stop Claude, he stays at his desk longer',
+    less: 'Leaves his desk sooner if you stop Claude',
+    more: 'Stays at his desk longer if you stop Claude',
   },
   screen: {
     title: 'Each screen stays up for at least',
