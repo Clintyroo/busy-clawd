@@ -13,6 +13,7 @@ import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repert
 import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, computerAt, frame } from './scenes'
 import type { Scene, Shown } from './scenes'
+import type { Finds } from './search'
 import { asYours } from './stall'
 import { SPENT } from './spent'
 import { terminal } from './terminal'
@@ -96,7 +97,7 @@ const isChoice = ({ kind }: Shelf): boolean => kind.turns.length > 1 || kind.may
 type Act = { key: string; label: string; press: () => Promise<void> }
 /** One of a kind. `isOnly` is one that he does every time. */
 type Card = { name: string; isOn: boolean; isOnly: boolean; which: number; flip: Act; only?: Act }
-type Fold = { shelf: Shelf; title: string; when: string; count: string; isOpen: boolean; always?: string; note?: string; fold: Act; all: Act; none?: Act; cards: Card[] }
+type Fold = { shelf: Shelf; title: string; when: string; count: string; isOpen: boolean; always?: string; note?: string; fold: Act; all?: Act; none?: Act; cards: Card[] }
 export type Playbill = readonly Fold[]
 
 /** Everything on it, and what each thing does. The kinds in `open` are unfolded, and `turnOver` folds one or unfolds it. */
@@ -105,6 +106,14 @@ export async function playbill($: EngineInterface, open: readonly string[], turn
 
   return SHELVES.filter(isChoice).map(shelf => foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver))
 }
+/** Only what was looked for: a kind that is called that with all it has, or else those of its cards that are. All of them are unfolded, and `goTo` goes to where that kind is. */
+export const amongFolds = (folds: Playbill, finds: Finds, goTo: (kind: string) => Promise<unknown>): Playbill =>
+  folds.flatMap(({ all: _, none: _none, note: _note, ...fold }) => {
+    const { title, when, cards } = fold
+    const found = finds(title, when) ? cards : cards.filter(({ name }) => finds(name, title, when))
+
+    return found.length === 0 ? [] : [{ ...fold, isOpen: true, cards: found, fold: { ...fold.fold, press: async () => void (await goTo(fold.shelf.kind.id)) } }]
+  })
 /** What it is called here. In a terminal it says so of one that he only does in the app. */
 const nameHere = ({ id, name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : asYours(id, name))
 function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Fold {
@@ -248,7 +257,7 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
             </Button>
             {isOpen && (
               <Box marginTop={0.6} marginBottom={0.6} flexWrap="wrap" alignItems="center" columnGap={1.5}>
-                {button(all, title)}
+                {all !== undefined && button(all, title)}
                 {none !== undefined && button(none, title)}
                 {note !== undefined && (
                   <Text size="footnote" dimColor>

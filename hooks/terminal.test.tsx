@@ -441,7 +441,7 @@ test('in his wardrobe everything is a button, and what is picked is on him at on
     await ui.press({ key: 'tab-crews' })
     const buttons = async (): Promise<unknown[]> => (await ui.findAll({ type: 'Button' })).map(({ key }) => key)
     const keys = await buttons()
-    expect(keys.length > 25).toBe(true)
+    expect(keys.length > 20).toBe(true)
     await ui.press({ key: 'crew-pirates' })
     await him.advance(200)
     expect(JSON.stringify((await textsOf(him)).map(({ text, props }) => [text, props])) === bare).toBe(false)
@@ -452,6 +452,8 @@ test('in his wardrobe everything is a button, and what is picked is on him at on
     await ui.press({ key: 'who-2' })
     expect((await ui.find({ key: 'who-2' }))?.props.label).toBe('Mini 2 (on)')
     if (placement === 'dock') expect((await picture()).includes(CLAY)).toBe(true)
+    // From the teams that went on to what there is for that one.
+    await ui.press({ key: 'tab-crews' })
     await ui.press({ key: 'undress-all' })
     expect(await buttons()).toEqual(keys)
     await ui.press({ key: 'who-0' })
@@ -590,11 +592,12 @@ test('a second Enter on what is at the end of the list undresses nobody else', a
   await $.session.start(START)
   const ui = await $.ui.mount(pane('dock'))
   const keys = async (): Promise<string[]> => (await ui.findAll({ type: 'Button' })).map(({ key = '' }) => key)
-  for (const key of ['tab-crews', 'crew-pirates', 'tab-favourites']) await ui.press({ key })
+  for (const key of ['tab-crews', 'crew-pirates', 'tab-sets']) await ui.press({ key })
   // Without him there are only the minis to undress, and the keys are where they were.
   const before = await keys()
   await ui.press({ key: 'undress' })
   expect((await keys()).slice(0, before.length)).toEqual(before)
+  await ui.press({ key: 'tab-favourites' })
   // A favourite more or less is in the list above it, so they are sent after it.
   for (const time of [1, 2]) {
     await ui.press({ key: 'star' })

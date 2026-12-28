@@ -123,5 +123,5 @@ is there all day. Whatever he holds moves in the same step as his arm. Nothing g
 
 1. Look at the drawing in the answer: is it clear what it is? Are his eyes free? Is it in the middle? The picture it names shows it as it is on the screen; look at it if you may.
 2. Better it once if it needs that, not five times.
-3. Tell the person where it is: right-click Clawd, or type `/clawd`. A costume is under Hats, Clothes or Accessories, and all of it at once under Sets, marked “(yours)”. A team is under Teams. An animation is under
+3. Tell the person where it is: right-click Clawd, or type `/clawd`. A costume is under Hats, Clothes or Accessories, and all of it at once under Sets, in the pack it is in. A team is under Teams. An animation is under
    Animations; “Only this one” beside it has him do it soon. To give it to a friend, send them the file: it goes into the same folder there.

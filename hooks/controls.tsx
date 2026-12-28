@@ -10,6 +10,8 @@ import type { Press, Setting, Settings } from './settings'
  * `settings.ts`.
  */
 
+/** All there is to set, or only what was looked for, and then without the button that has all of it back as it came. */
+type Some = Pick<Settings, 'groups'> & Partial<Pick<Settings, 'back'>>
 /** How wide a row is at most, so that its right side isn't far from its left. */
 const WIDEST = 64
 
@@ -25,7 +27,7 @@ type Where = { columns: number; isTerminal: boolean; isShort: boolean; isOld: bo
  * The whole of it. In a terminal there is more to say by some of them, and `isShort` leaves out what is under them. An old Claude
  * Code (`isOld`) has buttons that hold nothing but their label, so there a − and a + say in words what they do.
  */
-export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Settings, { columns, isTerminal, isShort, isOld }: Where) => {
+export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Some, { columns, isTerminal, isShort, isOld }: Where) => {
   const width = Math.min(WIDEST, columns)
   const beside = width >= WORDS * 2 ? WORDS : ROOM + SIGNS
   const button = ({ key, label, press, isIdle }: Press, sign?: string) => (
@@ -71,7 +73,7 @@ export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Set
           {settings.map(setting => [row(setting), !isShort && setting.hint !== undefined && <Text dimColor>{setting.hint}</Text>])}
         </Box>
       ))}
-      <Box marginTop={1}>{button(back)}</Box>
+      {back !== undefined && <Box marginTop={1}>{button(back)}</Box>}
     </Box>
   )
 }
@@ -81,7 +83,7 @@ export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Set
 /** The same here, and how much room there is for a title at least. With less than that it goes above the rest. */
 const [WIDE, BUTTONS, LEAST] = [14, 10, 18] as const
 
-export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button' | 'Text'>, { groups, back }: Settings, { columns, isNarrow }: Pick<Lent, 'columns' | 'isNarrow'>) => {
+export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button' | 'Text'>, { groups, back }: Some, { columns, isNarrow }: Pick<Lent, 'columns' | 'isNarrow'>) => {
   const isStacked = columns < LEAST + BUTTONS + WIDE
   const room = Math.min(WIDE, columns - BUTTONS)
   const button = ({ key, label, press, isIdle }: Press, sign: string) => (
@@ -136,13 +138,15 @@ export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button'
             ))}
           </Box>
         ))}
-        <Box>
-          <Button key={back.key} label={`${back.label}${back.isIdle ? ', as it all is' : ''}`} onPress={back.press}>
-            <Text size="footnote" dimColor={back.isIdle}>
-              {back.label}
-            </Text>
-          </Button>
-        </Box>
+        {back !== undefined && (
+          <Box>
+            <Button key={back.key} label={`${back.label}${back.isIdle ? ', as it all is' : ''}`} onPress={back.press}>
+              <Text size="footnote" dimColor={back.isIdle}>
+                {back.label}
+              </Text>
+            </Button>
+          </Box>
+        )}
       </Box>
     </Box>
   )

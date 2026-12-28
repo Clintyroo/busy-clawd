@@ -280,6 +280,7 @@ test('of this folder and this session only one is ever ticked, and it is the one
   await ui.press({ key: 'use-folder' })
   expect([await ticks(), await inUse()]).toEqual([[true, false], [true, undefined]])
   await ui.press({ key: 'scope-session' })
+  await ui.press({ key: 'pack-extra' })
   await ui.press({ key: 'hat-wizard' })
   await ui.press({ key: 'use-session' })
   // Other sessions in the folder still go by the folder's.
@@ -308,6 +309,7 @@ test('in a terminal it is a list, and works just the same', async ($, on) => {
   await ui.press({ key: 'scopes' })
   await ui.press({ key: 'scope-session' })
   await ui.press({ key: 'tab-hat' })
+  await ui.press({ key: 'pack-extra' })
   await ui.press({ key: 'hat-wizard' })
   await ui.press({ key: 'use-session' })
   expect(await labels(ui, ...PANEL_KEYS, 'hat-wizard')).toEqual(['[x] Costumes by folder and session', 'All sessions', 'This folder', 'This session (on)', '[ ] Use in this folder', '[x] Use in this session', 'Wizard’s hat (on)'])

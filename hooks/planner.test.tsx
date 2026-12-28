@@ -175,9 +175,15 @@ for (const surface of SURFACES) {
   test(`${surface}: it says what is on and until when, on every tab, and that can be skipped or undone`, async ($, on) => {
     const { clock, store } = engine(on, SUNDAY, { outfit: crew('pirates') })
     const ui: Ui = await $.ui.mount(pane(surface))
+    /** What they are said to be, whichever pack that is in. */
     const worn = async (): Promise<string> => {
       await go(ui, 'tab-crews')
-      return (await ui.findAll({ type: 'Button' })).filter(({ key, props }) => key?.startsWith('crew-') === true && /, on now$| \(on\)$/.test(String(props.label))).map(({ key }) => key?.slice(5)).join()
+      const found: string[] = []
+      for (const pack of ['pack-basic', 'pack-extra']) {
+        await go(ui, pack)
+        found.push((await ui.findAll({ type: 'Button' })).filter(({ key, props }) => key?.startsWith('crew-') === true && /, on now$| \(on\)$/.test(String(props.label))).map(({ key }) => key?.slice(5)).join())
+      }
+      return found.join('')
     }
     await go(ui, 'tab-schedule', 'plan-offer-sleepover')
     expect([await worn(), await keysOf(ui)]).toEqual(['pirates', []])
@@ -192,13 +198,13 @@ for (const surface of SURFACES) {
     await go(ui, await the(ui, 'plan-unskip'))
     expect(await worn()).toBe('sleepover')
     // A single thing over it goes with it, and what was picked before is as it was.
-    await go(ui, 'who-0', 'tab-hat', 'hat-crown')
+    await go(ui, 'who-0', 'tab-hat', 'pack-basic', 'hat-crown')
     expect(await read(ui)).toContain('Dressed by hand until 06:00 Back to Sleepover')
     expect([store.get('outfit'), timetableFrom(store.get('schedule')).byHand?.everyone]).toEqual([crew('pirates'), { ...crew('sleepover'), him: { ...crew('sleepover').him, hat: 'crown' } }])
     await go(ui, 'plan-back')
     expect(await worn()).toBe('sleepover')
     // A whole look is what they are to wear from now on, and only those who were given one.
-    await go(ui, 'who-0', 'tab-sets', 'set-bees-0')
+    await go(ui, 'who-0', 'tab-sets', 'pack-extra', 'set-bees-0')
     expect(store.get('outfit')).toEqual({ him: crew('bees').him, minis: crew('pirates').minis })
     expect(timetableFrom(store.get('schedule')).byHand?.everyone).toEqual({ him: crew('bees').him, minis: crew('sleepover').minis })
     // On top of that a single thing is his own again.
@@ -316,8 +322,8 @@ test('all of it can be drawn on every surface at any width, with a key and a nam
       const drawn = JSON.stringify(await ui.drawn())
       expect([what, drawn.length < 400_000, /undefined|NaN/.test(drawn)]).toEqual([what, true, false])
       if (surface !== 'desktop') expect(await ui.findAll({ type: 'Svg' })).toEqual([])
-      // Nothing here is typed or dragged.
-      for (const type of ['Input', 'Select'] as const) expect(await ui.findAll({ type })).toEqual([])
+      // Nothing here is dragged, and nothing typed but what to look for.
+      expect([(await ui.findAll({ type: 'Input' })).map(({ key }) => key), await ui.findAll({ type: 'Select' })]).toEqual([['search-0'], []])
     }
     await go(ui, 'tab-schedule')
     await looksRight('empty')

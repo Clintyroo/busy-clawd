@@ -127,8 +127,9 @@ export type Held = { kept: unknown; steps: readonly Step[] }
 /** Something being added to the schedule in the window, or changed if one has its `id` already: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
 /**
- * What the wardrobe shows: which `side` of it, and on the first of them which tab, which `pack` of costumes, by its folder, if it isn't
- * what he comes with, and who is being dressed (him, or a mini from 1) where that is only one of them. `open` has the kinds of what he does that are unfolded. An older version may have left `isActing` there
+ * What the wardrobe shows: which `side` of it, and on the first of them which tab, which `pack` of costumes, as in
+ * `packs.ts`, and who is being dressed (him, or a mini from 1) where that is only one of them. `search` is what somebody typed to find something, and
+ * how many times that was cleared. `open` has the kinds of what he does that are unfolded. An older version may have left `isActing` there
  * instead of a side, which is that he does something.
  */
 export type Shown = {
@@ -137,7 +138,8 @@ export type Shown = {
   open?: readonly string[]
   tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
-  pack?: string | null
+  pack?: string
+  search?: { typed: string; round: number }
   scope?: Scope
 }
 /**

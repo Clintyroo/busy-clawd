@@ -18,17 +18,6 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'top', clothes: 'tuxedo' },
     ],
   },
-  pirates: {
-    name: 'Pirates',
-    him: { hat: 'pirate', clothes: 'breton', accessory: 'patch' },
-    minis: [
-      { hat: 'sailor', clothes: 'breton' },
-      { hat: 'headscarf', clothes: 'breton', accessory: 'patch' },
-      { hat: 'sailor', clothes: 'breton', accessory: 'bandana' },
-      { hat: 'headscarf', clothes: 'dungarees', accessory: 'bird' },
-      { hat: 'sailor', clothes: 'breton', accessory: 'moustache' },
-    ],
-  },
   hospital: {
     name: 'Dr Clawd',
     him: { hat: 'mirror', clothes: 'lab', accessory: 'stethoscope' },
@@ -49,6 +38,17 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'chef', clothes: 'chef', accessory: 'bandana' },
       { clothes: 'tuxedo', accessory: 'moustache' },
       { hat: 'mushroom', clothes: 'apron' },
+    ],
+  },
+  pirates: {
+    name: 'Pirates',
+    him: { hat: 'pirate', clothes: 'breton', accessory: 'patch' },
+    minis: [
+      { hat: 'sailor', clothes: 'breton' },
+      { hat: 'headscarf', clothes: 'breton', accessory: 'patch' },
+      { hat: 'sailor', clothes: 'breton', accessory: 'bandana' },
+      { hat: 'headscarf', clothes: 'dungarees', accessory: 'bird' },
+      { hat: 'sailor', clothes: 'breton', accessory: 'moustache' },
     ],
   },
   site: {

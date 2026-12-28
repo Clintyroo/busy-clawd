@@ -138,7 +138,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 ![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
 
-**Right-click him, or type `/clawd`.** His wardrobe has three tabs. Under **Cosmetics** there are 21 teams that dress all six of them at once, and about 130 hats, clothes and accessories to mix yourself, for him or for any mini.
+**Right-click him, or type `/clawd`.** His wardrobe has three tabs. Type to search everything in it. Under **Cosmetics** there are 21 teams that dress all six of them at once, and about 130 hats, clothes and accessories to mix yourself, for him or for any mini.
 
 - **Favourites** keep the looks you like.
 - **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
@@ -162,7 +162,7 @@ A few seconds later it is in his wardrobe, without a restart. A costume fits him
 
 - **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The wardrobe says where that is on your computer. Updates never touch it.
 - **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It is under Teams, and can be scheduled like the others.
-- **A folder in `costumes` is a pack,** and goes by the folder's name in the wardrobe, next to **Originals**, which is all he comes with. Files that are in no folder are under **Yours**.
+- **A folder in `costumes` is a pack,** and goes by the folder's name in the wardrobe, next to his own two, **Basic** and **Extra**. Files that are in no folder are under **Yours**.
 - **To give one to a friend,** send the file, or the folder for a whole pack. It goes into the same place there.
 - **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, it is left out and the wardrobe says why. Everything else is still there.
 - **Claude Code asks you** before it writes there, as it does for anything in that folder.
@@ -289,6 +289,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/wardrobe.ts` | everything there is to wear, and how it goes on him |
 | `hooks/costumes.ts` | the hats, clothes and accessories themselves |
 | `hooks/crews.ts` | who wears what in each team |
+| `hooks/packs.ts` | which pack each of those is in: Basic, Extra, or a folder of your own |
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/tiny.ts` | the tiny ones: agents of an agent |
 | `hooks/keeper.ts` | the one way that anything picked is kept: here, in other sessions, and until the store can take it |
@@ -301,6 +302,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/places.ts` | costumes for one folder or one session, and which of them counts |
 | `hooks/scopes.tsx` | the panel for that |
 | `hooks/window.tsx` | the wardrobe's window |
+| `hooks/search.ts` | finds what you type in it |
 | `hooks/planner.tsx` | its Schedule tab |
 | `hooks/schedule.ts` | the rules about time: what they wear when |
 | `hooks/timetable.ts` | the schedule and its clock |
