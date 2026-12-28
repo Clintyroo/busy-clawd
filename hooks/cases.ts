@@ -138,9 +138,10 @@ export const shield = (x: number, y: number, w: number, h: number, t: number, le
   // In a terminal it goes by whole rows.
   const step = paint.isCoarse ? DOWN : 1
   const up = Math.round((h * (1 - there)) / step) * step
+  const low = up === 0 ? y + h : Math.round((y + h - up) / step) * step
   const gives = t > THUD && t < THUD + GIVES ? Math.sin(((t - THUD) / GIVES) * Math.PI) : 0
-  within(x, y, x + w, y + h - up, () => {
-    r(x, y - up, w, h, INK)
+  within(x, y, x + w, low, () => {
+    r(x, y, w, h, INK)
     if (paint.isCoarse) coarseEmblem(x + w / 2, y - up, h)
     else emblem(x + w / 2, y + 1 - up - half(gives), h - 2, t >= GLINTS && glintAt(t) <= GLINT ? glintAt(t) : undefined)
   })

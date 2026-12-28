@@ -87,12 +87,12 @@ const STORIES: [string, Story][] = [
   ['out of usage, and back', { news: [[5, { act: 'spent' }], [90, { act: 'idle' }]], frames: 140 }],
   ['a command still runs', { from: { shell: 'running' }, frames: 40 }],
   ['a watch has news and ends', { from: { watch: 'running' }, news: [[20, { news: 1 }], [60, { watch: 'completed' }]], frames: 110 }],
-  ...COMPUTERS.map((computer): [string, Story] => [`he won't do it at ${computer}`, { from: { act: 'reply', computer }, news: [[10, { act: 'pause', refusals: 1 }]], frames: 90 }]),
+  ...COMPUTERS.map((computer): [string, Story] => [`a shield comes down at ${computer}`, { from: { act: 'reply', computer }, news: [[10, { act: 'shielded' }], [110, { act: 'think' }]], frames: 150 }]),
   ...SILLIES.flatMap(({ name, lasts, isAtDesk }, which) => {
     const silly = (act: 'think' | 'ponder', computer = 0): Story => ({ from: { act, computer, silly: which }, frames: lasts * 3 + 6, set: { silly: { which, t: 0 } } })
     return [...COMPUTERS.map((computer): [string, Story] => [`${name} at ${computer}`, silly('think', computer)]), ...(isAtDesk === true ? [] : [[`${name} on his feet`, silly('ponder')] as [string, Story]])]
   }),
-  ["he won't do it on his feet", { from: { act: 'ponder' }, news: [[30, { act: 'idle', refusals: 1 }]], frames: 100 }],
+  ['a shield comes down while he is on his feet', { from: { act: 'ponder', computer: 2 }, news: [[30, { act: 'shielded' }]], frames: 130 }],
 ]
 const PASTIMES = IDLES.map(({ name, lasts }, idle): [string, Story] => [name, { idle, frames: lasts * 3 }])
 /** In these there is something in front of him, whatever he has on. */

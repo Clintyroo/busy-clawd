@@ -138,12 +138,11 @@ test('he minds the second failed try in a row, or the first if nothing comes aft
   expect(from(after(), 'triesAgain').line.waits).toEqual({})
 })
 
-test('messages and refusals are numbered each by itself, and only the latest are kept', () => {
+test('messages are numbered, and only the latest are kept', () => {
   const letter: News = { is: 'letter', way: 'in' }
-  const refused = after(...BUSY, letter, ends('refusal'), asked(), begins(), letter, ends('refusal'))
-  expect([doingOf(refused).mail, doingOf(refused).refusals]).toEqual([[{ id: 1, way: 'in' }, { id: 2, way: 'in' }], 2])
-  const many = after(...BUSY, ...Array.from({ length: 20 }, () => letter), ends('refusal'))
-  expect([doingOf(many).mail?.map(({ id }) => id), doingOf(many).refusals]).toEqual([[13, 14, 15, 16, 17, 18, 19, 20], 1])
+  expect(doingOf(after(...BUSY, letter, ends(), asked(), begins(), letter, ends())).mail).toEqual([{ id: 1, way: 'in' }, { id: 2, way: 'in' }])
+  const many = after(...BUSY, ...Array.from({ length: 20 }, () => letter), ends())
+  expect(doingOf(many).mail?.map(({ id }) => id)).toEqual([13, 14, 15, 16, 17, 18, 19, 20])
   // He has no hands free for one, or no response to read it in.
   expect(doingOf(after(...BUSY, { is: 'compacts', id: 1 }, letter)).mail).toBe(undefined)
   expect(doingOf(after(letter)).mail).toBe(undefined)
@@ -209,13 +208,33 @@ test('what is left running beside him goes on until the last is over, however he
   expect([doingOf(from(two, note)).news, doingOf(from(watches, note, note)).news, doingOf(from(watches, { ...note, isMeanwhile: true })).news]).toEqual([undefined, 2, undefined])
 })
 
+test('a shield is there from a refusal on, or while you are asked how to go on, and until something new happens', () => {
+  const refused = after(...BUSY, writes('code'), ends('refusal'))
+  expect([actOf(refused), refused.isAtDesk, actOf(after(asked(), begins(), ends('refusal'))), actOf(after(...BUSY, ends('aborted')))]).toEqual(['shielded', true, 'shielded', 'idle'])
+  // His agents have nothing to do with it, nor has anything that runs beside him.
+  const withAgent = from(after(...BUSY, began('a')), ends('refusal'))
+  expect([actOf(withAgent), actOf(from(withAgent, ended('a'))), actOf(from(refused, command('b'), { is: 'over', id: 'b', how: 'completed' }))]).toEqual(['shielded', 'shielded', 'shielded'])
+  // However long he has sat there, he goes on at the same computer.
+  const next = from(refused, { is: 'endedAt', at: 0 }, asked(), 'comesUp')
+  expect([actOf(next), actOf(from(next, begins(9e9))), from(next, begins(9e9)).computer]).toEqual(['shielded', 'think', refused.computer])
+  expect([actOf(from(refused, 'startsOver')), actOf(from(refused, { is: 'compacts', id: 1 }, { is: 'compacted', id: 1, isDone: true }))]).toEqual(['idle', 'idle'])
+  // A request that is stopped is no more than a hint, as Claude Code may go on by itself. It counts until something has got through.
+  const flagged = from(after(...BUSY), 'flagged', 'answered')
+  expect([actOf(flagged), actOf(from(flagged, 'waitsForYou')), actOf(from(flagged, 'asks', 'maybeThrough'))]).toEqual(['ponder', 'ponder', 'ponder'])
+  const isAsked = from(flagged, 'asks', 'waitsForYou')
+  expect([actOf(isAsked), actOf(from(isAsked, 'answered', 'asks')), actOf(from(isAsked, 'answered', ends('aborted'))), actOf(from(isAsked, 'through', 'thinks'))]).toEqual(['shielded', 'think', 'shielded', 'think'])
+  expect([actOf(from(flagged, 'asks', 'through', 'waitsForYou')), actOf(from(flagged, ends(), asked(), begins(), 'asks', 'waitsForYou')), actOf(after(...BUSY, 'waitsForYou'))]).toEqual(['ponder', 'ponder', 'ponder'])
+})
+
 test('loaded afresh he picks up where he was', () => {
-  const was = after(...BUSY, writes('code'), { is: 'letter', way: 'in' }, began('a'), ends('refusal'))
+  const was = after(...BUSY, writes('code'), { is: 'letter', way: 'in' }, began('a'), ends('aborted'))
   const now = after({ is: 'reloaded', last: doingOf(was) })
-  expect(doingOf(now)).toEqual({ act: 'idle', task: 'code', computer: was.computer, helpers: [], born: 1, mail: [{ id: 1, way: 'in' }], refusals: 1, copy: 1 })
+  expect(doingOf(now)).toEqual({ act: 'idle', task: 'code', computer: was.computer, helpers: [], born: 1, mail: [{ id: 1, way: 'in' }], copy: 1 })
+  // With a shield on his screen that is still there.
+  const refused = after({ is: 'reloaded', last: doingOf(from(was, asked(), begins(), ends('refusal'))) })
+  expect([doingOf(refused).act, refused.isAtDesk]).toEqual(['shielded', true])
   // And he goes on counting from there, or one of them would be taken for the last.
-  const { mail, refusals } = doingOf(from(now, ...BUSY, { is: 'letter', way: 'in' }, ends('refusal')))
-  expect([mail?.map(({ id }) => id), refusals]).toEqual([[1, 2], 2])
+  expect(doingOf(from(now, ...BUSY, { is: 'letter', way: 'in' }, ends())).mail?.map(({ id }) => id)).toEqual([1, 2])
 })
 
 test('there is a note while anything waits for its time, through `/clear` and a reload, until the last of it has gone off', () => {
@@ -262,7 +281,7 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
     () => ({ is: 'comesUp' }),
     () => ends(one(['answer', 'answer', 'refusal', 'error', 'aborted'])),
     () => ({ is: 'endedAt', at }),
-    () => ({ is: one(['toldNo', 'asks', 'asks', 'answered', 'thinks', 'triesAgain', 'triesAgain', 'stuck', 'maybeThrough', 'through', 'through', 'startsAgents', 'sends']) }),
+    () => ({ is: one(['toldNo', 'asks', 'asks', 'flagged', 'waitsForYou', 'answered', 'thinks', 'triesAgain', 'triesAgain', 'stuck', 'maybeThrough', 'through', 'through', 'startsAgents', 'sends']) }),
     () => (random() < 0.1 ? { is: 'startsOver' } : { is: 'thinks' }),
     () => writes(act, random() < 0.2 ? id : undefined),
     () => tool(id, act),
@@ -326,6 +345,7 @@ test('whatever happens, in any order, this always holds', () => {
       holds(doing.act !== 'ponder' || !now.isAtDesk, 'he thinks on his feet at his desk')
       holds(!['ponder', 'think'].includes(doing.act) || now.isInTurn, 'he thinks about nothing')
       holds(doing.act !== 'stuck' || now.line.isStuck, 'he is stuck with nothing')
+      holds(doing.act !== 'shielded' || (now.line.shield === 'down' && now.isAtDesk), 'there is a shield for no reason, or he is not at his desk')
       holds((doing.mail ?? []).every(({ id }, i, all) => i === 0 || id === (all[i - 1]?.id ?? 0) + 1) && (doing.mail?.length ?? 0) <= 8, 'a message is lost')
       holds(waits(now).length <= 2 + now.team.lingering.length + 1 + now.aside.running.length, 'he waits for something that is over')
       mind = now
@@ -335,6 +355,6 @@ test('whatever happens, in any order, this always holds', () => {
     mind = [ends(), ...ids.map(id => ended(id)), { is: 'forgotten', kind: 'command' } as const, ...mind.compactions.map(id => ({ is: 'compacted', id }) as const)].reduce((now, news) => hear(now, news, given), mind)
     for (let i = 0; i < 20 && waits(mind).length > 0; i++) mind = waitsOf(mind).flatMap(some => Object.values(some)).reduce((now, { then }) => hear(now, then, given), mind)
     holds(waits(mind).length === 0, 'he still waits for something')
-    holds(['idle', 'done', 'pause', 'lost', 'spent'].includes(actOf(mind)), `he goes on with ${actOf(mind)}`)
+    holds(['idle', 'done', 'pause', 'lost', 'shielded', 'spent'].includes(actOf(mind)), `he goes on with ${actOf(mind)}`)
   }
 })
