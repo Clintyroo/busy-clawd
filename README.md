@@ -154,25 +154,15 @@ Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and the
 
 ![In a terminal, Clawd thinks, runs a command, edits code beside a mini, sends it a paper plane, writes a reply and celebrates](docs/terminal.gif)
 
-He does the same things there at half his size, made of nothing but text, with room for one mini.
-
-- **He needs the fullscreen layout,** because the classic one has no spot for a mod beside the message box, **and a window at least 15 rows high.** If you don't see him, type `/tui fullscreen`, or make it taller.
-- **In the way?** `/clawd off` sends him away from a terminal's fullscreen layout, and `/clawd on` has him back. It's also in his wardrobe, under **Settings**.
-- **In the classic layout he is an experiment.** Type `/clawd on`, and he stands above the message box while Claude works, in windows at least 24 rows high. Now and then a piece of him may stay behind in the scrollback. `/clawd off` turns him off again.
-- **He looks odd?** Type `/clawd`, pick **Settings** and change **Look in the terminal**: **Blocks** is finer, and **Quarters** works with nearly every font.
-- **It's new.** He was tested on Windows. If something is off in your terminal, please [open an issue](https://github.com/samyin999/busy-clawd/issues) and say which one you use.
+- **Don't see him?** Type `/tui fullscreen`.
+- **In the way?** `/clawd off` sends him away, and `/clawd on` brings him back.
+- **Looks odd?** Type `/clawd` and change **Look in the terminal** under **Settings**.
 
 ## Good to know
 
-| Where | Is he there? |
-|---|---|
-| Desktop app, Code tab | Yes, in sessions on your computer. Not in SSH or WSL sessions |
-| Terminal, also the one inside VS Code | Yes, in the fullscreen layout. In the classic one if you turn him on |
-| VS Code's chat panel, Cowork, claude.ai, phones | No, mods can't draw him there |
-
-- **He needs Claude Code 2.1.334 or newer.** Before 2.1.337 his wardrobe is a plain list.
-- **He hides while Claude asks you something,** and while the app has a session paused. He is back with your next message.
-- **Narrow windows** show fewer minis. If **animations are turned off** on your computer he holds still, unless you set **Movement** to **Always** in his wardrobe, under Settings.
+- **Where he works:** the desktop app's Code tab and the terminal, with Claude Code 2.1.334 or newer. Not on claude.ai, in Cowork or on phones, and not in VS Code's chat panel yet.
+- **He hides while Claude asks you something,** and is back with your next message.
+- **He doesn't move?** Animations are turned off on your computer. Set **Movement** to **Always** in his wardrobe.
 
 ## Privacy
 
