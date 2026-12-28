@@ -228,6 +228,22 @@ test('he goes on typing for days just as he did at first, and drawn afresh he is
   expect([Object.keys(live.shown ?? {}), (live.shown?.t ?? 0.5) * 3 - Math.round((live.shown?.t ?? 0.5) * 3)]).toEqual([['act', 't'], 0])
 })
 
+test('whenever it rings, there are letters on his page for him to look at once he is up, and it does not slide any more', () => {
+  for (let when = 0; when < 40; when += 3) {
+    const { live, tell, play, set } = film(out())
+    play(60 + when)
+    set(UNTIL)
+    tell(doing('idle'))
+    const pages = new Set<string>()
+    // From just before he lifts his head until he clears the page.
+    play(200, parts => {
+      if (live.scene === 'nap' && live.rung !== undefined && live.rung >= 20 && live.rung < 40) pages.add(`${zsIn(parts)} ${isTurning(parts)}`)
+    })
+    const [page = ''] = pages
+    expect([when, pages.size, Number(page.split(' ')[0]) >= 6, page.endsWith('false')]).toEqual([when, 1, true, true])
+  }
+})
+
 test('asleep for hours, hardly anything is drawn but the letters he types, and he never sleeps standing up', () => {
   for (const [how, more] of WAYS) {
     const { live, play, set } = film(out(more))
