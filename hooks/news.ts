@@ -88,3 +88,5 @@ export type News =
   | { is: 'fills'; full: number }
   /** You wrote something while he works, and Claude has it now. */
   | { is: 'page' }
+  /** A command of his has failed. */
+  | { is: 'mishap' }

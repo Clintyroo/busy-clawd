@@ -317,6 +317,9 @@ const RESTS: Record<ScreenAct, (t: number) => number> = {
   stuck: signalRest,
 }
 export const restOf = ({ act, t }: Shown): number => (act === 'zeds' || act === 'plan' || act === 'lock' ? t : RESTS[act](t))
+/** Which command on a terminal is the last, by its round. At rest there is only a prompt after it. And from when on its last line is there. */
+export const roundAt = (t: number, isAtRest: boolean): number => Math.floor(t / 60) - (isAtRest && t > 0 && t % 60 === 0 ? 1 : 0)
+export const printedAt = (round: number): number => round * 60 + 48
 /** Before anything has been written: a prompt waiting. */
 const blank = (x: number, y: number, w: number, h: number, t: number): void => {
   r(x, y, w, h, BLACK)

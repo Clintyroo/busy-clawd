@@ -1,8 +1,8 @@
 import type { Doing } from '../types'
 import type { Live } from './motion'
 import { ease } from './pixels'
-import { isScreenAct } from './scenes'
-import { isFull, isTrying, nods, PAGE, SLIPS } from './trials'
+import { isScreenAct, printedAt, roundAt } from './scenes'
+import { isFull, isTrying, nods, PAGE, SLIPS, WINCES, winces } from './trials'
 import type { Pile, Trial, Trying } from './trials'
 
 /**
@@ -13,7 +13,7 @@ import type { Pile, Trial, Trying } from './trials'
 /** Tenths of a second in a frame. */
 const FRAME = 1 / 3
 /** What he takes notice of for a moment, whatever he is doing, by the trial it belongs to. He finishes with one before the next. */
-type Notice = 'page'
+type Notice = 'mishap' | 'page'
 export type Trials = {
   /**
    * The pile: how high it is, and was told to be, in his pixels; how many frames it has been coming up and going down, and whether it only
@@ -25,6 +25,9 @@ export type Trials = {
   seen: Readonly<Record<Notice, number>>
   due: { [what in Notice]?: number }
   minds?: { what: Notice; t: number; onto?: number }
+  /** For how many frames a command that failed has yet to be marked on his terminal, and how many it is since he last winced. */
+  failed?: number
+  calm: number
 }
 const isOn = (live: Live, id: Trial): boolean => isTrying(id, live.chosen)
 
@@ -94,15 +97,43 @@ const pileOf = ({ trials: { pile } }: Live): Pile | undefined => {
 const [LATE, STILL] = [90, 60] as const
 /** When your page only stands there. */
 const STANDS = 6
-const LASTS: Readonly<Record<Notice, number>> = { page: SLIPS }
-const countsOf = ({ written = 0 }: Doing): Trials['seen'] => ({ page: written })
+const LASTS: Readonly<Record<Notice, number>> = { mishap: WINCES, page: SLIPS }
+/** He winces once a minute at most, in frames, however many commands fail. The red line is there for each. */
+const MINUTE = 1800
+const countsOf = ({ written = 0, mishaps = 0 }: Doing): Trials['seen'] => ({ mishap: mishaps, page: written })
 /** Takes in what he was just told: whatever there is one more of is due. */
 export const hearTrials = (live: Live): void => {
   const { trials, doing } = live
   const counts = countsOf(doing)
-  for (const what of Object.keys(counts) as Notice[]) if (counts[what] > trials.seen[what] && isOn(live, what)) trials.due[what] ??= 0
+  for (const what of Object.keys(counts) as Notice[]) {
+    if (counts[what] <= trials.seen[what] || !isOn(live, what)) continue
+    if (what === 'mishap') trials.failed = 0
+    if (what !== 'mishap' || trials.calm >= MINUTE) trials.due[what] ??= 0
+  }
   trials.seen = counts
 }
+/** Frames for the red line to go across. */
+const REDDENS = 6
+/** What there is on his terminal with less motion: the last line it printed is the red one. */
+export const STILL_RED = { rounds: [0], by: 1 }
+/** Marks a command that failed on his terminal, once that is what he has in front of him. The line goes on up with all the others. */
+const redden = (live: Live, isStill: boolean): void => {
+  const { trials, shown, scene } = live
+  const red = shown?.red
+  if (red !== undefined && red.by < 1 && shown !== undefined && shown.t >= printedAt(red.rounds.at(-1) ?? 0)) red.by = Math.min(1, red.by + 1 / REDDENS)
+  // Held still there is only the last one, until the next command.
+  if (isStill && scene === 'command') delete shown?.red
+  if (trials.failed === undefined) return
+  trials.failed += 1
+  if (trials.failed > LATE) return void delete trials.failed
+  if (shown?.act !== 'command' || (isStill && scene === 'command')) return
+  const round = roundAt(shown.t, scene !== 'command' || live.finishing !== undefined || live.isResting === true)
+  // The one before it may still be in sight.
+  shown.red = { rounds: [...(red?.rounds ?? []).filter(one => one !== round).slice(-1), round], by: 0 }
+  delete trials.failed
+}
+/** Whether he can see it: the red line is on its way, or he has a plan in front of him and won't get one. */
+const hasSeen = ({ trials, shown }: Live): boolean => shown?.act === 'plan' || (trials.failed === undefined && (shown?.red === undefined || shown.red.by > 0))
 /** Whether he only sits at his work or thinks, and has his eyes and hands to himself. */
 const isFree = ({ scene, swap, arriving, show, stop, isLookingUp, isChanging, shake }: Live): boolean =>
   (scene === 'ponder' || scene === 'think' || isScreenAct(scene)) && swap === undefined && arriving === undefined && show === undefined && stop === undefined && isLookingUp !== true && isChanging !== true && shake === undefined
@@ -117,14 +148,16 @@ const notice = (live: Live, isStill: boolean): void => {
   }
   for (const what of Object.keys(due) as Notice[]) {
     due[what] = (due[what] ?? 0) + 1
-    if ((due[what] ?? 0) > LATE || !isOn(live, what)) delete due[what]
+    if ((due[what] ?? 0) > LATE || !isOn(live, what) || (isStill && what === 'mishap')) delete due[what]
   }
-  const [what] = Object.keys(due) as Notice[]
-  if (what === undefined || !isFree(live)) return
+  // A command that failed comes before a page, once he can see that it did.
+  const what = due.mishap !== undefined ? 'mishap' : due.page !== undefined ? 'page' : undefined
+  if (what === undefined || !isFree(live) || (what === 'mishap' && !hasSeen(live))) return
   // Whatever silly thing he is at he puts away first.
   if (live.silly !== undefined) return void (live.silly.away ??= 0)
   const isOnto = what === 'page' && pile.high > 0 && pile.risen === RISES
   trials.minds = { what, t: 0, ...(isOnto && { onto: pile.high }) }
+  if (what === 'mishap') trials.calm = 0
   delete due[what]
 }
 /** Whether he has to stay where he is until he is done with it. */
@@ -136,20 +169,23 @@ export const isMinding = ({ trials }: Live): boolean => trials.minds !== undefin
 export const trialsFrom = (live: Pick<Live, 'doing' | 'chosen' | 'scene' | 'arriving'>): Trials => {
   const high = isTrying('pile', live.chosen) && live.arriving === undefined ? (live.doing.pile ?? 0) * PAGE : 0
 
-  return { pile: { high, told: high, risen: live.scene === 'bar' ? 0 : RISES, ducked: 0, isLess: false, rests: 0, give: 0 }, seen: countsOf(live.doing), due: {} }
+  return { pile: { high, told: high, risen: live.scene === 'bar' ? 0 : RISES, ducked: 0, isLess: false, rests: 0, give: 0 }, seen: countsOf(live.doing), due: {}, calm: MINUTE }
 }
 /** One frame of all that. `walksThrough` is while he passes the time where the pile would be. */
 export const tryOn = (live: Live, isStill: boolean, walksThrough: boolean): void => {
+  live.trials.calm += 1
+  redden(live, isStill)
   notice(live, isStill)
   movePile(live, isStill, walksThrough)
 }
 /** Whether any of it moves, and so there is something new to draw every frame. */
-export const isTryingOn = ({ trials: { pile, minds } }: Live): boolean => minds !== undefined || pile.falls !== undefined || pile.ducked > 0 || (pile.risen > 0 && pile.risen < RISES) || pile.from !== undefined
+export const isTryingOn = ({ trials: { pile, minds }, shown }: Live): boolean => minds !== undefined || (shown?.red !== undefined && shown.red.by > 0 && shown.red.by < 1) || pile.falls !== undefined || pile.ducked > 0 || (pile.risen > 0 && pile.risen < RISES) || pile.from !== undefined
 /** What there is of it to draw. With less motion a page is simply there for a while, and he doesn't nod. */
 export const tryingOf = (live: Live, isStill = false): Trying | undefined => {
   const pile = pileOf(live)
   const { minds } = live.trials
-  if (minds === undefined) return pile && { pile }
+  if (minds === undefined || (isStill && minds.what === 'mishap')) return pile && { pile }
+  if (minds.what === 'mishap') return { pile, minds: winces(minds.t) }
   const page = { t: isStill ? STANDS : minds.t, onto: minds.onto }
 
   return { pile, page, minds: isStill ? undefined : nods(minds.t) }

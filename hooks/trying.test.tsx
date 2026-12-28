@@ -10,12 +10,12 @@ import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, stillOf,
 import type { Live } from './motion'
 import type { News } from './news'
 import { test } from './patient'
-import { LINE, PAPER } from './pixels'
+import { LINE, PAPER, RED } from './pixels'
 import type { Chosen } from './repertoire'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 import { PAGES, pagesFor, TRIAL } from './trials'
-import { isTryingOn, THROUGH_IT } from './trying'
+import { isTryingOn, STILL_RED, THROUGH_IT } from './trying'
 
 // What is being tried out: what he hears of each if it is ticked, what comes of it, and that there is nothing of it if it isn't.
 
@@ -264,10 +264,86 @@ test('with less motion your page is only there for a while, and he holds still',
   expect([new Set(all).size, there >= 58 && there <= 62, stillOf(live).trying]).toEqual([2, true, undefined])
 })
 
+// ---- A command that failed ----
+
+/** How wide the red lines on his screen are, from the top one down. */
+const redsOf = (parts: readonly Part[]): number[] => parts.filter(([x, , , h, color]) => color === RED && x > 48 && h === 4).map(([, , w]) => w)
+
+test('a command that failed leaves a red line, and he winces, but no more than once a minute', () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const live = start({ act: 'command', computer })
+    play(live, 100)
+    let mishaps = 0
+    /** It fails, he thinks, and the next begins: how often the red line jumped, how wide it got, and whether he winced. */
+    const fails = (): { jumps: number; wide: number; winces: boolean } => {
+      hear(live, at({ act: 'think', computer, mishaps: (mishaps += 1) }))
+      let [jumps, wide, winces, before] = [0, 0, false, redsOf(drawn(live)).at(-1) ?? 0]
+      play(live, 60, parts => {
+        const now = redsOf(parts).at(-1) ?? 0
+        if (now - before > 7) jumps += 1
+        if (betweenOf(live).trying?.minds?.look === 'shut') winces = true
+        ;[before, wide] = [now, Math.max(wide, now)]
+        expect(isInside(parts)).toBe(true)
+      })
+      return { jumps, wide, winces }
+    }
+    const next = (frames: number): void => {
+      hear(live, at({ act: 'command', computer, mishaps }))
+      play(live, frames)
+    }
+    const { wide } = fails()
+    expect([computer, wide >= 32, live.trials.calm < 60]).toEqual([computer, true, true])
+    // It stays until the next has begun, and goes up with the others.
+    next(120)
+    expect([computer, redsOf(drawn(live)).length]).toEqual([computer, 1])
+    expect([computer, fails()]).toEqual([computer, { jumps: 0, wide, winces: false }])
+    expect([computer, redsOf(drawn(live)).length >= 1]).toEqual([computer, true])
+    next(900)
+    expect([computer, redsOf(drawn(live)).length]).toEqual([computer, 0])
+    next(900)
+    expect([computer, fails().winces]).toEqual([computer, true])
+  }
+})
+
+test('one that was too quick to be shown is red as well, and with less motion there is only the red line', () => {
+  const live = start({ act: 'read', task: 'read' })
+  play(live, 60)
+  hear(live, at({ act: 'think', mishaps: 1 }))
+  let winces = false
+  play(live, 60, () => (winces ||= betweenOf(live).trying?.minds !== undefined))
+  expect([live.shown?.act, redsOf(drawn(live)).length, winces]).toEqual(['command', 1, true])
+
+  const still = start({ act: 'command' })
+  play(still, 60, undefined, true)
+  hear(still, at({ act: 'think', mishaps: 1 }))
+  play(still, 90, () => expect(stillOf(still).trying).toBe(undefined), true)
+  expect(still.shown?.red !== undefined).toBe(true)
+  // As it is drawn then: the last line there is.
+  expect(redsOf(frame('think', 18, 0, { act: 'command', t: 18, red: STILL_RED })).length).toBe(1)
+  hear(still, at({ act: 'command', mishaps: 1 }))
+  play(still, 30, undefined, true)
+  expect([still.scene, still.shown?.red]).toEqual(['command', undefined])
+})
+
+// ---- Two at once ----
+
+test('he winces first and then nods, and never both at once', () => {
+  const live = start({ act: 'command', pile: 6 })
+  play(live, 60)
+  hear(live, at({ act: 'think', pile: 6, mishaps: 1, written: 1 }))
+  const order: string[] = []
+  play(live, 150, parts => {
+    const { minds } = live.trials
+    if (minds !== undefined && order.at(-1) !== minds.what) order.push(minds.what)
+    expect(isInside(parts)).toBe(true)
+  })
+  expect([order, highOf(drawn(live)), redsOf(drawn(live)).length]).toEqual([['mishap', 'page'], 14.5, 1])
+})
+
 // ---- Whatever isn't ticked ----
 
 test('without a tick he is drawn exactly as if there were nothing of it, whatever he is told', () => {
-  const more: Partial<Doing> = { pile: PAGES, written: 3 }
+  const more: Partial<Doing> = { pile: PAGES, written: 3, mishaps: 3 }
   for (const act of ['idle', 'think', 'command', 'compact', 'ponder'] as const) {
     const [plain, told] = [start({ act }, { 'idle/*': false }), start({ act, ...more }, { 'idle/*': false })]
     const frames: string[] = []
@@ -334,6 +410,13 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
       await $.prompt.submit({ text: 'and this', turnId: `t${now.turns}`, origin: { kind }, ...more } as never)
       await settle()
     },
+    /** Claude runs something, which answers this. */
+    runs: async (tool: string, answer: object, more: object = {}): Promise<unknown> => {
+      now.answer = answer
+      const done = await $.tool.call({ tool, ...more } as never)
+      await settle()
+      return done
+    },
     measures: async (): Promise<void> => {
       await $.session.measure({ context: { tokens: now.tokens, window: 1_000_000 }, rateLimits: [], changed: ['context'] } as never)
       await settle()
@@ -379,13 +462,34 @@ test('only what you write yourself while he works is a page of yours', async ($,
   expect(last()?.written).toBe(3)
 })
 
+test('only a command of his own that ran and failed is a mishap', async ($, on) => {
+  const { starts, begins, runs, last } = session($, on, only('mishap'))
+  await starts()
+  await begins()
+  const failed = (text: string): object => ({ result: `Error: ${text}`, text, isError: true })
+  const [bad, stopped] = [failed('Exit code 1\nno'), failed('Exit code 137\n[Request interrupted by user for tool use]')]
+  // A search that finds nothing, one that isn't allowed, one that you stopped, one of an agent, and a tool that is no command.
+  await runs('Bash', { result: { stdout: '', returnCodeInterpretation: 'No matches found' }, text: '(Bash completed with no output)' })
+  await runs('Bash', failed('The user doesn’t want to proceed with this tool use. Exit code 1'))
+  await runs('Bash', stopped)
+  await runs('Bash', { deny: 'Exit code 1' })
+  await runs('Bash', bad, { agentId: 'a' })
+  await runs('Grep', bad)
+  await runs('Agent', bad)
+  expect(last()?.mishaps).toBe(undefined)
+  expect((await runs('Bash', bad)) as object).toEqual(bad)
+  await runs('PowerShell', bad)
+  expect(last()?.mishaps).toBe(2)
+})
+
 test('with nothing of it ticked, nothing is looked at for it', async ($, on) => {
-  const { starts, begins, asks, measures, writes, asked, seen, now } = session($, on, {})
+  const { starts, begins, asks, measures, writes, runs, asked, seen, now } = session($, on, {})
   now.tokens = 399_000
   await starts()
   await begins()
   await asks()
   await measures()
   await writes('composer')
-  expect([asked, seen.length > 0, seen.some(({ pile, written }) => pile !== undefined || written !== undefined)]).toEqual([[], true, false])
+  await runs('Bash', { result: 'Error: Exit code 1', isError: true, text: 'Exit code 1' })
+  expect([asked, seen.length > 0, seen.some(({ pile, written, mishaps }) => pile !== undefined || written !== undefined || mishaps !== undefined)]).toEqual([[], true, false])
 })

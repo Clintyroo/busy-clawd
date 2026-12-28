@@ -80,8 +80,9 @@ const COUNTED = [
   ['headshake', 'refusals'],
   // Something that is being watched has news.
   ['news', 'news'],
-  // Being tried out: you wrote something while he works.
+  // Being tried out: you wrote something while he works, and a command failed.
   ['page', 'written'],
+  ['mishap', 'mishaps'],
 ] as const
 type Happening = { is: 'message'; way: Mail['way']; to?: number } | { is: (typeof COUNTED)[number][0] }
 export type Moment = { id: number } & Happening
@@ -428,7 +429,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return pile === mind.pile || mind.compactions.length > 0 ? mind : { ...mind, pile }
     }
     case 'page':
-      return mind.isInTurn ? happens(mind, { is: 'page' }) : mind
+    case 'mishap':
+      return mind.isInTurn ? happens(mind, { is: news.is }) : mind
   }
 }
 /** Takes in what has happened. If the very same mind comes back, nothing has changed. Another one may still know just the same. */

@@ -40,6 +40,9 @@ const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)
 const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command', monitor: 'watch' }
 /** Who wants something, if it isn't somebody who has written it here. */
 const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule'>> = { 'task-notification': 'note', peer: 'agent', 'scheduled-trigger': 'schedule' }
+/** What a command answers that failed, at the very beginning. One that you stopped says so right after it, and one that wasn't allowed to run begins in another way. */
+const COMMAND = /^(Bash|PowerShell)$/
+const FAILED = /^Exit code \d+(?!\d|\s*\[Request interrupted)/
 /** Somebody who writes here himself, on this computer or another of his. */
 const YOU: readonly string[] = ['composer', 'bridge', 'sdk']
 /** Why a response ended in an error, as far as that matters to him. */
@@ -270,6 +273,8 @@ export const register: Register = on => {
       if (e.tool === 'Monitor' && typeof taskId === 'string' && endsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: taskId, kind: 'watch' }, ...(typeof timeoutMs === 'number' && timeoutMs > 0 && { lasts: timeoutMs }) })
       if (e.tool === 'TaskStop' && typeof task_id === 'string') report($, { is: 'over', id: task_id, how: 'stopped' })
       if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) report($, { is: 'letter', way: 'out' })
+      // Claude Code says itself that a search which found nothing is no failure.
+      if (isTried('mishap') && COMMAND.test(e.tool) && done.isError === true && FAILED.test(done.text ?? '')) report($, { is: 'mishap' })
 
       return done
     } finally {
