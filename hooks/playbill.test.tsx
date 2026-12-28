@@ -225,7 +225,7 @@ const ownWindow = (surface: 'desktop' | 'terminal') => {
     env: { get: async () => undefined },
     ui: { resolve: () => ({ Box: 'Box', Button: 'Button', Svg: 'Svg', Text: 'Text' }) },
   } as unknown as EngineInterface
-  held.set('window', { value: { tab: 'crews', who: 0, part: 'everyone', side: 'animations', open: ['idle'] }, version: 1 })
+  held.set('window', { value: { tab: 'crews', who: 0, side: 'animations', open: ['idle'] }, version: 1 })
 
   return {
     $,

@@ -142,7 +142,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 - **Favourites** keep the looks you like.
 - **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
-- **Costumes by folder and session**, once ticked, lets a project or a single session have a costume of its own. Each keeps its own even while it isn't in use, and the closest one counts: this session, then this folder, then what they wear in all sessions.
+- **Costumes by folder and session**, once ticked, lets a project or a single session have a costume of its own. Each keeps its own even while it isn't in use. Only one of the two is ever ticked, and ticking this session changes nothing for the others in the folder.
 
 Until you pick something, he wears a Santa hat from 1 to 30 December.
 
@@ -158,11 +158,12 @@ Tell Claude what you'd like:
 
 > make busy-clawd an animation in which he flies a kite
 
-A few seconds later it is in his wardrobe, marked "(yours)", without a restart. A costume fits him and the minis, and an animation takes its turn with his own.
+A few seconds later it is in his wardrobe, without a restart. A costume fits him and the minis, and an animation takes its turn with his own.
 
 - **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The wardrobe says where that is on your computer. Updates never touch it.
 - **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It is under Teams, and can be scheduled like the others.
-- **To give one to a friend,** send the file. It goes into the same folder there.
+- **A folder in `costumes` is a pack,** and goes by the folder's name in the wardrobe, next to **Originals**, which is all he comes with. Files that are in no folder are under **Yours**.
+- **To give one to a friend,** send the file, or the folder for a whole pack. It goes into the same place there.
 - **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, it is left out and the wardrobe says why. Everything else is still there.
 - **Claude Code asks you** before it writes there, as it does for anything in that folder.
 

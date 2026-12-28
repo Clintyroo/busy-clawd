@@ -149,7 +149,8 @@ for (const surface of ['desktop', 'terminal'] as const) {
     // It was never picked, so it doesn't stay with what is.
     [['tab-clothes', 'clothes-suit'], him({ clothes: 'suit' })],
     [['who-2', 'tab-hat', 'hat-crown'], { him: {}, minis: [{}, { hat: 'crown' }, {}, {}, {}] }],
-    [['tab-crews', 'for-minis', 'crew-pirates'], { him: {}, minis: PIRATES.minis }],
+    // One of the minis alone, in what the first of the pirates has on.
+    [['tab-crews', 'who-2', 'set-pirates-0'], { him: {}, minis: [{}, PIRATES.minis[0], {}, {}, {}] }],
     [['tab-crews', 'crew-pirates'], PIRATES],
     // One who has such a hat of his own keeps that.
     [['tab-crews', 'crew-workshop'], crew('workshop')],

@@ -59,7 +59,10 @@ export const placing = (now: Places, step: Placing): Places => {
   if (step.is === 'dressed') return put(scope, key, { everyone: everyoneFrom(step.everyone), isUsed: was?.isUsed === true, at })
 
   // Used before anything was picked there, it is what they had on until then.
-  return put(scope, key, { everyone: was?.everyone ?? everyoneFrom(step.everyone), isUsed: step.isUsed, at })
+  const next = put(scope, key, { everyone: was?.everyone ?? everyoneFrom(step.everyone), isUsed: step.isUsed, at })
+  const other = step.isUsed ? ofThis(next.session, step.insteadOf) : undefined
+
+  return step.insteadOf === undefined || other === undefined ? next : { ...next, session: { ...next.session, [step.insteadOf]: { ...other, isUsed: false } } }
 }
 /** Whose costume counts, and which that is. For all sessions it isn't in here. */
 export const closest = (all: Places, { folder, session }: Here): { scope: Scope; everyone?: Everyone } => {
@@ -146,7 +149,11 @@ async function put($: EngineInterface, scope: 'folder' | 'session', step: (key: 
 export async function dressPlace($: EngineInterface, scope: 'folder' | 'session', everyone: Everyone): Promise<void> {
   await put($, scope, (key, at) => ({ is: 'dressed', scope, key, everyone, at }))
 }
-/** Has what was picked for it count from now on, or not. `everyone` is for when nothing was picked there yet. */
+/**
+ * Has what was picked for it count from now on, or not. `everyone` is for when nothing was picked there yet. The folder's can only count
+ * here instead of this session's. The other way round nothing is done to the folder's, because other sessions there go by it.
+ */
 export async function usePlace($: EngineInterface, scope: 'folder' | 'session', isUsed: boolean, everyone: Everyone): Promise<void> {
-  await put($, scope, (key, at) => ({ is: 'used', scope, key, isUsed, everyone, at }))
+  const { session } = await hereNow($)
+  await put($, scope, (key, at) => ({ is: 'used', scope, key, isUsed, everyone, at, ...(scope === 'folder' && isUsed && session !== undefined && { insteadOf: session }) }))
 }

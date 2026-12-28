@@ -131,7 +131,7 @@ for (const surface of SURFACES) {
     await says('Sundays, 17:30')
     await go(ui, 'plan-day-3', 'plan-day-0', 'plan-day-1')
     await says('Mon, Wed, 17:30')
-    expect(await chosen(ui)).toEqual([...(surface === 'desktop' ? [] : ['Cosmetics', 'Clawd', 'Schedule']), 'Some days', 'Monday', 'Wednesday'])
+    expect(await chosen(ui)).toEqual([...(surface === 'desktop' ? [] : ['Cosmetics', 'Clawd', 'Mini 1', 'Mini 2', 'Mini 3', 'Mini 4', 'Mini 5', 'Schedule']), 'Some days', 'Monday', 'Wednesday'])
     await go(ui, 'plan-which-weekend')
     await says('Weekends, 17:30')
     // Dates begin with today, all day, and the last goes along with the first.
@@ -198,13 +198,13 @@ for (const surface of SURFACES) {
     await go(ui, 'plan-back')
     expect(await worn()).toBe('sleepover')
     // A whole look is what they are to wear from now on, and only those who were given one.
-    await go(ui, 'for-him', 'crew-bees')
+    await go(ui, 'who-0', 'tab-sets', 'set-bees-0')
     expect(store.get('outfit')).toEqual({ him: crew('bees').him, minis: crew('pirates').minis })
     expect(timetableFrom(store.get('schedule')).byHand?.everyone).toEqual({ him: crew('bees').him, minis: crew('sleepover').minis })
     // On top of that a single thing is his own again.
     await go(ui, 'tab-hat', 'hat-santa')
     expect(store.get('outfit')).toEqual({ him: { ...crew('bees').him, hat: 'santa' }, minis: crew('pirates').minis })
-    await go(ui, 'tab-crews', 'for-everyone', 'crew-farm')
+    await go(ui, 'tab-crews', 'crew-farm')
     expect([await worn(), store.get('outfit')]).toEqual(['farm', crew('farm')])
     await clock.set(at(2026, 12, 28, 6))
     expect([await worn(), await keysOf(ui)]).toEqual(['farm', []])

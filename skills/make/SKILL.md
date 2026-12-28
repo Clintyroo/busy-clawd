@@ -8,7 +8,7 @@ description: Make a costume or an animation for busy-clawd, the small Clawd on t
 Each is one JSON file, and only data. Make it up yourself; ask only if you can't tell what is wanted. Write it with the Write tool, whole and in one go,
 because Claude Code may ask the person each time you write there:
 
-- a costume: `{{folder}}/costumes/<name>.json`
+- a costume: `{{folder}}/costumes/<name>.json`, or `{{folder}}/costumes/<pack>/<name>.json` for one that belongs in a pack: a folder that goes by its name in the wardrobe. Several that go together are a pack
 - an animation: `{{folder}}/animations/<name>.json`
 
 `<name>` is small letters, digits and `-`. The answer to your Write says what is wrong, or draws him in it. Fix what is wrong and write again.
@@ -79,13 +79,13 @@ Colors: `r` red `R` dark red `e` light red `a` orange `A` dark orange `o` gold `
 
 ## A team
 
-Him and his minis, dressed at once. It goes where the costumes go, after them:
+Him and his minis, dressed at once. It goes in the same folder as its costumes, after them:
 
 ```json
 { "name": "Garden party", "team": { "him": "gardener", "minis": ["beekeeper", { "hat": "Straw hat", "clothes": "Dungarees", "accessory": "gardener" }] } }
 ```
 
-Each is the name of a costume file, or of single things as the wardrobe calls them or from a costume file. One to five minis; fewer than five take turns.
+Each is the name of a costume file in the same pack (or `other-pack/name`), or of single things as the wardrobe calls them or from a costume file. One to five minis; fewer than five take turns.
 
 ## An animation
 

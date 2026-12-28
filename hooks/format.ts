@@ -11,9 +11,12 @@ import { HEIGHT } from './pixels'
 
 /** What is one's own goes by the name of its file, after this. Nothing of his has a name like that. */
 const OWN = 'own:'
-export const ownId = (file: string): string => `${OWN}${file}`
+/** The id of what is in this file. A costume may be in a pack, which is the folder it is in. */
+export const ownId = (file: string, pack = ''): string => OWN + [pack, file.replace(/\.json$/i, '')].flatMap(name => (name === '' ? [] : [name.normalize('NFC').trim().toLowerCase()])).join('/')
 /** It stays picked while it isn't there, so it is known by its name alone. */
-export const isOwn = (id: string): boolean => /^own:[\p{L}\p{N} _-]{1,60}$/u.test(id)
+export const isOwn = (id: string): boolean => /^own:(?:[\p{L}\p{N} _-]{1,60}\/)?[\p{L}\p{N} _-]{1,60}$/u.test(id)
+/** The pack that something hangs in: `''` for a file that is in no folder of its own, and `null` for what he comes with. */
+export const packOf = (id: string): string | null => (!isOwn(id) ? null : id.includes('/') ? id.slice(OWN.length, id.indexOf('/')) : '')
 
 /** Rows of letters, one for each of his pixels, with `.` for none. */
 export type Rows = readonly string[]

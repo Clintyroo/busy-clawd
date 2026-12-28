@@ -38,6 +38,19 @@ test('the closest one that is in use counts: this session, then this folder, the
   expect(closest(placing(session, used('session', 's1', false)), HERE)).toEqual({ scope: 'folder', everyone: CHEF })
 })
 
+test('the folder’s counts here instead of this session’s, and never the other way round, because other sessions go by the folder', () => {
+  const both = after({ is: 'switched', isOn: true }, dressed('folder', 'c:/work', CHEF), dressed('session', 's1', WIZARD), used('folder', 'c:/work'), used('session', 's1'))
+  expect([closest(both, HERE).scope, closest(both, { ...HERE, session: 's2' }).scope]).toEqual(['session', 'folder'])
+  const instead: Placing = { is: 'used', scope: 'folder', key: 'c:/work', isUsed: true, everyone: NOTHING, at: 2, insteadOf: 's1' }
+  const now = placing(both, instead)
+  expect([closest(now, HERE), now.session.s1?.isUsed]).toEqual([{ scope: 'folder', everyone: CHEF }, false])
+  // What was picked for the session is still there, and nothing else is touched by it, however often it is done.
+  expect([now.session.s1?.everyone, placing(now, instead)]).toEqual([WIZARD, now])
+  const others = placing(both, { ...instead, insteadOf: 's7' })
+  expect([closest(others, HERE).scope, Object.keys(others.session)]).toEqual(['session', ['s1']])
+  expect(closest(placing(both, { ...instead, isUsed: false }), HERE).scope).toBe('session')
+})
+
 test('used before anything was picked for it, it is what they had on, and picking something later keeps it in use', () => {
   const now = after({ is: 'switched', isOn: true }, used('folder', 'c:/work', true, SANTA))
   expect(closest(now, HERE)).toEqual({ scope: 'folder', everyone: SANTA })
@@ -202,10 +215,10 @@ const engine = (on: On): Map<string, unknown> => {
   on('session.repo', () => ({ value: null }))
   on('session.root', () => ({ value: 'C:\\samples\\My Project' }))
   on('session.id', () => ({ value: 's1' }))
-  on('store.get', (_, e) => ({ value: (e as { isVersioned?: true }).isVersioned ? ({ value: kept.get(e.key), version: 0 } as never) : kept.get(e.key) }))
+  on('store.get', (_, e) => ({ value: kept.get(e.key), ...(e.isVersioned === true && { version: 1 }) }) as never)
   on('store.set', (_, e) => {
     kept.set(e.key, e.value)
-    return { value: { isSet: true } as never }
+    return { value: undefined, ...(e.ifVersion !== undefined && { value: { isSet: true, version: 1 } }) } as never
   })
   return kept
 }
@@ -250,6 +263,40 @@ test('in the window it is one tick until it is on, then a box for each, and what
     await ui.press({ key: 'scopes' })
     await ui.unmount()
   }
+})
+
+test('of this folder and this session only one is ever ticked, and it is the one that counts here', async ($, on) => {
+  const kept = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount(pane('desktop', 67))
+  if (!(await labels(ui, 'scopes'))[0]?.endsWith(', ticked')) await ui.press({ key: 'scopes' })
+  const ticks = async (): Promise<boolean[]> => (await labels(ui, 'use-folder', 'use-session')).map(label => label?.endsWith(', ticked') === true)
+  /** Of the folder and of the session, as it is put away. */
+  const inUse = async (): Promise<unknown[]> => (await rest(), ['folder', 'session']).map(scope => Object.values((kept.get('places') as Places)[scope as 'folder' | 'session'])[0]?.isUsed)
+  const says = async (text: string): Promise<boolean> => JSON.stringify(await ui.findAll({ type: 'Text' })).includes(text)
+  await ui.press({ key: 'tab-hat' })
+  await ui.press({ key: 'scope-folder' })
+  await ui.press({ key: 'hat-chef' })
+  await ui.press({ key: 'use-folder' })
+  expect([await ticks(), await inUse()]).toEqual([[true, false], [true, undefined]])
+  await ui.press({ key: 'scope-session' })
+  await ui.press({ key: 'hat-wizard' })
+  await ui.press({ key: 'use-session' })
+  // Other sessions in the folder still go by the folder's.
+  expect([await ticks(), await inUse(), await says('Other sessions in this folder')]).toEqual([[false, true], [true, true], false])
+  await ui.press({ key: 'scope-folder' })
+  expect(await says('Other sessions in this folder')).toBe(true)
+  await ui.press({ key: 'use-folder' })
+  expect([await ticks(), await inUse()]).toEqual([[true, false], [true, false]])
+  await ui.press({ key: 'use-session' })
+  expect(await ticks()).toEqual([false, true])
+  // Without this session's it is the folder's again, and without that it is what they wear everywhere.
+  await ui.press({ key: 'use-session' })
+  expect(await ticks()).toEqual([true, false])
+  await ui.press({ key: 'use-folder' })
+  expect([await ticks(), await inUse()]).toEqual([[false, false], [false, false]])
+  await ui.press({ key: 'scopes' })
+  await ui.unmount()
 })
 
 test('in a terminal it is a list, and works just the same', async ($, on) => {

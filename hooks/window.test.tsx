@@ -157,7 +157,7 @@ test('only the one who is selected is dressed and undressed, and is marked', asy
   await ui.unmount()
 })
 
-test('a crew is for everyone, for him or for the minis, and is marked once all six match it', async ($, on) => {
+test('a crew is for everyone, and is marked once all six match it', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(window('desktop'))
   const [a, b] = [crew(first), crew(second)]
@@ -167,14 +167,44 @@ test('a crew is for everyone, for him or for the minis, and is marked once all s
   // The same again changes nothing.
   await go(ui, `crew-${first[0]}`)
   expect(await worn(ui)).toEqual(sayAll(a))
-  await go(ui, 'for-him', `crew-${second[0]}`)
-  expect(await worn(ui)).toEqual(sayAll({ him: b.him, minis: a.minis }))
-  expect(await marked(ui)).toEqual([])
-  await go(ui, 'for-minis', `crew-${second[0]}`)
+  await go(ui, `crew-${second[0]}`)
   expect(await worn(ui)).toEqual(sayAll(b))
   expect(await marked(ui)).toEqual([`crew-${second[0]}`])
-  await go(ui, 'for-everyone', `crew-${first[0]}`)
-  expect(await worn(ui)).toEqual(sayAll(a))
+  // Only he is changed, and then they are that crew no more.
+  await go(ui, 'tab-sets', 'who-0', `set-${first[0]}-0`, 'tab-crews')
+  expect(await worn(ui)).toEqual(sayAll({ him: a.him, minis: b.minis }))
+  expect(await marked(ui)).toEqual([])
+  await ui.unmount()
+})
+
+test('where there are whole looks all six are selected, and a click on one of them goes on to what there is for that one', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(window('desktop'))
+  const selected = async (): Promise<number[]> => (await buttons(ui, 'who')).flatMap((one, who) => (labelOf(one).endsWith(', being dressed') ? [who] : []))
+  /** The bars under them, as wide as they are. */
+  const bars = async (): Promise<number> => (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.height === 0.1 && props.marginTop === 0.8 && props.backgroundColor === 'claude').length
+  const says = async (text: string): Promise<boolean> => JSON.stringify(await ui.findAll({ type: 'Text' })).includes(text)
+  await go(ui, `crew-${first[0]}`)
+  for (const tab of ['favourites', 'schedule', 'crews']) {
+    await go(ui, `tab-${tab}`)
+    expect([tab, await selected(), await bars()]).toEqual([tab, PEOPLE, 6])
+    expect([await says('Everyone'), await says(`  ${first[1].name}`)]).toEqual([true, true])
+    // All of them can be undressed there, and nobody alone.
+    expect([await ui.find({ key: 'undress' }), (await ui.find({ key: 'undress-all' }))?.key]).toEqual([undefined, 'undress-all'])
+  }
+  for (const gone of ['for-everyone', 'for-him', 'for-minis', 'pack-his']) expect(await ui.find({ key: gone })).toBeUndefined()
+  await go(ui, 'who-3')
+  expect([await selected(), await bars(), (await buttons(ui, 'set')).length > 5]).toEqual([[3], 1, true])
+  // From there on it is that one, on every tab for one of them.
+  for (const tab of ['hat', 'clothes', 'accessory', 'sets']) {
+    await go(ui, `tab-${tab}`)
+    expect([tab, await selected()]).toEqual([tab, [3]])
+  }
+  const hat = Object.keys(RACKS.hat).find(id => id !== lookOf(crew(first), 3).hat) ?? ''
+  await go(ui, 'tab-hat', `hat-${hat}`, 'tab-crews')
+  expect([await selected(), await says('  a mix')]).toEqual([PEOPLE, true])
+  await go(ui, 'undress-all')
+  expect(await says('  nothing on')).toBe(true)
   await ui.unmount()
 })
 
@@ -208,7 +238,6 @@ test('a look is saved with the star and taken out with it, and dresses them agai
   await go(ui, 'tab-favourites')
   expect(await buttons(ui, 'saved')).toEqual([])
   expect(await ui.find({ type: 'Text', text: 'Save this look' })).toBeDefined()
-  expect(await ui.find({ key: 'for-him' })).toBeUndefined()
 
   const [hat = ''] = Object.keys(RACKS.hat)
   const a = crew(first)
@@ -233,7 +262,7 @@ test('a look is saved with the star and taken out with it, and dresses them agai
   expect(await marked(ui)).toEqual([cards[2]?.key])
   await go(ui, cards[0]?.key ?? '')
   expect(await worn(ui)).toEqual(sayAll(onlyMini))
-  await go(ui, cards[2]?.key ?? '', 'for-him', cards[1]?.key ?? '')
+  await go(ui, cards[2]?.key ?? '', cards[1]?.key ?? '')
   expect(await worn(ui)).toEqual(sayAll(mixed))
   expect(await starOf(ui)).toBe('★ Remove from favourites')
   await go(ui, 'star')

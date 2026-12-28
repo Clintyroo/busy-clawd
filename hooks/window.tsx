@@ -7,6 +7,7 @@ import type { Run, Style } from './cells'
 import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornByAll } from './closet'
 import { drawSettings, listSettings } from './controls'
 import { CREWS } from './crews'
+import { packOf } from './format'
 import { dressPlace, standingNow } from './places'
 import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
 import { drawPlaybill, listPlaybill, marked, playbill } from './playbill'
@@ -17,14 +18,14 @@ import { lookAtOwn, ownNow } from './own'
 import { frame } from './scenes'
 import { BESIDE, drawScopes, editedFrom, listScopes, PANEL, scopesOf } from './scopes'
 import { settingsNow } from './settings'
-import { asYours, drawStall, gone, isOwn, listStall, stallFor, yoursFirst } from './stall'
+import { asYours, drawStall, gone, isOwn, listStall, stallFor } from './stall'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, timesFitted, WARDROBE } from './wardrobe'
 
 /**
  * His wardrobe, a pane beside the chat. It has three sides. The first is what they wear: the whole team as it is now, and under
- * that everything there is to put on, for all of them or for the one who is selected. The next is what he does, with a tick for
+ * that everything there is to put on, for all of them or for the one who is selected, one pack at a time. The next is what he does, with a tick for
  * each of his animations. The last is everything else there is to set, such as how many of the minis may be about, whether he
  * always moves, and how often he does things.
  */
@@ -265,49 +266,56 @@ const TABS = [
   ['accessory', 'Accessories'],
   ['schedule', 'Schedule'],
 ] as const
-const PARTS = [
-  ['everyone', 'Everyone'],
-  ['him', 'Just Clawd'],
-  ['minis', 'Just the minis'],
-] as const
-const shown = atom({ plugin: 'busy-clawd', key: 'window' } as const, { tab: 'crews', who: 0, part: 'everyone' } as Shown)
+/** On these there are whole teams, so all six of them are being dressed, and on the others only the one who is selected. */
+const forAll = (tab: Shown['tab']): boolean => tab === 'favourites' || tab === 'crews' || tab === 'schedule'
+/** The pack with everything he comes with. The others are the folders that somebody has among their costumes, by their names. */
+const ORIGINALS = { id: null, name: 'Originals' } as const
+type Packs = readonly { id: string | null; name: string }[]
+/** What hangs in this pack. */
+const inPack = <T,>(all: Readonly<Record<string, T>>, pack: string | null): [id: string, T][] => Object.entries(all).filter(([id]) => packOf(id) === pack)
+const shown = atom({ plugin: 'busy-clawd', key: 'window' } as const, { tab: 'crews', who: 0 } as Shown)
 
 type Card = { key: string; name: string; isOn: boolean; picture: Picture; wear: (now: Everyone) => Everyone; isThing?: boolean }
-const crewCard = (key: string, name: string, crew: Everyone, now: Everyone, part: Shown['part'], size: number): Card => ({
+const crewCard = (key: string, name: string, { him, minis }: Everyone, now: Everyone, size: number): Card => ({
   key,
   name,
-  isOn: idOfAll(crew) === idOfAll(now),
-  picture: photoOf(crew, size),
-  wear: before => ({ him: part === 'minis' ? before.him : crew.him, minis: part === 'him' ? before.minis : crew.minis }),
+  isOn: idOfAll({ him, minis }) === idOfAll(now),
+  picture: photoOf({ him, minis }, size),
+  wear: () => ({ him, minis }),
 })
+/** The team that they are, if they are one. */
+const teamOf = (everyone: Everyone): string | undefined => Object.entries(CREWS).flatMap(([id, crew]) => (idOfAll(crew) === idOfAll(everyone) ? [asYours(id, crew.name)] : []))[0]
 /** What a saved look is called: the crew it is, or else what he has on. */
 const nameOf = (everyone: Everyone): string =>
   idOfAll(everyone) === idOfAll(NOBODY)
     ? 'Nothing on'
-    : (Object.entries(CREWS).flatMap(([id, crew]) => (idOfAll(crew) === idOfAll(everyone) ? [asYours(id, crew.name)] : []))[0] ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
-/** Every different look in the crews for him or for a mini. A crew whose minis aren't all alike has its number on each. */
-const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
+    : (teamOf(everyone) ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
+/** Every different look in the crews of a pack for him or for a mini, and each costume of its own. A crew whose minis aren't all alike has its number on each. */
+const setsFor = (who: number, pack: string | null): { key: string; name: string; look: Look }[] => {
   const seen = new Set<string>()
-  const yours = Object.keys(RACKS.hat).concat(Object.keys(RACKS.clothes)).filter(isOwn).flatMap((id, i, all) => {
+  const isNew = (look: Look): boolean => !seen.has(idOf(look)) && seen.add(idOf(look)) !== undefined
+  // A costume is in every slot that it has something for.
+  const costumes = pack === null ? [] : [...new Map(SLOTS.flatMap(slot => inPack(RACKS[slot], pack)))].flatMap(([id, { name }]) => {
     const slots = SLOTS.filter(slot => Object.hasOwn(RACKS[slot], id))
-    const name = slots.map(slot => RACKS[slot][id]?.name)[0] ?? ''
+    const look: Look = Object.fromEntries(slots.map(slot => [slot, id]))
 
-    return slots.length < 2 || all.indexOf(id) !== i ? [] : [{ key: `set-${id}`, name: asYours(id, name), look: Object.fromEntries(slots.map(slot => [slot, id])) as Look }]
+    return slots.length > 1 && isNew(look) ? [{ key: `set-${id}`, name, look }] : []
   })
 
-  return yours.concat(Object.entries(CREWS).filter(([id]) => !isOwn(id)).flatMap(([id, { name, him, minis }]) => {
-    const looks = (who === 0 ? [him] : minis).filter(look => !seen.has(idOf(look)) && seen.add(idOf(look)))
+  return costumes.concat(inPack(CREWS, pack).flatMap(([id, { name, him, minis }]) => {
+    // Whoever has nothing on in a team of somebody's own wears something whose file isn't there.
+    const looks = (who === 0 ? [him] : minis).filter(look => (pack === null || idOf(look) !== NOTHING) && isNew(look))
 
-    return looks.map((look, i) => ({ key: `set-${id}-${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, look }))
+    return looks.map((look, i) => ({ key: `set-${id}${pack === null ? '-' : '/'}${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, look }))
   }))
 }
-const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, part }: Shown, photoSize: number): Card[] => {
-  if (tab === 'favourites') return favourites.map(one => crewCard(`saved-${idOfAll(one)}`, nameOf(one), one, now, part, photoSize))
+const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who }: Shown, pack: string | null, photoSize: number): Card[] => {
+  if (tab === 'favourites') return favourites.map(one => crewCard(`saved-${idOfAll(one)}`, nameOf(one), one, now, photoSize))
   if (tab === 'schedule') return []
-  if (tab === 'crews') return yoursFirst(Object.entries(CREWS)).map(([id, crew]) => crewCard(`crew-${id}`, asYours(id, crew.name), crew, now, part, photoSize))
+  if (tab === 'crews') return inPack(CREWS, pack).map(([id, crew]) => crewCard(`crew-${id}`, crew.name, crew, now, photoSize))
   const look = lookOf(now, who)
   if (tab === 'sets')
-    return setsFor(who).map(({ key, name, look: set }) => ({
+    return setsFor(who, pack).map(({ key, name, look: set }) => ({
       key,
       name,
       isOn: idOf(set) === idOf(look),
@@ -315,9 +323,9 @@ const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, par
       wear: before => withLook(before, who, set),
     }))
 
-  return yoursFirst(Object.entries(RACKS[tab])).map(([id, { name }]) => ({
+  return inPack(RACKS[tab], pack).map(([id, { name }]) => ({
     key: `${tab}-${id}`,
-    name: asYours(id, name),
+    name,
     isOn: look[tab] === id,
     picture: alone(who, { [tab]: id }, tab === 'hat' ? HEAD : REST, CARD_SIZE),
     wear: before => withLook(before, who, withThis(lookOf(before, who), tab, id)),
@@ -374,12 +382,21 @@ export function hangWardrobe(on: On): void {
     const now = await wornFor($, scope)
     const favourites = await favouritesNow($)
     const scopes = scopesOf($, places, scope, now, scope => update($, shown, before => ({ ...before, scope })))
-    const { tab, who, part } = view
+    const { tab, who } = view
     const side = sideOf(view)
+    const isForAll = forAll(tab)
+    const mine = await ownNow($)
+    const packs: Packs = [ORIGINALS, ...mine.packs]
+    const pack = packs.find(({ id }) => id === view.pack)?.id ?? null
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
+    // Where everyone is selected, a click on one of them goes on to what there is for that one.
+    const select = (one: number) => show({ who: one, ...(isForAll && { tab: 'sets' }) })
+    const isSelected = (one: number): boolean => isForAll || one === who
     const look = lookOf(now, who)
-    const names = namesOf(look).join(', ') || 'nothing on'
     const isAnyoneDressed = [now.him, ...now.minis].some(one => idOf(one) !== NOTHING)
+    const names = isForAll ? (isAnyoneDressed ? (teamOf(now) ?? 'a mix') : 'nothing on') : namesOf(look).join(', ') || 'nothing on'
+    const title = isForAll ? 'Everyone' : titleOf(who)
+    const isUndressable = !isForAll && idOf(look) !== NOTHING
     const isSaved = favourites.some(one => idOfAll(one) === idOfAll(now))
     const undress = `Undress ${who === 0 ? 'Clawd' : `mini ${who}`}`
     const star = isSaved ? '★ Remove from favourites' : '☆ Save this look'
@@ -390,15 +407,16 @@ export function hangWardrobe(on: On): void {
     }
     const columns = e.props.bodyColumns
     const isNarrow = columns < NARROW
-    const cards = cardsOf(now, favourites, view, isNarrow ? 4 / 3 : 2)
-    const isForAll = tab === 'favourites' || tab === 'crews'
+    const cards = cardsOf(now, favourites, view, pack, isNarrow ? 4 / 3 : 2)
     const isPlanning = tab === 'schedule'
+    // Until somebody has a pack of their own there is only one, and nothing to choose. What is saved or scheduled may be from any of them.
+    const choice = packs.length < 2 || isPlanning || tab === 'favourites' ? [] : packs.map(({ id, name }) => ({ key: `pack-${id === null ? 'his' : `own:${id}`}`, name, isShowing: id === pack, press: show({ pack: id }) }))
     const plans = await planner($, now, favourites, nameOf)
     // The schedule is for all sessions, so what it says of today only goes with those.
     const lines = scope === 'all' ? plans.lines : []
     const undressAll = (): Promise<void> => (scope === 'all' ? wearOn($, NOBODY) : change($, scope, () => NOBODY))
-    const own = stallFor($, await ownNow($), side === 'animations' ? 'animations' : side !== 'cosmetics' ? undefined : tab === 'crews' ? 'teams' : tab === 'sets' || !(isForAll || isPlanning) ? 'costumes' : undefined, e.surface)
-    const none = 'None yet. Dress them up and press ☆ Save this look.'
+    const own = stallFor($, mine, side === 'animations' ? 'animations' : side !== 'cosmetics' ? undefined : tab === 'crews' ? 'teams' : isForAll ? undefined : 'costumes', pack, e.surface)
+    const none = tab === 'favourites' ? 'None yet. Dress them up and press ☆ Save this look.' : `There are no ${(TABS.find(([id]) => id === tab)?.[1] ?? '').toLowerCase()} in this pack.`
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = side === 'animations' ? await playbill($, view.open ?? [], turnOver) : undefined
     const settings = side === 'settings' ? await settingsNow($, e.surface === 'terminal') : undefined
@@ -414,12 +432,12 @@ export function hangWardrobe(on: On): void {
         <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
           {/* In a terminal it stays when it is done, or a second Enter would undress everyone. */}
-          {(isTerminal ? isAnyoneDressed : idOf(look) !== NOTHING) && <Button key="undress" plain label={undress} onPress={() => change($, scope, before => withLook(before, who, {}))} />}
+          {(isTerminal ? isAnyoneDressed && !isForAll : isUndressable) && <Button key="undress" plain label={undress} onPress={() => change($, scope, before => withLook(before, who, {}))} />}
           {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={undressAll} />}
         </Box>
       )
       // Beside the chat it is in front of him, and there is room to show whom it dresses, or what he is made of. Above the message box he stands on top of it.
-      const shows = side === 'settings' ? atWork : side === 'cosmetics' ? () => (who === 0 ? standing(look) : miniStanding(look, who, 18)) : undefined
+      const shows = side === 'settings' ? atWork : side === 'cosmetics' ? () => (isForAll ? standing(now.him) : who === 0 ? standing(look) : miniStanding(look, who, 18)) : undefined
       const rows = isTerminal && placement === 'dock' && shows !== undefined ? inCharacters(shows, await styleHere($)) : []
       const picture = rows.map(row => (
         <Box height={1}>
@@ -459,11 +477,11 @@ export function hangWardrobe(on: On): void {
           {picture}
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {SEATS.map(one => (
-              <Button key={`who-${one}`} plain label={marked(titleOf(one), one === who)} onPress={show({ who: one })} />
+              <Button key={`who-${one}`} plain label={marked(titleOf(one), isSelected(one))} onPress={select(one)} />
             ))}
           </Box>
           <Text>
-            {titleOf(who)}: {names}
+            {title}: {names}
           </Text>
           {lines.length > 0 && listLines({ Box, Button, Text }, plans)}
           {!isTerminal && keepOrUndress}
@@ -472,10 +490,10 @@ export function hangWardrobe(on: On): void {
               <Button key={`tab-${id}`} plain label={marked(title, id === tab)} onPress={show({ tab: id })} />
             ))}
           </Box>
-          {isForAll && (
+          {choice.length > 0 && (
             <Box flexWrap="wrap" columnGap={2}>
-              {PARTS.map(([id, title]) => (
-                <Button key={`for-${id}`} plain label={marked(title, id === part)} onPress={show({ part: id })} />
+              {choice.map(({ key, name, isShowing, press }) => (
+                <Button key={key} plain label={marked(name, isShowing)} onPress={press} />
               ))}
             </Box>
           )}
@@ -514,12 +532,12 @@ export function hangWardrobe(on: On): void {
         <Button
           key={`who-${one}`}
           plain
-          label={`${titleOf(one)}, ${namesOf(wears).join(', ') || 'nothing on'}${one === who ? ', being dressed' : ''}`}
-          onPress={show({ who: one })}
+          label={`${titleOf(one)}, ${namesOf(wears).join(', ') || 'nothing on'}${isSelected(one) ? ', being dressed' : ''}`}
+          onPress={select(one)}
         >
           <Box flexDirection="column" alignItems="center">
             <Svg {...(one === 0 ? alone(0, wears, [-22, -31.5, 44, 31.5], size) : alone(one, wears, ALL, size / 2))} alt="" />
-            <Box width={one === 0 ? 8 : 4} height={0.1} marginTop={0.8} backgroundColor={one === who ? 'claude' : CLEAR} />
+            <Box width={one === 0 ? 8 : 4} height={0.1} marginTop={0.8} backgroundColor={isSelected(one) ? 'claude' : CLEAR} />
           </Box>
         </Button>
       )
@@ -570,7 +588,7 @@ export function hangWardrobe(on: On): void {
         </Box>
         <Box marginTop={1} justifyContent="center">
           <Text>
-            <Text weight="medium">{titleOf(who)}</Text>
+            <Text weight="medium">{title}</Text>
             <Text dimColor>{`  ${names}`}</Text>
           </Text>
         </Box>
@@ -579,7 +597,7 @@ export function hangWardrobe(on: On): void {
           {isAnyoneDressed && <Button key="star" plain dimColor label={star} onPress={keepOrDrop} />}
           {isAnyoneDressed && (
             <Box flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
-              {idOf(look) !== NOTHING && <Button key="undress" plain dimColor label={undress} onPress={() => change($, scope, before => withLook(before, who, {}))} />}
+              {isUndressable && <Button key="undress" plain dimColor label={undress} onPress={() => change($, scope, before => withLook(before, who, {}))} />}
               <Button key="undress-all" plain dimColor label="Undress everyone" onPress={undressAll} />
             </Box>
           )}
@@ -596,12 +614,12 @@ export function hangWardrobe(on: On): void {
             </Button>
           ))}
         </Box>
-        {isForAll && cards.length > 0 && (
-          <Box marginBottom={1} justifyContent="center" gap={0.5}>
-            {PARTS.map(([id, title]) => (
-              <Button key={`for-${id}`} plain label={id === part ? `${title}, chosen` : title} onPress={show({ part: id })}>
-                <Text size="footnote" dimColor={id !== part} weight={id === part ? 'medium' : 'regular'}>
-                  {title}
+        {choice.length > 0 && (
+          <Box marginBottom={1} flexWrap="wrap" justifyContent="center" gap={0.5}>
+            {choice.map(({ key, name, isShowing, press }) => (
+              <Button key={key} plain label={isShowing ? `${name}, showing` : name} onPress={press}>
+                <Text size="footnote" dimColor={!isShowing} weight={isShowing ? 'medium' : 'regular'}>
+                  {name}
                 </Text>
               </Button>
             ))}

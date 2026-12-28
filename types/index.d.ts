@@ -84,7 +84,7 @@ export type Places = { isOn: boolean; folder: Readonly<Record<string, Place>>; s
 export type Placing =
   | { is: 'switched'; isOn: boolean }
   | { is: 'dressed'; scope: 'folder' | 'session'; key: string; everyone: Everyone; at: number }
-  | { is: 'used'; scope: 'folder' | 'session'; key: string; isUsed: boolean; everyone: Everyone; at: number }
+  | { is: 'used'; scope: 'folder' | 'session'; key: string; isUsed: boolean; everyone: Everyone; at: number; insteadOf?: string }
   | { is: 'moved'; from: string; to: string; at: number }
 /** Which folder and session this is, and what the folder is called, as far as it can be found out. */
 export type Here = { folder?: string; name?: string; session?: string }
@@ -127,8 +127,8 @@ export type Held = { kept: unknown; steps: readonly Step[] }
 /** Something being added to the schedule in the window, or changed if one has its `id` already: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
 /**
- * What the wardrobe shows: which `side` of it, and on the first of them which tab, who is being dressed (him, or a mini from 1), and
- * whom a crew is for. `open` has the kinds of what he does that are unfolded. An older version may have left `isActing` there
+ * What the wardrobe shows: which `side` of it, and on the first of them which tab, which `pack` of costumes, by its folder, if it isn't
+ * what he comes with, and who is being dressed (him, or a mini from 1) where that is only one of them. `open` has the kinds of what he does that are unfolded. An older version may have left `isActing` there
  * instead of a side, which is that he does something.
  */
 export type Shown = {
@@ -137,7 +137,7 @@ export type Shown = {
   open?: readonly string[]
   tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
-  part: 'everyone' | 'him' | 'minis'
+  pack?: string | null
   scope?: Scope
 }
 /**

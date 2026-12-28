@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look } from '../types'
-import { actFrom, hintsForAct, isOwn, isTeam, MOST_TEXT, ownId, wearableFrom } from './format'
+import { actFrom, hintsForAct, isOwn, isTeam, MOST_TEXT, ownId, packOf, wearableFrom } from './format'
 import type { Act, Costume, Found, Team } from './format'
 import { plain } from './json'
 import { isAsking, stampOf } from './parcel'
@@ -17,8 +17,8 @@ import type { Crew } from './crews'
 import { WARDROBE } from './wardrobe'
 
 /**
- * Costumes and animations that people made themselves, each a file in a folder of theirs. Here they are found and read, and hung
- * in his wardrobe and added to what he can do. `format.ts` says what may be in one, and `parcel.ts` how it gets to his drawing.
+ * Costumes and animations that people made themselves, each a file in a folder of theirs. A folder among the costumes is a pack,
+ * which goes by the folder's name. Here they are found and read, and hung in his wardrobe and added to what he can do. `format.ts` says what may be in one, and `parcel.ts` how it gets to his drawing.
  */
 
 // ---- Where they are ----
@@ -40,14 +40,19 @@ export type KindOfFile = (typeof KINDS_OF_FILE)[number]
 
 // ---- What is there ----
 
-/** Files looked at in each folder, by their names. */
-const MOST_FILES = 100
+/** Files looked at in each folder, and packs, by their names. */
+const [MOST_FILES, MOST_PACKS] = [100, 30] as const
+/** What the costumes are called that are in no folder of their own. */
+const LOOSE = 'Yours'
+export type Pack = { id: string; name: string }
 /** One that nothing can be made of, and why. A team `isThere` all the same if only something that it names isn't. */
 export type Broken = { kind: KindOfFile; file: string; says: string; isThere?: boolean }
-export type Own = { folder: string; costumes: Readonly<Record<string, Costume>>; teams: Readonly<Record<string, Crew>>; acts: Readonly<Record<string, Act>>; broken: readonly Broken[] }
-let own: Own = { folder: '', costumes: {}, teams: {}, acts: {}, broken: [] }
+export type Own = { folder: string; packs: readonly Pack[]; costumes: Readonly<Record<string, Costume>>; teams: Readonly<Record<string, Crew>>; acts: Readonly<Record<string, Act>>; broken: readonly Broken[] }
+let own: Own = { folder: '', packs: [], costumes: {}, teams: {}, acts: {}, broken: [] }
 /** What is there by now, for where nothing can be waited for. */
 export const ownHere = (): Own => own
+/** What the pack is called that this hangs in, as its folder is spelled. */
+export const packNameOf = (id: string): string => (packOf(id) || undefined) === undefined ? LOOSE.toLowerCase() : (own.packs.find(pack => pack.id === packOf(id))?.name ?? packOf(id) ?? '')
 /** Changes whenever something else is there, so that whatever is drawn by it is drawn again. */
 const seen = atom({ plugin: 'busy-clawd', key: 'own' } as const, '')
 
@@ -56,24 +61,40 @@ type Read = Found<Costume | Team> | Found<Act>
 let made = new Map<string, { as: string; found: Read }>()
 let last: string | undefined
 
-/** Which of the two folders are there, as they are spelled. Nobody has to have any, so that is asked in a way that doesn't fail. */
-async function foldersIn($: EngineInterface, folder: string): Promise<{ kind: KindOfFile; at: string }[]> {
-  if (!(await $.fs.exists(folder))) return []
-  const all = await $.fs.list(folder)
-
-  return KINDS_OF_FILE.flatMap(kind => all.filter(one => one.name.toLowerCase() === kind && (one.kind === 'dir' || one.isLink)).slice(0, 1).map(({ name }) => ({ kind, at: `${folder}/${name}` })))
-}
-/** What there is in one of the folders: its files, or why there are none. A folder that isn't there is empty. */
-async function filesIn($: EngineInterface, folder: string): Promise<{ name: string; as: string; size: number; isLink: boolean }[]> {
-  const all = await $.fs.list(folder).catch((error: unknown) => {
+type Listed = { name: string; kind: string; size: number; mtimeMs: number; isLink: boolean }
+type File = { name: string; as: string; size: number; isLink: boolean }
+/** One of the two folders, or a pack in the first of them, with the files in it. */
+type Shelf = { kind: KindOfFile; pack: string; at: string; files: readonly File[] }
+const byName = ({ name: one }: { name: string }, { name: other }: { name: string }): number => (one < other ? -1 : 1)
+const isFolder = ({ name, kind, isLink }: Listed): boolean => !name.startsWith('.') && (kind === 'dir' || (isLink && !/\.json$/i.test(name)))
+/** What there is in a folder, or why that can't be said. One that isn't there is empty. */
+async function listIn($: EngineInterface, at: string): Promise<readonly Listed[]> {
+  return $.fs.list(at).catch((error: unknown) => {
     if (/ENOENT|ENOTDIR/.test(String(error))) return []
     throw error
   })
-
-  return all
+}
+const filesOf = (all: readonly Listed[]): File[] =>
+  all
     .filter(({ name, kind, isLink }) => /\.json$/i.test(name) && !name.startsWith('.') && (kind === 'file' || isLink))
     .map(({ name, size, mtimeMs, isLink }) => ({ name, as: `${size}.${mtimeMs}`, size, isLink }))
-    .sort((one, other) => (one.name < other.name ? -1 : 1))
+    .sort(byName)
+/** All folders with something in them, as they are spelled. Nobody has to have any, so that is asked in a way that doesn't fail. */
+async function shelvesIn($: EngineInterface, folder: string): Promise<{ shelves: Shelf[]; tooMany: number }> {
+  if (!(await $.fs.exists(folder))) return { shelves: [], tooMany: 0 }
+  const top = await $.fs.list(folder)
+  const two = await Promise.all(
+    KINDS_OF_FILE.flatMap(kind =>
+      top.filter(one => one.name.toLowerCase() === kind && (one.kind === 'dir' || one.isLink)).slice(0, 1).map(async ({ name }) => ({ kind, at: `${folder}/${name}`, all: await listIn($, `${folder}/${name}`) })),
+    ),
+  )
+  const inside = two.flatMap(({ kind, at, all }) => (kind === 'costumes' ? all.filter(isFolder).sort(byName).map(({ name }) => ({ kind, pack: name, at: `${at}/${name}` })) : []))
+  const packs = await Promise.all(inside.slice(0, MOST_PACKS).map(async pack => ({ ...pack, files: filesOf(await listIn($, pack.at)) })))
+
+  return {
+    shelves: [...two.map(({ all, ...shelf }) => ({ ...shelf, pack: '', files: filesOf(all) })), ...packs].filter(({ files }) => files.length > 0),
+    tooMany: inside.length > MOST_PACKS ? inside.length : 0,
+  }
 }
 async function readOne($: EngineInterface, kind: KindOfFile, path: string, { size, isLink }: { size: number; isLink: boolean }): Promise<Read> {
   if (isLink) return { wrong: 'it is only a link. Put the file itself here' }
@@ -83,6 +104,10 @@ async function readOne($: EngineInterface, kind: KindOfFile, path: string, { siz
 
   return text === undefined ? { wrong: 'it can’t be opened' } : (kind === 'costumes' ? wearableFrom : actFrom)(text)
 }
+
+const WELL_NAMED = 'its name may only have letters, digits, spaces, - and _ in it'
+/** A file as it is spoken of, with its pack if it is in one. */
+const called = (file: string, pack = ''): string => plain(pack === '' ? file : `${pack}/${file}`, 90)
 
 let looking: Promise<void> | undefined
 /** Sees what is there now. Nothing is read that hasn't changed, so this may be asked for often. If the folder can't be read, all stays as it was. */
@@ -96,21 +121,31 @@ export async function lookAtOwn($: EngineInterface, isDrawing = false): Promise<
 }
 async function look($: EngineInterface): Promise<void> {
   const folder = await ownFolder($)
-  const all = await Promise.all((await foldersIn($, folder)).map(async ({ kind, at }) => ({ kind, at, files: await filesIn($, at) })))
-  const now = stampOf(JSON.stringify([folder, all]))
+  const { shelves, tooMany } = await shelvesIn($, folder)
+  const now = stampOf(JSON.stringify([folder, shelves, tooMany]))
   if (now === last) return
   const next: typeof made = new Map()
   const [wearables, acts, broken]: [Record<string, Costume | Team>, Record<string, Act>, Broken[]] = [{}, {}, []]
   /** The files they are from, for what is said about a team. */
   const fileOf: Record<string, string> = {}
-  for (const { kind, at, files } of all) {
-    if (files.length > MOST_FILES) broken.push({ kind, file: `${files.length} files`, says: `only the first ${MOST_FILES} by name are looked at` })
+  const packs = new Map<string, Pack>()
+  if (tooMany > 0) broken.push({ kind: 'costumes', file: `${tooMany} packs`, says: `only the first ${MOST_PACKS} by name are looked at` })
+  for (const { kind, pack, at, files } of shelves) {
+    if (pack !== '' && !isOwn(ownId(pack))) {
+      broken.push({ kind, file: called(pack), says: WELL_NAMED })
+      continue
+    }
+    if (kind === 'costumes') {
+      const id = packOf(ownId('x', pack)) ?? ''
+      if (!packs.has(id)) packs.set(id, { id, name: pack === '' ? LOOSE : pack })
+    }
+    if (files.length > MOST_FILES) broken.push({ kind, file: called(`${files.length} files`, pack), says: `only the first ${MOST_FILES} by name are looked at` })
     const into: Record<string, unknown> = kind === 'costumes' ? wearables : acts
     for (const { name, as, ...file } of files.slice(0, MOST_FILES)) {
       const path = `${at}/${name}`
-      const id = ownId(name.replace(/\.json$/i, '').normalize('NFC').toLowerCase())
-      const no = (says: string): void => void broken.push({ kind, file: plain(name, 60), says })
-      if (!isOwn(id)) no('its name may only have letters, digits, spaces, - and _ in it')
+      const id = ownId(name, pack)
+      const no = (says: string): void => void broken.push({ kind, file: called(name, pack), says })
+      if (!isOwn(id)) no(WELL_NAMED)
       else if (Object.hasOwn(into, id)) no('there is another one with the same name')
       else {
         const before = made.get(path)
@@ -119,7 +154,7 @@ async function look($: EngineInterface): Promise<void> {
         if ('wrong' in found) no(found.wrong)
         else {
           into[id] = found.is
-          if (kind === 'costumes') fileOf[id] = plain(name, 60)
+          if (kind === 'costumes') fileOf[id] = called(name, pack)
         }
       }
     }
@@ -131,7 +166,7 @@ async function look($: EngineInterface): Promise<void> {
   // Only now is it known who there is for a team.
   const { teams, missing } = gather(Object.fromEntries(read.flatMap(([id, one]) => (isTeam(one) ? [[id, one]] : []))))
   missing.forEach(({ id, says }) => broken.push({ kind: 'costumes', file: fileOf[id] ?? id, says, isThere: true }))
-  own = { folder, costumes, teams, acts, broken }
+  own = { folder, packs: [...packs.values()], costumes, teams, acts, broken }
   last = now
   teach(acts)
 }
@@ -195,23 +230,25 @@ export const handOver = (data: unknown): Handed | undefined => (isAsking(data) ?
 
 /** What tells Claude how to make one, in `skills/make`. */
 const SKILL = 'busy-clawd:make'
-const IS_ONE = /[\\/]busy-clawd[\\/](costumes|animations)[\\/][^\\/]+\.json$/i
-const same = (path: string): string => path.replace(/[\\/]+/g, '/').toLowerCase()
+const IS_ONE = /[\\/]busy-clawd[\\/](costumes([\\/][^\\/]+)?|animations)[\\/][^\\/]+\.json$/i
+const slashed = (path: string): string => path.replace(/[\\/]+/g, '/')
 /** What Claude reads once it has written such a file: what is wrong with it, or how it looks. */
 async function lookOver($: EngineInterface, path: string): Promise<string | undefined> {
   const folder = await ownFolder($)
-  const kind = KINDS_OF_FILE.find(one => same(path).startsWith(`${same(folder)}/${one}/`))
+  const from = (kind: KindOfFile): string => `${slashed(folder)}/${kind}/`
+  const kind = KINDS_OF_FILE.find(one => slashed(path).toLowerCase().startsWith(from(one).toLowerCase()))
   if (kind === undefined) return undefined
+  const [file = '', pack = '', ...further] = slashed(path).slice(from(kind).length).split('/').reverse()
+  if (further.length > 0 || (kind === 'animations' && pack !== '')) return undefined
   // One that is under way may have begun before the file was there.
   await looking?.catch(() => undefined)
   await lookAtOwn($).catch(() => undefined)
-  const file = path.split(/[\\/]/).at(-1) ?? ''
-  const about = own.broken.filter(one => one.kind === kind && one.file === plain(file, 60))
+  const about = own.broken.filter(one => one.kind === kind && (one.file === called(file, pack) || (pack !== '' && one.file === called(pack))))
   const wrong = about.find(({ isThere }) => isThere !== true)
   if (wrong !== undefined) return `busy-clawd can’t use this file yet. ${wrong.says}`
-  const id = ownId(file.replace(/\.json$/i, '').normalize('NFC').toLowerCase())
+  const id = ownId(file, pack)
   const [costume, team, act] = [own.costumes[id], own.teams[id], own.acts[id]]
-  const picture = tidy(`${folder}/pictures/${file.replace(/\.json$/i, '')}.png`)
+  const picture = tidy(`${folder}/pictures/${pack}/${file.replace(/\.json$/i, '')}.png`)
   const keep = (bytes: string): Promise<string> => $.fs.write(picture, { base64: bytes }).then(() => `A picture of it is in ${picture}`, () => '')
   if (kind === 'costumes' && costume !== undefined) {
     const look: Look = Object.fromEntries(SLOTS.filter(slot => costume[slot] !== undefined).map(slot => [slot, id]))

@@ -9,7 +9,7 @@ import type { Drawn, Plain } from './playbill'
 /**
  * The panel on the Cosmetics side that says for which sessions they are being dressed. It is one tick until somebody wants more than
  * that. Then there is a box for all sessions, for this folder and for this session: the one with the frame is the one being
- * dressed, and the last two have a tick of their own that has it count.
+ * dressed, and the last two have a tick of their own that has it count. Only one of them counts, so only one is ever ticked.
  */
 
 type Row = { scope: Scope; title: string; name?: string; isEdited: boolean; edit: () => Promise<unknown>; use?: { isUsed: boolean; press: () => Promise<void> } }
@@ -24,11 +24,11 @@ export const editedFrom = ({ isOn, here, counts }: Standing, clicked?: Scope): S
   return clicked === 'folder' && here.folder === undefined ? counts : clicked === 'session' && here.session === undefined ? counts : (clicked ?? counts)
 }
 /** What isn't plain from the ticks: that it isn't in use yet, or that here something else counts. */
-const saysOf = ({ isOn, counts, folder, session }: Standing, edited: Scope): string | undefined => {
+const saysOf = ({ isOn, counts, folder }: Standing, edited: Scope): string | undefined => {
   if (!isOn) return undefined
-  if (edited === 'folder' && folder?.isUsed !== true) return 'Tick Use to have them wear this in every session in this folder.'
-  if (edited === 'session' && session?.isUsed !== true) return 'Tick Use to have them wear this in this session.'
-  if (edited === counts || edited === 'session') return undefined
+  if (edited === counts) return undefined
+  if (edited === 'session') return 'Tick Use to have them wear this in this session.'
+  if (edited === 'folder') return folder?.isUsed === true ? 'Other sessions in this folder wear this. Tick Use to have it here too.' : 'Tick Use to have them wear this in every session in this folder.'
 
   return `Here they wear what you picked for ${counts === 'folder' ? 'this folder' : 'this session'}.`
 }
@@ -36,7 +36,7 @@ const saysOf = ({ isOn, counts, folder, session }: Standing, edited: Scope): str
 export function scopesOf($: EngineInterface, standing: Standing, edited: Scope, wears: Everyone, edit: (scope: Scope) => Promise<unknown>): Scopes {
   const { isOn, here } = standing
   const row = (scope: Scope): Row => {
-    const isUsed = scope !== 'all' && standing[scope]?.isUsed === true
+    const isUsed = standing.counts === scope
 
     return {
       scope,

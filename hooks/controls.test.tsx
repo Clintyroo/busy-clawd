@@ -159,7 +159,7 @@ test('in a terminal nothing that is pressed changes how many buttons come before
 
 test('a window that was left open by an older version is on the side it was, and one that makes no sense is on the first', async ($, on) => {
   let left: object = {}
-  on('state.get', (_, e, next) => (e.key === 'window' ? { value: { value: { tab: 'hat', who: 2, part: 'him', ...left }, version: 1 } } : next(e)))
+  on('state.get', (_, e, next) => (e.key === 'window' ? { value: { value: { tab: 'hat', who: 2, ...left }, version: 1 } } : next(e)))
   engine(on, 'desktop')
   const showing = async (which: Which): Promise<string | undefined> => {
     const ui = await open($, which, 67, 'dock', null)

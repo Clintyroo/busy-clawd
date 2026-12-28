@@ -3,14 +3,14 @@ import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look } from '../types'
-import { actFrom, costumeFrom, hintsForAct, isOwn, isTeam, LASTS, wearableFrom } from './format'
+import { actFrom, costumeFrom, hintsForAct, isOwn, isTeam, LASTS, ownId, packOf, wearableFrom } from './format'
 import type { Act, Costume, Team } from './format'
 import { CREWS } from './crews'
 import { IDLE, IDLES } from './idles'
 import { plain, readJson, Wrong } from './json'
 import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
-import { handOver, lookAtOwn, ownFolder, ownFor, ownHere } from './own'
+import { handOver, hearOwn, lookAtOwn, ownFolder, ownFor, ownHere } from './own'
 import { test } from './patient'
 import { GREEN, HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
 import type { Part } from './pixels'
@@ -149,6 +149,9 @@ test('of a file nothing is taken over but what is known, and a name is only ever
   expect(plain('a\u001b[31mb')).toBe('a [31mb')
   expect(Object.keys(costume({ hat: HAT }))).toEqual(['name', 'colors', 'hat'])
   expect([isOwn('own:bee'), isOwn('own:Ünï 2-_'), isOwn('own:'), isOwn('own:../x'), isOwn('own:a.b'), isOwn('santa')]).toEqual([true, true, false, false, false, false])
+  // In a pack, which is one folder deep and no more.
+  expect(['own:sam/bee', 'own:a/b/c', 'own:/bee', 'own:sam/', 'own:../bee', 'sam/bee'].map(isOwn)).toEqual([true, false, false, false, false, false])
+  expect([ownId('Bee Keeper.JSON'), ownId('Bee.json', 'My Pack'), packOf('own:my pack/bee'), packOf('own:bee'), packOf('santa')]).toEqual(['own:bee keeper', 'own:my pack/bee', 'my pack', '', null])
 })
 
 // ---- On him ----
@@ -264,6 +267,21 @@ test('a team stands with the others: him and as many minis as there are, which t
     expect(Object.keys(CREWS)).toEqual(before)
     expect(timetableFrom({ entries: [entry] }).entries[0]).toMatchObject({ crew: 'own:gang', everyone: worn({ hat: 'own:hat' }) })
   }))
+
+test('a team takes its costumes from its own pack, or from another one by the name of that', () => {
+  const [mine, other, loose] = [costume({ hat: HAT }), costume({ clothes: SUIT }), costume({ accessory: HELD })]
+  withOwn({ 'own:sam/bee': mine, 'own:other/bee': other, 'own:bee': loose, 'own:only here': loose }, {}, () => {
+    const team = teamFrom({ him: 'bee', minis: ['other/bee', { hat: 'Bee.json', clothes: 'Other/Bee' }, 'only here', { hat: 'Top hat' }] })
+    const { teams, missing } = gather({ 'own:sam/gang': team, 'own:gang': team })
+    expect(teams['own:sam/gang']).toMatchObject({ him: { hat: 'own:sam/bee' }, minis: [{ clothes: 'own:other/bee' }, { hat: 'own:sam/bee', clothes: 'own:other/bee' }, {}, { hat: 'top' }, { clothes: 'own:other/bee' }] })
+    expect(teams['own:gang']).toMatchObject({ him: { accessory: 'own:bee' }, minis: [{ clothes: 'own:other/bee' }, { clothes: 'own:other/bee' }, { accessory: 'own:only here' }, { hat: 'top' }, { clothes: 'own:other/bee' }] })
+    expect(missing).toEqual([
+      { id: 'own:sam/gang', says: 'there is no costume “only here”, so mini 3 has nothing on' },
+      { id: 'own:gang', says: 'there is no hat “Bee.json”, so mini 2 goes without' },
+    ])
+    gather({})
+  })
+})
 
 test('whoever is to wear a costume that is not there has nothing on, and it says what is wrong with a team', () => {
   const { teams, missing } = gather({ 'own:gang': teamFrom({ him: 'nobody', minis: [{ hat: 'Top hat' }] }) })
@@ -458,7 +476,7 @@ test('whoever made nothing themselves has nothing more to do with it: he is told
   await ui.unmount()
 })
 
-test('a file in the folder is in the wardrobe, marked as yours, and a broken one is left out with a sentence, and the others are there', async ($, on) => {
+test('a file in the folder is in the wardrobe, in a pack of its own, and a broken one is left out with a sentence, and the others are there', async ($, on) => {
   const files: Files = new Map([
     [`${FOLDER}/costumes/bee keeper.json`, file({ name: 'Beekeeper', hat: HAT, clothes: SUIT })],
     [`${FOLDER}/costumes/robot.json`, file({ name: 'Robot', hat: { picture: ['rr', 'r'] } })],
@@ -471,8 +489,11 @@ test('a file in the folder is in the wardrobe, marked as yours, and a broken one
   const ui = await $.ui.mount(wardrobe)
   const says = async (): Promise<string> => JSON.stringify([await ui.findAll({ type: 'Button' }), await ui.findAll({ type: 'Text' })])
   await ui.press({ key: 'tab-hat' })
+  const his = await says()
+  expect([his.includes('Beekeeper'), his.includes('robot.json is left out: hat: row 2 has 1 letters, and the other 2'), his.includes(`Your packs are in ${FOLDER}/costumes`), his.includes('Wizard')]).toEqual([false, true, true, true])
+  await ui.press({ key: 'pack-own:' })
   const hats = await says()
-  expect([hats.includes('Beekeeper (yours)'), hats.includes('robot.json is left out: hat: row 2 has 1 letters, and the other 2'), hats.includes(`${FOLDER}/costumes`), hats.includes('Wizard')]).toEqual([true, true, true, true])
+  expect([hats.includes('Beekeeper'), hats.includes(`Yours are in ${FOLDER}/costumes`), hats.includes('Wizard')]).toEqual([true, true, false])
   await ui.press({ key: 'hat-own:bee keeper' })
   await ui.press({ key: 'side-animations' })
   await ui.press({ key: 'kind-idle' })
@@ -486,7 +507,7 @@ test('a file in the folder is in the wardrobe, marked as yours, and a broken one
   await ui.unmount()
 })
 
-test('a team in a file is a card under Teams, marked as yours, and it can be put on and is what a favourite of it is called', async ($, on) => {
+test('a team in a file is a card under Teams, and it can be put on and is what a favourite of it is called', async ($, on) => {
   const files: Files = new Map([
     [`${FOLDER}/costumes/bee.json`, file({ name: 'Bee', hat: HAT, clothes: SUIT })],
     [`${FOLDER}/costumes/hive.json`, file({ name: 'The hive', team: { him: 'bee', minis: ['bee', 'wasp'] } })],
@@ -497,8 +518,9 @@ test('a team in a file is a card under Teams, marked as yours, and it can be put
   const ui = await $.ui.mount(wardrobe)
   const says = async (): Promise<string> => JSON.stringify([await ui.findAll({ type: 'Button' }), await ui.findAll({ type: 'Text' })])
   await ui.press({ key: 'tab-crews' })
+  await ui.press({ key: 'pack-own:' })
   const teams = await says()
-  expect([teams.includes('The hive (yours)'), teams.includes('hive.json: there is no costume “wasp”, so mini 2 has nothing on'), teams.includes('Pirates')]).toEqual([true, true, true])
+  expect([teams.includes('The hive'), teams.includes('hive.json: there is no costume “wasp”, so mini 2 has nothing on'), teams.includes('Pirates')]).toEqual([true, true, false])
   await ui.press({ key: 'crew-own:hive' })
   await clock.advance(100)
   const bee: Look = { hat: 'own:bee', clothes: 'own:bee' }
@@ -507,6 +529,99 @@ test('a team in a file is a card under Teams, marked as yours, and it can be put
   await ui.press({ key: 'tab-favourites' })
   expect((await says()).includes('The hive (yours)')).toBe(true)
   await ui.unmount()
+})
+
+const TWO_PACKS = (): Files =>
+  new Map([
+    [`${FOLDER}/costumes/Space Things/robot.json`, file({ name: 'Robot', hat: HAT, clothes: SUIT })],
+    [`${FOLDER}/costumes/Space Things/alien.json`, file({ name: 'Alien', hat: HAT })],
+    [`${FOLDER}/costumes/Space Things/fleet.json`, file({ name: 'The fleet', team: { him: 'robot', minis: ['alien', 'robot', { hat: 'alien', clothes: 'Dungarees' }] } })],
+    [`${FOLDER}/costumes/garden/robot.json`, file({ name: 'Mower', accessory: HELD })],
+    [`${FOLDER}/costumes/garden/weed.json`, file({ name: 'Weed', hat: { picture: ['gg', 'g'] } })],
+    [`${FOLDER}/costumes/no.good/bee.json`, file({ name: 'Bee', hat: HAT })],
+    [`${FOLDER}/costumes/empty/notes.txt`, { text: 'nothing to wear', at: 1 }],
+  ])
+test('a folder among the costumes is a pack by the name of the folder, and only what is in that one is shown', async ($, on) => {
+  const files = TWO_PACKS()
+  const { clock, kept } = engine(on, files)
+  await start($)
+  await clock.advance(100)
+  for (const surface of ['desktop', 'terminal'] as const) {
+    kept.clear()
+    const ui = await $.ui.mount({ ...wardrobe, surface } as typeof wardrobe)
+    const names = async (kind: string): Promise<string[]> => (await ui.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith(`${kind}-`)).map(({ props }) => String(props.label).replace(/, (showing|on now)$| \(on\)$/, ''))
+    const says = async (): Promise<string> => JSON.stringify(await ui.findAll({ type: 'Text' }))
+    const press = async (...keys: string[]): Promise<void> => {
+      for (const key of keys) await ui.press({ key })
+    }
+    await press('tab-crews', 'pack-his')
+    expect([surface, await names('pack')]).toEqual([surface, ['Originals', 'Space Things', 'garden']])
+    expect((await names('crew')).includes('The fleet')).toBe(false)
+    const teams = await names('crew')
+    await press('pack-own:space things')
+    expect([await names('crew'), (await says()).includes(`This pack is in ${FOLDER}/costumes/Space Things`)]).toEqual([['The fleet'], true])
+    // Whatever is wrong is said on every one of them, with the pack it is in.
+    expect([(await says()).includes('garden/weed.json is left out: hat: row 2'), (await says()).includes('no.good is left out: its name may only have')]).toEqual([true, true])
+    await press('crew-own:space things/fleet')
+    const [robot, alien]: [Look, Look] = [{ hat: 'own:space things/robot', clothes: 'own:space things/robot' }, { hat: 'own:space things/alien' }]
+    const third: Look = { ...alien, clothes: 'dungarees' }
+    expect(kept.get('outfit')).toEqual({ him: robot, minis: [alien, robot, third, alien, robot] })
+    // The pack stays, whatever else is looked at. Everyone in its teams is there as a set too, and nobody twice.
+    await press('who-2')
+    expect([await names('set'), await names('pack')]).toEqual([['Robot', 'The fleet 1', 'The fleet 2'], ['Originals', 'Space Things', 'garden']])
+    await press('tab-hat')
+    expect(await names('hat')).toEqual(['Alien', 'Robot'])
+    await press('pack-own:garden')
+    expect([await names('hat'), (await says()).includes('There are no hats in this pack.')]).toEqual([[], true])
+    await press('tab-accessory')
+    expect(await names('accessory')).toEqual(['Mower'])
+    // Among others it says which pack it is from.
+    await press('star', 'tab-favourites')
+    expect([await names('saved'), await names('pack')]).toEqual([['The fleet (Space Things)'], []])
+    await press('star', 'tab-crews', 'pack-his')
+    expect(await names('crew')).toEqual(teams)
+    await ui.unmount()
+  }
+  // A pack that is gone, while it is the one that is showing.
+  const ui = await $.ui.mount(wardrobe)
+  await ui.press({ key: 'pack-own:garden' })
+  for (const path of [...files.keys()]) if (!path.includes('Space')) files.delete(path)
+  await $.turn.start({ text: 'x', turnId: 't1' } as never).catch(() => undefined)
+  await clock.advance(100)
+  const packs = (await ui.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith('pack-')).map(({ props }) => props.label)
+  expect(packs).toEqual(['Originals, showing', 'Space Things'])
+  await ui.unmount()
+})
+
+test('there are only so many packs, and one that Claude writes into is told of what is in it', async () => {
+  const MINE = 'C:\\Users\\me\\settings\\busy-clawd'
+  const files: Files = new Map(Array.from({ length: 33 }, (_, i) => [`${MINE}/costumes/p${String(i).padStart(2, '0')}/one.json`, file({ name: `One ${i}`, hat: HAT })] as const))
+  const { $ } = folderOnly(files)
+  const written: string[] = []
+  Object.assign($.fs, { write: async (path: string) => void written.push(path) })
+  await lookAtOwn($)
+  expect([Object.keys(ownHere().costumes).length, ownHere().packs.length, ownHere().broken]).toEqual([30, 30, [{ kind: 'costumes', file: '33 packs', says: 'only the first 30 by name are looked at' }]])
+  type Hook = ($: EngineInterface, e: object, next: (e: object) => unknown) => Promise<{ context?: string[] }>
+  const hooks = new Map<string, { which: { file_path?: RegExp }; hook: Hook }>()
+  hearOwn(((event: string, which: object, hook: Hook) => void hooks.set(event, { which, hook })) as unknown as On)
+  const { which, hook } = hooks.get('tool.call') ?? {}
+  const writes = async (path: string, what: object): Promise<string | undefined> => {
+    const at = `${MINE}\\${path.replaceAll('/', '\\')}`
+    if (which?.file_path?.test(at) !== true) return 'nobody looks'
+    files.set(`${MINE}/${path}`, file(what, 2))
+    return (await hook?.($, { file_path: at }, () => ({})))?.context?.join('\n')
+  }
+  for (const path of [...files.keys()].slice(4)) files.delete(path)
+  expect(await writes('costumes/p01/two.json', { name: 'Two', hat: HAT })).toContain('busy-clawd has it, and nothing is wrong with it.')
+  expect(written).toEqual([`${MINE}\\pictures\\p01\\two.png`])
+  expect(await writes('costumes/p01/gang.json', { name: 'Gang', team: { him: 'two', minis: ['one', 'nobody'] } })).toContain('there is no costume “nobody”, so mini 2 has nothing on')
+  expect(await writes('costumes/p02/bad.json', { name: 'Bad' })).toContain('busy-clawd can’t use this file yet.')
+  expect(await writes('costumes/bad.pack/fine.json', { name: 'Fine', hat: HAT })).toContain('its name may only have letters')
+  expect(await writes('costumes/three.json', { name: 'Three', hat: HAT })).toContain('nothing is wrong with it')
+  expect(written.at(-1)).toBe(`${MINE}\\pictures\\three.png`)
+  expect([await writes('costumes/a/b/deep.json', {}), await writes('animations/a/deep.json', {})]).toEqual(['nobody looks', 'nobody looks'])
+  files.clear()
+  await lookAtOwn($)
 })
 
 test('his drawing has on what somebody made themselves, though it was only told a stamp', async ($, on) => {
