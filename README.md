@@ -161,7 +161,7 @@ Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and the
 ## Good to know
 
 - **Where he works:** the desktop app's Code tab and the terminal, with Claude Code 2.1.334 or newer. Not on claude.ai, in Cowork or on phones, and not in VS Code's chat panel yet.
-- **He hides while Claude asks you something,** and is back with your next message.
+- **He's gone while Claude asks you something,** because Claude Code takes his spot for that. He's back once you've answered.
 - **He doesn't move?** Animations are turned off on your computer. Set **Movement** to **Always** in his wardrobe.
 
 ## Privacy
