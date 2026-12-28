@@ -15,7 +15,7 @@ const TRIALS = [
   { id: 'plan', name: 'A blueprint while Claude plans', isExtra: true },
 ] as const satisfies readonly Turn[]
 export type Trial = (typeof TRIALS)[number]['id']
-export const TRIAL: Kind = { id: 'trial', title: 'Experimental', when: 'Being tried out, and off unless ticked', isEach: true, mayBeNone: true, without: 'None of them is on.', turns: TRIALS }
+export const TRIAL: Kind = { id: 'trial', title: 'Experimental', when: 'Being tried out, and off unless ticked', isEach: true, mayBeNone: true, without: 'He is just as he always was.', turns: TRIALS }
 /** Whether one of them is on. Only a tick of its own does that. */
 export const isTrying = (id: Trial, chosen: Chosen): boolean => TRIAL.turns.some(turn => turn.id === id && isTicked(TRIAL, turn, chosen))
 
