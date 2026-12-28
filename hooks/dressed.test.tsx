@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import type { Doing, Look as Outfit } from '../types'
 import { greet, press, step, typing } from './clicks'
-import { smallYearBand, yearBand, yearFor } from './costumes'
+import { smallYearBand, SUITS, yearBand, yearFor } from './costumes'
 import { CREWS } from './crews'
 import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './motion'
@@ -485,6 +485,7 @@ const FRONTS: Readonly<Record<string, readonly string[]>> = {
   suit: [PAPER, RED], chef: ['#4d5162', PALE], sheriff: [GOLD], wizard: [GOLD, CLAY], space: [RED, GOLD], robe: [GOLD], gown: [GOLD], tuxedo: [PAPER, RED], waistcoat: ['#2f8560', GOLD], raincoat: ['#d9982b'], skeleton: [PAPER],
   santa: [GOLD], hoodie: [PAPER, '#6a48a3'], varsity: [PAPER, GOLD], heart: [RED], lab: ['#2f9c9c', RED], scrubs: ['#2f8560'], dungarees: [GOLD, '#6aabf1'], apron: ['#3f70b8'], football: [PAPER], glitter: [PAPER, RED], hero: ['#6aabf1', GOLD], snowman: ['#4d5162'], penguin: [PAPER], duckling: ['#efd291'], night: [PAPER], bear: ['#efd291'], dino: ['#c3dc35'],
   builder: [GOLD, '#6aabf1'], toolBelt: [GOLD, '#cfa468'], foreman: [PAPER, '#3f70b8'], painter: ['#6aabf1', '#ee8fb4', GOLD], welder: ['#8f5d3b'],
+  ...Object.fromEntries(Object.entries(SUITS).map(([id, { tie }]) => [id, [PAPER, tie]])),
 }
 test('from behind nothing shows of the front of his clothes, his accessories and his hat', () => {
   const wrong: unknown[] = []
@@ -570,7 +571,7 @@ test('an accessory stands out from whatever else he has on, and so does that of 
 })
 
 test('with something around his neck his clothes leave out a tie of their own', () => {
-  const ties: Readonly<Record<string, string>> = { suit: RED, tuxedo: RED, waistcoat: '#2f8560' }
+  const ties: Readonly<Record<string, string>> = { suit: RED, tuxedo: RED, waistcoat: '#2f8560', ...Object.fromEntries(Object.entries(SUITS).map(([id, { tie }]) => [id, tie])) }
   for (const [name, color] of Object.entries(ties)) {
     const its = (accessory?: string): number => piecesOf(outfitFrom({ clothes: name, accessory })).filter(part => part[4] === color).length
     expect([name, its() > 0, its('monoclePlain') === its(), its('bowTie'), its('tie'), its('medal')]).toEqual([name, true, true, 0, 0, 0])
@@ -578,6 +579,20 @@ test('with something around his neck his clothes leave out a tie of their own', 
   // The foreman's is as blue as those, so that is told by its shape.
   const long = (accessory?: string): number => piecesOf(outfitFrom({ clothes: 'foreman', accessory })).filter(([, , w, h, color]) => w === 2 && h === 5 && color === '#3f70b8').length
   expect([long(), long('clipboard'), long('bowTie'), long('tie'), long('medal')]).toEqual([1, 1, 0, 0, 0])
+})
+
+test('the suits for the office are one cut, each in a cloth and with a tie of its own, on him and on a mini', () => {
+  const suits = Object.entries(SUITS)
+  for (const picture of [standing, mini, (outfit: Outfit) => passing('Turns round', 30, outfit)]) {
+    const [cut, ...others] = suits.map(([id]) => JSON.stringify(picture(only('clothes', id)).map(([x, y, w, h]) => [x, y, w, h])))
+    expect(others.filter(one => one !== cut)).toEqual([])
+  }
+  for (const part of ['jacket', 'tie'] as const) {
+    const alike = suits.flatMap(([id, one], i) => suits.slice(i + 1).filter(([, other]) => differs(one[part], other[part]) < 10).map(([other]) => [part, id, other]))
+    expect(alike).toEqual([])
+  }
+  // Dark, but never gone on a dark screen.
+  expect(suits.filter(([, { jacket }]) => differs(jacket, '#1c1b1a') < 15).map(([id]) => id)).toEqual([])
 })
 
 test('when he yawns his mouth is open under his nose, above a collar, and never through what he has on', () => {

@@ -1,5 +1,6 @@
 import type { Look } from '../types'
-import { ACCESSORIES, CLOTHES, HATS, lineAround, lined, picture, sleeve, smallYearBand, WHITISH, YEAR } from './costumes'
+import { ACCESSORIES, CLOTHES, HATS, inksOf, lineAround, lined, picture, pictureIn, sleeve, smallYearBand, SUITS, WHITISH, YEAR } from './costumes'
+import type { Suit } from './costumes'
 import { BLUE, CLAY, drawnBy, dressed, GOLD, LINE, onMini, paint, PAPER, put, r, RED, within } from './pixels'
 
 /**
@@ -47,8 +48,16 @@ const SMALL_HATS: Readonly<Record<string, Small>> = {
 const SUIT = clothes('nnnWWWWWWnnn', 'nnnnWrrWnnnn', 'nnnnnrrnnnnn', 'nnnnnrrnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn')
 const OPEN_SUIT = clothes('nnnWWWWWWnnn', 'nnnnWWWWnnnn', 'nnnnnWWnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn', 'nnnnnnnnnnnn')
 const SMALL_SLEEVES = { suit: sleeve('n') }
+/** One of the suits for the office, with a tie as broad as there is room for: that and the shirt are what tells it from the next. */
+const officeSuit = (suit: Suit): Small => {
+  const rows = ['jjlWWttWWljj', 'jjllWttWlljj', 'jjjlWttWljjj', 'jjjjlttljjjj', 'jjjjjlljjjjj', 'jjjjjjjjjjjj']
+  const [tied, open] = [pictureIn(rows, inksOf(suit)), pictureIn(rows, inksOf(suit, true))]
+
+  return (x, top) => (dressed.isTied === true ? open : tied)(x, top + COLLAR)
+}
 const SMALL_CLOTHES: Readonly<Record<string, Small>> = {
   suit: (x, top) => (dressed.isTied === true ? OPEN_SUIT : SUIT)(x, top),
+  ...Object.fromEntries(Object.entries(SUITS).map(([id, suit]) => [id, officeSuit(suit)])),
   hivis: clothes('LLyLxxxxLyLL', 'LLyLLLLLLyLL', 'yyyyyyyyyyyy', 'LLyLLLLLLyLL', 'LLyLLLLLLyLL', 'LLyLLLLLLyLL'),
   sheriff: clothes('TTThhhhTToTT', 'TTThhhhToooT', 'TTThhhhToToT', 'TTThhhhTTTTT', 'TTThhhhTTTTT', 'TTThhhhTTTTT'),
   hawaii: clothes('qqqqxxxxqqqq', 'qWqqqqqqqoqq', 'qqqqoqqqqqqq', 'qqqqqqqWqqqq', 'qqqqqqqqqqqq', 'qqWqqqqqqoqq'),

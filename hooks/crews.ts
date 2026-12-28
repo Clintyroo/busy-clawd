@@ -18,6 +18,11 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'top', clothes: 'tuxedo' },
     ],
   },
+  business: {
+    name: 'Business',
+    him: { clothes: 'business' },
+    minis: [{ clothes: 'navySuit' }, { clothes: 'greySuit' }, { clothes: 'brownSuit' }, { clothes: 'greenSuit' }, { clothes: 'burgundySuit' }],
+  },
   hospital: {
     name: 'Dr Clawd',
     him: { hat: 'mirror', clothes: 'lab', accessory: 'stethoscope' },
