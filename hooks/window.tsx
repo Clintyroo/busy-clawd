@@ -397,7 +397,7 @@ export function hangWardrobe(on: On): void {
       const top = (
         <Box flexDirection="column">
           {isTerminal && <Text dimColor>{isFocused ? 'Tab: next  Enter: pick  Esc: close' : 'Click, or press ctrl+x tab for the keys'}</Text>}
-          <Box flexWrap="wrap" columnGap={2} marginBottom={rows.length > 0 || side === 'animations' ? 0 : 1}>
+          <Box flexWrap="wrap" columnGap={2} marginBottom={side === 'animations' || (rows.length > 0 && side === 'cosmetics') ? 0 : 1}>
             {SIDES.map(([id, title]) => (
               <Button key={`side-${id}`} plain label={marked(title, id === side)} onPress={show({ side: id })} />
             ))}
@@ -410,7 +410,9 @@ export function hangWardrobe(on: On): void {
             {top}
             {picture}
             {folds !== undefined && listPlaybill({ Box, Button, Text }, folds, isTerminal)}
-            {settings !== undefined && listSettings({ Box, Button, Text }, settings, { columns, isTerminal, isShort: isInline, isOld: !canHold })}
+            {settings !== undefined && (
+              <Box marginTop={rows.length > 0 ? 1 : 0}>{listSettings({ Box, Button, Text }, settings, { columns, isTerminal, isShort: isInline, isOld: !canHold })}</Box>
+            )}
           </Box>
         )
       }

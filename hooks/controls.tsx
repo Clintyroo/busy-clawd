@@ -15,8 +15,11 @@ const WIDEST = 64
 
 // ---- As a list ----
 
-/** How much room there is for what something is set to, so that nothing moves as that changes, and for the two buttons beside it. */
-const [ROOM, SIGNS] = [16, 6] as const
+/**
+ * How much room there is for what something is set to, so that nothing moves as that changes, and for the two buttons beside it.
+ * All the words there are to choose from go on one line in so much, where there is that.
+ */
+const [ROOM, SIGNS, WORDS] = [16, 6, 30] as const
 type Where = { columns: number; isTerminal: boolean; isShort: boolean; isOld: boolean }
 /**
  * The whole of it. In a terminal there is more to say by some of them, and `isShort` leaves out what is under them. An old Claude
@@ -24,6 +27,7 @@ type Where = { columns: number; isTerminal: boolean; isShort: boolean; isOld: bo
  */
 export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Settings, { columns, isTerminal, isShort, isOld }: Where) => {
   const width = Math.min(WIDEST, columns)
+  const beside = width >= WORDS * 2 ? WORDS : ROOM + SIGNS
   const button = ({ key, label, press, isIdle }: Press, sign?: string) => (
     <Button key={key} plain dimColor={isIdle} label={label} onPress={press}>
       {sign === undefined ? undefined : ` ${sign} `}
@@ -35,7 +39,7 @@ export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Set
       <Box flexGrow={1} flexShrink={1} minWidth={0}>
         <Text>{name}</Text>
       </Box>
-      <Box width={ROOM + SIGNS} flexShrink={0} {...(wraps && { flexWrap: 'wrap', columnGap: 2 })}>
+      <Box width={beside} flexShrink={0} {...(wraps && { flexWrap: 'wrap', columnGap: 2 })}>
         {right}
       </Box>
     </Box>
