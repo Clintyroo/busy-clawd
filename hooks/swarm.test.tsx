@@ -260,6 +260,32 @@ test('it has all of its pictures only while somebody may be looking', () => {
   Object.assign(paint, { isCoarse: false, isCoarsest: false })
 })
 
+// ---- The minis meanwhile ----
+
+test('in a large workflow whoever is done before it had a place holds nobody up', () => {
+  for (const isStill of [false, true]) {
+    // Nine at a time, each at work for four to seven seconds.
+    const over = new Map<number, number>()
+    let born = 0
+    const starts = (now: number): void => void over.set(born, now + 120 + ((born++ * 37) % 90))
+    for (let i = 0; i < 9; i++) starts(0)
+    const doing = (): Doing => ({ ...at(born - 9), helpers: [...over.keys()].sort((a, b) => a - b), born })
+    const live = begin(doing())
+    let [least, longest, waits] = [9, 0, 0]
+    for (let i = 1; i <= 2400; i++) {
+      const done = [...over].filter(([, until]) => until <= i).map(([id]) => id)
+      done.forEach(id => (over.delete(id), starts(i)))
+      if (done.length > 0) hear(live, doing())
+      step(live, i, isStill, MOST_HELPERS)
+      const up = live.helpers.filter(({ isHidden }) => isHidden !== true).length
+      least = i < 60 ? least : Math.min(least, up)
+      waits = up < 3 ? waits + 1 : 0
+      longest = Math.max(longest, waits)
+    }
+    expect([isStill, least >= 2, longest < 45]).toEqual([isStill, true, true])
+  }
+})
+
 // ---- Counting them ----
 
 const GIVEN: Given = { chosen: {}, random: Math.random }

@@ -1041,10 +1041,10 @@ export const besideHim = ({ most }: Live, room: number): number => Math.min(room
  * outside in, each a little after the one before, and never with a message in their hands. Once on its way down it goes all
  * the way, and comes up again if it may.
  */
-const isSentOff = ({ helpers, most }: Live, helper: Mini, i: number): boolean => {
-  if (helper.leaving !== undefined || isWithMessage(helper)) return false
+const isSentOff = ({ most }: Live, inLine: readonly Mini[], i: number): boolean => {
+  const [helper, next] = [inLine[i], inLine[i + 1]]
+  if (helper === undefined || helper.leaving !== undefined || isWithMessage(helper)) return false
   if (helper.ducked > 0) return true
-  const next = helpers[i + 1]
   const isNextFirst = next !== undefined && next.risen > 0 && next.ducked < APART && next.leaving === undefined && !isWithMessage(next)
 
   return i >= most && helper.risen >= RISE && helper.changing === undefined && !isNextFirst
@@ -1089,6 +1089,12 @@ const moveTiny = (live: Live, isStill: boolean): void => {
     one.drop = Math.max(TINY_HEIGHT * (1 - popUp(one.risen / TINY_RISE)), 0) + TINY_HEIGHT * duck(one.ducked / DUCK)
   }
 }
+
+/**
+ * Whether its work was over before there was a place for it. All it has left is its bar on his screen, so nobody waits for it: in
+ * a large workflow that would be so many that hardly anyone would ever come up.
+ */
+const isPassedOver = (helper: Mini): boolean => helper.risen === 0 && helper.leaving !== undefined && !isWithMessage(helper)
 
 /** One frame of moving about. With motion turned down, everyone is simply where they are going. */
 export const move = (live: Live, room: number, isStill: boolean): void => {
@@ -1144,8 +1150,11 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   tryOn(live, isStill, live.idle !== undefined && THROUGH_IT.includes(IDLES[live.idle.which]?.id ?? ''))
 
   live.helpers = live.helpers.filter(helper => (helper.leaving ?? 0) < leavesIn(helper) || (helper.risen > 0 && helper.ducked < DUCK && !isStill))
-  live.helpers.forEach((helper, i) => {
-    const before = live.helpers[i - 1]
+  const inLine = live.helpers.filter(helper => !isPassedOver(helper))
+  live.helpers.forEach(helper => {
+    const i = inLine.indexOf(helper)
+    if (i === -1) return
+    const before = inLine[i - 1]
     // Whoever there is no room for is out of sight, and pops up once there is. Nobody comes up only to give out.
     if (helper.place > room - 1) helper.risen = 0
     dressMini(live, helper, isStill)
@@ -1165,7 +1174,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
         helper.place = helper.walked === WALK ? i : helper.from + (i - helper.from) * stroll(helper.walked / WALK)
       }
       if ((helper.leaving ?? 0) >= leavesIn(helper)) helper.ducked += helper.cut === undefined ? 1 : SLOWLY
-      else if (isSentOff(live, helper, i)) helper.ducked += 1
+      else if (isSentOff(live, inLine, i)) helper.ducked += 1
       // Out of sight it goes on with its work, and its bar on his screen with it.
       if (helper.ducked >= DUCK && helper.leaving === undefined) Object.assign(helper, { risen: 0, ducked: 0 })
     }
