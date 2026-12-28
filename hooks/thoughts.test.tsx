@@ -273,7 +273,8 @@ test('with every puff there are more dots in his bubble, all of them inside, unt
       const dots = dotsIn(parts, INK)
       const sides = parts.filter(([, y, w, h, color]) => color === PALE && w > 18 && h > 5 && y < 20)
       const [left, right, top, low] = [Math.min(...sides.map(([x]) => x)), Math.max(...sides.map(([x, , w]) => x + w)), Math.min(...sides.map(([, y]) => y)), Math.max(...sides.map(([, y, , h]) => y + h))]
-      if (!dots.every(([x, y]) => x >= left && x + 3 <= right && y >= top && y + 3 <= low)) expect([seat.computer, t]).toBe('with every dot in his bubble')
+      const edge = dots.length > 3 ? 0.5 : 0
+      if (!dots.every(([x, y]) => x >= left + edge && x + 3 <= right - edge && y >= top + edge && y + 3 <= low - edge)) expect([seat.computer, t]).toBe('with every dot in his bubble')
       if (dotsIn(parts, LINE).length === 27) popped += 1
       if (t > 46 && t < lasts - 8) expect([seat.computer, t, dots.length]).toEqual([seat.computer, t, 0])
     }

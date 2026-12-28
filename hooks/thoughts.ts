@@ -292,7 +292,7 @@ type Crammed = readonly [column: number, row: number, from: number]
 /** Where they go, by columns and rows from the middle, and how full it is as each of them comes: always where there is room by then. */
 const CRAM: readonly [Crammed, Crammed, Crammed, Crammed, ...Crammed[]] = [
   [-1, 0, 0], [0, 0, 0], [1, 0, 0],
-  [-2, 0, 0.06], [2, 0, 0.1], [0, -1, 0.17], [0, 1, 0.19], [-1, -1, 0.21], [1, 1, 0.23], [1, -1, 0.25], [-1, 1, 0.27],
+  [-2, 0, 0.05], [2, 0, 0.09], [0, -1, 0.19], [0, 1, 0.205], [-1, -1, 0.22], [1, 1, 0.235], [1, -1, 0.25], [-1, 1, 0.265],
   [-2, 1, 0.38], [2, -1, 0.41], [-2, -1, 0.45], [2, 1, 0.49], [3, 0, 0.54], [-3, 0, 0.58],
   [3, 1, 0.69], [-3, -1, 0.71], [3, -1, 0.73], [-3, 1, 0.75], [-4, 0, 0.83], [4, 0, 0.85], [4, -1, 0.87], [-4, 1, 0.89], [4, 1, 0.91], [-4, -1, 0.93],
 ]
@@ -302,11 +302,12 @@ const inCharacter = (x: number, y: number): readonly [number, number] => [4 * Ma
 const grownAt = (i: number, full: number): number => (i < 3 ? 1 : Math.max(0, Math.min(1, (full - (CRAM[i]?.[2] ?? 1)) / 0.06)))
 /** How many he has blown into it by then. */
 export const crammed = (t: number): number => CRAM.filter((_, i) => grownAt(i, fullAt(t)) > 0).length
-/** From where to where it reaches, up and down, when it is that full. */
+/** From where to where it reaches, up and down, when it is that full. It gets taller first and then wider, as three rows go in there soon. */
 const reaches = (y: number, full: number, there: number, quivers = 0): readonly [top: number, low: number] => {
-  const top = Math.max(0, y - 10 - Math.round(10 * there + 4 * full))
+  const more = Math.min(1, 1.8 * full)
+  const top = Math.max(0, y - 10 - Math.round(10 * there + 4 * more))
 
-  return [top, Math.min(y - 3, Math.max(y - 10, top + Math.round(10 * there + 8 * full))) - quivers]
+  return [top, Math.min(y - 3, Math.max(y - 10, top + Math.round(10 * there + 8 * more))) - quivers]
 }
 const blows: Silly = {
   id: 'blow',
@@ -320,7 +321,8 @@ const blows: Silly = {
     // Called away, he lets the air out as it goes back into his head.
     const full = fullAt(t) * (late < 0 ? into * size : 1)
     const there = ease(size, 0, 1)
-    const quivers = late < 0 && t > PUFFS[2][1] ? 0.6 * wave(t, 3) * into : 0
+    // It quivers, never smaller than what is in it.
+    const quivers = late < 0 && t > PUFFS[2][1] ? 0.6 * Math.max(0, wave(t, 3)) * into : 0
     // As big as there is room for: up to the top, and down to his head.
     const across = 2 * Math.round(12 * there + 9 * full + quivers)
     const [top, low] = reaches(y, full, there, Math.round(quivers))
@@ -330,7 +332,7 @@ const blows: Silly = {
     const blown = fullAt(t)
     const some = Math.min(1, blown * 6) * into
     const [highest, lowest] = reaches(y, blown, 1)
-    const [middle, center] = [x + 16 + some / 2 - Math.round(quivers) / 2, mix(y - 16, (highest + lowest - 3) / 2, some)]
+    const [middle, center] = [x + 16 + some / 2, mix(y - 16, (highest + lowest - 3) / 2, some)]
     const at = (column: number, row: number): readonly [number, number] => [middle + column * mix(5, 4.5, Math.min(1, blown * 1.5) * into), center + row * 4.5]
     if (late >= 0) {
       // They fly up a little and drop, those over him no further than onto his head, and are gone before the next one comes.
