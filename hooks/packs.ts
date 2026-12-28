@@ -9,7 +9,7 @@ import type { Look } from '../types'
 export type Pack = { id: string; name: string }
 const [BASIC, EXTRA] = [{ id: 'basic', name: 'Basic' }, { id: 'extra', name: 'Extra' }] as const
 export const HIS: readonly Pack[] = [BASIC, EXTRA]
-const BASIC_TEAMS: readonly string[] = ['gentlemen', 'business', 'hospital', 'kitchen', 'pirates', 'builders', 'court']
+const BASIC_TEAMS: readonly string[] = ['gentlemen', 'builders', 'business', 'hospital', 'kitchen', 'pirates', 'court']
 
 /** A folder of somebody's own, so that one may be called Basic as well. */
 export const ownPack = (folder: string): string => `own:${folder}`

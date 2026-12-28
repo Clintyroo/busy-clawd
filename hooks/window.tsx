@@ -4,7 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import type { Everyone, Look, Scope, Shown } from '../types'
 import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
-import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornByAll, wornNow } from './closet'
+import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornByAll } from './closet'
 import { drawSettings, listSettings } from './controls'
 import { CREWS } from './crews'
 import type { Crew } from './crews'
@@ -45,11 +45,9 @@ const PANE = 'wardrobe'
  */
 export async function openWardrobe($: EngineInterface): Promise<boolean> {
   void lookAtOwn($).catch(() => undefined)
-  const team = teamOf(await wornNow($))
+  // It always opens at Basic, and whatever was looked for last time is done with.
   const { search, pack } = await read($, shown)
-  const next = team === undefined ? pack : packOfTeam(team.id)
-  // It opens at the pack that the team they are is in, and whatever was looked for last time is done with.
-  if (search?.typed || next !== pack) await update($, shown, before => ({ ...before, ...(next !== undefined && { pack: next }), ...(before.search?.typed && cleared(before)) }))
+  if (search?.typed || pack !== undefined) await update($, shown, ({ pack: _, ...before }) => ({ ...before, ...(before.search?.typed && cleared(before)) }))
   const { isPlaced } = await $.ui.open({ id: PANE, title: 'Clawd’s wardrobe', ...(terminal.isHere ? { columns: 40, rows: 12, focus: true, closeOnEscape: true } : { columns: 72 }) })
 
   return isPlaced

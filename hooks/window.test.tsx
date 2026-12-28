@@ -219,7 +219,7 @@ test('what he comes with is in two packs: the basic teams with all they wear, an
     const names = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(one => labelOf(one).replace(/, showing$| \(on\)$/, ''))
     await go(ui, 'tab-crews', 'pack-basic')
     expect(await names('pack')).toEqual(['Basic', 'Extra'])
-    expect(await names('crew')).toEqual(['Gentlemen', 'Business', 'Dr Clawd', 'Kitchen', 'Pirates', 'Builders', 'Royal court'])
+    expect(await names('crew')).toEqual(['Gentlemen', 'Clawd the Builder', 'Serious Business', 'Dr Clawd', 'Kitchen', 'Pirates', 'Royal court'])
     const teams = await keysOf('crew')
     await go(ui, 'pack-extra')
     expect([...teams, ...(await keysOf('crew'))].sort()).toEqual(Object.keys(CREWS).sort())
@@ -503,7 +503,7 @@ test('a Claude Code whose buttons can not hold pictures gets the lists, and they
   }
 })
 
-test('it opens at the pack that the team they are is in, and with nothing looked for', async ($, on) => {
+test('it always opens at Basic, whatever they have on and wherever it was left, and with nothing looked for', async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const him = await $.ui.mount({ plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} }, surface: 'desktop' })
@@ -513,11 +513,14 @@ test('it opens at the pack that the team they are is in, and with nothing looked
   await ui.input({ key: (await ui.find({ type: 'Input' }))?.key ?? '', text: 'crown' })
   expect(await buttons(ui, 'pack')).toEqual([])
   await him.post({ wardrobe: true })
-  expect([await showing(), (await ui.find({ type: 'Input' }))?.key]).toEqual([['Extra, showing'], 'search-1'])
-  // Whoever is no team leaves it where it was.
-  await go(ui, 'pack-basic', 'hat-crown', 'pack-extra')
-  await him.post({ wardrobe: true })
+  expect([await showing(), (await ui.find({ type: 'Input' }))?.key]).toEqual([['Basic, showing'], 'search-1'])
+  await go(ui, 'pack-extra')
   expect(await showing()).toEqual(['Extra, showing'])
+  // Going to another side and back is not opening it.
+  await go(ui, 'side-settings', 'side-cosmetics')
+  expect(await showing()).toEqual(['Extra, showing'])
+  await him.post({ wardrobe: true })
+  expect(await showing()).toEqual(['Basic, showing'])
   await go(ui, 'undress-all')
   await him.unmount()
   await ui.unmount()

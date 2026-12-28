@@ -18,8 +18,19 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'top', clothes: 'tuxedo' },
     ],
   },
+  builders: {
+    name: 'Clawd the Builder',
+    him: { hat: 'helmet', clothes: 'builder', accessory: 'hammer' },
+    minis: [
+      { hat: 'helmet', clothes: 'toolBelt', accessory: 'hammer' },
+      { hat: 'helmet', clothes: 'dungarees', accessory: 'wrench' },
+      { hat: 'foreman', clothes: 'foreman', accessory: 'clipboard' },
+      { hat: 'helmet', clothes: 'painter', accessory: 'roller' },
+      { hat: 'welder', clothes: 'welder', accessory: 'torch' },
+    ],
+  },
   business: {
-    name: 'Business',
+    name: 'Serious Business',
     him: { clothes: 'business' },
     minis: [{ clothes: 'navySuit' }, { clothes: 'greySuit' }, { clothes: 'brownSuit' }, { clothes: 'greenSuit' }, { clothes: 'burgundySuit' }],
   },
@@ -54,17 +65,6 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'sailor', clothes: 'breton', accessory: 'bandana' },
       { hat: 'headscarf', clothes: 'dungarees', accessory: 'bird' },
       { hat: 'sailor', clothes: 'breton', accessory: 'moustache' },
-    ],
-  },
-  builders: {
-    name: 'Builders',
-    him: { hat: 'helmet', clothes: 'builder', accessory: 'hammer' },
-    minis: [
-      { hat: 'helmet', clothes: 'dungarees', accessory: 'wrench' },
-      { hat: 'helmet', clothes: 'toolBelt', accessory: 'hammer' },
-      { hat: 'foreman', clothes: 'foreman', accessory: 'clipboard' },
-      { hat: 'helmet', clothes: 'painter', accessory: 'roller' },
-      { hat: 'welder', clothes: 'welder', accessory: 'torch' },
     ],
   },
   court: {
