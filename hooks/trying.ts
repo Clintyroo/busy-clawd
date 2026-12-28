@@ -1,5 +1,6 @@
 import type { Doing } from '../types'
 import type { Page, Scene, Shown } from './scenes'
+import { isAtNote } from './motion'
 import type { Live } from './motion'
 import { ease } from './pixels'
 import { computerAt, isScreenAct, printedAt, roundAt } from './scenes'
@@ -49,14 +50,14 @@ export const THROUGH_IT: readonly string[] = ['stroll', 'moonwalk', 'trip']
 export const isInWay = (live: Live, { id }: { id: string }): boolean => THROUGH_IT.includes(id) && (live.trials.pile.high > 0 || wants(live) > 0)
 const isSitting = ({ scene, swap, press }: Live): boolean => scene === 'compact' && swap === undefined && press !== undefined && press.up === 1 && press.isLeaving !== true
 /** Whether something else has its place: one of the two beside him at the bar, or his clock where that is on his left as he sleeps. */
-const isTaken = ({ scene, computer }: Live): boolean => scene === 'bar' || (scene === 'nap' && computerAt(computer).bed(false).clock < 0)
+const isPlaceTaken = ({ scene, computer }: Live): boolean => scene === 'bar' || (scene === 'nap' && computerAt(computer).bed(false).clock < 0)
 const movePile = (live: Live, isStill: boolean, walksThrough: boolean): void => {
   const { pile } = live.trials
   const high = wants(live)
   if (pile.high === 0 && high === 0) return
   if (high < pile.told) pile.isLess = true
   pile.told = high
-  const isAway = isTaken(live)
+  const isAway = isPlaceTaken(live)
   if (isStill) return void Object.assign(pile, { high, risen: isAway ? 0 : RISES, ducked: 0, isLess: false, falls: undefined, rests: 0, from: undefined, give: 0 })
   pile.give = 0
   // Your page lies down on it first.
@@ -141,8 +142,11 @@ const redden = (live: Live, isStill: boolean): void => {
 /** Whether he can see it: the red line is on its way, or he has a plan in front of him and won't get one. */
 const hasSeen = ({ trials, shown }: Live): boolean => shown?.act === 'plan' || (trials.failed === undefined && (shown?.red === undefined || shown.red.by > 0))
 /** Whether he only sits at his work or thinks, and has his eyes and hands to himself. */
-const isFree = ({ scene, swap, arriving, show, stop, isLookingUp, isChanging, shake }: Live): boolean =>
-  (scene === 'ponder' || scene === 'think' || isScreenAct(scene)) && swap === undefined && arriving === undefined && show === undefined && stop === undefined && isLookingUp !== true && isChanging !== true && shake === undefined
+const isFree = (live: Live): boolean => {
+  const { scene, swap, arriving, show, stop, isLookingUp, isChanging, shake, phone } = live
+
+  return (scene === 'ponder' || scene === 'think' || isScreenAct(scene)) && swap === undefined && arriving === undefined && show === undefined && stop === undefined && isLookingUp !== true && isChanging !== true && shake === undefined && phone === undefined && !isAtNote(live)
+}
 const notice = (live: Live, isStill: boolean): void => {
   const { trials } = live
   const { due, minds, pile } = trials
@@ -152,7 +156,8 @@ const notice = (live: Live, isStill: boolean): void => {
     if (minds.onto !== undefined && !isFull(minds.onto)) pile.high += PAGE
     return void delete trials.minds
   }
-  for (const what of Object.keys(due) as Notice[]) {
+  // While he is at his note they wait for him.
+  for (const what of isAtNote(live) ? [] : (Object.keys(due) as Notice[])) {
     due[what] = (due[what] ?? 0) + 1
     if ((due[what] ?? 0) > LATE || !isOn(live, what) || (isStill && what === 'mishap')) delete due[what]
   }
@@ -168,6 +173,8 @@ const notice = (live: Live, isStill: boolean): void => {
 }
 /** Whether he has to stay where he is until he is done with it. */
 export const isNoticing = ({ trials }: Live): boolean => trials.minds !== undefined
+/** The same, or he is busy with the padlock: trying it, or seeing it open. */
+export const isTaken = (live: Live): boolean => isNoticing(live) || (isAtLock(live) && isLockMoving(live.shown?.t ?? 0))
 
 // ---- What is on his screen instead ----
 
@@ -213,7 +220,7 @@ export const untried = (): Trials => ({ pile: { high: 0, told: 0, risen: RISES, 
 export const beginTrials = (live: Live): void => {
   const { trials, doing, arriving } = live
   const high = arriving === undefined ? wants(live) : 0
-  Object.assign(trials.pile, { high, told: high, risen: isTaken(live) ? 0 : RISES })
+  Object.assign(trials.pile, { high, told: high, risen: isPlaceTaken(live) ? 0 : RISES })
   trials.seen = countsOf(doing)
 }
 /** One frame of all that. `walksThrough` is while he passes the time where the pile would be. */

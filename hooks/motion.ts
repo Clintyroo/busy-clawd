@@ -21,7 +21,7 @@ import { isTwelve, QUIET, untilText } from './spent'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
 import { SILLIES, SILLY } from './thoughts'
-import { beginTrials, hearTrials, isInWay, isNoticing, isOpening, isPlanning, isTryingOn, keepsLock, locks, pageFor, stillPage, THROUGH_IT, tryingOf, tryOn, untried } from './trying'
+import { beginTrials, hearTrials, isInWay, isNoticing, isOpening, isPlanning, isTaken, isTryingOn, keepsLock, locks, pageFor, stillPage, THROUGH_IT, tryingOf, tryOn, untried } from './trying'
 import type { Trials } from './trying'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
@@ -336,7 +336,7 @@ const isFreeForNote = (live: Live): boolean => {
   if (isScreenAct(wanted) || wanted === 'compact' || isSpent(wanted)) return false
   const isCalm = scene === 'idle' || scene === 'ponder' || (scene === 'sleep' && cap === 0) || scene === 'think' || scene === 'pause' || scene === 'lost' || (scene === 'done' && !isJumping(live))
 
-  return isCalm && idle === undefined && silly === undefined && show === undefined && stop === undefined && swap === undefined && shake === undefined && off === undefined
+  return isCalm && idle === undefined && silly === undefined && show === undefined && stop === undefined && swap === undefined && shake === undefined && off === undefined && !isTaken(live)
 }
 /** Whether he is at the note, or it flaps and he is about to be. */
 export const isAtNote = (live: Live): boolean => live.note?.t !== undefined && (live.note.t >= TAKES_IT || isFreeForNote(live))

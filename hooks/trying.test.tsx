@@ -14,7 +14,7 @@ import { drawnBy, GOLD, LINE, MINT, PAPER, RED } from './pixels'
 import type { Chosen } from './repertoire'
 import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
-import { atLock, blueprint, PAGES, pagesFor, TRIAL } from './trials'
+import { atLock, blueprint, isLockMoving, PAGES, pagesFor, TRIAL } from './trials'
 import { isTryingOn, stillPage, STILL_RED, THROUGH_IT } from './trying'
 
 // What is being tried out: what he hears of each if it is ticked, what comes of it, and that there is nothing of it if it isn't.
@@ -497,6 +497,49 @@ test('he winces first and then nods, and never both at once', () => {
     expect(isInside(parts)).toBe(true)
   })
   expect([order, highOf(drawn(live)), redsOf(drawn(live)).length]).toEqual([['mishap', 'page'], 14.5, 1])
+})
+
+// ---- Together with everything else there may be ----
+
+test('he has eyes for one thing at a time: the note on his forehead, the phone, a command that failed, your page or the padlock', () => {
+  /** What he is at in each frame. */
+  const all = (live: Live): string[] => {
+    const { note, phone, trying } = betweenOf(live)
+    const isReading = note?.t !== undefined && note.isFree && note.t >= 3
+    return [isReading && 'note', phone !== undefined && 'phone', trying?.page !== undefined ? 'page' : trying?.minds !== undefined && 'wince', live.shown?.act === 'lock' && isLockMoving(live.shown.t) && 'padlock'].filter(one => one !== false)
+  }
+  const orderOf = (live: Live, frames: number): string[] => {
+    const order: string[] = []
+    play(live, frames, parts => {
+      const now = all(live)
+      expect([now.length <= 1, isInside(parts)]).toEqual([true, true])
+      if (now[0] !== undefined && order.at(-1) !== now[0]) order.push(now[0])
+    })
+    return order
+  }
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    // However long he takes over the note, he still sees what you wrote meanwhile.
+    const works = start({ act: 'command', computer, note: true })
+    play(works, 60)
+    hear(works, at({ act: 'think', computer, note: true, calls: 1, mishaps: 1, written: 1 }))
+    expect([computer, orderOf(works, 360).toSorted()]).toEqual([computer, ['note', 'page', 'wince']])
+
+    // The phone first, and then what you wrote here.
+    const stands = start({ computer, pile: 4 })
+    play(stands, 30)
+    hear(stands, at({ act: 'ponder', computer, pile: 4, pings: 1 }))
+    play(stands, 9)
+    hear(stands, at({ act: 'ponder', computer, pile: 4, pings: 1, written: 1 }))
+    expect([computer, orderOf(stands, 200), highOf(drawn(stands))]).toEqual([computer, ['phone', 'page'], 10.5])
+
+    // He tries the padlock, and only then looks at the note, which flaps until he can.
+    const waits = start({ act: 'think', computer, note: true })
+    play(waits, 30)
+    hear(waits, at({ act: 'lost', computer, note: true, isLocked: true }))
+    play(waits, 60)
+    hear(waits, at({ act: 'lost', computer, note: true, isLocked: true, calls: 1 }))
+    expect([computer, orderOf(waits, 400)]).toEqual([computer, ['padlock', 'note']])
+  }
 })
 
 // ---- Whatever isn't ticked ----
