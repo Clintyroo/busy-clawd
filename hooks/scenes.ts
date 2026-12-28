@@ -7,7 +7,7 @@ import { him, IDLES, isIn, turnedFace, turning } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
 import type { Known, Place, Plane, Reading, Show, Staged } from './mail'
 import { miniLegs, ownHat, worn } from './minis'
-import { flopped, FULL_PAGE, napping, ON_BIG, ON_LAPTOP, ON_SMALL, onGiant, OVER_LID, zeds } from './nap'
+import { flopped, napping, ON_BIG, ON_LAPTOP, ON_SMALL, onGiant, OVER_LID, STILL_PAGE, zeds } from './nap'
 import type { Bed, Desk } from './nap'
 import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
@@ -1001,7 +1001,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     })
   } else if (scene === 'spent') goodnight(t, cap, cocoa, leaving, (rung ?? 0) > WAKES_AT)
   else if (scene === 'nap') {
-    const page = shown?.act === 'zeds' ? shown.t : FULL_PAGE
+    const page = shown?.act === 'zeds' ? shown.t : STILL_PAGE
     const { bed, desk, place } = computerAt(computer)
     napping(bed(isFromRight(hisBeat ?? 0)), desk, place.glass[0], covering((x, y, w, h) => zeds(x, y, w, h, page)), { t, rung, leaving }, between.clock)
   } else if (scene === 'flop') flopped({ t, rung, leaving })

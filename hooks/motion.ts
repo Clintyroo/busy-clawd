@@ -8,7 +8,7 @@ import { holdsWork, isReading, LETTER, MESSAGE } from './mail'
 import type { Plane, Reading, Show } from './mail'
 import { IDLE, IDLES, OWN } from './idles'
 import type { Pastime } from './idles'
-import { BEFORE_KEY, CLEARS, CLOCK_COMES, FULL_PAGE, isTyping, LIES, LOOKS_AGAIN, STILL_ASLEEP, STILL_PAGE, WAKES, WAKES_ON_BOX } from './nap'
+import { BEFORE_KEY, CLEARS, CLOCK_COMES, isWritten, LIES, LOOKS_AGAIN, STILL_ASLEEP, STILL_PAGE, WAKES, WAKES_ON_BOX } from './nap'
 import { NOTE_LASTS, TAKES_IT, WAKES_HIM } from './note'
 import type { Note } from './note'
 import { LANDS, PHONE_LASTS } from './phone'
@@ -501,11 +501,11 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   return live
 }
 
-/** Has him at it for a while already, whatever he does out of usage: he sleeps, or sits there, and nothing moves. */
+/** Has him at it for a while already, whatever he does out of usage: he sleeps, in the middle of a page if he is at his keyboard, or sits there. */
 const settle = (live: Live): void => {
   if (isNapping(live)) live.since = STILL_ASLEEP
   if (live.scene === 'bar') live.since = STILL_BAR
-  if (live.scene === 'nap') live.shown = { act: 'zeds', t: FULL_PAGE }
+  if (live.scene === 'nap') live.shown = { act: 'zeds', t: STILL_PAGE }
   live.clock = hasAlarm(live) ? CLOCK_UP : 0
 }
 /** Whether it is known when there is usage again, so that there is a clock. */
@@ -796,7 +796,12 @@ const keepTime = (live: Live, isStill: boolean): void => {
   const isInHisWay = live.scene === 'nap' && computerAt(live.computer).bed(false).clock < 0 && (live.rung ?? 0) >= QUIET
   const isUp = isOn && !isInHisWay && hasAlarm(live) && (live.clock > 0 || live.since >= clockComes(live))
   if (live.swap === undefined || isDressing(live)) live.clock = Math.max(0, Math.min(CLOCK_UP, live.clock + (isUp ? 1 : -CLOCK_GOES)))
-  if (live.scene === 'nap' && live.swap === undefined && live.finishing === undefined && live.rung === undefined && live.shown?.act === 'zeds' && (live.shown.t < 0 || live.since >= -BEFORE_KEY)) live.shown.t += 1 / FRAMES_PER_TICK
+  // As it begins to ring he only goes on until there is something on his page for him to look at.
+  const isAtKey = live.rung === undefined || (live.rung < CLEARS && live.shown?.act === 'zeds' && !isWritten(live.shown.t, computerAt(live.computer).place.glass))
+  if (live.scene === 'nap' && live.swap === undefined && live.finishing === undefined && isAtKey && live.shown?.act === 'zeds' && (live.shown.t < 0 || live.since >= -BEFORE_KEY)) {
+    // He may be at it for days, so that is counted in whole pictures, or it would be a little off in the end.
+    live.shown.t = Math.round(live.shown.t * FRAMES_PER_TICK + 1) / FRAMES_PER_TICK
+  }
   if (live.rung === undefined || live.finishing !== undefined || live.swap !== undefined) return
   const was = live.rung
   live.rung += 1 / FRAMES_PER_TICK
@@ -1171,14 +1176,14 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
 /** Whether he is in the middle of celebrating. The sparks are over before he has landed for good. */
 const isJumping = (live: Live): boolean => live.scene === 'done' && live.cheer !== undefined && live.since <= cheersFor(live)
 
-/** Whether anything moves while he is out of usage. For most of it nothing does, but for a breath now and then. */
+/** Whether anything moves while he is out of usage. At his keyboard he types all the time, and otherwise there is only a breath now and then for most of it. */
 const isStirring = (live: Live): boolean => {
-  const { scene, since, clock, rung, shown } = live
+  const { scene, since, clock, rung } = live
   if (!isOutOfUsage(live)) return false
   if (rung !== undefined || (clock > 0 && clock < CLOCK_UP)) return true
   if (scene === 'bar') return isAtDrinks(since)
 
-  return isNapping(live) && (since < CLOCK_COMES || (scene === 'nap' && shown?.act === 'zeds' && isTyping(shown.t)))
+  return scene === 'nap' || (isNapping(live) && since < CLOCK_COMES)
 }
 export const isMoving = (live: Live): boolean =>
   live.swap !== undefined ||
