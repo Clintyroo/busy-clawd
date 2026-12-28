@@ -37,15 +37,24 @@ export async function playbill($: EngineInterface, open: readonly string[], turn
 
   return SHELVES.filter(isChoice).map(shelf => ({ ...foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver), moves }))
 }
-/** Only what was looked for: a kind that is called that with all it has, or else those of its cards that are. All of them are unfolded, and `goTo` goes to where that kind is. */
-export const amongFolds = (folds: Playbill, finds: Finds, goTo: (kind: string) => Promise<unknown>): Playbill =>
-  folds.flatMap(({ all: _, none: _none, note: _note, ...fold }) => {
+/** Only what was looked for: a kind that is called that with all it has, or else those of its cards that are. All of them are unfolded, and `goTo` goes to where that kind is.
+ * There are `most` of them, and how many `more` there would be. */
+export const amongFolds = (folds: Playbill, finds: Finds, goTo: (kind: string) => Promise<unknown>, most: number): { folds: Playbill; more: number } => {
+  let room = most
+  let more = 0
+  const found = folds.flatMap(({ all: _, none: _none, note: _note, ...fold }) => {
     // Not by when he does it: that is a whole sentence, and most of them begin with “When”.
     const { title, cards } = fold
-    const found = finds(title, 'animations') ? cards : cards.filter(({ name }) => finds(name, title, 'animations'))
+    const its = finds(title, 'animations') ? cards : cards.filter(({ name }) => finds(name, title, 'animations'))
+    const shown = its.slice(0, room)
+    room -= shown.length
+    more += its.length - shown.length
 
-    return found.length === 0 ? [] : [{ ...fold, isOpen: true, cards: found, fold: { ...fold.fold, press: async () => void (await goTo(fold.shelf.kind.id)) } }]
+    return shown.length === 0 ? [] : [{ ...fold, isOpen: true, cards: shown, fold: { ...fold.fold, press: async () => void (await goTo(fold.shelf.kind.id)) } }]
   })
+
+  return { folds: found, more }
+}
 /** What it is called here. In a terminal it says so of one that he only does in the app. */
 const nameHere = ({ id, name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : asYours(id, name))
 function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Omit<Fold, 'moves'> {

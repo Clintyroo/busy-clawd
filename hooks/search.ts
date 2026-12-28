@@ -5,13 +5,13 @@ const wordsOf = (text: string): string[] => text.normalize('NFKD').replace(/\p{M
 /** Whether something is what was looked for, by all that is said about it. */
 export type Finds = (...texts: readonly (string | undefined)[]) => boolean
 /**
- * What somebody typed to find something, or nothing if there is no word in it. Every word of it has to be how a word begins in what
+ * What somebody typed to find something, or nothing if there is no word in it yet: a single letter is how half of everything begins. Every word of it has to be how a word begins in what
  * is looked through, in any order. Marks don't matter, so `chefs` finds “Chef’s hat”, and `hivis` a “Hi-vis vest”, and neither does an s
  * at the end, so `bees` finds the “Beehive”.
  */
 export const finder = (typed: string): Finds | undefined => {
   const wanted = wordsOf(typed.slice(0, LONGEST))
-  if (wanted.length === 0) return undefined
+  if (/^[a-z\d]?$/.test(wanted.join(''))) return undefined
 
   return (...texts) => {
     const words = texts.flatMap(text => (text === undefined ? [] : [wordsOf(text)]))

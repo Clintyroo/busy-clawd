@@ -364,18 +364,18 @@ const foundIn = (finds: Finds, packs: readonly Pack[], now: Everyone, who: numbe
   })
 
 /** All that was found, wherever it is: tabs, things to wear, animations and settings. */
-type Everything = { tabs: (typeof TABS)[number][]; costumes: Found[]; folds: Playbill; groups: Settings['groups']; isNothing: boolean }
+type Everything = { tabs: (typeof TABS)[number][]; costumes: Found[]; folds: Playbill; moreFolds: number; groups: Settings['groups']; isNothing: boolean }
 async function findAll($: EngineInterface, finds: Finds, packs: readonly Pack[], now: Everyone, who: number, photoSize: number, goTo: (kind: string) => Promise<unknown>, isTerminal: boolean): Promise<Everything> {
   const tabs = TABS.filter(([, title]) => finds(title))
   const costumes = foundIn(finds, packs, now, who, photoSize)
-  const folds = amongFolds(await playbill($, SHELVES.map(({ kind }) => kind.id), goTo), finds, goTo)
+  const { folds, more: moreFolds } = amongFolds(await playbill($, SHELVES.map(({ kind }) => kind.id), goTo), finds, goTo, MOST_FOUND)
   const groups = (await settingsNow($, isTerminal)).groups.flatMap(({ title, settings }) => {
     const its = settings.filter(one => finds(one.title, title, one.hint, 'setting', ...('choices' in one ? one.choices.map(({ name }) => name) : [])))
 
     return its.length === 0 ? [] : [{ title, settings: its }]
   })
 
-  return { tabs, costumes, folds, groups, isNothing: [tabs, costumes, folds, groups].every(all => all.length === 0) }
+  return { tabs, costumes, folds, moreFolds, groups, isNothing: [tabs, costumes, folds, groups].every(all => all.length === 0) }
 }
 
 // ---- The window ----
@@ -528,7 +528,7 @@ export function hangWardrobe(on: On): void {
       const listed = ({ key, name, isOn, wear, isThing }: Card) => <Button key={key} plain label={marked(name, isOn)} onPress={() => change($, scope, wear, isThing)} />
       const flow = isInline ? ({ flexWrap: 'wrap', columnGap: 2 } as const) : ({ flexDirection: 'column' } as const)
       if (found !== undefined) {
-        const { tabs, costumes, folds, groups, isNothing } = found
+        const { tabs, costumes, folds, moreFolds, groups, isNothing } = found
 
         return (
           <Box flexDirection="column">
@@ -551,6 +551,7 @@ export function hangWardrobe(on: On): void {
               </Box>
             ))}
             {folds.length > 0 && listPlaybill({ Box, Button, Text }, folds, isTerminal)}
+            {moreFolds > 0 && <Text dimColor>{`and ${moreFolds} more`}</Text>}
             {groups.length > 0 && <Box marginTop={1}>{listSettings({ Box, Button, Text }, { groups }, { columns, isTerminal, isShort: isInline, isOld: !canHold })}</Box>}
           </Box>
         )
@@ -684,7 +685,7 @@ export function hangWardrobe(on: On): void {
       </Box>
     )
     if (found !== undefined) {
-      const { tabs, costumes, folds, groups, isNothing } = found
+      const { tabs, costumes, folds, moreFolds, groups, isNothing } = found
 
       return (
         <Box flexDirection="column">
@@ -727,6 +728,7 @@ export function hangWardrobe(on: On): void {
             <Box flexDirection="column" marginTop={1.5} rowGap={0.6}>
               <Text weight="medium">Animations</Text>
               {drawPlaybill({ Box, Button, Svg, Text }, { cardWidth, linesOf, columns, isNarrow }, folds)}
+              {moreFolds > 0 && <Text size="footnote" dimColor>{`and ${moreFolds} more`}</Text>}
             </Box>
           )}
           {groups.length > 0 && <Box marginTop={1.5} flexDirection="column">{drawSettings({ Box, Button, Text }, { groups }, { columns, isNarrow })}</Box>}

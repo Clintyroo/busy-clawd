@@ -282,6 +282,9 @@ test('one field finds costumes from every pack, animations and settings, and wha
     await go(ui, tick?.key ?? '')
     expect(labelOf((await buttons(ui, 'tick'))[0] ?? { props: {} } as FoundElement)).not.toBe(labelOf(tick ?? { props: {} } as FoundElement))
     await go(ui, tick?.key ?? '')
+    // Of all there is it shows so many, and says how many more there would be.
+    await type('animations')
+    expect([(await buttons(ui, 'tick')).length, await says('more')]).toEqual([24, true])
     await type('movement')
     expect([(await buttons(ui, 'movement')).length, await names('crew')]).toEqual([2, []])
     await type('schedule')
@@ -299,10 +302,11 @@ test('one field finds costumes from every pack, animations and settings, and wha
       expect(await ui.find({ key: 'search-clear' })).toBeUndefined()
     }
     // Whatever is found, there is only so much of it, each with a key of its own.
-    for (const typed of ['s', 'c', 'hat', 'a', 'w', 'team', 'set', 'e', 'animation']) {
+    for (const typed of ['sa', 'co', 'hat', 'an', 'wa', 'team', 'set', 'st', 'animation']) {
       await type(typed)
       const keys = (await ui.findAll({ type: 'Button' })).map(({ key }) => key)
       expect([typed, keys.length - new Set(keys).size]).toEqual([typed, 0])
+      for (const kind of ['crew', 'set', 'hat', 'clothes', 'accessory', 'tick']) expect([typed, kind, (await buttons(ui, kind)).length <= 24]).toEqual([typed, kind, true])
       expect([typed, JSON.stringify(await ui.drawn()).length < 600_000]).toEqual([typed, true])
     }
     await go(ui, 'side-cosmetics', 'tab-crews', 'pack-basic', 'undress-all')
