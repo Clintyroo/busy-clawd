@@ -38,7 +38,16 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   if (now.isOff) return undefined
   const { Box, Client } = $.ui.resolve(e)
   const isTerminal = e.surface === 'terminal'
-  if (isTerminal && (await fullscreenNow($)) === 'off') return undefined
+  if (isTerminal && (await fullscreenNow($)) === 'off') {
+    // Nobody to see, but someone to notice if he is asked back in another session.
+    return (
+      <Box width={0} height={0}>
+        <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={0} width={1} height={1}>
+          <Client key="lookout" module="./lookout.tsx" width={1} height={1} props={{}} />
+        </Box>
+      </Box>
+    )
+  }
   const { floatColumns, floatRows, maxColumns } = e.props
   const room = isTerminal ? roomInTerminal(floatColumns) : roomFor(floatColumns, maxColumns)
   const rows = isTerminal ? rowsFor(floatRows) : HEIGHT / PER_ROW

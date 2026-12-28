@@ -57,7 +57,7 @@ function heldSaved($: EngineInterface): Access<readonly Everyone[], Change> {
 }
 
 /**
- * Has everyone wear this from now on: here at once, and in the other sessions from their next message. While something
+ * Has everyone wear this from now on: here at once, and soon in the other sessions. While something
  * scheduled is on, it counts instead of that until it is over. `now` is what they wear until then, if not all of it is new.
  */
 export async function wearOn($: EngineInterface, everyone: Everyone, now = everyone): Promise<void> {

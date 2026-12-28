@@ -181,7 +181,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are and when they start over: after an error that says a limit was reached, and while he waits, when that time comes, after `/clear`, a reload or a message you stopped. Until then he follows your computer's clock, and whether it counts to 12 or 24
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, whether he comes to its classic layout, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else
+- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
@@ -246,6 +246,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
 | `hooks/movement.ts` | whether he moves even if animations are turned off |
+| `hooks/lookout.tsx` | noticing what was changed in another session |
 | `hooks/fullscreen.ts` | whether he is in a terminal's fullscreen layout |
 | `hooks/style.ts` | what he is made of in a terminal |
 | `hooks/spent.ts`, `nap.ts`, `bar.ts`, `usage.ts` | out of usage: the three things he does, the clock, and waking up |

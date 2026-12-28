@@ -279,9 +279,15 @@ export const register: Register = on => {
   // What the classic layout drew last stays in the terminal, so there he goes first.
   on('command.run', { command: ['exit', 'quit', 'tui'] }, ($, e, next) => (terminal.isClassic ? goFirst($, () => next(e)) : next(e)))
 
-  // Comes from his own drawing, on a right-click on him, and only ever says this one thing.
+  // Comes from his own drawing, and only ever says one of two things: he was right-clicked, or he is on the screen, and somebody may
+  // have picked something else for him in another session.
   on('ui.message', ($, e, next) => {
-    if (JSON.stringify(e.data) === '{"wardrobe":true}') void answerRightClick($).catch(() => undefined)
+    const said = JSON.stringify(e.data)
+    if (said === '{"look":true}') {
+      void lookAtPicked($).catch(() => undefined)
+      return {}
+    }
+    if (said === '{"wardrobe":true}') void answerRightClick($).catch(() => undefined)
 
     return next(e)
   })

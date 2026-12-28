@@ -56,8 +56,8 @@ const type = async ($: Engine, args: string, isFullscreen = false): Promise<stri
 const begin = ($: Engine, turnId = 't1') => $.turn.start({ text: 'hi', turnId })
 const over = ($: Engine, reason: 'answer' | 'aborted' = 'answer', turnId = 't1') => $.turn.complete({ turnId, answer: 'x', durationMs: 1, isAborted: reason === 'aborted', reason })
 
-type Mounted = { find: (query: { type: 'Client' }) => Promise<{ props: Record<string, unknown> } | undefined>; findAll: (query: { type: 'Text'; in: string }) => Promise<readonly { text: string; props: Record<string, unknown> }[]>; advance: (ms: number) => Promise<unknown> }
-const isThere = async (ui: Mounted): Promise<boolean> => (await ui.find({ type: 'Client' })) !== undefined
+type Mounted = { find: (query: { type: 'Client' }) => Promise<{ key?: string; props: Record<string, unknown> } | undefined>; findAll: (query: { type: 'Text'; in: string }) => Promise<readonly { text: string; props: Record<string, unknown> }[]>; advance: (ms: number) => Promise<unknown> }
+const isThere = async (ui: Mounted): Promise<boolean> => (await ui.find({ type: 'Client' }))?.key?.startsWith('clawd-') === true
 const picture = async (ui: Mounted): Promise<string> => JSON.stringify((await ui.findAll({ type: 'Text', in: 'clawd-0' })).map(({ text, props }) => [text, props]))
 /** How many of his characters there are. */
 const muchOf = async (ui: Mounted): Promise<number> => (await ui.findAll({ type: 'Text', in: 'clawd-0' })).reduce((sum, { text }) => sum + [...text].filter(one => one !== ' ').length, 0)

@@ -4,6 +4,7 @@ import type { Doing, Everyone } from '../types'
 import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
+import { lookout } from './lookout'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
@@ -83,8 +84,11 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
     /** How high up he does best to stand, with what is there now. */
     const best = (): number => bestUp(surface.beneath, fresh.view.room, fresh.view.rows ?? ROWS, live.helpers.length > 0)
     const isOnTime = timekeeper(performance.now())
+    const { tick: look, putOff } = lookout(surface)
     surface.every(FRAME_MS, () => {
-      const isLate = !isOnTime(performance.now())
+      const now = performance.now()
+      const isLate = !isOnTime(now)
+      look(now)
       if (isLate && putsOffArriving(live)) return
       frames = (frames + 1) % FRAMES_PER_TICK
       // For the clock he has while he is out of usage.
@@ -121,7 +125,10 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
         fresh.view.room,
         fresh.view.style === undefined ? event : asInApp(event, fresh.view, fresh.perch),
         () => draw(live, fresh.view, holdsStill(surface, fresh.view)),
-        () => surface.post({ wardrobe: true }),
+        () => {
+          putOff()
+          surface.post({ wardrobe: true })
+        },
       ),
     )
   } else {

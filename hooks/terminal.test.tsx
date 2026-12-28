@@ -302,7 +302,7 @@ test('`/clawd` is there from the start, and opens the wardrobe where it can be u
 test('`/clawd off` sends him away in the fullscreen layout and `/clawd on` has him back, but not in the app', async ($, on) => {
   const { opened } = engine(on)
   await $.session.start(START)
-  const isThere = async (ui: { find: (query: { type: 'Client' }) => Promise<unknown> }): Promise<boolean> => (await ui.find({ type: 'Client' })) !== undefined
+  const isThere = async (ui: { find: (query: { type: 'Client' }) => Promise<{ key?: string } | undefined> }): Promise<boolean> => (await ui.find({ type: 'Client' }))?.key?.startsWith('clawd-') === true
   const says = async (args: string): Promise<string> => (await $.command.run({ ...typed(true), args })).text ?? ''
   const ui = await $.ui.mount(beside())
   expect(await isThere(ui)).toBe(true)
@@ -330,7 +330,7 @@ test('sent away before, he does not turn up for a moment as a session starts', a
   engine(on, GHOSTTY, true, { fullscreen: 'off' })
   await $.session.start(START)
   const ui = await $.ui.mount(beside())
-  expect(await ui.find({ type: 'Client' })).toBe(undefined)
+  expect((await ui.find({ type: 'Client' }))?.key).toBe('lookout')
   await ui.unmount()
 })
 
