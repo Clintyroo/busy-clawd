@@ -2,7 +2,7 @@ import { ACCESSORIES, CLOTHES, HATS, inkOf, NECK, onFront, piecesIn, pictureIn, 
 import type { Accessory, Clothes, Hat } from './costumes'
 import { COLLAR, isOwn, WIDE } from './format'
 import type { Costume, OwnAccessory, OwnClothes, OwnHat, Rows } from './format'
-import { INK, isBack, LINE, paint, PAPER, put, r, thin, within } from './pixels'
+import { INK, isBack, LINE, paint, PAPER, put, thin, within } from './pixels'
 import type { View } from './pixels'
 import { refit, WARDROBE } from './wardrobe'
 
@@ -80,14 +80,15 @@ const clothesFrom = (name: string, colors: Colors, { picture, back, up, sleeves 
   const front = drawn(body, colors)
   // What reaches past his sides stays where it is as he turns.
   const [before, after] = [drawn(cut(picture, 0, out), colors), drawn(cut(picture, out + WIDE, out * 2 + WIDE), colors)]
-  // With no hole in it, it goes all the way round him, in the color it has at his sides.
-  const color = body.some(row => row.includes('.')) ? undefined : inkOf(mostOf(body.slice(0, picture.length).map(row => `${row[0] ?? ''}${row[WIDE - 1] ?? ''}`)), colors)
-  const behind = back === undefined ? undefined : drawn(cut(back, out, out + WIDE), colors)
+  // With no hole in it, it goes all the way round him, in the color it has at his sides. With one there is nothing to see of it from behind.
+  const side = body.some(row => row.includes('.')) ? '.' : mostOf(picture.map(row => `${row[out] ?? ''}${row[out + WIDE - 1] ?? ''}`))
+  const its = back ?? [side.repeat(out * 2 + WIDE)]
+  const behind = drawn(cut(its, out, out + WIDE), colors)
   const whites = (rows: Rows) => [out, out + WIDE - 1].map((at, side) => ({ side, pieces: piecesIn(longer(rows).map(row => (isWhite(row[at]) ? 'l' : '.'))) }))
-  const [edges, edgesBehind] = [whites(picture), whites(back ?? picture)]
+  const [edges, edgesBehind] = [whites(picture), whites(its)]
   /** And along the hem, wherever the last row is white. */
   const hemOf = (rows: Rows) => piecesIn([[...(rows[rows.length - 1] ?? '').slice(out, out + WIDE)].map(letter => (isWhite(letter) ? 'l' : '.')).join('')])
-  const [hem, hemBehind] = [hemOf(picture), hemOf(back ?? picture)]
+  const [hem, hemBehind] = [hemOf(picture), hemOf(its)]
   const [{ [out]: edge = '.' } = '.'] = picture
   const letter = sleeves ?? (edge === '.' ? '' : edge)
   const arm = letter === '' ? undefined : sleeve(isWhite(letter) ? 'w' : 'W', undefined, inkOf(letter, colors))
@@ -106,14 +107,12 @@ const clothesFrom = (name: string, colors: Colors, { picture, back, up, sleeves 
         })
       }
       within(x, y + top, x + WIDE, y + h, () => {
-        if (isBack() || paint.turned !== 0) {
-          if (color !== undefined) r(x, y + top, WIDE, h, color)
-          if (isBack()) behind?.(x, y + top)
-        }
+        // Halfway round there is some of each.
+        if (paint.turned !== 0) behind(x, y + top)
         if (!isBack()) front(x + paint.turned, y + top)
-        if (paint.turned === 0 || isBack()) (isBack() ? hemBehind : hem).forEach(one => put(x + one.x, y + h - thin(), one.w, thin(), LINE))
+        ;(paint.turned === 0 ? hem : hemBehind).forEach(one => put(x + one.x, y + h - thin(), one.w, thin(), LINE))
         if (out > 0) return
-        ;(isBack() ? edgesBehind : edges).forEach(({ side, pieces }) => pieces.forEach(one => put(side === 0 ? x : x + WIDE - thin(), y + top + one.y, thin(), one.h, LINE)))
+        ;(paint.turned === 0 ? edges : edgesBehind).forEach(({ side, pieces }) => pieces.forEach(one => put(side === 0 ? x : x + WIDE - thin(), y + top + one.y, thin(), one.h, LINE)))
       })
     },
   }

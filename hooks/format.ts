@@ -58,6 +58,8 @@ export const MOST_TEXT = 20_000
 /** Pieces in one picture, once the same runs in rows below each other are one, and in all the things of an animation. */
 const [MOST_PIECES, MOST_IN_THINGS] = [90, 150] as const
 const [MOST_THINGS, MOST_STEPS] = [8, 200] as const
+/** Things that are wrong that are said at once. */
+const MOST_SAID = 4
 /** How far a hat may go to the left and to the right of his head, and above it. */
 const [HAT_LEFT, HAT_RIGHT, HAT_HIGH] = [6, 30, 10] as const
 /** How wide he is, how wide clothes may be, and how far under the top of his head they begin. */
@@ -79,7 +81,7 @@ type Fields = Readonly<Record<string, Json>>
 const fieldsOf = (where: string, value: Json | undefined, known: readonly string[]): Fields => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return no(where, 'has to be something in { }')
   const other = Object.keys(value).find(key => !known.includes(key))
-  if (other !== undefined) no(where === '' ? '' : `${where}:`, `there is no “${plain(other)}”, only ${list(known)}`)
+  if (other !== undefined) no(where === '' ? '' : `${where}:`, `there is no “${plain(other)}”${known.length === 0 ? '' : `, only ${list(known)}`}`)
 
   return value as Fields
 }
@@ -91,6 +93,22 @@ const whole = (where: string, value: Json, limits: readonly [number, number]): n
 const oneOf = <T extends string>(where: string, value: Json, all: readonly T[]): T => all.find(one => one === value) ?? no(where, `has to be one of ${list(all)}`)
 const isYes = (where: string, value: Json): boolean => (typeof value === 'boolean' ? value : no(where, 'has to be true or false'))
 /** What is there is made sense of, and what isn't stays away. */
+/** Makes sense of all of these, and says all that is wrong at once: Claude Code may ask the person each time that a file is written. */
+const together = <T,>(tasks: readonly (() => T)[]): T[] => {
+  const wrong: string[] = []
+  const made = tasks.flatMap(task => {
+    try {
+      return [task()]
+    } catch (error) {
+      if (!(error instanceof Wrong)) throw error
+      wrong.push(error.message)
+      return []
+    }
+  })
+  if (wrong.length > 0) no('', [...wrong.slice(0, MOST_SAID), ...(wrong.length > MOST_SAID ? [`and ${wrong.length - MOST_SAID} more like that`] : [])].join('. '))
+
+  return made
+}
 const given = <T, K extends string>(fields: Fields, key: K, make: (value: Json) => T): { [key in K]?: T } => (fields[key] === undefined ? {} : ({ [key]: make(fields[key]) } as { [key in K]?: T }))
 const nameOf = (value: Json | undefined): string => {
   const name = typeof value === 'string' ? plain(value) : ''
@@ -113,8 +131,12 @@ const rowsOf = (where: string, value: Json, colors: Colors, [least, most]: reado
   const rows = value.map((row: Json, i) => (typeof row === 'string' ? row : no(`${where}, row ${i + 1}`, 'has to be a text in " "')))
   const [{ length: wide } = ''] = rows
   if (rows.length > highest) no(where, `has ${rows.length} rows, and ${highest} is the most there is room for`)
+  // As long as most of them are, so that it is the wrong ones that are named, and all of them at once.
+  const lengths = rows.map(({ length }) => length)
+  const usual = [...lengths].sort((one, other) => lengths.filter(n => n === other).length - lengths.filter(n => n === one).length)[0]
+  const odd = lengths.flatMap((length, i) => (length === usual ? [] : [`row ${i + 1} has ${length} letters`]))
+  if (odd.length > 0) no(`${where}:`, `${list(odd)}, and ${rows.length === 2 ? 'the other' : 'the others have'} ${usual}`)
   rows.forEach((row, i) => {
-    if (row.length !== wide) no(`${where}, row ${i + 1}`, `has ${row.length} letters and row 1 has ${wide}`)
     const other = [...row].find(letter => letter !== '.' && inkOf(letter, colors) === undefined)
     if (other !== undefined) no(`${where}, row ${i + 1}`, `has a “${plain(other)}” in it, and there is no color for that`)
   })
@@ -167,7 +189,7 @@ const costumeOf = (all: Json): Costume => {
   const fields = fieldsOf('', all, ['name', 'colors', 'hat', 'clothes', 'accessory'])
   const name = nameOf(fields.name)
   const colors = colorsOf(fields.colors)
-  const parts = { ...given(fields, 'hat', hat => hatOf(hat, colors)), ...given(fields, 'clothes', clothes => clothesOf(clothes, colors)), ...given(fields, 'accessory', one => accessoryOf(one, colors)) }
+  const parts: Omit<Costume, 'name' | 'colors'> = Object.assign({}, ...together<object>([() => given(fields, 'hat', hat => hatOf(hat, colors)), () => given(fields, 'clothes', clothes => clothesOf(clothes, colors)), () => given(fields, 'accessory', one => accessoryOf(one, colors))]))
 
   return Object.keys(parts).length === 0 ? no('', 'there is nothing to wear in it: it needs a hat, clothes or an accessory') : { name, colors, ...parts }
 }
@@ -212,9 +234,9 @@ const stepOf = (where: string, value: Json, things: Act['things']): Step => {
 }
 /** All steps one after another. Those that are to be repeated are simply there that many times. */
 const stepsOf = (where: string, value: Json | undefined, things: Act['things'], isInside = false): Step[] => {
-  if (!Array.isArray(value) || value.length === 0) return no(where, 'has to be a list of steps, such as [{ "takes": 5, "arms": [0, 9] }]')
+  if (!Array.isArray(value) || value.length === 0) return no(`${where}s`, 'has to be a list of steps, such as [{ "takes": 5, "arms": [0, 9] }]')
 
-  return value.flatMap((one: Json, i) => {
+  return together(value.map((one: Json, i) => () => {
     const here = `${where} ${i + 1}`
     if (Object(one).repeat === undefined) return [stepOf(here, one, things)]
     if (isInside) no(here, 'is a repeat in a repeat')
@@ -222,7 +244,7 @@ const stepsOf = (where: string, value: Json | undefined, things: Act['things'], 
     const again = stepsOf(`${here}, step`, fields.steps, things, true)
 
     return Array.from({ length: whole(`${here}: repeat`, fields.repeat ?? null, [1, 50]) }, () => again).flat()
-  })
+  })).flat()
 }
 const actOf = (all: Json): Act => {
   const fields = fieldsOf('', all, ['name', 'when', 'colors', 'things', 'steps'])
@@ -231,7 +253,7 @@ const actOf = (all: Json): Act => {
   const colors = colorsOf(fields.colors)
   const named = Object.entries(fieldsOf('things', fields.things ?? {}, Object.keys(Object(fields.things))))
   if (named.length > MOST_THINGS) no('things', `are ${named.length}, and ${MOST_THINGS} is the most`)
-  const things = Object.fromEntries(named.map(([key, thing]) => [plain(key), thingOf(plain(key), thing, colors)]))
+  const things = Object.fromEntries(together(named.map(([key, thing]) => () => [plain(key), thingOf(plain(key), thing, colors)] as const)))
   const pieces = Object.values(things).reduce((sum, { picture }) => sum + piecesIn(picture).length, 0)
   if (pieces > MOST_IN_THINGS) no('things', `are too fine together: they come to ${pieces} pieces, and ${MOST_IN_THINGS} is the most`)
   const steps = stepsOf('step', fields.steps, things)

@@ -1,6 +1,7 @@
 import type { Elements, EngineInterface, RenderSurface } from 'claude-code'
 
 import { isOwn } from './format'
+import { plain } from './json'
 import type { KindOfFile, Own } from './own'
 
 /**
@@ -11,6 +12,8 @@ export { isOwn } from './format'
 
 /** Names from a file are only ever shown as text, and marked as not being his. */
 export const asYours = (id: string, name: string): string => (isOwn(id) ? `${name} (yours)` : name)
+/** What somebody has on whose file isn't there any more. It is as if there was nothing in that slot, so it had better be said. */
+export const gone = (id: string): string => `${plain(id.slice(id.indexOf(':') + 1))}, whose file is gone`
 /** What is one's own hangs in front, where it is found. */
 export const yoursFirst = <T,>(all: readonly (readonly [id: string, T])[]): readonly (readonly [id: string, T])[] => [...all.filter(([id]) => isOwn(id)), ...all.filter(([id]) => !isOwn(id))]
 

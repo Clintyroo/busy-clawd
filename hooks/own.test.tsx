@@ -118,7 +118,8 @@ test('whatever is in a file, he says what is wrong with it and never falls over 
 
 test('it says what is wrong and where, in words', () => {
   const hat = (parts: object): string => wrongIn(costumeFrom(JSON.stringify({ name: 'It', hat: { ...HAT, ...parts } })))
-  expect(hat({ picture: ['rrrr', 'rrrrr'] })).toBe('hat, row 2 has 5 letters and row 1 has 4')
+  expect(hat({ picture: ['rrr', 'rrrr', 'rrrr', 'rrrrr'] })).toBe('hat: row 1 has 3 letters, row 4 has 5 letters, and the others have 4')
+  expect(wrongIn(costumeFrom(JSON.stringify({ name: 'It', hat: { picture: ['!!'] }, clothes: { picture: ['rr'] } })))).toBe('hat, row 1 has a “!” in it, and there is no color for that. clothes is 2 wide, and it has to be 24 to 30')
   expect(hat({ picture: ['rr!r'] })).toBe('hat, row 1 has a “!” in it, and there is no color for that')
   expect(hat({ picture: Array<string>(12).fill('rrrr') })).toContain('stands 11 rows above his head, and 10 is the most')
   expect(hat({ picture: ['r'.repeat(40)] })).toBe('hat is 40 wide, and it has to be 2 to 36')
@@ -357,7 +358,7 @@ test('a file in the folder is in the wardrobe, marked as yours, and a broken one
   const says = async (): Promise<string> => JSON.stringify([await ui.findAll({ type: 'Button' }), await ui.findAll({ type: 'Text' })])
   await ui.press({ key: 'tab-hat' })
   const hats = await says()
-  expect([hats.includes('Beekeeper (yours)'), hats.includes('robot.json is left out: hat, row 2 has 1 letters and row 1 has 2'), hats.includes(`${FOLDER}/costumes`), hats.includes('Wizard')]).toEqual([true, true, true, true])
+  expect([hats.includes('Beekeeper (yours)'), hats.includes('robot.json is left out: hat: row 2 has 1 letters, and the other 2'), hats.includes(`${FOLDER}/costumes`), hats.includes('Wizard')]).toEqual([true, true, true, true])
   await ui.press({ key: 'hat-own:bee keeper' })
   await ui.press({ key: 'side-animations' })
   await ui.press({ key: 'kind-idle' })

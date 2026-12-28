@@ -14,7 +14,7 @@ import { miniLegs, ownHat, worn } from './minis'
 import { lookAtOwn, ownNow } from './own'
 import { frame } from './scenes'
 import { settingsNow } from './settings'
-import { asYours, drawStall, isOwn, listStall, stallFor, yoursFirst } from './stall'
+import { asYours, drawStall, gone, isOwn, listStall, stallFor, yoursFirst } from './stall'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, timesFitted, WARDROBE } from './wardrobe'
@@ -66,10 +66,10 @@ const partsOf = (look: Look): { slot: Slot; id: string; name: string }[] =>
   SLOTS.flatMap((slot, i) => {
     const id = look[slot] ?? ''
     // One costume in more than one slot is still one.
-    if (isOwn(id) && SLOTS.slice(0, i).some(other => look[other] === id && Object.hasOwn(RACKS[other], id))) return []
+    if (isOwn(id) && SLOTS.slice(0, i).some(other => look[other] === id)) return []
     const thing = Object.hasOwn(RACKS[slot], id) ? RACKS[slot][id] : undefined
 
-    return thing === undefined ? [] : [{ slot, id, name: thing.name }]
+    return thing !== undefined ? [{ slot, id, name: thing.name }] : isOwn(id) ? [{ slot, id, name: gone(id) }] : []
   })
 const namesOf = (look: Look): string[] => partsOf(look).map(({ name }) => name)
 /** The same for two that are the same, whatever order they were put on in. */
