@@ -72,6 +72,11 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 <td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Compacting the conversation</b><br>Batch after batch, squashed flat</td>
 <td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks and smiles"><br><b>Finished</b><br>Two small hops</td>
 </tr>
+<tr>
+<td align="center"><img src="docs/mouse.gif" alt="Clawd pokes at boxes on the screen with a large mouse pointer, then moves a mouse, then sits at a small desktop"><br><b>Using your mouse and keyboard</b><br>One of three ways for each answer</td>
+<td align="center"><img src="docs/phone.gif" alt="A phone comes up beside Clawd, and a bubble hops out of it and becomes his thought"><br><b>A message from your phone</b><br>Straight into his head</td>
+<td align="center"><img src="docs/note.gif" alt="Clawd takes a yellow note off his forehead, reads it, sticks it back on and sits down to think"><br><b>A loop or a reminder is waiting</b><br>A note, until it goes off</td>
+</tr>
 </table>
 
 <table>
