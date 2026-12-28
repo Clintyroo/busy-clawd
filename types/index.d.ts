@@ -26,7 +26,9 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * when he uses the mouse and the keyboard, once he has.
  * `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
- * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
+ * wouldn't do something. `swarm` is there once a workflow has started more agents than there is room for beside him: the how-manieth
+ * such swarm it is, how many of them are `done`, which of the ways in `SWARM` it is, and once nobody of it is at work how that
+ * ended. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
  * mini it sits with: those aren't among the helpers. `silly` says which silly thing he is to do in
  * this think, if it lasts. `spent` is there while the account is out of usage. `copy` says how many times he was loaded
  * afresh, once he was. An older version may have left them out.
@@ -53,6 +55,7 @@ export type Doing = {
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]
   refusals?: number
+  swarm?: { run: number; done: number; way: number; over?: 'done' | 'stopped' }
   tiny?: readonly { id: number; of: number }[]
   silly?: number
   spent?: Spent

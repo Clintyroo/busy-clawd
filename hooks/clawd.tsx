@@ -5,7 +5,7 @@ import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { lookout } from './lookout'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, isSwarming, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { bestUp, perched, SETTLES, slide } from './perch'
@@ -33,7 +33,7 @@ const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)
 
-  return frame(live.scene, isStill ? stillTimeOf(live) : timeOf(live), live.computer, shown, { helpers, room, most: live.most, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false, ...(one.leaving !== undefined && { leaving: TINY_HOPS }) })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
+  return frame(live.scene, isStill ? stillTimeOf(live) : timeOf(live), live.computer, shown, { helpers, room, most: live.most, swarm: live.swarm, tiny: isStill ? live.tiny.map(one => ({ ...one, age: 60, isBlinking: false, ...(one.leaving !== undefined && { leaving: TINY_HOPS }) })) : live.tiny }, dropOf(live), isStill ? undefined : idleOf(live), !isStill && live.lids.shut > 0, between)
 }
 
 /** How far he comes up from behind the message box in a frame, or goes down there, where he only comes by. */
@@ -110,7 +110,9 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       if (isLate) return
       // Between ticks there is only something new to draw while someone is on the move.
       const up = fresh.perch?.up ?? 0
-      if (frames !== 0 && !isMoving(live) && !isGreeting(live) && up === stood && fresh.low === low) return
+      // A swarm can go on for hours, so it only has all of its pictures while somebody may be looking.
+      const isQuick = isMoving(live) || isGreeting(live) || (isSwarming(live) && surface.isWindowFocused && fresh.view.style === undefined)
+      if (frames !== 0 && !isQuick && up === stood && fresh.low === low) return
       const parts = lower(draw(live, fresh.view, isStill), fresh.low)
       const key = `${up} ${seen(parts, fresh.view)}`
       stood = up

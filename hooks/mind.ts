@@ -10,8 +10,9 @@ import type { News } from './news'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, isScreenAct } from './scenes'
-import { hearsEnd, hearsStart, helpersOf, NOBODY, places, reads, recounts, sends, startsAgents, startsOver, stopsLingering, stopsSending, tinyOf } from './team'
+import { hearsEnd, hearsStart, helpersOf, isNewSwarm, joinsSwarm, NOBODY, places, reads, recounts, sends, startsAgents, startsOver, stopsLingering, stopsSending, swarmAgain, swarmOf, tinyOf } from './team'
 import type { Team } from './team'
+import { SWARM } from './swarm'
 import { maybeSilly, sillyFor } from './thoughts'
 import { pagesFor } from './trials'
 
@@ -162,6 +163,7 @@ export const doingOf = (mind: Mind): Doing => {
   const mail = moments.flatMap(one => (one.is === 'message' ? [{ id: one.id, way: one.way, ...(one.to !== undefined && { to: one.to }) }] : []))
   const counts = COUNTED.map(([kind, name]) => [name, moments.findLast(({ is }) => is === kind)?.id] as const).filter(([, many]) => many !== undefined)
   const tiny = tinyOf(team)
+  const swarm = swarmOf(team)
 
   return {
     act: actOf(mind),
@@ -180,6 +182,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(line.spent !== undefined && { spent: line.spent }),
     ...(copy > 0 && { copy }),
     ...(tiny.length > 0 && { tiny }),
+    ...(swarm !== undefined && { swarm }),
     ...(isPlanned(mind) && { note: true as const }),
     ...(mind.mouse !== undefined && { mouse: mind.mouse }),
     ...(mind.pile > 0 && { pile: mind.pile }),
@@ -349,7 +352,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
 
       // What an older version left there may still be the bars, which are no work of his.
       // How many wait he only hears at the end of the next response, but that something does is known.
-      return { ...mind, computer, before: computer, mouse, moments, copy: copy + 1, pile, isPlanning, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }) } }
+      return { ...mind, computer, before: computer, mouse, moments, copy: copy + 1, pile, isPlanning, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born), ...(mind.team.swarm === undefined && swarmAgain(news.last.swarm)) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }) } }
     }
 
     // ---- His own work ----
@@ -419,6 +422,12 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return withTeam(mind, hearsStart(mind.team, news.id), given)
     case 'agentEnded':
       return withTeam(mind, hearsEnd(mind.team, news.id, news.how), given)
+    case 'inSwarm': {
+      const { swarm } = mind.team
+      const way = isNewSwarm(mind.team, news.run) ? (pickPlace(SWARM, given.chosen, SWARM.turns[swarm?.way ?? -1]?.id, undefined, given.random) ?? 0) : 0
+
+      return { ...mind, team: joinsSwarm(mind.team, news.id, news.run, way) }
+    }
     case 'startsAgents':
       return { ...mind, team: startsAgents(mind.team) }
     case 'placed':

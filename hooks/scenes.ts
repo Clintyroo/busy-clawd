@@ -17,6 +17,8 @@ import type { Daft } from './thoughts'
 import { tinyAt } from './tiny'
 import type { Tiny } from './tiny'
 import { clock } from './spent'
+import { swarmScreen } from './swarm'
+import type { Swarm } from './swarm'
 import type { Clock } from './spent'
 import { atLock, beside, blueprint, isTryingKey, padlock, redLine } from './trials'
 import type { Trying } from './trials'
@@ -234,9 +236,10 @@ const SCREENS: Record<ScreenAct, Screen> = {
     r(x + 2, y + 1, w - 4, 2, PAPER)
     if (p < 30) r(x, y + 4, (w * p) / 30, 1, CLAY)
   },
-  /** A bar for every agent, those that aren't beside him too. In a very narrow window, a call with up to two instead. */
+  /** A bar for every agent, those that aren't beside him too. In a very narrow window, a call with up to two instead. And of a large workflow how many are done. */
   team(x, y, w, h, t, crew) {
-    const { helpers, room, most: allowed = MOST_HELPERS } = crew
+    const { helpers, room, most: allowed = MOST_HELPERS, swarm } = crew
+    if (swarm !== undefined) return swarmScreen(x, y, w, h, swarm, () => SCREENS.team(x, y, w, h, t, { ...crew, swarm: undefined }))
     if (helpers.length === 0) return blank(x, y, w, h, t)
     r(x, y, w, h, INK)
 
@@ -785,9 +788,9 @@ export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(S
 export type Idle = { which: number; t: number; into?: number; free?: number }
 /**
  * Every agent at work, how many of them there is room for beside him, and the most he may have there, if he is to have fewer.
- * `tiny` are the agents of those agents.
+ * `tiny` are the agents of those agents, and `swarm` is there while a workflow has more of them than fit.
  */
-export type Crew = { helpers: readonly Helper[]; room: number; most?: number; tiny?: readonly Tiny[] }
+export type Crew = { helpers: readonly Helper[]; room: number; most?: number; tiny?: readonly Tiny[]; swarm?: Swarm | undefined }
 /** Everyone who has a bar on his screen: each agent, and right after it those of its own. */
 const everyAgent = ({ helpers, tiny = [] }: Crew): readonly (Helper | Tiny)[] => {
   // One that is just getting a mini of its own is among those already.

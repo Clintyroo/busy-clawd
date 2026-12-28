@@ -234,6 +234,14 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Which agents belong to a workflow is only said as they are started. Of what they are to do nothing is looked at.
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    if (e.workflow !== undefined && started.agentId !== undefined) report($, { is: 'inSwarm', id: started.agentId, run: e.workflow.runId })
+
+    return started
+  })
+
   // Watches the kind of each piece as it streams, never its words, and passes every piece on unchanged.
   on('turn.step', async function* ($, e, next) {
     const isHis = e.agentId === undefined

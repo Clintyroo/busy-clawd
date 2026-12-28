@@ -18,6 +18,8 @@ import type { Chosen, Kind } from './repertoire'
 import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
 import { isTwelve, QUIET, untilText } from './spent'
+import { isEnding, swarmOn } from './swarm'
+import type { Swarm } from './swarm'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
 import { SILLIES, SILLY } from './thoughts'
@@ -265,6 +267,8 @@ export type Live = {
   /** A message from the person's phone: how far it is, in tenths of a second, and for how many frames it has waited, or been going away for something else. */
   phone?: { t: number; waits: number; ducked: number }
   pings: number
+  /** The workflow on his screen, while it has more agents than fit beside him. */
+  swarm?: Swarm | undefined
   /** Which way he sits there with the mouse, if that isn't as at his keyboard. */
   mouse?: number | undefined
   /** What is being tried out, which `trying.ts` looks after. */
@@ -359,7 +363,13 @@ const leastHere = (live: Live): number => ((live.mouse !== undefined && isAtPost
  * shaking his head, or his screen was going off and has to come back on.
  */
 const isHeld = (live: Live): boolean =>
-  live.since + live.mailed < leastHere(live) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || isReadingNote(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isNoticing(live) && !isSameSeat(live)) || isOpening(live)
+  live.since + live.mailed < leastHere(live) || live.isMinding === true || isAtEnd(live) || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || isReadingNote(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isNoticing(live) && !isSameSeat(live)) || isOpening(live)
+/** Whether his screen shows what his agents are doing, rather than anything of his own. */
+const isAtTeam = ({ scene, swap, show, arriving }: Live): boolean => scene === 'team' && swap === undefined && show === undefined && arriving === undefined
+/** Whether a large workflow is just done, and he sees the end of it. */
+const isAtEnd = (live: Live): boolean => isAtTeam(live) && isEnding(live.swarm, live.doing.swarm)
+/** Whether his screen is full of them, and never still. */
+export const isSwarming = (live: Live): boolean => live.swarm !== undefined && isAtTeam(live)
 /** Whether he couldn't get through and now does, rather than having given up. */
 export const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
 /** Whether he is shaking his head just now. */
@@ -1123,6 +1133,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     }
     passOver(live)
   }
+  live.swarm = swarmOn(live.swarm, live.doing.swarm, isAtTeam(live), isStill)
   shakeHead(live, isStill)
   knockOff(live, isStill)
   keepTime(live, isStill)

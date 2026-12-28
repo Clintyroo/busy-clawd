@@ -71,6 +71,7 @@ const TELLS: Readonly<Record<News['is'], 'told' | 'quiet' | 'anew' | 'again'>> =
   // ---- His agents ----
   agentBegan: 'told',
   agentEnded: 'told',
+  inSwarm: 'told',
   startsAgents: 'quiet',
   placed: 'told',
   counted: 'told',

@@ -16,6 +16,7 @@ import type { Scene, Shown } from './scenes'
 import type { Setting } from './settings'
 import { SPENT } from './spent'
 import { terminal } from './terminal'
+import { SWARM, swarmOf } from './swarm'
 import { SILLY } from './thoughts'
 import { atLock, nods, PAGE, PAGES, STILL_LOCK, STILL_PLAN, TRIAL, winces } from './trials'
 import type { Trying } from './trials'
@@ -78,6 +79,7 @@ export const SHELVES: readonly Shelf[] = [
   { kind: ARRIVE, view: ALONE, sizes: [2, 2], draw: (which, t) => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { arriving: { which, t } }) },
   { kind: COMPUTER, view: AT_WORK, sizes: [2, 4 / 3], draw: which => frame('code', 45, which, WORK, undefined, 0, undefined, false, { isResting: true }) },
   { kind: MOUSE, view: AT_WORK, sizes: [2, 4 / 3], draw: (way, t) => frame('mouse', t, 2, { act: 'mouse', t, way }, undefined, 0, undefined, false, { mouse: seatFor(way) }) },
+  { kind: SWARM, view: AT_WORK, sizes: [2, 4 / 3], draw: way => frame('team', 45, 2, undefined, { helpers: [], room: 0, swarm: swarmOf(way, 64) }, 0, undefined, false, { isResting: true }) },
   { kind: SILLY, view: ALONE, sizes: [2, 2], draw: daft },
   { kind: MESSAGE, view: [0, 0, 134, 48], sizes: [4 / 3, 1], draw: messaging },
   { kind: LETTER, view: AT_WORK, sizes: [2, 4 / 3], draw: (which, t) => frame('reply', 45, 2, WORK, undefined, 0, undefined, false, { isResting: true, show: showing(LETTER.turns[which]?.id ?? '', t) }) },

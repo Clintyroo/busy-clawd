@@ -57,6 +57,8 @@ export type News =
   // ---- His agents ----
   | { is: 'agentBegan'; id: string }
   | { is: 'agentEnded'; id: string; how: Cut | undefined }
+  /** That one is part of a workflow, and of which run of it. */
+  | { is: 'inSwarm'; id: string; run: string }
   /** One of them starts an agent itself. */
   | { is: 'startsAgents' }
   /** All of them, looked up for the place of one, or to count them. `asOf` is how much he had heard of them by then. */
