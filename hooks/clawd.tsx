@@ -4,6 +4,7 @@ import type { Dials, Doing, Everyone } from '../types'
 import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
+import { sizeOf } from './dials'
 import { lookout } from './lookout'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, setDials, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
@@ -49,6 +50,8 @@ const lives = new WeakMap<object, Life>()
 const seen = (parts: readonly Part[], { room, style, isPlain }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style, isPlain))
 /** How many rows there are over him in a terminal, as high up as he is now. */
 const overHim = ({ rows = ROWS }: View, perch?: Perch): number => Math.max(0, rows - ROWS - (perch?.up ?? 0))
+/** A press at another size than he is made in, where it would be in that. */
+const unsized = (event: ClientPointerEvent, size: number): ClientPointerEvent => ({ ...event, fine: { x: (event.fine?.x ?? event.x + 0.5) / size, y: (event.fine?.y ?? event.y + 0.5) / size } })
 /** A press in a terminal, where the app would report it. */
 const asInApp = (event: ClientPointerEvent, view: View, perch?: Perch): ClientPointerEvent => ({
   ...event,
@@ -124,7 +127,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       press(
         live,
         fresh.view.room,
-        fresh.view.style === undefined ? event : asInApp(event, fresh.view, fresh.perch),
+        fresh.view.style === undefined ? unsized(event, sizeOf(live.dials)) : asInApp(event, fresh.view, fresh.perch),
         () => draw(live, fresh.view, holdsStill(surface, fresh.view)),
         () => {
           putOff()
@@ -159,17 +162,18 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       </Box>
     )
   }
-  const width = WIDTH + room * HELPER_WIDTH
+  // Everything he is made of has its place and its size in his own pixels, and only here is it said how large those are.
+  const [perColumn, perRow] = [PER_COLUMN / sizeOf(mine.live.dials), PER_ROW / sizeOf(mine.live.dials)]
 
   return (
-    <Box width={width / PER_COLUMN} height={HEIGHT / PER_ROW}>
+    <Box width={(WIDTH + room * HELPER_WIDTH) / perColumn} height={HEIGHT / perRow}>
       {fitting(parts).map(([x, y, across, down, color]) => (
         <Box
           position="absolute"
-          left={short(x / PER_COLUMN)}
-          top={short(y / PER_ROW)}
-          width={lengthOf(x / PER_COLUMN, (x + across) / PER_COLUMN, 0.003)}
-          height={lengthOf(y / PER_ROW, (y + down) / PER_ROW, 0.001)}
+          left={short(x / perColumn)}
+          top={short(y / perRow)}
+          width={lengthOf(x / perColumn, (x + across) / perColumn, 0.003)}
+          height={lengthOf(y / perRow, (y + down) / perRow, 0.001)}
           backgroundColor={color}
         />
       ))}

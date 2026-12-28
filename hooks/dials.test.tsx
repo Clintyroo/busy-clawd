@@ -28,6 +28,7 @@ const tenths = (is: Is): number => (typeof is === 'number' ? is * 10 : Infinity)
 
 test('each has the steps it should, all of them told apart, and comes as one of them', () => {
   const ladders: { [id in DialId]: Is[] } = {
+    size: [75, 100, 125, 150],
     idle: [20, 30, 40, 60, 90, 120, 180, 300, 600, 'never'],
     first: [4, 10, 20, 30, 'same'],
     silly: ['never', 20, 10, 6, 3, 2, 1],
@@ -37,12 +38,12 @@ test('each has the steps it should, all of them told apart, and comes as one of 
     screen: [1.5, 3, 5],
   }
   expect(DIAL_IDS).toEqual(Object.keys(ladders) as DialId[])
-  expect(DIAL_IDS.map(id => setTo(id, {}))).toEqual([60, 4, 6, 0, 300, 30, 1.5])
+  expect(DIAL_IDS.map(id => setTo(id, {}))).toEqual([100, 60, 4, 6, 0, 300, 30, 1.5])
   for (const id of DIAL_IDS) expect([id, of(id), new Set(DIALS[id].steps.map(([, says]) => says)).size, of(id).includes(DIALS[id].comes)]).toEqual([id, ladders[id], ladders[id].length, true])
 })
 
 test('whatever nonsense is kept, only what makes sense counts, and nothing is ever out of range', () => {
-  for (const kept of [undefined, null, 0, 'never', true, [], [60], {}, { idle: null }, { idle: 'often' }, { idle: -1 }, { idle: 0 }, { idle: 1e9 }, { idle: NaN }, { idle: '20' }, { idle: [20] }, { idle: 'same' }, { pause: 'never' }, { first: 'never' }, { cheer: -30 }, { silly: 0 }, { screen: 0.1 }, { nap: 20 }, { constructor: 20 }]) expect([kept, dialsFrom(kept)]).toEqual([kept, {}])
+  for (const kept of [undefined, null, 0, 'never', true, [], [60], {}, { idle: null }, { idle: 'often' }, { idle: -1 }, { idle: 0 }, { idle: 1e9 }, { idle: NaN }, { idle: '20' }, { idle: [20] }, { idle: 'same' }, { pause: 'never' }, { first: 'never' }, { cheer: -30 }, { silly: 0 }, { screen: 0.1 }, { size: 74 }, { size: 1000 }, { nap: 20 }, { constructor: 20 }]) expect([kept, dialsFrom(kept)]).toEqual([kept, {}])
   expect(dialsFrom({ idle: 20, first: 'same', sleep: 'never', silly: 'x', cheer: 60, pause: 9999, screen: 5, more: 1 })).toEqual({ idle: 20, first: 'same', sleep: 'never', cheer: 60, screen: 5 })
   // One from a version with other steps is as good as the nearest there is.
   expect(dialsFrom({ idle: 45, sleep: 301, silly: 4, screen: 4.9 })).toEqual({ idle: 40, silly: 3, screen: 5 })
@@ -119,7 +120,10 @@ test('he falls asleep after as long as was picked, also over his cocoa while he 
   for (const sleep of of('sleep')) {
     const [most, after] = [sleep === 'never' ? 80_000 : tenths(sleep) + 100, tenths(sleep)]
     const [idle, out] = [him('idle', { sleep, idle: 'never' }), him('spent', { sleep }, { spent: { how: 'nightcap', isAtDesk: false, from: 0 } })]
-    for (const live of [idle, out]) expect([sleep, live.scene, isAbout(until(live, () => live.scene === 'sleep', most), after, 10)]).toEqual([sleep, live === idle ? 'sleep' : live.scene, true])
+    for (const live of [idle, out]) {
+      const at = until(live, () => live.scene === 'sleep', most)
+      expect([sleep, live.scene, isAbout(at, after, 10)]).toEqual([sleep, sleep !== 'never' ? 'sleep' : live === idle ? 'idle' : 'spent', true])
+    }
   }
 })
 
@@ -152,7 +156,7 @@ test('each piece of work stays up for as long as was picked, and then he goes st
     let told: Doing = at('command')
     const pages: number[] = []
     let [page, since, scene]: [string | undefined, number, string] = [live.shown?.act, 0, live.scene]
-    let busiest = 0
+    let resting = 0
     for (let i = 0; i < 200; i++) {
       const act = all[i % all.length] ?? 'think'
       told = at(act, { task: act === 'think' ? told.task : act })
@@ -160,8 +164,8 @@ test('each piece of work stays up for as long as was picked, and then he goes st
       play(live, 3, part => {
         const now = i * 3 + part
         if (live.scene !== scene) expect([screen, i, live.scene, live.shown?.act]).toEqual([screen, i, told.act, told.task ?? undefined])
-        // While he waits for the next he works on, rather than stop halfway.
-        if (live.isResting === true && live.scene !== 'think') busiest += 1
+        // While he waits for the next he works on, and only stops for the last half second of it.
+        if (live.finishing !== undefined && live.scene !== 'think') resting += 1
         scene = live.scene
         if (live.shown?.act === page) return
         pages.push(now - since)
@@ -170,7 +174,7 @@ test('each piece of work stays up for as long as was picked, and then he goes st
     }
     // As he comes, a thought is only up for a moment, and so may be what he thinks over.
     if (screen !== 1.5) expect([screen, pages.length > 60 / Number(screen) / 3, pages.every(lasts => lasts >= least - 1)]).toEqual([screen, true, true])
-    expect([screen, busiest / 600 < 0.45]).toEqual([screen, true])
+    expect([screen, resting / 1800 <= 5 / least]).toEqual([screen, true])
     // And once it is over he is up as soon as ever, however new the last of it is.
     const up = (dials: Dials, how: Act): number => {
       const live = him('command', dials)
@@ -292,7 +296,7 @@ const after = (given: Given, ...all: News[]): Mind => from(AT_FIRST, given, ...a
 const passes = (mind: Mind, given: Given, seconds: number): Mind => {
   let [now, left] = [mind, seconds * 1000]
   for (;;) {
-    const next = waitsOf(now).flatMap(some => Object.values(some))[0]
+    const next = waitsOf(now).find(some => 'it takes long' in some)?.['it takes long']
     if (next === undefined || next.ms > left) return now
     left -= next.ms
     now = from(now, given, next.then)
@@ -383,6 +387,73 @@ test('a quick answer is told apart from a long one by the clock, and the drawing
     await clock.advance(20_000)
   }
   await ui.unmount()
+})
+
+type Box = Readonly<Record<'left' | 'top' | 'width' | 'height', number>> & { backgroundColor?: string }
+test('at another size all of him is just as much larger, a click finds him there, and as many minis come as there is room for', async ($, on) => {
+  const { clock, kept } = engine(on, new Map<string, unknown>([['arrival', 2]]))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  // Once he is there he stays, whatever size he is.
+  const first = await $.ui.mount(beside)
+  await clock.advance(4000)
+  await first.unmount()
+  await $.turn.start({ text: 'hi', turnId: 't1' })
+  for (const id of ['a', 'b', 'c', 'd', 'e']) await $.turn.start({ text: '', turnId: id, agentId: id })
+  const seen = new Map<number, { boxes: Box[]; room: number; columns: number; rows: number }>()
+  for (const size of [100, 75, 125, 150]) {
+    kept.set('dials', { size })
+    await $.turn.start({ text: '', turnId: 'x', agentId: 'a' })
+    const ui = paced(await $.ui.mount(beside))
+    await ui.post({ look: true })
+    await ui.advance(3000)
+    const all = async (): Promise<Box[]> => (await ui.findAll({ type: 'Box', in: 'clawd-0' })).map(({ props }) => props as Box).filter(({ backgroundColor }) => backgroundColor !== undefined)
+    const boxes = await all()
+    const { width, height, props } = ((await ui.find({ type: 'Client' }))?.props ?? {}) as { width: number; height: number; props: { room: number } }
+    seen.set(size, { boxes, room: props.room, columns: width, rows: height })
+    expect([size, boxes.every(({ left, top, width: w, height: h }) => left >= 0 && top >= 0 && left + w <= width + 0.01 && top + h <= height + 0.01)]).toEqual([size, true])
+    // The middle of his front, which is 24 of his pixels wide.
+    const of = (box: Box, w: number, h?: number): boolean => Math.abs(box.width - (w * 3 * size) / 1600) < 0.01 && (h === undefined || Math.abs(box.height - (h * size) / 1200) < 0.01)
+    const body = boxes.findLast(box => box.backgroundColor === '#d97757' && of(box, 24)) ?? { left: 0, top: 0, width: 0, height: 0 }
+    const fine = { x: body.left + body.width / 2, y: body.top + body.height / 2 }
+    await ui.pointer({ type: 'down', button: 'left', x: Math.floor(fine.x), y: Math.floor(fine.y), fine })
+    let isSmiling = false
+    for (let i = 0; i < 30; i++) {
+      await ui.advance(33)
+      isSmiling ||= (await all()).filter(box => box.backgroundColor === '#1f1e1d' && of(box, 2, 2)).length >= 6
+    }
+    expect([size, isSmiling]).toEqual([size, true])
+    await ui.unmount()
+  }
+  const usual = seen.get(100)
+  for (const [size, { room, columns, rows }] of seen) {
+    const by = size / 100
+    expect([size, Math.abs(columns - ((96 + room * 38) * 3 * by) / 16) < 0.001, rows]).toEqual([size, true, 4 * by])
+    expect([size, room <= (usual?.room ?? 0) || size < 100]).toEqual([size, true])
+  }
+  expect([...seen.values()].map(({ room }) => room)).toEqual([5, 5, 5, 5])
+})
+test('the larger he is, the fewer minis there is room for beside the words in the message box', async ($, on) => {
+  const { kept } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const roomAt = async (size: number, floatColumns: number): Promise<number> => {
+    kept.set('dials', { size })
+    const ui = await $.ui.mount({ ...beside, props: { ...beside.props, floatColumns } })
+    await ui.post({ look: true })
+    await ui.advance(100)
+    const { props } = ((await ui.find({ type: 'Client' }))?.props ?? {}) as { props: { room: number } }
+    await ui.unmount()
+    return props.room
+  }
+  const at = async (size: number): Promise<number[]> => {
+    const all = []
+    for (const columns of [77, 90, 100, 110, 150]) all.push(await roomAt(size, columns))
+    return all
+  }
+  const [small, usual, large] = [await at(75), await at(100), await at(150)]
+  expect(usual).toEqual([0, 1, 3, 4, 5])
+  expect([small.every((n, i) => n >= (usual[i] ?? 0)), large.every((n, i) => n <= (usual[i] ?? 0)), large.some((n, i) => n < (usual[i] ?? 0))]).toEqual([true, true, true])
+  // He never reaches as far as the words: they take 30 columns, and there are three at the other end.
+  for (const [by, all] of [[0.75, small], [1, usual], [1.5, large]] as const) all.forEach((n, i) => expect([by, n === 0 || ((96 + n * 38) * 3 * by) / 16 <= ([77, 90, 100, 110, 150][i] ?? 0) - 24 - 3 - 30]).toEqual([by, true]))
 })
 
 // ---- Keeping it ----

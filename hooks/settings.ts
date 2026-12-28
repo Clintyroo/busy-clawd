@@ -6,7 +6,7 @@ import { lookAgain } from './closet'
 import { COMPANY, companyNow, keepCompany, lookAtCompany } from './company'
 import { dialsNow, lookAtDials, setDial } from './dialled'
 import { DIAL_IDS, DIALS, setTo } from './dials'
-import type { Is } from './dials'
+import type { DialId, Is } from './dials'
 import { FULLSCREEN, fullscreenNow, keepFullscreen, lookAtFullscreen } from './fullscreen'
 import { startSession } from './keeper'
 import { keepMovement, lookAtMovement, MOVEMENT, movementNow } from './movement'
@@ -34,8 +34,8 @@ export type Settings = { groups: readonly { title: string; settings: readonly Se
 type SettingOf<T> = Pick<Setting, 'title' | 'aside' | 'hint' | 'rest'> & {
   id: string
   group: keyof typeof GROUPS
-  /** For what nobody but a terminal asks. */
-  only?: 'terminal'
+  /** For what is only asked in a terminal, or only where it isn't one. */
+  only?: 'terminal' | 'app'
   options: readonly (readonly [is: T, name: string])[]
   comes: T
   /** What the two buttons do, read out loud, if its options are steps to go along. */
@@ -83,7 +83,14 @@ const settingOf = <T extends string | number>({ id, group, only, options, comes,
 })
 /** Made with `$` at hand, as Claude Code lets it go to nothing but a function that is called by its name. */
 function settings($: EngineInterface): readonly AnySetting[] {
+  const dial = (id: DialId): AnySetting => {
+    const { group, title, steps, comes, less, more } = DIALS[id]
+
+    return settingOf<Is>({ id, group, title, ...(id === 'size' && { only: 'app' }), options: steps, comes, steps: [less, more], now: async () => setTo(id, await dialsNow($)), keep: is => setDial($, id, is) })
+  }
+
   return [
+    dial('size'),
     settingOf<number>({
       id: 'company',
       group: 'looks',
@@ -121,11 +128,7 @@ function settings($: EngineInterface): readonly AnySetting[] {
       // Nothing in the app goes by it.
       look: () => (terminal.isHere ? lookAtMaterial($) : Promise.resolve()),
     }),
-    ...DIAL_IDS.map(id => {
-      const { group, title, steps, comes, less, more } = DIALS[id]
-
-      return settingOf<Is>({ id, group, title, options: steps, comes, steps: [less, more], now: async () => setTo(id, await dialsNow($)), keep: is => setDial($, id, is) })
-    }),
+    ...DIAL_IDS.filter(id => id !== 'size').map(dial),
     settingOf({
       id: 'fullscreen',
       group: 'place',
@@ -152,7 +155,7 @@ function settings($: EngineInterface): readonly AnySetting[] {
 }
 /** Those that are asked here, as they are now, for the window. */
 export async function settingsNow($: EngineInterface, isTerminal: boolean): Promise<Settings> {
-  const asked = settings($).filter(({ only }) => only === undefined || isTerminal)
+  const asked = settings($).filter(({ only }) => only === undefined || (only === 'terminal') === isTerminal)
   const all = await Promise.all(asked.map(async ({ group, shown }) => ({ group, setting: await shown() })))
   const groups = Object.entries(GROUPS).map(([id, title]) => ({ title, settings: all.filter(({ group }) => group === id).map(({ setting }) => setting) }))
 

@@ -155,8 +155,8 @@ test('every setting in the list is taken over from another session, and each of 
   const [often, long] = [['every 2 minutes', 'like the others', 'every time', 'over 30 seconds'], ['never', 'for 1 minute', '3 seconds']]
   expect(await chosen(true)).toEqual(['two', 'movement-always', 'style-blocks', ...often, ...long, 'fullscreen-off', 'classic-on'])
   expect([await isChanged(), (await settingsNow($, true)).back.isIdle]).toEqual([[true], false])
-  // Only a terminal asks for three of them.
-  expect(await chosen(false)).toEqual(['two', 'movement-always', ...often, ...long])
+  // Only a terminal asks for three of them, and only the app for his size.
+  expect(await chosen(false)).toEqual(['100%', 'two', 'movement-always', ...often, ...long])
   const keys = (await all(true)).flatMap(one => ('choices' in one ? one.choices.map(({ key }) => key) : [one.less.key, one.more.key]))
   expect(new Set(keys).size).toBe(keys.length)
   // All of what is on the page goes back at once, and only that.

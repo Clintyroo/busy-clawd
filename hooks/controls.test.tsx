@@ -48,6 +48,9 @@ const STEPS = [
   ['company', ['none', 'one', 'two', 'three', 'four', 'up to five'], 5],
   ...DIAL_IDS.map(id => [id, DIALS[id].steps.map(([, says]) => says), DIALS[id].steps.findIndex(([is]) => is === DIALS[id].comes)] as const),
 ] as const
+/** A terminal has its characters in one size. */
+const IDS = DIAL_IDS.filter(id => id !== 'size')
+const stepsIn = (which: Which): (typeof STEPS)[number][] => STEPS.filter(([id]) => id !== 'size' || which !== 'terminal')
 
 for (const which of WINDOWS) {
   test(`${which}: everything there is to set is on one page under a few headings, as it comes, and nothing is folded away`, async ($, on) => {
@@ -56,13 +59,14 @@ for (const which of WINDOWS) {
     const ui = await open($, which)
     const keys = await keysOf(ui)
     const steps = (...ids: string[]): string[] => ids.flatMap(id => [`less-${id}`, `more-${id}`])
+    const size = which === 'terminal' ? [] : steps('size')
     const own = which === 'terminal' ? { looks: ['style-auto', 'style-blocks', 'style-quarters'], place: ['fullscreen-on', 'fullscreen-off', 'classic-off', 'classic-on'] } : { looks: [], place: [] }
-    expect(keys).toEqual(['side-cosmetics', 'side-animations', 'side-settings', ...steps('company'), 'movement-system', 'movement-always', ...own.looks, ...steps(...DIAL_IDS), ...own.place, 'back-to-normal'])
+    expect(keys).toEqual(['side-cosmetics', 'side-animations', 'side-settings', ...size, ...steps('company'), 'movement-system', 'movement-always', ...own.looks, ...steps(...IDS), ...own.place, 'back-to-normal'])
     const texts = await said(ui)
     const headings = [...HEADINGS, ...(which === 'terminal' ? ['Where he is'] : [])]
     expect(texts.filter(text => headings.includes(text))).toEqual(headings)
-    for (const id of DIAL_IDS) expect([id, texts.includes(DIALS[id].title)]).toEqual([id, true])
-    for (const [id, all, comes] of STEPS) expect([id, await labelOf(ui, `less-${id}`)]).toEqual([id, expect.stringMatching(new RegExp(`, ${all[comes]} now( \\(no further\\))?$`))])
+    for (const id of DIAL_IDS) expect([id, texts.includes(DIALS[id].title)]).toEqual([id, id !== 'size' || which !== 'terminal'])
+    for (const [id, all, comes] of stepsIn(which)) expect([id, await labelOf(ui, `less-${id}`)]).toEqual([id, expect.stringMatching(new RegExp(`, ${all[comes]} now( \\(no further\\))?$`))])
     expect(['dials', 'company', 'movement'].some(key => kept.has(key))).toBe(false)
     await ui.unmount()
   })
@@ -71,7 +75,7 @@ for (const which of WINDOWS) {
     const kept = engine(on, which)
     const ui = await open($, which)
     const all = await keysOf(ui)
-    for (const [id, says, comes] of STEPS) {
+    for (const [id, says, comes] of stepsIn(which)) {
       const at = async (i: number): Promise<void> => {
         const value = says[i] ?? ''
         const [less, more] = [await ui.find({ key: `less-${id}` }), await ui.find({ key: `more-${id}` })]
@@ -98,9 +102,9 @@ for (const which of WINDOWS) {
       await at(says.length - 1)
     }
     await ui.press({ key: 'movement-always' })
-    expect([kept.get('dials'), kept.get('company'), kept.get('movement')]).toEqual([{ idle: 'never', first: 'same', silly: 1, cheer: 300, sleep: 'never', pause: 300, screen: 5 }, 5, 'always'])
+    expect([kept.get('dials'), kept.get('company'), kept.get('movement')]).toEqual([{ ...(which !== 'terminal' && { size: 150 }), idle: 'never', first: 'same', silly: 1, cheer: 300, sleep: 'never', pause: 300, screen: 5 }, 5, 'always'])
     await ui.press({ key: 'back-to-normal' })
-    for (const [id, says, comes] of STEPS) expect([id, (await labelOf(ui, `less-${id}`)).includes(`, ${says[comes]} now`)]).toEqual([id, true])
+    for (const [id, says, comes] of stepsIn(which)) expect([id, (await labelOf(ui, `less-${id}`)).includes(`, ${says[comes]} now`)]).toEqual([id, true])
     expect([kept.get('dials'), kept.get('company'), kept.get('movement'), await keysOf(ui)]).toEqual([{}, 5, 'system', all])
     await ui.unmount()
   })

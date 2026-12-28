@@ -1,20 +1,34 @@
 import type { Dials } from '../types'
 
 /**
- * How often he does things, how soon and for how long: every number that people like to have their own way, with the few steps
- * there are to it. The window has a row for each by itself. This is all there is to know of them without asking the engine, as
+ * His size, how often he does things, how soon and for how long: every number that people like to have their own way, with the few
+ * steps there are to it. The window has a row for each by itself. This is all there is to know of them without asking the engine, as
  * his drawing loads it too. What was picked is kept by `dialled.ts`.
  */
 
 export type DialId = keyof Dials
-/** Where one is set to: so many seconds, never, or for one of them the same as another. For `silly` it is one in so many. */
+/** Where one is set to: so many seconds, never, or for one of them the same as another. For `silly` it is one in so many, and for `size` so many per cent. */
 export type Is = NonNullable<Dials[DialId]>
 /**
  * One of them. Its `steps` go from − to +, each with how the window says it, and it `comes` set to one of those. `less` and `more`
- * are what the two buttons do, as it is read out loud. `group` is where in the window it is: how often, or how long.
+ * are what the two buttons do, as it is read out loud. `group` is where in the window it is: how he looks, how often, or how long.
  */
-export type Dial = { group: 'often' | 'long'; title: string; comes: Is; steps: readonly (readonly [is: Is, says: string])[]; less: string; more: string }
+export type Dial = { group: 'looks' | 'often' | 'long'; title: string; comes: Is; steps: readonly (readonly [is: Is, says: string])[]; less: string; more: string }
 export const DIALS: { readonly [id in DialId]-?: Dial } = {
+  // Only in the app. A terminal has its characters in one size.
+  size: {
+    group: 'looks',
+    title: 'His size',
+    comes: 100,
+    steps: [
+      [75, '75%'],
+      [100, '100%'],
+      [125, '125%'],
+      [150, '150%'],
+    ],
+    less: 'Makes him smaller',
+    more: 'Makes him larger',
+  },
   idle: {
     group: 'often',
     title: 'Idles come',
@@ -168,7 +182,9 @@ export const setTo = (id: DialId, dials: Dials): Is => dials[id] ?? DIALS[id].co
 
 // ---- What he makes of it ----
 
-/** That in tenths of a second, which is what he goes by. Never is never. */
+/** How large he is drawn in the app, where 1 is how he comes. */
+export const sizeOf = (dials: Dials): number => Number(setTo('size', dials)) / 100
+/** One that is in seconds, in tenths of a second, which is what he goes by. Never is never. */
 export const tenthsOf = (id: DialId, dials: Dials): number => {
   const is = setTo(id, dials)
 
