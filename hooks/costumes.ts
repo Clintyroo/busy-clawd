@@ -79,8 +79,8 @@ export const pictureIn = (rows: readonly string[], ink: (letter: string) => stri
   }
 }
 /** A picture for his wardrobe, at most 10 by 7 and in the middle of that. */
-const small = (rows: readonly string[]): Picture => {
-  const draw = picture(...rows)
+const small = (rows: readonly string[], color = ink): Picture => {
+  const draw = pictureIn(rows, color)
 
   return (x, y) => draw(x + Math.floor((10 - (rows[0]?.length ?? 0)) / 2), y + Math.floor((7 - rows.length) / 2))
 }
@@ -1229,7 +1229,70 @@ const hooded = (x: number, y: number, h: number, letter: string, belly: string):
   })
 }
 
+/**
+ * The suits for the office: one cut in the cloths that are worn there, each with a tie that goes with it. `lapel` is a little lighter
+ * than the jacket, which is dark, but not so dark that it is gone on a dark screen.
+ */
+export type Suit = { name: string; jacket: string; lapel: string; tie: string }
+export const SUITS: Readonly<Record<string, Suit>> = {
+  business: { name: 'Business suit', jacket: '#434755', lapel: '#646a7c', tie: RED },
+  navySuit: { name: 'Navy suit', jacket: '#36476f', lapel: '#546894', tie: '#d9a943' },
+  greySuit: { name: 'Grey suit', jacket: '#6c717d', lapel: '#9196a1', tie: '#2f5597' },
+  brownSuit: { name: 'Brown suit', jacket: '#6a4b38', lapel: '#8d6950', tie: '#2f8560' },
+  greenSuit: { name: 'Green suit', jacket: '#33594a', lapel: '#537d6b', tie: '#9c2430' },
+  burgundySuit: { name: 'Burgundy suit', jacket: '#653442', lapel: '#87515f', tie: '#8fa3c4' },
+}
+/** What a suit is spelled out in: its jacket, its lapels, its tie, and `W` for the shirt. The tie is left off if there is something else around his neck. */
+export const inksOf = ({ jacket, lapel, tie }: Suit, isTied = false): ((letter: string) => string) => {
+  const inks: Readonly<Record<string, string>> = { j: jacket, l: lapel, t: isTied ? PAPER : tie, W: PAPER }
+
+  return letter => inks[letter] ?? jacket
+}
+/** From his collar down, with the lapels stepping in at the notch, and buttoned up under his tie, however far he stretches. */
+const SUIT = [
+  'jjjjjllWWWttttWWWlljjjjj',
+  'jjjjlllWWWWttWWWWllljjjj',
+  'jjjjllllWWWttWWWlllljjjj',
+  'jjjjjjlllWttttWllljjjjjj',
+  'jjjjjjjllWttttWlljjjjjjj',
+  'jjjjjjjjllttttlljjjjjjjj',
+  'jjjjjjjjjllttlljjjjjjjjj',
+  'jjjjjjjjjjlllljjjjjjjjjj',
+  'jjjjjjjjjjjlljjjjjjjjjjj',
+]
+/** In a terminal the white of his shirt goes on to the end of its character, which is eight high, and his tie begins in the next. The first has some of his face in it, so there is only one more color to it. */
+const coarseShirt = (x: number, top: number, tie: string): void => {
+  const from = Math.max(top + (paint.isCoarsest ? 4 : 2), 8 * Math.ceil((top + paint.drop) / 8) - paint.drop)
+  r(x, top, 8, 20, PAPER)
+  r(x, from, 8, 20, dressed.isTied === true ? PAPER : tie)
+}
+const suitOf = (suit: Suit): Clothes => {
+  const [tied, open] = [pictureIn(SUIT, inksOf(suit)), pictureIn(SUIT, inksOf(suit, true))]
+  // The cuff of his shirt would be a loose white dot in a terminal.
+  const [cuffed, plain] = [sleeve('j', 'p', suit.jacket), sleeve('j', 'j', suit.jacket)]
+
+  return {
+    name: suit.name,
+    icon: small(['jlWWttWWlj', 'jllWttWllj', 'jjlWttWljj', 'jjllttlljj', 'jjjlttljjj', 'jjjjlljjjj', 'jjjjjjjjjj'], inksOf(suit)),
+    arm: (x, y, isRight) => (paint.isCoarse ? plain : cuffed)?.(x, y, isRight),
+    body: (x, y, h) =>
+      within(x, y + COLLAR, x + 24, y + h, () => {
+        r(x, y + COLLAR, 24, 20, suit.jacket)
+        const at = x + paint.turned
+        if (paint.isCoarse) return coarseShirt(at + 8, y + COLLAR, suit.tie)
+        // From behind there is its collar, and the slit in the middle.
+        if (paint.turned !== 0)
+          [at - 24, at + 24].forEach(behind => {
+            r(behind + 7, y + COLLAR, 10, 1, suit.lapel)
+            put(behind + 11.5, y + COLLAR + 3, 1, 20, suit.lapel)
+          })
+        ;(dressed.isTied === true ? open : tied)(at, y + COLLAR)
+      }),
+  }
+}
+
 export const CLOTHES: Record<string, Clothes> = {
+  ...Object.fromEntries(Object.entries(SUITS).map(([id, suit]) => [id, suitOf(suit)])),
   chef: clothes(
     'Chef’s jacket',
     ['wwwppppwww', 'wwwwwwwwww', 'wwwkwwkwww', 'wwwwwwwwww', 'wwwkwwkwww', 'wwwwwwwwww'],
@@ -2149,7 +2212,7 @@ export const ACCESSORIES: Record<string, Accessory> = {
 const REDS = ['robe', 'gift', 'christmas', 'santa', 'varsity', 'strawberry', 'melon', 'hero', 'toolBelt']
 const YELLOWS = ['bee', 'raincoat', 'duckling']
 const BLUES = ['dungarees', 'apron', 'football', 'builder']
-const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin', 'night']
+const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin', 'night', ...Object.keys(SUITS)]
 const [DARK_RED, DARK_BLUE, DARK_GOLD] = ['#7a1a26', '#26344f', '#8f5d3b'] as const
 /** What melts into which clothes, and under which hats, and the color of the thin line around it then. */
 const LINED: Readonly<Record<string, readonly (readonly [color: string, on: readonly string[], under?: readonly string[]])[]>> = {
