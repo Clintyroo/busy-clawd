@@ -309,9 +309,12 @@ test('its rim goes all the way round, and a glint stays inside of that', () => {
 
 // ---- How he hears of it ----
 
+/** Stands among the pieces of an answer for whatever happens at that moment, while the request is still going on. */
+const MEANWHILE = 'meanwhile'
 const session = ($: Parameters<Parameters<typeof test>[1]>[0], on: On) => {
   const seen: Doing[] = []
-  let pieces: readonly object[] = []
+  let pieces: readonly (object | typeof MEANWHILE)[] = []
+  let happens = async (): Promise<void> => undefined
   let kept: Doing | undefined
   on('state.get', { key: 'crew' }, () => ({ value: { value: seen.at(-1) ?? kept, version: seen.length } }))
   on('state.set', { key: 'crew' }, (_, e) => {
@@ -327,13 +330,20 @@ const session = ($: Parameters<Parameters<typeof test>[1]>[0], on: On) => {
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('tool.call', () => ({ result: {} }))
   on('turn.step', async function* (_, e) {
-    for (const piece of pieces) yield piece as never
+    for (const piece of pieces) {
+      if (piece === MEANWHILE) await happens()
+      else yield piece as never
+    }
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null } as const
   })
   const clock = mock.clock(on, { now: 1_000_000 })
-  const steps = async (turnId: string, now: readonly object[], meanwhile: () => Promise<void> = async () => undefined): Promise<void> => {
+  const steps = async (turnId: string, now: typeof pieces, meanwhile = happens): Promise<void> => {
     pieces = now
-    for await (const piece of $.turn.step({ turnId, index: 0, model: 'm', messageCount: 1 })) if ((piece as { ref?: number }).ref === 9) await meanwhile()
+    happens = meanwhile
+    const passed: unknown[] = []
+    for await (const piece of $.turn.step({ turnId, index: 0, model: 'm', messageCount: 1 })) passed.push(piece)
+    // Every piece goes on to Claude Code as it came.
+    expect(passed).toEqual(now.filter(piece => piece !== MEANWHILE))
   }
 
   return {
@@ -354,8 +364,8 @@ const session = ($: Parameters<Parameters<typeof test>[1]>[0], on: On) => {
   }
 }
 /** The pieces of a request that the safeguards stop, and of the one after it, which only comes to nothing: Claude Code asks you before it is over. */
-const STOPPED = [{ kind: 'engine', ref: 1 }, { kind: 'stop', stopReason: 'refusal', usage: null }]
-const ASKS_YOU = [{ kind: 'engine', ref: 9 }]
+const STOPPED = [{ kind: 'stop', stopReason: 'refusal', usage: null }]
+const ASKS_YOU = [MEANWHILE] as const
 const TEXT = { kind: 'text', index: 0, text: 'x' }
 
 test('it is there after every refusal of his own, whether he had sat down or not, and after nothing else', async ($, on) => {
@@ -458,7 +468,7 @@ test('if Claude Code goes on by itself, or you are asked something else, there i
   await steps('t1', ASKS_YOU, async () => waits('permission prompt'))
   expect(act()).toBe('ponder')
   // Something has arrived since.
-  await steps('t1', [TEXT, { kind: 'engine', ref: 9 }], async () => waits('dialog open'))
+  await steps('t1', [TEXT, MEANWHILE], async () => waits('dialog open'))
   expect(act()).toBe('reply')
   await ends('t1', 'aborted')
   expect(act()).toBe('pause')
