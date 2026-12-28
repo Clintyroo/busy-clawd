@@ -219,7 +219,7 @@ test('what he comes with is in two packs: the basic teams with all they wear, an
     const names = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(one => labelOf(one).replace(/, showing$| \(on\)$/, ''))
     await go(ui, 'tab-crews', 'pack-basic')
     expect(await names('pack')).toEqual(['Basic', 'Extra'])
-    expect(await names('crew')).toEqual(['Gentlemen', 'Dr Clawd', 'Kitchen', 'Pirates', 'Building site', 'Royal court'])
+    expect(await names('crew')).toEqual(['Gentlemen', 'Dr Clawd', 'Kitchen', 'Pirates', 'Builders', 'Royal court'])
     const teams = await keysOf('crew')
     await go(ui, 'pack-extra')
     expect([...teams, ...(await keysOf('crew'))].sort()).toEqual(Object.keys(CREWS).sort())

@@ -51,15 +51,15 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'sailor', clothes: 'breton', accessory: 'moustache' },
     ],
   },
-  site: {
-    name: 'Building site',
-    him: { hat: 'hard', clothes: 'hivis', accessory: 'pencil' },
+  builders: {
+    name: 'Builders',
+    him: { hat: 'helmet', clothes: 'builder', accessory: 'hammer' },
     minis: [
-      { hat: 'hard', clothes: 'dungarees' },
-      { hat: 'cone', clothes: 'hivis' },
-      { hat: 'hard', clothes: 'hivis', accessory: 'shades' },
-      { hat: 'cap', clothes: 'dungarees' },
-      { hat: 'hard', clothes: 'dungarees', accessory: 'moustache' },
+      { hat: 'helmet', clothes: 'dungarees', accessory: 'wrench' },
+      { hat: 'helmet', clothes: 'toolBelt', accessory: 'hammer' },
+      { hat: 'foreman', clothes: 'foreman', accessory: 'clipboard' },
+      { hat: 'helmet', clothes: 'painter', accessory: 'roller' },
+      { hat: 'welder', clothes: 'welder', accessory: 'torch' },
     ],
   },
   court: {
@@ -71,6 +71,17 @@ export const CREWS: Record<string, Crew> = {
       { clothes: 'tuxedo', accessory: 'monoclePlain' },
       { hat: 'crown', accessory: 'medal' },
       { hat: 'beret', clothes: 'waistcoat' },
+    ],
+  },
+  site: {
+    name: 'Builders (old)',
+    him: { hat: 'hard', clothes: 'hivis', accessory: 'pencil' },
+    minis: [
+      { hat: 'hard', clothes: 'dungarees' },
+      { hat: 'cone', clothes: 'hivis' },
+      { hat: 'hard', clothes: 'hivis', accessory: 'shades' },
+      { hat: 'cap', clothes: 'dungarees' },
+      { hat: 'hard', clothes: 'dungarees', accessory: 'moustache' },
     ],
   },
   wizards: {

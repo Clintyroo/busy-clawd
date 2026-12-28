@@ -138,7 +138,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 ![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
 
-**Right-click him, or type `/clawd`.** His wardrobe has three tabs. Type to search everything in it. Under **Cosmetics** there are 21 teams that dress all six of them at once, and about 130 hats, clothes and accessories to mix yourself, for him or for any mini.
+**Right-click him, or type `/clawd`.** His wardrobe has three tabs. Type to search everything in it. Under **Cosmetics** there are 22 teams that dress all six of them at once, and nearly 150 hats, clothes and accessories to mix yourself, for him or for any mini.
 
 - **Favourites** keep the looks you like.
 - **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
