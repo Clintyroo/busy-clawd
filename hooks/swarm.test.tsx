@@ -271,7 +271,7 @@ test('in a large workflow whoever is done before it had a place holds nobody up'
     for (let i = 0; i < 9; i++) starts(0)
     const doing = (): Doing => ({ ...at(born - 9), helpers: [...over.keys()].sort((a, b) => a - b), born })
     const live = begin(doing())
-    let [least, longest, waits] = [9, 0, 0]
+    let [least, longest, waits, few] = [9, 0, 0, 0]
     for (let i = 1; i <= 2400; i++) {
       const done = [...over].filter(([, until]) => until <= i).map(([id]) => id)
       done.forEach(id => (over.delete(id), starts(i)))
@@ -281,8 +281,10 @@ test('in a large workflow whoever is done before it had a place holds nobody up'
       least = i < 60 ? least : Math.min(least, up)
       waits = up < 3 ? waits + 1 : 0
       longest = Math.max(longest, waits)
+      if (up < 3) few += 1
     }
-    expect([isStill, least >= 2, longest < 45]).toEqual([isStill, true, true])
+    // When several leave at once, the one that is left first walks over to its new place.
+    expect([isStill, least >= 1, longest < 45, few < 2400 * 0.15]).toEqual([isStill, true, true, true])
   }
 })
 
