@@ -9,7 +9,7 @@ import { test } from './patient'
 import { deliver } from './post'
 import { COMPUTERS, frame, HEIGHT, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
-import { maybeSilly, SILLIES, sillyFor } from './thoughts'
+import { crammed, maybeSilly, SILLIES, sillyFor, whereIs } from './thoughts'
 import { THERE_IS } from './wardrobe'
 
 // What he does now and then instead of only thinking: how each goes, when it comes, and that it never keeps him.
@@ -207,6 +207,107 @@ test('a message, something else to wear, and motion turned down in the middle of
     const parts = step(still, true, true)
     expect([still.silly, isWell(parts)]).toEqual([undefined, true])
     expect(isMoving(still)).toBe(false)
+  }
+})
+
+// ---- What becomes of his dots ----
+
+const [INK, PALE, LINE, CLAY] = ['#1f1e1d', '#c9d6ce', '#9aa8a0', '#d97757']
+const nth = (id: string): number => SILLIES.findIndex(one => one.id === id)
+/** Him `t` into one of them, or only thinking if there is none, with the loop of his plain thought at `plain`. */
+const during = ({ act, computer }: { act: Act; computer: number }, plain: number, id?: string, t = 0): Part[] =>
+  frame(act === 'ponder' ? 'ponder' : 'think', plain, computer, undefined, { helpers: [], room: 0 }, 0, undefined, false, id === undefined ? {} : { silly: { which: nth(id), t, into: 1 } })
+const dotsIn = (parts: readonly Part[], ink: string): Part[] => parts.filter(([, , w, h, color]) => w === 3 && h === 3 && color === ink)
+const meet = ([x, y, w, h]: Part, [x2, y2, w2, h2]: Part): boolean => x < x2 + w2 && x2 < x + w && y < y2 + h2 && y2 < y + h
+/** At each computer and on his feet. */
+const SEATS = EVERYWHERE.filter(({ silly }) => silly === nth('juggle'))
+/** Every third of a tenth of a second, as it is drawn. */
+const momentsOf = (id: string): number[] => Array.from({ length: (SILLIES[nth(id)]?.lasts ?? 0) * 3 }, (_, i) => i / 3)
+
+test('there are always three dots as he juggles, each in the bubble, in one of his hands or in the air, and they never meet', () => {
+  const caught = [0, 1, 2].map(() => new Set<unknown>())
+  let throws = 0
+  for (const t of momentsOf('juggle')) {
+    const all = [0, 1, 2].map(i => whereIs(i, t))
+    all.forEach(({ from, to, p }, i) => {
+      expect([t, i, p >= 0 && p <= 1]).toEqual([t, i, true])
+      if (from === to && from !== 'bubble') caught[i]?.add(from)
+      if (from !== to && from !== 'bubble' && to !== 'bubble' && p < 0.02) throws += 1
+    })
+    const held = all.flatMap(({ from, to }) => (from === to && from !== 'bubble' ? [from] : []))
+    expect([t, new Set(held).size]).toEqual([t, held.length])
+  }
+  // Each of them is thrown by both his hands, four times in all.
+  expect([caught.map(hands => hands.size), throws]).toEqual([[2, 2, 2], 12])
+  for (const seat of SEATS) {
+    for (const t of momentsOf('juggle').filter(t => t >= 6 && t < 80)) {
+      const parts = during(seat, t, 'juggle', t)
+      const dots = dotsIn(parts, LINE)
+      const isApart = dots.every((one, i) => dots.slice(i + 1).every(other => !meet(one, other)))
+      // His thought is there all the time, over his head.
+      const bubble = parts.find(([, , w, h, color]) => w === 24 && h >= 6 && color === PALE)
+      expect([seat.computer, t, dots.length, isApart, bubble !== undefined]).toEqual([seat.computer, t, 3, true, true])
+      // One in his hand lies right on top of it.
+      const arms = parts.filter(([, , w, h, color]) => (w === 5 || w === 4) && h === 4 && color === CLAY)
+      ;[0, 1, 2].forEach(i => {
+        const { from, to } = whereIs(i, t)
+        const [x = 0, y = 0] = dots[i] ?? []
+        if (from === to && from !== 'bubble') expect([seat.computer, t, i, arms.some(([left, top, w]) => top === y + 3 && x >= left && x + 3 <= left + w)]).toEqual([seat.computer, t, i, true])
+      })
+    }
+  }
+})
+
+test('with every puff there are more dots in his bubble, all of them inside, until it pops and they drop', () => {
+  const { lasts = 0 } = SILLIES[nth('blow')] ?? {}
+  const many = momentsOf('blow').map(crammed)
+  const puffs = [...new Set(many)]
+  expect([many[0], Math.max(...many), many.every((n, i) => n >= (many[i - 1] ?? 0)), puffs.length > 12]).toEqual([3, 27, true, true])
+  // He stops for breath in between, with more each time.
+  const rests = puffs.filter(n => many.filter(one => one === n).length >= 6)
+  expect(rests.length).toBe(4)
+  for (const seat of SEATS) {
+    let popped = 0
+    for (const t of momentsOf('blow')) {
+      const parts = during(seat, t, 'blow', t)
+      const dots = dotsIn(parts, INK)
+      const sides = parts.filter(([, y, w, h, color]) => color === PALE && w > 18 && h > 5 && y < 20)
+      const [left, right, top, low] = [Math.min(...sides.map(([x]) => x)), Math.max(...sides.map(([x, , w]) => x + w)), Math.min(...sides.map(([, y]) => y)), Math.max(...sides.map(([, y, , h]) => y + h))]
+      if (!dots.every(([x, y]) => x >= left && x + 3 <= right && y >= top && y + 3 <= low)) expect([seat.computer, t]).toBe('with every dot in his bubble')
+      if (dotsIn(parts, LINE).length === 27) popped += 1
+      if (t > 46 && t < lasts - 8) expect([seat.computer, t, dots.length]).toEqual([seat.computer, t, 0])
+    }
+    expect([seat.computer, popped >= 9]).toEqual([seat.computer, true])
+  }
+})
+
+test('he thinks on as he gets tangled and rained on: the dots are those of his plain thought all the while', () => {
+  for (const id of ['tangle', 'rain']) {
+    for (const seat of SEATS) {
+      for (const from of [0, 5, 13, 22, 40]) {
+        for (const t of momentsOf(id)) {
+          const plain = from + Math.floor(t)
+          const [dots, usual] = [new Set(dotsIn(during(seat, plain, id, t), INK).map(String)), dotsIn(during(seat, plain), INK).map(String)]
+          if (dots.size !== usual.length || !usual.every(one => dots.has(one))) expect([id, seat.computer, from, t, [...dots]]).toEqual([id, seat.computer, from, t, usual])
+        }
+      }
+    }
+  }
+})
+
+test('wherever the loop of his plain thought is, these four begin with just what is there and end with what comes next', () => {
+  for (const id of ['juggle', 'blow', 'tangle', 'rain']) {
+    const { lasts = 0 } = SILLIES[nth(id)] ?? {}
+    for (const seat of SEATS) {
+      /** His thought alone: all that is over his head. */
+      const over = (parts: Part[]): string => {
+        const [, head = 0] = parts.findLast(([, , w, , color]) => w === 24 && color === CLAY) ?? []
+        return String(gridOf(parts.filter(([x]) => x < 54)).slice(0, head * WIDTH))
+      }
+      for (let plain = 0; plain < 32; plain++) {
+        expect([id, seat.computer, plain, over(during(seat, plain, id, 0)) === over(during(seat, plain)), over(during(seat, plain + lasts, id, lasts)) === over(during(seat, plain + lasts))]).toEqual([id, seat.computer, plain, true, true])
+      }
+    }
   }
 })
 
