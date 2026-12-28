@@ -87,6 +87,9 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 <td align="center" width="50%"><img src="docs/failed.gif" alt="A mini's laptop shows a red cross, it shrugs and ducks away"><br><b>A subagent fails</b><br>Its laptop gives out. If you stopped it, the screen just goes dark</td>
 </tr>
 <tr>
+<td align="center" colspan="2"><img src="docs/swarm.gif" alt="A number on Clawd's screen counts up while more and more dots swarm around it, until they rush into it and the screen turns green"><br><b>A workflow with more than five subagents</b><br>His screen counts how many are done, and the swarm grows with it</td>
+</tr>
+<tr>
 <td align="center"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Messaging a subagent</b><br>A paper plane…</td>
 <td align="center"><img src="docs/screens.gif" alt="A mini's face appears on Clawd's screen, and his on the mini's laptop"><br><b>Messaging a subagent</b><br>…or a call, taking turns</td>
 </tr>
@@ -194,7 +197,7 @@ Mods run code with your permissions, so here is the whole list:
 - which version of Claude Code this is, for the pictures in his wardrobe
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, monitors, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
 - when a response starts and ends, what started it (you, here or from somewhere else such as your phone, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
-- the ids and status of subagents, which of them started which, and how each one ended
+- the ids and status of subagents, which of them started which, which workflow they belong to if any, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
@@ -238,6 +241,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/head.ts` | where the mind is: takes in the news, tells him, sets the clock |
 | `hooks/lookups.ts` | what nobody says and he has to look up: his agents, usage, and how full the conversation is |
 | `hooks/spots.tsx` | where he stands, and what his drawing is given |
+| `hooks/swarm.ts` | a large workflow on his screen: the number, and the dots round it |
 | `hooks/team.ts` | his agents: who is there, where each sits, how each ends |
 | `hooks/line.ts` | whether he gets through to Claude |
 | `hooks/aside.ts` | what is left running beside him |
