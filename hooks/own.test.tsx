@@ -12,7 +12,7 @@ import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './mo
 import type { Live } from './motion'
 import { handOver, lookAtOwn, ownFolder, ownFor, ownHere } from './own'
 import { test } from './patient'
-import { HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
+import { GREEN, HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
 import type { Part } from './pixels'
 import { lettersOf, sheetOf, sheetOfAct, sheetOfTeam } from './proof'
 import { teach } from './puppet'
@@ -67,9 +67,12 @@ const THINGS: Readonly<Record<string, Costume>> = {
 }
 const LOOKS: readonly Look[] = Object.entries(THINGS).map(([id, one]) => Object.fromEntries((['hat', 'clothes', 'accessory'] as const).filter(slot => one[slot] !== undefined).map(slot => [slot, id])))
 
-const JUGGLES = { things: { ball: { picture: ['rr', 'rr'] } }, steps: [{ takes: 6, arms: [2, 2], move: { ball: [26, 13] } }, { repeat: 3, steps: [{ takes: 7, eyes: [0, -2], move: { ball: [-3, 13, 16] } }, { takes: 7, move: { ball: [26, 13, 16] } }] }] }
+/** Colors that nobody else has, so that a thing can be told from whatever he wears. */
+const MINE = { 1: '#0102f1', 2: '#0102f2', 3: '#0102f3', 4: '#0102f4' }
+const JUGGLES = { colors: MINE, things: { ball: { picture: ['11', '11'] } }, steps: [{ takes: 6, arms: [2, 2], move: { ball: [26, 13] } }, { repeat: 3, steps: [{ takes: 7, eyes: [0, -2], move: { ball: [-3, 13, 16] } }, { takes: 7, move: { ball: [26, 13, 16] } }] }] }
 const EVERYTHING = {
-  things: { above: { comes: 'above', onHead: true, picture: ['oo', 'oo'] }, grown: { comes: 'grows', picture: ['.g.', 'ggg'] }, behind: { behind: true, picture: ['bbbb', 'bbbb'] } },
+  colors: MINE,
+  things: { above: { comes: 'above', onHead: true, picture: Array<string>(6).fill('22') }, grown: { comes: 'grows', picture: Array<string>(6).fill('333') }, behind: { behind: true, picture: Array<string>(6).fill('4444') } },
   steps: [
     { takes: 8, look: 'shut', eyes: [3, 3], arms: [9, -2], feet: [3, 0, 3, 0], lean: 3, dip: 4, walk: -12, mouth: 5, move: { above: [11, 0], grown: [40, 0], behind: [-6, 20] } },
     { takes: 9, pace: 'even', jump: 12, look: 'happy', eyes: [-3, -3], arms: [-2, 9], lean: -3, dip: -3, walk: 12, move: { behind: 'away' } },
@@ -127,12 +130,12 @@ test('it says what is wrong and where, in words', () => {
   expect(hat({ picture: ['r'.repeat(40)] })).toBe('hat is 40 wide, and it has to be 2 to 36')
   expect(hat({ picture: ['....'] })).toBe('hat has nothing in it')
   expect(hat({ picture: Array.from({ length: 10 }, (_, i) => (i % 2 === 0 ? 'rb' : 'br').repeat(8)) })).toContain('is too fine: it comes to 160 pieces')
-  expect(hat({ colour: 1 })).toBe('hat: there is no “colour”, only picture, back, down')
+  expect(hat({ colour: 1 })).toBe('hat: there is no “colour”, only picture, back, down, eyes')
   expect(wrongIn(costumeFrom('{ "name": "It" }'))).toContain('there is nothing to wear in it')
   expect(wrongIn(costumeFrom(JSON.stringify({ hat: HAT })))).toContain('it needs a name')
   expect(wrongIn(costumeFrom(JSON.stringify({ name: 'It', colors: { q: 'url(x)' }, hat: HAT })))).toBe('colors: q has to be a color such as "#f2bd4b"')
   expect(wrongIn(costumeFrom(`{ "name": "${'x'.repeat(21_000)}" }`))).toContain('it is too long')
-  const steps = (...all: object[]): string => wrongIn(actFrom(JSON.stringify({ name: 'It', when: 'waiting', things: JUGGLES.things, steps: all })))
+  const steps = (...all: object[]): string => wrongIn(actFrom(JSON.stringify({ name: 'It', when: 'waiting', colors: MINE, things: JUGGLES.things, steps: all })))
   expect(steps({ takes: 5, arms: [0, 20] })).toBe('step 1: arms has to be a number from -2 to 9')
   expect(steps({ takes: 5 }, { takes: 5, move: { bll: [0, 0] } })).toBe('step 2: move: there is no “bll”, only ball')
   expect(steps({ takes: 5, move: { ball: [90, 0] } })).toBe('step 1: ball: the first number has to be a number from -24 to 48')
@@ -141,7 +144,7 @@ test('it says what is wrong and where, in words', () => {
 })
 
 test('of a file nothing is taken over but what is known, and a name is only ever a short line of text', () => {
-  const { name } = costume({ name: '  <b>Bee</b>\n\u202e\u0007 of the whole wide world  ' })
+  const { name } = costume({ name: '  <b>Bee</b>\n\u202e\u0007 of the whole wide world  ', hat: HAT })
   expect([name.length <= 30, /[\p{C}\n]/u.test(name)]).toEqual([true, false])
   expect(plain('a\u001b[31mb')).toBe('a [31mb')
   expect(Object.keys(costume({ hat: HAT }))).toEqual(['name', 'colors', 'hat'])
@@ -187,7 +190,7 @@ test('his eyes stay in the hole of a hood, and from behind it is closed', () =>
     }
     const back = frame('idle', 0, 0, undefined, undefined, 0, { which: IDLES.findIndex(({ id }) => id === 'turn'), t: 20 }, false, { outfit: { hat: 'own:hood' } })
     const on = back.findLast(([x, y, w, h]) => x <= LEFT + 24 && x + w > LEFT + 24 && y <= 34 && y + h > 34)
-    expect(on?.[4]).toBe('#62b96c')
+    expect(on?.[4]).toBe(GREEN)
   }))
 
 /** Hair that comes down to a point between his eyes, with one side longer than the other. */
@@ -204,7 +207,7 @@ const eyesIn = (parts: readonly Part[]): readonly [x: number, y: number, apart: 
   return at === -1 || left === undefined || right === undefined ? undefined : [left[0] - x, left[1] - y, right[0] - left[0]]
 }
 test('a strand of hair between his eyes leaves them where they are, and from behind his hair is closed', () =>
-  withOwn({ 'own:fringe': costume({ hat: FRINGE }), 'own:said': costume({ hat: { ...FRINGE, picture: FRINGE.picture.map(row => row.replace(/^.{8}/, 'mmmmmmmm')), eyes: [3, 20, 3, 9] } }), 'own:hood': costume({ hat: HOOD }) }, {}, () => {
+  withOwn({ 'own:hat': costume({ hat: HAT }), 'own:fringe': costume({ hat: FRINGE }), 'own:said': costume({ hat: { ...FRINGE, picture: FRINGE.picture.map(row => row.replace(/^.{8}/, 'mmmmmmmm')), eyes: [3, 20, 3, 9] } }), 'own:hood': costume({ hat: HOOD }) }, {}, () => {
     expect(WARDROBE.hat['own:fringe']?.view).toEqual([1, 21, Infinity, 3])
     // What it says itself counts, whatever the picture is like.
     expect(WARDROBE.hat['own:said']?.view).toEqual([3, 21, 10, 3])
@@ -214,11 +217,12 @@ test('a strand of hair between his eyes leaves them where they are, and from beh
     expect(eyesIn(frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { outfit }))).toEqual([4, 4, 14])
     for (const [which, { lasts }] of IDLES.slice(0, 27).entries())
       for (let t = 0; t < lasts; t += 4) {
-        const [bare, his] = [{}, outfit].map(one => eyesIn(frame('idle', 0, 0, undefined, undefined, 0, { which, t }, false, { outfit: one })))
-        if (bare === undefined || his === undefined) continue
+        // Beside him in another hat, as some of them go by whether he has one on.
+        const [other, his] = [{ hat: 'own:hat' }, outfit].map(one => eyesIn(frame('idle', 0, 0, undefined, undefined, 0, { which, t }, false, { outfit: one })))
+        if (other === undefined || his === undefined) continue
         // Only looking up or to the side he can't go as far, or his eyes would be in the hair there.
-        expect([which, t, his[1]]).toEqual([which, t, Math.max(3, bare[1])])
-        expect(Math.abs(his[0] - bare[0]) <= 2).toBe(true)
+        expect([which, t, his[1]]).toEqual([which, t, Math.max(3, other[1])])
+        expect(Math.abs(his[0] - other[0]) <= 2).toBe(true)
       }
     const back = frame('idle', 0, 0, undefined, undefined, 0, { which: IDLES.findIndex(({ id }) => id === 'turn'), t: 20 }, false, { outfit })
     const on = (x: number, y: number): string | undefined => back.findLast(([left, top, w, h]) => left <= LEFT + 12 + x && left + w > LEFT + 12 + x && top <= 28 + y && top + h > 28 + y)?.[4]
@@ -341,6 +345,14 @@ const jumpOf = (before: readonly Part[], after: readonly Part[]): number => {
     return one.length === 0 || other.length === 0 ? 0 : Math.max(...one.map((at, i) => Math.abs(at - (other[i] ?? 0))))
   }))
 }
+/** How high what there is to see of each thing is, for those that are there. */
+const thingsIn = (parts: readonly Part[]): ReadonlyMap<string, number> =>
+  new Map(
+    Object.values(MINE).flatMap(ink => {
+      const its = parts.filter(([, , , , color]) => color === ink)
+      return its.length === 0 ? [] : [[ink, Math.max(...its.map(([, y, , h]) => y + h)) - Math.min(...its.map(([, y]) => y))] as const]
+    }),
+  )
 test('called away in the middle he goes back without a jump, and every thing the way it came', () =>
   withOwn({}, ACTS, () => {
     for (const id of ['own:juggles', 'own:everything'])
@@ -354,6 +366,9 @@ test('called away in the middle he goes back without a jump, and every thing the
             move(live, 0, false)
             const parts = draw(live)
             if (last !== undefined && i > cut && live.idle !== undefined && jumpOf(last, parts) > 12) throw new Error(`${id} cut at ${cut}: ${jumpOf(last, parts)} at ${i}`)
+            // And none is gone while there is still more of it to see than an edge.
+            const now = thingsIn(parts)
+            if (last !== undefined && i > cut) for (const [ink, high] of thingsIn(last)) if (!now.has(ink) && high > 2) throw new Error(`${id} cut at ${cut}: ${ink} is gone at ${i}, and there were ${high} rows of it`)
             last = parts
           }
           expect([live.idle, live.scene]).toEqual([undefined, 'ponder'])
@@ -390,6 +405,8 @@ const beside = { plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'si
 const wardrobe = { plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: true, bodyColumns: 67, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} }, surface: 'desktop' } as const
 type Files = Map<string, { text: string; at: number }>
 const FOLDER = '/home/me/.claude/busy-clawd'
+/** A path as it is written here. On Windows the engine makes `C:\home` of `/home` before it asks for it. */
+const asHere = (path: string): string => (/^[a-z]:\\home\\/i.test(path) ? path.slice(2).replaceAll('\\', '/') : path)
 /** What is right in a folder: files, and folders with something in them. */
 const listed = (files: Files, folder: string) => {
   const inside = [...files].filter(([path]) => path.startsWith(`${folder}/`)).map(([path, its]) => ({ rest: path.slice(folder.length + 1).split('/'), ...its }))
@@ -414,15 +431,15 @@ const engine = (on: On, files: Files, kept = new Map<string, unknown>()): { cloc
     kept.set(e.key, e.value)
     return { value: undefined }
   })
-  on('fs.exists', (_, e) => ({ value: listed(files, e.path).length > 0 }))
+  on('fs.exists', (_, e) => ({ value: listed(files, asHere(e.path)).length > 0 }))
   on('fs.list', (_, e) => {
-    const its = listed(files, e.path)
+    const its = listed(files, asHere(e.path))
     if (its.length === 0) throw new Error(`fs.list ${e.path} failed: ENOENT`)
     return { value: its }
   })
   on('fs.read', (_, e) => {
-    read.push(e.path)
-    return { value: files.get(e.path)?.text ?? '' }
+    read.push(asHere(e.path))
+    return { value: files.get(asHere(e.path))?.text ?? '' }
   })
 
   return { clock, read, kept }

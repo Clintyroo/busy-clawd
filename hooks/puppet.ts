@@ -114,7 +114,8 @@ const player = (act: Act): { lasts: number; still: number; draw: (t: number) => 
     things.filter(isAfter).forEach(put)
     paint.drop -= high
     him({
-      look: leg.is.look ?? rests,
+      // Each step begins with him as the one before left him, and so the first with him just standing there.
+      look: (p > 0 ? leg.is.look : leg.was.look) ?? rests,
       ex: its('ex'),
       ey: its('ey'),
       left: its('left'),
