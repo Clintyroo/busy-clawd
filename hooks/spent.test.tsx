@@ -105,9 +105,9 @@ test('asleep he is the same box at each computer, and what he lies on is never b
     const breaths = new Set<number>()
     play(300, parts => {
       const dots = dotsOf(parts)
-      // His sides, from under where his top gives way to above his arms.
-      const middle = y + 4
-      expect([computer, at(dots, x, middle), at(dots, x + w - 1, middle), at(dots, x - 1, middle) === CLAY, at(dots, x + w, middle) === CLAY]).toEqual([computer, CLAY, CLAY, false, false])
+      // His sides: the left one from under where his top gives way, and the right one from above the arm he leans over.
+      const [lower, higher] = [y + 6, y + 4]
+      expect([computer, at(dots, x, lower), at(dots, x + w - 1, higher), at(dots, x - 1, lower) === CLAY, at(dots, x + w, higher) === CLAY]).toEqual([computer, CLAY, CLAY, false, false])
       breaths.add([1, 0].find(up => at(dots, x + w - 2, y - up) === CLAY) ?? -1)
       expect([computer, himIn(dots, [left, top + over], [right, low]), himIn(dots, [x, y + h], [left, low])]).toEqual([computer, computer === 4 ? 13 : 0, computer === 0 ? 32 : computer === 3 ? 7 : 0])
       expect([shutEyes(parts), openEyes(parts)]).toEqual([2, 0])
