@@ -46,7 +46,10 @@ export type Mind = {
   /** When the last response ended, and whether it was cut short. */
   endedAt?: number
   wasCutShort: boolean
-  /** Whether this one is over because someone said no to a permission. Claude Code says it ended like any other. */
+  /**
+   * Whether this one is over because someone said no to a permission. Claude Code says it ended like any other. He is on his feet at
+   * once then, unless anyone is still working for him.
+   */
   wasToldNo: boolean
   /**
    * Whether the last one was answered with agents still at work, so that he has yet to celebrate it, once they are done as
@@ -176,6 +179,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(mail.length > 0 && { mail }),
     ...(team.looks.length > 0 && { looks: team.looks }),
     ...Object.fromEntries(counts),
+    ...(mind.wasToldNo && !mind.isInTurn && { isToldNo: true as const }),
     ...(silly !== undefined && { silly }),
     ...(line.spent !== undefined && { spent: line.spent }),
     ...(copy > 0 && { copy }),
@@ -301,9 +305,11 @@ const beginsResponse = (mind: Mind, at: number | undefined, given: Given): Mind 
 const endsResponse = (mind: Mind, how: 'answer' | 'refusal' | 'error' | 'aborted'): Mind => {
   const wasCutShort = how !== 'answer' || mind.wasToldNo
   const isAllWell = !wasCutShort && (!mind.isUnasked || mind.isOwed)
-  // With agents still at work he stays to keep an eye on them. After mere news he sits on for a while, as there may be more.
-  const main = isAnyoneAtWork(mind) ? 'team' : isAllWell ? 'done' : how === 'error' && isLost(mind.line) ? 'lost' : mind.isAtDesk ? 'pause' : 'idle'
-  const now: Mind = { ...mind, main, isInTurn: false, tools: [], writes: undefined, compactions: [], wasCutShort, isOwed: isAllWell && isAnyoneAtWork(mind), line: ends(mind.line, wasCutShort) }
+  // Whoever said no has nothing to wait for him to do. With agents still at work he stays to keep an eye on them all the same.
+  const wasToldNo = mind.wasToldNo && !isAnyoneAtWork(mind)
+  // After mere news he sits on for a while, as there may be more.
+  const main = isAnyoneAtWork(mind) ? 'team' : wasToldNo ? 'idle' : isAllWell ? 'done' : how === 'error' && isLost(mind.line) ? 'lost' : mind.isAtDesk ? 'pause' : 'idle'
+  const now: Mind = { ...mind, main, isInTurn: false, tools: [], writes: undefined, compactions: [], wasCutShort, wasToldNo, isAtDesk: mind.isAtDesk && !wasToldNo, isOwed: isAllWell && isAnyoneAtWork(mind), line: ends(mind.line, wasCutShort) }
 
   return how === 'refusal' ? happens(now, { is: 'headshake' }) : now
 }
@@ -355,7 +361,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     // ---- His own work ----
     case 'asks': {
       // Every tool Claude called has answered by now, or it couldn't go on. And it is known already that a response is under way, unless he was reloaded partway through.
-      const now = { ...mind, isInTurn: true, tools: [], writes: undefined, line: asks(mind.line) }
+      // Nor is it over, if someone said no to something and Claude goes on all the same.
+      const now = { ...mind, isInTurn: true, wasToldNo: false, tools: [], writes: undefined, line: asks(mind.line) }
 
       return { ...now, main: whatIsLeft(now) }
     }

@@ -633,6 +633,44 @@ const stand = (look: Eyes, glance = 0, arms = 0, squash = 0): void => {
   eyes(16 + glance, 32 + squash, look, 14)
 }
 
+// ---- How he gets up at once ----
+
+/** Which computer he gets up from, which way he had the mouse there, how far along his hands were, and what was on his screen. */
+type Left = { computer: number; mouse?: number | undefined; beat: number; shown?: Shown | undefined }
+/** He gets up where he is. `down` is how far down he was, if he was on his way somewhere, and `desk` is there if he was at one. */
+export type Rising = { down: number; desk?: Left }
+/** Frames that takes. */
+export const STANDS_UP = 10
+/** How far to the right of where he is at first he is at a computer: on another key, or with the pointer in his hand. */
+const movedAt = ({ computer, mouse, beat }: Left): number => (mouse !== undefined ? movedTo(mouse, computer, computerAt(computer).place.glass) : computer === HOPPER && isFromRight(beat) ? 8 : 0)
+/** Draws something further right, and further down behind the message box. */
+const shifted = (x: number, y: number, draw: () => void): void => {
+  const { origin, drop } = paint
+  Object.assign(paint, { origin: origin + x, drop: drop + y })
+  draw()
+  Object.assign(paint, { origin, drop })
+}
+/**
+ * He never goes out of sight for it: only his desk goes down behind the message box, quicker and quicker, and he comes off it and
+ * onto his feet. From high up he goes down with it until he is on the ground.
+ */
+const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen']): void => {
+  const togo = 1 - ease(t, 0, STANDS_UP)
+  // Out of sight he may have been already, so that goes quickest at first.
+  const under = down * (1 - t / STANDS_UP) ** 2
+  if (left === undefined) return shifted(0, under, () => stand('open'))
+  const { head, place, desk } = computerAt(left.computer)
+  const sinks = (HEIGHT - down) * (t / STANDS_UP) ** 2
+  // At the last three he sits behind his keyboard.
+  const isBehind = left.computer > HOPPER
+  shifted(0, down + sinks, () => {
+    desk.behind(screen(left.shown))
+    if (!isBehind) desk.keys()
+  })
+  shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => stand('open', 3 * togo))
+  if (isBehind) shifted(0, down + sinks, desk.keys)
+}
+
 // ---- How he celebrates ----
 
 /** A small celebration, `lasts` tenths of a second. After that he only stands there and smiles, as he does without one. */
@@ -826,8 +864,8 @@ export type Between = {
   shake?: number | undefined
   /** What he has on. */
   outfit?: Look
-  /** How he is turning up, and how many frames into it he is. */
-  arriving?: { which: number; t: number } | undefined
+  /** How he is turning up, and how many frames into it he is, or into getting `up` where he is. */
+  arriving?: { which: number; t: number; up?: Rising } | undefined
   /** Which way he celebrates, or one there isn't if he only smiles. */
   cheer?: number
   /** Out of usage: what his clock says and how long it has been ringing, and what the two at the bar have on. */
@@ -898,7 +936,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     atMouse(between.mouse, { computer, glass: place.glass, behind: () => desk.behind(screen), desk, low, watch: (left, y) => watch(left, y, pose) }, shown === undefined ? 0 : isScreenAct(scene) ? shown.t : restOf(shown))
   }
   /** How far to the right he is of where he is at first. */
-  const moved = (beat: number): number => (between.mouse !== undefined ? movedTo(between.mouse, computer, place.glass) : computer === HOPPER && isFromRight(beat) ? 8 : 0)
+  const moved = (beat: number): number => movedAt({ computer, mouse: between.mouse, beat })
   const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
   const silly = between.silly && SILLIES[between.silly.which]
   const { t: into = 0, into: still = 1 } = between.silly ?? {}
@@ -1006,7 +1044,10 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     napping(bed(isFromRight(hisBeat ?? 0)), desk, place.glass[0], covering((x, y, w, h) => zeds(x, y, w, h, page)), { t, rung, leaving }, between.clock)
   } else if (scene === 'flop') flopped({ t, rung, leaving })
   else if (scene === 'bar') atTheBar({ t, rung, leaving }, guests, between.clock)
-  else if (between.arriving !== undefined) arrive(between.arriving.which, between.arriving.t)
+  else if (between.arriving?.up !== undefined) {
+    // What was on his screen goes down as it was, in the middle of a line or not.
+    standsUp(between.arriving.up, between.arriving.t, left => (x, y, w, h) => (left === undefined || left.act === 'zeds' || left.act === 'plan' || left.act === 'lock' ? resting(x, y, w, h, left) : SCREENS[left.act](x, y, w, h, left.t, crew, undefined, left.way, left.red)))
+  } else if (between.arriving !== undefined) arrive(between.arriving.which, between.arriving.t)
   else if (scene === 'compact') compacting(between.press ?? { n: Math.floor(t / ROUND), p: t % ROUND, up: 1, sat: 1 }, batchLine, isCalled)
   else {
     // Standing about, or passing the time with one of his idles.

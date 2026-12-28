@@ -301,7 +301,7 @@ test('stopped together with his agents he stays at his desk, whichever end is he
   expect([act(), last()?.helpers]).toEqual(['pause', []])
 })
 
-test('after a no to a permission he sits on at his desk, as when he is stopped, and doesn’t celebrate', async ($, on) => {
+test('after a no to a permission he stands there again at once, and doesn’t celebrate', async ($, on) => {
   const { opens, submit, starts, runs, ends, saysNo, pass, act, last, seen } = session($, on)
   await opens()
   await submit('sdk')
@@ -309,13 +309,14 @@ test('after a no to a permission he sits on at his desk, as when he is stopped, 
   await runs('Bash')
   const desk = last()?.computer
   await saysNo('t1')
-  expect([act(), last()?.computer]).toEqual(['pause', desk])
-  // What to do instead is still the same job, and that is celebrated.
+  expect([act(), last()?.isToldNo, last()?.refusals]).toEqual(['idle', true, undefined])
+  // He never sat on at his desk for it, and nothing more comes of it.
   await pass(20_000)
+  expect([act(), seen.some(({ act }) => act === 'pause' || act === 'done')]).toEqual(['idle', false])
+  // The next message begins like any other, and is celebrated.
   await submit('sdk')
   await starts('t2')
-  expect([act(), last()?.computer]).toEqual(['think', desk])
-  expect(seen.some(({ act }) => act === 'done')).toBe(false)
+  expect([act(), last()?.isToldNo, last()?.computer === desk]).toEqual(['ponder', undefined, false])
   await ends('t2')
   expect(act()).toBe('done')
   // Nor does he celebrate it later, once the agents that were at work meanwhile are done.
@@ -324,9 +325,9 @@ test('after a no to a permission he sits on at his desk, as when he is stopped, 
   await starts('t3')
   await starts('a', 'a')
   await saysNo('t3')
-  expect(act()).toBe('team')
+  expect([act(), last()?.isToldNo]).toEqual(['team', undefined])
   await ends('a', 'answer', 'a')
-  expect(act()).toBe('idle')
+  expect([act(), last()?.isToldNo]).toEqual(['idle', undefined])
 })
 
 test('a Claude Code that doesn’t know of interruptions loads him all the same, and he does without', async () => {
