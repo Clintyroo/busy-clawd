@@ -280,7 +280,7 @@ const shown = atom({ plugin: 'busy-clawd', key: 'window' } as const, { tab: 'cre
 /** Nothing is looked for any more. What was typed is only gone from the field if that is another one. */
 const cleared = ({ search }: Shown): Pick<Shown, 'search'> => ({ search: { typed: '', round: (search?.round ?? 0) + 1 } })
 
-type Card = { key: string; name: string; isOn: boolean; picture: () => Picture; wear: (now: Everyone) => Everyone; isThing?: boolean }
+type Card = { key: string; name: string; also?: string | undefined; isOn: boolean; picture: () => Picture; wear: (now: Everyone) => Everyone; isThing?: boolean }
 const crewCard = (key: string, name: string, { him, minis }: Everyone, now: Everyone, size: number): Card => ({
   key,
   name,
@@ -296,7 +296,7 @@ const nameOf = (everyone: Everyone): string =>
     ? 'Nothing on'
     : (teamOf(everyone)?.name ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
 /** Every different look in the crews of a pack for him or for a mini, and each costume of its own. A crew whose minis aren't all alike has its number on each. */
-const setsFor = (who: number, pack: string): { key: string; name: string; look: Look }[] => {
+const setsFor = (who: number, pack: string): { key: string; name: string; also?: string | undefined; look: Look }[] => {
   const isHis = folderOf(pack) === null
   const seen = new Set<string>()
   const isNew = (look: Look): boolean => !seen.has(idOf(look)) && seen.add(idOf(look)) !== undefined
@@ -308,22 +308,23 @@ const setsFor = (who: number, pack: string): { key: string; name: string; look: 
     return slots.length > 1 && isNew(look) ? [{ key: `set-${id}`, name, look }] : []
   })
 
-  return costumes.concat(teamsIn(pack).flatMap(([id, { name, him, minis }]) => {
+  return costumes.concat(teamsIn(pack).flatMap(([id, { name, also, him, minis }]) => {
     // Whoever has nothing on in a team of somebody's own wears something whose file isn't there.
     const looks = (who === 0 ? [him] : minis).filter(look => (isHis || idOf(look) !== NOTHING) && isNew(look))
 
-    return looks.map((look, i) => ({ key: `set-${id}${isHis ? '-' : '/'}${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, look }))
+    return looks.map((look, i) => ({ key: `set-${id}${isHis ? '-' : '/'}${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, also, look }))
   }))
 }
 const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who }: Pick<Shown, 'tab' | 'who'>, pack: string, photoSize: number): Card[] => {
   if (tab === 'favourites') return favourites.map(one => crewCard(`saved-${idOfAll(one)}`, nameOf(one), one, now, photoSize))
   if (tab === 'schedule') return []
-  if (tab === 'crews') return teamsIn(pack).map(([id, crew]) => crewCard(`crew-${id}`, crew.name, crew, now, photoSize))
+  if (tab === 'crews') return teamsIn(pack).map(([id, crew]) => ({ ...crewCard(`crew-${id}`, crew.name, crew, now, photoSize), also: crew.also }))
   const look = lookOf(now, who)
   if (tab === 'sets')
-    return setsFor(who, pack).map(({ key, name, look: set }) => ({
+    return setsFor(who, pack).map(({ key, name, also, look: set }) => ({
       key,
       name,
+      also,
       isOn: idOf(set) === idOf(look),
       picture: () => alone(who, set, ALL, CARD_SIZE),
       wear: before => withLook(before, who, set),
@@ -355,7 +356,7 @@ type Found = { tab: Shown['tab']; title: string; cards: Card[]; more: number }
 /** Everything to put on that is called this, from all packs, by the tab it is on. */
 const foundIn = (finds: Finds, packs: readonly Pack[], now: Everyone, who: number, photoSize: number): Found[] =>
   KINDS.flatMap(([tab, word]) => {
-    const all = packs.flatMap(({ id, name: pack }) => cardsOf(now, [], { tab, who }, id, photoSize).map(card => ({ ...card, name: folderOf(id) === null ? card.name : `${card.name} (${pack})`, says: [card.name, word, titleFor(tab), pack] })))
+    const all = packs.flatMap(({ id, name: pack }) => cardsOf(now, [], { tab, who }, id, photoSize).map(card => ({ ...card, name: folderOf(id) === null ? card.name : `${card.name} (${pack})`, says: [card.name, card.also, word, titleFor(tab), pack] })))
     const cards = sorted(all.filter(({ says }) => finds(...says)), ({ says: [name] }) => finds(name))
 
     return cards.length === 0 ? [] : [{ tab, title: titleFor(tab), cards: cards.slice(0, MOST_FOUND), more: Math.max(0, cards.length - MOST_FOUND) }]

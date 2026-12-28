@@ -219,7 +219,7 @@ test('what he comes with is in two packs: the basic teams with all they wear, an
     const names = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(one => labelOf(one).replace(/, showing$| \(on\)$/, ''))
     await go(ui, 'tab-crews', 'pack-basic')
     expect(await names('pack')).toEqual(['Basic', 'Extra'])
-    expect(await names('crew')).toEqual(['Gentlemen', 'Clawd the Builder', 'Serious Business', 'Dr Clawd', 'Kitchen', 'Pirates', 'Royal court'])
+    expect(await names('crew')).toEqual(['Gentleclawds', 'Clawd the Builder', 'Serious Business', 'Dr Clawd', 'Let Him Cook', 'Shiver Me Tokens', 'God Save the Clawd'])
     const teams = await keysOf('crew')
     await go(ui, 'pack-extra')
     expect([...teams, ...(await keysOf('crew'))].sort()).toEqual(Object.keys(CREWS).sort())
@@ -271,6 +271,11 @@ test('one field finds costumes from every pack, animations and settings, and wha
     for (const [typed, hat] of [['hat top', 'Top hat'], ['chefs h', 'Chef’s hat'], ['VIKING', 'Viking helmet'], ['crowns', 'Crown'], ['hats', 'Chef’s hat']] as const) {
       await type(typed)
       expect([typed, (await names('hat')).includes(hat)]).toEqual([typed, true])
+    }
+    // A team is found by what it is as well, whatever it is called.
+    for (const [typed, team] of [['pirates', 'Shiver Me Tokens'], ['kitchen', 'Let Him Cook'], ['gentlemen', 'Gentleclawds'], ['royal', 'God Save the Clawd'], ['tokens', 'Shiver Me Tokens'], ['builder', 'Clawd the Builder']] as const) {
+      await type(typed)
+      expect([typed, (await names('crew')).includes(team), (await names('set')).some(name => name.startsWith(team))]).toEqual([typed, true, true])
     }
     await type('hivis')
     expect([await names('clothes'), await names('hat')]).toEqual([['Hi-vis vest'], []])

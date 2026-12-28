@@ -2,13 +2,14 @@ import type { Look } from '../types'
 
 /**
  * Crews: what he and his five minis wear when they are all dressed at once. He is the one in charge, and each mini is a
- * little different from the next. The keys are those of `HATS`, `CLOTHES` and `ACCESSORIES`, with `suit` and `santa`.
+ * little different from the next. `also` is what somebody might look for whom the name alone wouldn't tell. The keys are those of `HATS`, `CLOTHES` and `ACCESSORIES`, with `suit` and `santa`.
  */
-export type Crew = { name: string; him: Look; minis: readonly [Look, Look, Look, Look, Look] }
+export type Crew = { name: string; also?: string; him: Look; minis: readonly [Look, Look, Look, Look, Look] }
 
 export const CREWS: Record<string, Crew> = {
   gentlemen: {
-    name: 'Gentlemen',
+    name: 'Gentleclawds',
+    also: 'gentlemen',
     him: { hat: 'top', clothes: 'suit', accessory: 'monocleGlass' },
     minis: [
       { hat: 'bowler', clothes: 'suit', accessory: 'moustache' },
@@ -20,6 +21,7 @@ export const CREWS: Record<string, Crew> = {
   },
   builders: {
     name: 'Clawd the Builder',
+    also: 'building site construction workers',
     him: { hat: 'helmet', clothes: 'builder', accessory: 'hammer' },
     minis: [
       { hat: 'helmet', clothes: 'toolBelt', accessory: 'hammer' },
@@ -31,11 +33,13 @@ export const CREWS: Record<string, Crew> = {
   },
   business: {
     name: 'Serious Business',
+    also: 'suits office',
     him: { clothes: 'business' },
     minis: [{ clothes: 'navySuit' }, { clothes: 'greySuit' }, { clothes: 'brownSuit' }, { clothes: 'greenSuit' }, { clothes: 'burgundySuit' }],
   },
   hospital: {
     name: 'Dr Clawd',
+    also: 'doctor nurses hospital',
     him: { hat: 'mirror', clothes: 'lab', accessory: 'stethoscope' },
     minis: [
       { hat: 'nurse', clothes: 'scrubs' },
@@ -46,7 +50,8 @@ export const CREWS: Record<string, Crew> = {
     ],
   },
   kitchen: {
-    name: 'Kitchen',
+    name: 'Let Him Cook',
+    also: 'kitchen chefs',
     him: { hat: 'chef', clothes: 'chef', accessory: 'moustache' },
     minis: [
       { hat: 'chef', clothes: 'apron' },
@@ -57,7 +62,8 @@ export const CREWS: Record<string, Crew> = {
     ],
   },
   pirates: {
-    name: 'Pirates',
+    name: 'Shiver Me Tokens',
+    also: 'pirates',
     him: { hat: 'pirate', clothes: 'breton', accessory: 'patch' },
     minis: [
       { hat: 'sailor', clothes: 'breton' },
@@ -68,7 +74,8 @@ export const CREWS: Record<string, Crew> = {
     ],
   },
   court: {
-    name: 'Royal court',
+    name: 'God Save the Clawd',
+    also: 'royal court king queen',
     him: { hat: 'crown', clothes: 'robe', accessory: 'monocleChain' },
     minis: [
       { hat: 'jester', accessory: 'bell' },
