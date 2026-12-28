@@ -56,6 +56,13 @@ type Read = Found<Costume | Team> | Found<Act>
 let made = new Map<string, { as: string; found: Read }>()
 let last: string | undefined
 
+/** Which of the two folders are there, as they are spelled. Nobody has to have any, so that is asked in a way that doesn't fail. */
+async function foldersIn($: EngineInterface, folder: string): Promise<{ kind: KindOfFile; at: string }[]> {
+  if (!(await $.fs.exists(folder))) return []
+  const all = await $.fs.list(folder)
+
+  return KINDS_OF_FILE.flatMap(kind => all.filter(one => one.name.toLowerCase() === kind && (one.kind === 'dir' || one.isLink)).slice(0, 1).map(({ name }) => ({ kind, at: `${folder}/${name}` })))
+}
 /** What there is in one of the folders: its files, or why there are none. A folder that isn't there is empty. */
 async function filesIn($: EngineInterface, folder: string): Promise<{ name: string; as: string; size: number; isLink: boolean }[]> {
   const all = await $.fs.list(folder).catch((error: unknown) => {
@@ -89,18 +96,18 @@ export async function lookAtOwn($: EngineInterface, isDrawing = false): Promise<
 }
 async function look($: EngineInterface): Promise<void> {
   const folder = await ownFolder($)
-  const all = await Promise.all(KINDS_OF_FILE.map(async kind => ({ kind, files: await filesIn($, `${folder}/${kind}`) })))
+  const all = await Promise.all((await foldersIn($, folder)).map(async ({ kind, at }) => ({ kind, at, files: await filesIn($, at) })))
   const now = stampOf(JSON.stringify([folder, all]))
   if (now === last) return
   const next: typeof made = new Map()
   const [wearables, acts, broken]: [Record<string, Costume | Team>, Record<string, Act>, Broken[]] = [{}, {}, []]
   /** The files they are from, for what is said about a team. */
   const fileOf: Record<string, string> = {}
-  for (const { kind, files } of all) {
+  for (const { kind, at, files } of all) {
     if (files.length > MOST_FILES) broken.push({ kind, file: `${files.length} files`, says: `only the first ${MOST_FILES} by name are looked at` })
     const into: Record<string, unknown> = kind === 'costumes' ? wearables : acts
     for (const { name, as, ...file } of files.slice(0, MOST_FILES)) {
-      const path = `${folder}/${kind}/${name}`
+      const path = `${at}/${name}`
       const id = ownId(name.replace(/\.json$/i, '').normalize('NFC').toLowerCase())
       const no = (says: string): void => void broken.push({ kind, file: plain(name, 60), says })
       if (!isOwn(id)) no('its name may only have letters, digits, spaces, - and _ in it')
@@ -195,6 +202,8 @@ async function lookOver($: EngineInterface, path: string): Promise<string | unde
   const folder = await ownFolder($)
   const kind = KINDS_OF_FILE.find(one => same(path).startsWith(`${same(folder)}/${one}/`))
   if (kind === undefined) return undefined
+  // One that is under way may have begun before the file was there.
+  await looking?.catch(() => undefined)
   await lookAtOwn($).catch(() => undefined)
   const file = path.split(/[\\/]/).at(-1) ?? ''
   const about = own.broken.filter(one => one.kind === kind && one.file === plain(file, 60))

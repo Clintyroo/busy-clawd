@@ -390,6 +390,16 @@ const beside = { plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'si
 const wardrobe = { plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: true, bodyColumns: 67, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} }, surface: 'desktop' } as const
 type Files = Map<string, { text: string; at: number }>
 const FOLDER = '/home/me/.claude/busy-clawd'
+/** What is right in a folder: files, and folders with something in them. */
+const listed = (files: Files, folder: string) => {
+  const inside = [...files].filter(([path]) => path.startsWith(`${folder}/`)).map(([path, its]) => ({ rest: path.slice(folder.length + 1).split('/'), ...its }))
+  const folders = [...new Set(inside.flatMap(({ rest: [name = '', ...more] }) => (more.length > 0 ? [name] : [])))]
+
+  return [
+    ...folders.map(name => ({ name, kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false })),
+    ...inside.flatMap(({ rest: [name = '', ...more], text, at }) => (more.length > 0 ? [] : [{ name, kind: 'file' as const, size: text.length, mtimeMs: at, isLink: false }])),
+  ]
+}
 /** Stands in for Claude Code, with these files, and keeps count of what is done to them. */
 const engine = (on: On, files: Files, kept = new Map<string, unknown>()): { clock: ReturnType<typeof mock.clock>; read: string[]; kept: Map<string, unknown> } => {
   const clock = mock.clock(on, { now: 1_000_000 })
@@ -404,10 +414,11 @@ const engine = (on: On, files: Files, kept = new Map<string, unknown>()): { cloc
     kept.set(e.key, e.value)
     return { value: undefined }
   })
+  on('fs.exists', (_, e) => ({ value: listed(files, e.path).length > 0 }))
   on('fs.list', (_, e) => {
-    const its = [...files].filter(([path]) => path.startsWith(`${e.path}/`))
+    const its = listed(files, e.path)
     if (its.length === 0) throw new Error(`fs.list ${e.path} failed: ENOENT`)
-    return { value: its.map(([path, { text, at }]) => ({ name: path.slice(e.path.length + 1), kind: 'file' as const, size: text.length, mtimeMs: at, isLink: false })) }
+    return { value: its }
   })
   on('fs.read', (_, e) => {
     read.push(e.path)
@@ -499,7 +510,7 @@ test('his drawing has on what somebody made themselves, though it was only told 
 })
 
 /** As little of the engine as it takes to look into a folder. */
-const folderOnly = (files: Files): { $: EngineInterface; is: { broken: boolean }; listed: () => number } => {
+const folderOnly = (files: Files): { $: EngineInterface; is: { broken: boolean }; looks: () => number } => {
   const held = new Map<string, unknown>()
   const is = { broken: false }
   let many = 0
@@ -514,13 +525,16 @@ const folderOnly = (files: Files): { $: EngineInterface; is: { broken: boolean }
       list: async (path: string) => {
         many += 1
         if (is.broken) throw new Error('fs.list failed: EACCES')
-        return [...files].filter(([one]) => one.startsWith(path)).map(([one, { text, at }]) => ({ name: one.slice(path.length + 1), kind: 'file', size: text.length, mtimeMs: at, isLink: false }))
+        const its = listed(files, path)
+        if (its.length === 0) throw new Error(`fs.list ${path} failed: ENOENT`)
+        return its
       },
+      exists: async (path: string) => listed(files, path).length > 0,
       read: async (path: string) => files.get(path)?.text ?? '',
     },
   } as unknown as EngineInterface
 
-  return { $, is, listed: () => many }
+  return { $, is, looks: () => many }
 }
 test('only what is worn or ticked is handed over, a folder that can not be read changes nothing, and one that is gone is back with its file', async () => {
   const MINE = 'C:\\Users\\me\\settings\\busy-clawd'
@@ -529,7 +543,7 @@ test('only what is worn or ticked is handed over, a folder that can not be read 
     [`${MINE}/costumes/other.json`, file({ name: 'Other', hat: HAT })],
     [`${MINE}/animations/nod.json`, file({ name: 'Nods', when: 'waiting', steps: [{ takes: 5, dip: 2 }] })],
   ])
-  const { $, is } = folderOnly(files)
+  const { $, is, looks } = folderOnly(files)
   const him = worn({ hat: 'own:one', clothes: 'own:not-here' })
   expect(await ownFolder($)).toBe(MINE)
   await lookAtOwn($)
@@ -554,4 +568,8 @@ test('only what is worn or ticked is handed over, a folder that can not be read 
   await lookAtOwn($)
   expect(await ownFor($, NOBODY, {})).toEqual({ everyone: NOBODY })
   expect(ownHere().broken).toEqual([])
+  // Without a folder nothing is looked for in it.
+  const before = looks()
+  await lookAtOwn($)
+  expect(looks()).toBe(before)
 })
