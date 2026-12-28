@@ -951,6 +951,11 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const { t: into = 0, into: still = 1 } = between.silly ?? {}
   /** How far he has let go of what he holds, if that takes both his hands. */
   const free = (silly?.takesBoth?.(into) ?? 0) * still
+  /** The same at his computer, where he may take a letter in both hands as well. */
+  const letsGo = Math.max(free, staged?.both ?? 0)
+  const { lid: hisLid, drops, clock: clockAt } = computerAt(computer).bed(isFromRight(hisBeat ?? 0))
+  // Only as he sleeps there may be a clock beside him.
+  const sitsWithout = (draw: () => void): void => lettingGo(letsGo, clockAt < 0 ? BESIDE_HIM : drops, draw, hisLid === undefined ? undefined : [4, 41])
   /** How he is meanwhile, on the way back from it to looking where he otherwise would. */
   const daft = (ex: number, ey: number): Required<Daft> => {
     const { dip = 0, lean = 0, turned = 0, arms = [0, 0], feet = [0, 0], offKeys = 0, ex: x = ex, ey: y = ey, look = 'open' } = silly?.pose(into) ?? {}
@@ -981,8 +986,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
     if (stares !== undefined) Object.assign(paint, { lean: stares.lean, shrug: stares.shrug })
     const isPressing = locked !== undefined && scene === 'lost' && isTryingKey(locked)
-    const { lid, drops } = computerAt(computer).bed(isFromRight(beat))
-    lettingGo(free, drops, () => heeds(() => sits({
+    sitsWithout(() => heeds(() => sits({
       t,
       beat,
       hands: 'still',
@@ -996,7 +1000,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...(notes && { ex: notes.isSquinting ? 1 : notes.ex, ey: notes.isSquinting ? (paint.isCoarse ? 0 : -2) : notes.ey, look: notes.look, low: [14 * notes.hands, 14 * notes.hands] as const }),
       ...minding,
       ...(staged && attending(staged)),
-    })), lid === undefined ? undefined : [4, 41])
+    })))
     Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0], shrug: 0 })
     if (silly !== undefined) silly.draw(into, { x: moved(beat), y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
     else if (scene === 'think') thoughtAt(beat, t, aloft)
@@ -1005,7 +1009,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     paint.lean += tries?.lean ?? 0
     paint.shrug = tries?.shrug ?? 0
     const isTyping = scene === 'mouse' && computer !== HOPPER && isTypingAt(shown?.way ?? 0, shown?.t ?? 0)
-    heeds(() => sits({
+    sitsWithout(() => heeds(() => sits({
       t,
       beat: isTyping ? (shown?.t ?? 0) : (hisBeat ?? t),
       hands: isResting ? 'still' : isTyping ? 'type' : handsFor(scene),
@@ -1016,7 +1020,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       screen: covering((x, y, w, h) => (shown?.act === 'plan' ? blueprint(x, y, w, h, shown.t) : SCREENS[scene](x, y, w, h, shown?.t ?? t, crew, undefined, shown?.way, shown?.red))),
       ...minding,
       ...(staged && attending(staged)),
-    }))
+    })))
     paint.shrug = 0
   } else if (scene === 'ponder') {
     // On his feet with no computer yet, looking up at the thought and now and then away.

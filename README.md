@@ -239,6 +239,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
 | `hooks/idles.ts` | the 27 idles |
+| `hooks/held.ts` | what he holds: how it falls when he lets go, and where it lies |
 | `hooks/thoughts.ts` | his thought bubble, and the six silly things he does with it |
 | `hooks/arrivals.ts` | the nine ways he turns up |
 | `hooks/entrance.ts` | which of them it is, and that it is only once |

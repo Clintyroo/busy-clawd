@@ -34,7 +34,12 @@ export const tipping = (pieces: readonly Part[], u: number, [x, y]: Point, at: n
   const [across, down] = [x + (end - x) * p, y + (FLOOR - y) * p ** 2]
   // Drawn coarsely there is nothing between standing and lying.
   const [sin, cos] = paint.isCoarse ? [0, 1] : [Math.sin(TIPS * p), Math.cos(TIPS * p)]
-  for (const [left, top, w, h, color] of pieces) for (let i = 0; i < h; i++) put(Math.round(across + left + (top + i) * sin), Math.round(down + (top + i + 1) * cos) - 1, w, 1, color)
+  const rows = pieces.flatMap(([left, top, w, h, color]) =>
+    Array.from({ length: h }, (_, i): Part => [Math.round(across + left + (top + i) * sin), Math.round(down + (top + i + 1) * cos) - 1, w, 1, color]),
+  )
+  // Tipped that far, the top of a long one would be out of sight for a moment.
+  const hidden = Math.max(0, -LEFT - Math.min(...rows.map(([left]) => left)))
+  rows.forEach(([left, top, w, h, color]) => put(left + hidden, top, w, h, color))
 }
 /**
  * Draws him without what he holds, and that on its way to the floor, `u` of it, or there. `from` is his hand, if that isn't at the end

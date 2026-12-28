@@ -93,7 +93,7 @@ const openEyes = (parts: readonly Part[]): number => parts.filter(([, , w, h, co
 // ---- Asleep ----
 
 /** Where he lies at each computer, and on the message box: the box he is, as the owner chose it. */
-const LIES: readonly (readonly [x: number, y: number, w: number, h: number])[] = [[17, 30, 27, 14], [5, 26, 27, 14], [14, 28, 28, 14], [17, 33, 27, 14], [11, 21, 27, 14]]
+const LIES: readonly (readonly [x: number, y: number, w: number, h: number])[] = [[17, 33, 27, 11], [5, 29, 27, 11], [14, 31, 28, 11], [17, 36, 27, 11], [11, 24, 27, 11]]
 /** The keys, or the lid, in front of him there: from where to where, and how far his arms may reach over it. */
 const KEYS: readonly (readonly [x: number, y: number, x2: number, y2: number, over: number])[] = [[40, 41, 84, 48, 0], [2, 40, 41, 48, 0], [4, 42, 44, 48, 1], [34, 44, 50, 48, 0], [6, 32, 38, 46, 6]]
 
@@ -106,7 +106,7 @@ test('asleep he is the same box at each computer, and what he lies on is never b
     play(300, parts => {
       const dots = dotsOf(parts)
       // His sides, from under where his top gives way to above his arms.
-      const middle = y + 6
+      const middle = y + 4
       expect([computer, at(dots, x, middle), at(dots, x + w - 1, middle), at(dots, x - 1, middle) === CLAY, at(dots, x + w, middle) === CLAY]).toEqual([computer, CLAY, CLAY, false, false])
       breaths.add([1, 0].find(up => at(dots, x + w - 2, y - up) === CLAY) ?? -1)
       expect([computer, himIn(dots, [left, top + over], [right, low]), himIn(dots, [x, y + h], [left, low])]).toEqual([computer, computer === 4 ? 13 : 0, computer === 0 ? 32 : computer === 3 ? 7 : 0])
@@ -151,7 +151,7 @@ test('he nods, jerks awake, breathes in, drops and settles, with his eyes behind
         eyes.push(shutEyes(parts))
       })
       const top = tops[0] ?? 0
-      const lies = isAtDesk ? (LIES[computer]?.[1] ?? 0) : 34
+      const lies = isAtDesk ? (LIES[computer]?.[1] ?? 0) : 37
       const nod = Math.max(...tops.slice(18, 38))
       const jerk = tops.slice(41, 60)
       // It sinks a little, is back, goes down further than it stays, and stays.

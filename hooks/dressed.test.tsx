@@ -8,6 +8,7 @@ import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { test } from './patient'
+import { HAND, LEFT } from './pixels'
 import { deliver } from './post'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
@@ -121,6 +122,9 @@ const colorAt = (parts: readonly Part[], x: number, y: number, before = parts.le
 const ON_HIS_ARM: Readonly<Record<string, readonly string[]>> = {
   bird: ['#6aabf1', LINE], sparkler: ['#7f958a'], teddy: ['#8f5d3b'], hammer: ['#cfa468'], wrench: [RED], roller: [RED], clipboard: ['#8f5d3b'], torch: ['#6d7286'],
 }
+/** What he has in his hand rather than on him: what becomes of that when he needs the hand, or falls asleep, is in `held.test.tsx`. */
+const isInHand = ({ accessory = '' }: Outfit): boolean => ON_HIS_ARM[accessory] !== undefined && accessory !== 'bird'
+const PUTS_DOWN = /^(asleep|out of usage|Reads a little book|Trips over nothing|Juggles|a letter )/
 /** What a welder looks through: his eyes are on that, and so is his mouth. */
 const GLASS = '#62b96c'
 const faceOf = ({ hat, clothes }: Outfit): string => (hat === 'welder' ? GLASS : clothes === 'ghost' ? PAPER : CLAY)
@@ -136,6 +140,8 @@ const sleevesIn = (parts: readonly Part[]): Part[] =>
     return parts.slice(i + 1, end)
   })
 const overlaps = (a: Part, b: Part, by = 0): boolean => a[0] < b[0] + b[2] - by && a[0] + a[2] > b[0] + by && a[1] < b[1] + b[3] - by && a[1] + a[3] > b[1] + by
+/** His left hand beside his laptop, which keeps still while there is something in it. */
+const isHandBeside = (part: Part, his: number): boolean => part[4] === HAND && part[2] === 4 && part[0] >= his && part[0] < his + LEFT + 8
 /** What he wears, out of all that is drawn: the rest is what there is without it, in the same order. */
 const wornIn = (dressed: readonly Part[], bare: readonly Part[]): { worn: Part[]; isAllThere: boolean } => {
   const rest = bare.filter(part => !makesWay(part))
@@ -252,21 +258,24 @@ const look = (): Found => {
         if (!ON_HIS_FACE.has(outfit.accessory ?? '') && outfit.accessory !== 'beard' && !hasClearEyes(parts, faceOf(outfit))) hidesEyes.add(say)
         // With the nightcap from his wardrobe on he puts on no other, which has a test of its own.
         if (GOES_BY_IT.includes(name) || (cap > 0 && outfit.hat === 'nightcap')) continue
-        const { worn, isAllThere } = wornIn(parts, bare)
+        const holds = isInHand(outfit)
+        const { worn, isAllThere } = holds ? wornIn(...([parts, bare].map(all => all.filter(part => !isHandBeside(part, his))) as [Part[], Part[]])) : wornIn(parts, bare)
+        const beside = holds ? parts.find(part => isHandBeside(part, his)) : undefined
         if (!isAllThere) changed.add(say)
         if (worn.some(part => part[0] < his)) overHelpers.add(say)
         if (worn.some(part => (part[0] * 2) % 1 !== 0 || (part[1] * 2) % 1 !== 0 || (part[2] * 2) % 1 !== 0 || (part[3] * 2) % 1 !== 0)) blurred.add(say)
         if (body === undefined) continue
         const { accessory } = outfit
-        if (accessory !== undefined && outfit.hat === undefined && outfit.clothes === undefined) {
+        const isDropped = holds && PUTS_DOWN.test(name)
+        if (accessory !== undefined && outfit.hat === undefined && outfit.clothes === undefined && !isDropped) {
           const [before = 0, after = 0] = past.get(accessory) ?? []
-          if (leftOf(worn) < body[0] - before || rightOf(worn) > body[0] + 24 + after) slipsOff.add(say)
+          if (leftOf(worn) < (beside === undefined && !(holds && name === 'he goes to another computer') ? body[0] - before : his) || rightOf(worn) > body[0] + 24 + after) slipsOff.add(say)
         }
         const feetOf = ON_HIS_ARM[accessory ?? '']
-        // It always stands on something: his arm, or his laptop.
-        if (feetOf !== undefined && swap === undefined) {
+        // It always stands on something: his arm, or his hand beside his laptop.
+        if (feetOf !== undefined && swap === undefined && !isDropped) {
           const feet = lowOf(worn.filter(([x, , , , color]) => x < body[0] && feetOf.includes(color)))
-          if (outfit.clothes === undefined && !bare.some(([x, y, w]) => Math.abs(y - feet) <= 0.5 && x < body[0] - 1 && x + w > body[0] - 3)) floats.add(say)
+          if (beside !== undefined ? Math.abs(beside[1] - feet) > 0.5 : outfit.clothes === undefined && !bare.some(([x, y, w]) => Math.abs(y - feet) <= 0.5 && x < body[0] - 1 && x + w > body[0] - 3)) floats.add(say)
         }
         // Sleeves and what stands on his arm go with his arms, and what is on his face with his eyes. Behind the message box, and as his nightcap comes, there is less and less of the rest.
         if (Object.keys(outfit).length > 1 || feetOf !== undefined || ON_HIS_FACE.has(accessory ?? '')) continue
@@ -315,7 +324,7 @@ test('his eyes are always in front of the glass of a welding mask', () => {
   expect(seen > 1000).toBe(true)
 })
 
-test('a bird, a teddy and whatever he holds always stand on his arm or his laptop', none('floats'))
+test('a bird, a teddy and whatever he holds always stand on his arm, or in his hand beside his laptop', none('floats'))
 
 test('nothing is drawn over a hat while he thinks or passes the time, and nothing of it is missing', () => {
   const wrong = new Set<string>()
@@ -674,7 +683,8 @@ test('woken by a click, he keeps what is on his head and his nightcap as they ar
     play({ set: { scene: 'sleep', wanted: 'sleep', since: 60, aloft: 6, cap }, click: 10, frames: 30, wears: outfit }, (moment, _, i) => {
       // All of him from the top down to his eyes, which open.
       const parts = moment(outfit)
-      const now = shows(parts, 0, 0, 48, 31).map(n => parts[n]?.[4]).join()
+      // What he had in his hand he picks up again, which is no more than two pixels over his side.
+      const now = shows(parts, isInHand(outfit) ? 26 : 0, 0, 48, 31).map(n => parts[n]?.[4]).join()
       if (i > 0 && now !== was) wrong.push([what, i])
       was ??= now
     })

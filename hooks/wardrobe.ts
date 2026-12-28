@@ -263,7 +263,8 @@ export const dress = (look: Look = NOTHING, cap = 0): void => {
     }
     // Its middle is over the middle of his hand then.
     dressed.hold = (x, y) => {
-      if (paint.isLetGo !== true) over(x + 4, paint.head[1], y)
+      // As he shrugs it goes up with his hand.
+      if (paint.isLetGo !== true) over(x + 4, paint.head[1], y - paint.shrug)
     }
     dressed.falls = (u, at, from = arm()) => tipping(piecesHeld(extra), u, from, at)
   }
