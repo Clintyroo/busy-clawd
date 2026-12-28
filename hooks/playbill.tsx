@@ -11,11 +11,13 @@ import type { Part } from './pixels'
 import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repertoire'
 import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, computerAt, frame } from './scenes'
-import type { Scene } from './scenes'
+import type { Scene, Shown } from './scenes'
 import type { Setting } from './settings'
 import { SPENT } from './spent'
 import { terminal } from './terminal'
 import { SILLY } from './thoughts'
+import { atLock, nods, PAGE, PAGES, STILL_LOCK, STILL_PLAN, TRIAL, winces } from './trials'
+import type { Trying } from './trials'
 
 /**
  * The other side of his wardrobe: everything he can do, by the kind of moment it is for, with a tick beside each. What there
@@ -51,6 +53,22 @@ const messaging = (which: number, t: number): Part[] => {
 /** Out of usage, with the clock as it is halfway through the wait. */
 const RESTING: readonly Scene[] = ['nap', 'spent', 'bar']
 const resting = (which: number, t: number): Part[] => frame(RESTING[which] ?? 'nap', t, 2, { act: 'zeds', t: STILL_PAGE }, undefined, 0, undefined, false, { clock: { text: '16:05', gone: 0.5, up: 1 } })
+/** What is being tried out, each at its clearest moment. */
+const trying = (which: number): Part[] => {
+  const at = (trying: Trying, act: 'think' | 'read' = 'think', shown: Shown = WORK): Part[] => frame(act, 0, 0, shown, undefined, 0, undefined, false, { isResting: true, trying })
+  switch (TRIAL.turns[which]?.id) {
+    case 'pile':
+      return at({ pile: { high: PAGES * PAGE, drop: 0, give: 0 } }, 'read', { act: 'read', t: 20 })
+    case 'page':
+      return at({ page: { t: 6 }, minds: nods(6) })
+    case 'mishap':
+      return at({ minds: winces(2) }, 'think', { act: 'command', t: 60, red: { rounds: [0], by: 1 } })
+    case 'lock':
+      return at({ minds: atLock(STILL_LOCK) }, 'think', { act: 'lock', t: STILL_LOCK })
+    default:
+      return at({}, 'think', { act: 'plan', t: STILL_PLAN })
+  }
+}
 /**
  * What there is in the window, from top to bottom. Whatever is added to the list of one of these is there by itself. A whole
  * new kind takes a line here.
@@ -64,6 +82,7 @@ export const SHELVES: readonly Shelf[] = [
   { kind: CHEER, view: ALONE, sizes: [2, 2], draw: (cheer, t) => frame('done', t, 0, undefined, undefined, 0, undefined, false, { cheer }) },
   { kind: IDLE, view: [LEFT + 5, 16, 44, 32], sizes: [2, 2], draw: (which, t) => frame('idle', 0, 0, undefined, undefined, 0, { which, t }) },
   { kind: SPENT, view: [0, 0, 96, 48], sizes: [2, 4 / 3], draw: resting },
+  { kind: TRIAL, view: [0, 0, 96, 48], sizes: [2, 4 / 3], draw: trying },
 ]
 /** Only what there is something to choose of. */
 const isChoice = ({ kind }: Shelf): boolean => kind.turns.length > 1 || kind.mayBeNone === true
@@ -90,7 +109,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
   const ticked = tickedOf(kind, chosen)
   const [only, other] = ticked
   const does = (key: string, label: string, how: (now: Chosen) => Chosen): Act => ({ key: `${key}-${id}`, label, press: () => choose($, how) })
-  const isSingle = only !== undefined && other === undefined && turns.length > 1
+  const isSingle = kind.isEach !== true && only !== undefined && other === undefined && turns.length > 1
 
   return {
     shelf,
@@ -101,8 +120,9 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
     ...(isSingle && { always: nameHere(only) }),
     ...(only === undefined ? { note: kind.without ?? '' } : isSingle && kind.mayBeNone !== true && { note: 'One always stays ticked.' }),
     fold: { key: `kind-${id}`, label: title, press: async () => void (await turnOver(id)) },
-    all: does('all', turns.some(({ isExtra }) => isExtra === true) ? 'As it came' : 'All', now => asItCame(kind, now)),
-    ...(kind.mayBeNone === true && { none: does('none', 'None', now => tickNone(kind, now)) }),
+    // Those that are each a thing of their own all come unticked, and nothing ticks them together.
+    all: does('all', kind.isEach === true ? 'None' : turns.some(({ isExtra }) => isExtra === true) ? 'As it came' : 'All', now => asItCame(kind, now)),
+    ...(kind.mayBeNone === true && kind.isEach !== true && { none: does('none', 'None', now => tickNone(kind, now)) }),
     cards: turns.map((turn, which) => {
       const isOn = ticked.includes(turn)
 
@@ -113,7 +133,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
         which,
         // Another session may have ticked it by now.
         flip: does(`tick-${turn.id}`, turn.name, now => (isTicked(kind, turn, now) === isOn ? tick(kind, turn, now) : now)),
-        ...(turns.length > 1 && { only: does(`only-${turn.id}`, 'Only this one', now => tickOnly(kind, turn, now)) }),
+        ...(turns.length > 1 && kind.isEach !== true && { only: does(`only-${turn.id}`, 'Only this one', now => tickOnly(kind, turn, now)) }),
       }
     }),
   }
