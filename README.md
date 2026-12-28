@@ -52,7 +52,7 @@ Installing and updating need [Git](https://git-scm.com).
 
 **[See everything he does, and what sets it off](https://samyin999.github.io/busy-clawd/)**
 
-He also shows when a command or a monitor is still running, when a loop or a reminder is waiting, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
+He also shows when a command or a monitor is still running, when a loop or a reminder is waiting, when there is no connection, when a subagent fails and when Claude's safeguards stop an answer. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
 <details>
 <summary><b>See all his screens</b></summary>
@@ -197,6 +197,7 @@ Mods run code with your permissions, so here is the whole list:
 - which version of Claude Code this is, for the pictures in his wardrobe
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, monitors, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
 - when a response starts and ends, what started it (you, here or from somewhere else such as your phone, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
+- whether Claude Code is waiting for you to answer something, never what
 - the ids and status of subagents, which of them started which, which workflow they belong to if any, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
