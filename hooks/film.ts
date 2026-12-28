@@ -15,95 +15,237 @@ export type View = readonly [x: number, y: number, w: number, h: number]
 export type Reel = { moments: readonly number[]; rests: number; still: number; pace?: number }
 const PACE = 10
 
-/** Everything is drawn in halves of his pixels, so that is what it is worked out in: the color of each dot by its number, and 0 for none. */
-type Dots = Uint8Array
-const dotsOf = (parts: readonly Part[], [left, top, wide, high]: View, inks: Map<string, number>): Dots => {
-  const [across, down] = [wide * 2, high * 2]
-  const dots = new Uint8Array(across * down)
-  for (const [x, y, w, h, color] of parts) {
-    const ink = inks.get(color) ?? inks.size + 1
-    inks.set(color, ink)
-    const [from, to] = [Math.max(0, (x - left) * 2), Math.min(across, (x + w - left) * 2)]
-    const end = Math.min(down, (y + h - top) * 2)
-    if (from < to) for (let j = Math.max(0, (y - top) * 2); j < end; j++) dots.fill(ink, j * across + from, j * across + to)
+// ---- What is to be seen ----
+
+/**
+ * Everything is drawn in halves of his pixels, so that is what it is worked out in, but never one by one: Claude Code takes its time over
+ * anything that is done some ten thousand times. A row of them is a few runs, each from where to where and the number of its color, and
+ * rows that look the same are one and the same, known by its number. A `Cell` is one moment: which row there is from where on, and to where.
+ */
+type Run = { from: number; to: number; ink: number; says: string }
+type Row = readonly Run[]
+type Band = { from: number; to: number; row: number }
+type Cell = readonly Band[]
+/** A piece of a drawing, as far as it is in view: its run, and from which row to which. */
+type Piece = { run: Run; from: number; to: number }
+/** All that was met so far, so that nothing is worked out twice: he is mostly made of the same pieces, whatever he does. */
+type Book = { inks: Map<string, number>; runs: Map<string, Run>; rows: Row[]; numbers: Map<string, number>; pieces: Map<string, Piece | undefined>; covered: Map<string, number> }
+const newBook = (): Book => ({ inks: new Map(), runs: new Map(), rows: [], numbers: new Map(), pieces: new Map(), covered: new Map() })
+/** What `all` has for this, made the first time. */
+const once = <K, V>(all: Map<K, V>, key: K, make: () => V): V => {
+  if (all.has(key)) return all.get(key) as V
+  const one = make()
+  all.set(key, one)
+
+  return one
+}
+const runOf = ({ runs }: Book, from: number, to: number, ink: number): Run => {
+  const says = `${from},${to},${ink}`
+
+  return once(runs, says, () => ({ from, to, ink, says }))
+}
+const sayAll = (runs: readonly Run[]): string => {
+  let all = ''
+  for (const run of runs) all += `${run.says};`
+
+  return all
+}
+const numberOf = ({ rows, numbers }: Book, row: Row): number => once(numbers, sayAll(row), () => rows.push(row) - 1)
+
+const inOrder = (all: Set<number>): number[] => [...all].sort((one, other) => one - other)
+/** Where anything begins or ends, from left to right. */
+const edgesOf = (...rows: readonly Row[]): number[] => {
+  const all = new Set<number>()
+  for (const row of rows) for (const run of row) all.add(run.from).add(run.to)
+
+  return inOrder(all)
+}
+/** The color from each edge to the next, or 0 where there is nothing. */
+const inksAt = (row: Row, edges: readonly number[]): number[] => {
+  const inks: number[] = []
+  let i = 0
+  let run = row[0]
+  for (let j = 1; j < edges.length; j++) {
+    const at = edges[j - 1] ?? 0
+    while (run !== undefined && run.to <= at) run = row[++i]
+    inks.push(run !== undefined && run.from <= at ? run.ink : 0)
   }
 
-  return dots
+  return inks
 }
-/** All that look different, and which of them there is to see at each moment. */
-const sorted = (all: readonly Dots[]): { cells: readonly Dots[]; order: readonly number[] } => {
-  const cells: Dots[] = []
-  const known = new Map<number, number[]>()
-  const order = all.map(dots => {
-    let sum = 0
-    for (let i = 0; i < dots.length; i++) sum = (Math.imul(sum, 31) + (dots[i] ?? 0)) | 0
-    const alike = known.get(sum) ?? []
-    known.set(sum, alike)
-    const same = alike.find(at => cells[at]?.every((ink, i) => ink === dots[i]))
-    if (same !== undefined) return same
-    alike.push(cells.length)
+const rowFrom = (book: Book, edges: readonly number[], inks: readonly number[]): Row => {
+  const row: Run[] = []
+  for (let i = 0; i < inks.length; i++) {
+    const [ink, from] = [inks[i] ?? 0, edges[i] ?? 0]
+    while (i + 1 < inks.length && inks[i + 1] === ink) i += 1
+    if (ink > 0) row.push(runOf(book, from, edges[i + 1] ?? 0, ink))
+  }
 
-    return cells.push(dots) - 1
+  return row
+}
+/** In halves of his pixels. The edge of something that is only just coming up may be between two of them. */
+const half = (n: number): number => Math.round(n * 2)
+const pieceOf = (book: Book, [x, y, w, h, color]: Part, [left, top, wide, high]: View): Piece | undefined => {
+  const [from, to] = [Math.max(0, half(x - left)), Math.min(wide * 2, half(x + w - left))]
+  const [over, under] = [Math.max(0, half(y - top)), Math.min(high * 2, half(y + h - top))]
+
+  return from < to && over < under ? { run: runOf(book, from, to, once(book.inks, color, () => book.inks.size + 1)), from: over, to: under } : undefined
+}
+/** What there is to see of runs that lie over each other, the last on top. */
+const flattened = (book: Book, runs: readonly Run[]): number => {
+  const edges = edgesOf(runs)
+  const inks = Array<number>(Math.max(0, edges.length - 1)).fill(0)
+  for (const run of runs) inks.fill(run.ink, edges.indexOf(run.from), edges.indexOf(run.to))
+
+  return numberOf(book, rowFrom(book, edges, inks))
+}
+/** One moment, seen through the view. Between where one piece begins or ends and where the next does, all rows are the same. */
+const cellOf = (book: Book, parts: readonly Part[], names: readonly string[], view: View): Cell => {
+  const pieces: Piece[] = []
+  const levels = new Set([0, view[3] * 2])
+  names.forEach((name, i) => {
+    const piece = once(book.pieces, name, () => pieceOf(book, parts[i] ?? [0, 0, 0, 0, ''], view))
+    if (piece === undefined) return
+    pieces.push(piece)
+    levels.add(piece.from).add(piece.to)
   })
+  const cell: Band[] = []
+  let from = 0
+  for (const to of inOrder(levels)) {
+    if (to === 0) continue
+    const here: Run[] = []
+    for (const piece of pieces) if (piece.from <= from && piece.to > from) here.push(piece.run)
+    const row = once(book.covered, sayAll(here), () => flattened(book, here))
+    const last = cell.at(-1)
+    if (last?.row === row) last.to = to
+    else cell.push({ from, to, row })
+    from = to
+  }
 
-  return { cells, order }
+  return cell
+}
+/** The colors by their numbers, the one there is most of first. */
+const ranksOf = ({ inks, rows }: Book, cells: readonly Cell[]): number[] => {
+  const rowsHigh = Array<number>(rows.length).fill(0)
+  for (const cell of cells) for (const { from, to, row } of cell) rowsHigh[row] = (rowsHigh[row] ?? 0) + to - from
+  const areas = Array<number>(inks.size + 1).fill(0)
+  rows.forEach((row, i) => row.forEach(({ from, to, ink }) => (areas[ink] = (areas[ink] ?? 0) + (to - from) * (rowsHigh[i] ?? 0))))
+
+  return [...inks.values()].sort((one, other) => (areas[other] ?? 0) - (areas[one] ?? 0))
+}
+/** The color that most of these rows have at each edge, or 0 where one of them has nothing. */
+const mostly = (book: Book, all: readonly number[]): number => {
+  const times = new Map<number, number>()
+  for (const row of all) times.set(row, (times.get(row) ?? 0) + 1)
+  const rows = [...times.keys()].map(row => book.rows[row] ?? [])
+  if (rows.some(row => row.length === 0)) return numberOf(book, [])
+  if (rows.length === 1) return all[0] ?? 0
+  const edges = edgesOf(...rows)
+  const votes = edges.slice(1).map(() => new Map<number, number>())
+  const many = [...times.values()]
+  rows.forEach((row, i) => inksAt(row, edges).forEach((ink, j) => votes[j]?.set(ink, (votes[j]?.get(ink) ?? 0) + (many[i] ?? 0))))
+
+  return numberOf(book, rowFrom(book, edges, votes.map(vote => (vote.has(0) ? 0 : [...vote].reduce((best, one) => (one[1] > best[1] ? one : best))[0]))))
 }
 /** What can lie still under all of them: wherever there always is something, the color that it mostly has. */
-const groundOf = (cells: readonly Dots[], inks: number): Dots => {
-  const ground = new Uint8Array(cells[0]?.length ?? 0)
-  const many = new Uint16Array(inks + 1)
-  for (let i = 0; i < ground.length; i++) {
-    many.fill(0)
-    for (const dots of cells) many[dots[i] ?? 0] = (many[dots[i] ?? 0] ?? 0) + 1
-    if (many[0] === 0) ground[i] = many.indexOf(Math.max(...many))
+const groundOf = (book: Book, cells: readonly Cell[]): Cell => {
+  const levels = new Set<number>()
+  for (const cell of cells) for (const band of cell) levels.add(band.to)
+  const at = cells.map(() => 0)
+  const known = new Map<string, number>()
+  const ground: Band[] = []
+  let from = 0
+  for (const to of inOrder(levels)) {
+    const all: number[] = []
+    for (let i = 0; i < cells.length; i++) {
+      let band = cells[i]?.[at[i] ?? 0]
+      if (band !== undefined && band.to <= from) band = cells[i]?.[(at[i] = (at[i] ?? 0) + 1)]
+      all.push(band?.row ?? 0)
+    }
+    ground.push({ from, to, row: once(known, all.join(), () => mostly(book, all)) })
+    from = to
   }
 
   return ground
 }
 
+// ---- Writing it down ----
+
 /** One line for every piece, as thick as that is high, by its color and how high it is. */
-type Lines = Map<number, Map<number, { d: string; x: number; y: number }>>
+type Line = { d: string; x: number; y: number }
+type Lines = Map<number, Map<number, Line>>
 /** From where one ends to where the next begins, which is mostly near. A minus needs no space before it. */
-const lineTo = (lines: Lines, ink: number, x: number, y: number, long: number, high: number): void => {
-  const its = lines.get(ink) ?? new Map<number, { d: string; x: number; y: number }>()
-  lines.set(ink, its)
-  const line = its.get(high) ?? { d: `M0 ${high / 2}`, x: 0, y: 0 }
-  its.set(high, line)
-  line.d += `m${x - line.x}${y < line.y ? '' : ' '}${y - line.y}h${long}`
-  Object.assign(line, { x: x + long, y })
+const lineTo = (lines: Lines, { from, to, ink }: Run, y: number, high: number): void => {
+  const line = once(once(lines, ink, () => new Map<number, Line>()), high, () => ({ d: `M0 ${high / 2}`, x: 0, y: 0 }))
+  line.d += `m${from - line.x}${y < line.y ? '' : ' '}${y - line.y}h${to - from}`
+  line.x = to
+  line.y = y
 }
 /**
- * Draws all that isn't as it should be yet over what there `is`, `down` from the top. The color there is most of goes first, and right on
- * under whatever comes over it, so that his body stays one piece while his eyes move about on it.
+ * All that has to be drawn in a row that `is` one way to have it another. The color there is most of goes first, and right on under
+ * whatever comes over it, so that his body stays one piece while his eyes move about on it.
  */
-const drawOver = (lines: Lines, is: Dots, dots: Dots, ranks: readonly number[], across: number, down: number): void => {
-  const rank = new Uint8Array(ranks.length + 1)
-  ranks.forEach((ink, i) => (rank[ink] = i + 1))
-  const rows = dots.length / across
-  ranks.forEach((ink, i) => {
-    // The same run in one row after another is one piece. Each is known by its two ends, and has the row it began in.
-    let above = new Map<number, number>()
-    for (let j = 0; j <= rows; j++) {
-      const here = new Map<number, number>()
-      const [first, last] = [j * across, j < rows ? (j + 1) * across : 0]
-      for (let at = first; at < last; at++) {
-        if (dots[at] !== ink || is[at] === ink) continue
-        let end = at + 1
-        for (let next = end; next < last && (dots[next] === ink || ((rank[dots[next] ?? 0] ?? 0) > i + 1 && is[next] !== dots[next])); next++) if (dots[next] === ink) end = next + 1
-        is.fill(ink, at, end)
-        const run = (at - first) * 4096 + end - first
-        here.set(run, above.get(run) ?? j)
-        at = end - 1
-      }
-      above.forEach((from, run) => {
-        if (!here.has(run)) lineTo(lines, ink, run >> 12, down + from, (run & 4095) - (run >> 12), j - from)
-      })
-      above = here
+const changes = (book: Book, is: Row, wants: Row, ranks: readonly number[]): Row => {
+  if (is === wants) return []
+  const edges = edgesOf(is, wants)
+  const [now, to] = [inksAt(is, edges), inksAt(wants, edges)]
+  const pieces: Run[] = []
+  const later = new Set(to)
+  for (const ink of ranks) {
+    if (!later.delete(ink)) continue
+    for (let i = 0; i < to.length; i++) {
+      if (to[i] !== ink || now[i] === ink) continue
+      let end = i + 1
+      for (let next = end; next < to.length && (to[next] === ink || (later.has(to[next] ?? 0) && to[next] !== 0 && now[next] !== to[next])); next++) if (to[next] === ink) end = next + 1
+      now.fill(ink, i, end)
+      pieces.push(runOf(book, edges[i] ?? 0, edges[end] ?? 0, ink))
+      i = end - 1
     }
-  })
+  }
+
+  return pieces
 }
-const pathsOf = (lines: Lines, ranks: readonly number[], colors: readonly string[]): string =>
-  ranks.flatMap(ink => [...(lines.get(ink) ?? [])].map(([high, { d }]) => `<path stroke="${colors[ink - 1]}" stroke-width="${high}" d="${d}"/>`)).join('')
+/** Draws a cell over the ground, `down` from the top. The same piece in one row after another is only one. */
+const drawOver = (lines: Lines, book: Book, ground: Cell, cell: Cell, ranks: readonly number[], known: Map<number, Row>, down: number): void => {
+  /** What there is just now, and since which row. */
+  let above = new Map<Run, number>()
+  const go = (at: number, pieces: Row): void => {
+    if (pieces.length === 0 && above.size === 0) return
+    const here = new Map<Run, number>()
+    for (const piece of pieces) here.set(piece, above.get(piece) ?? at)
+    above.forEach((began, piece) => {
+      if (!here.has(piece)) lineTo(lines, piece, down + began, at - began)
+    })
+    above = here
+  }
+  let i = 0
+  for (const band of cell) {
+    for (let at = band.from; at < band.to; ) {
+      const under = ground[i]
+      const row = under === undefined ? -1 : under.row
+      go(at, once(known, row * 65_536 + band.row, () => changes(book, book.rows[row] ?? [], book.rows[band.row] ?? [], ranks)))
+      at = under === undefined ? band.to : Math.min(band.to, under.to)
+      if (under?.to === at) i += 1
+    }
+  }
+  go(cell.at(-1)?.to ?? 0, [])
+}
+const pathsOf = (lines: Lines, ranks: readonly number[], { inks }: Book): string => {
+  const colors = [...inks.keys()]
+
+  return ranks.flatMap(ink => [...(lines.get(ink) ?? [])].map(([high, { d }]) => `<path stroke="${colors[ink - 1]}" stroke-width="${high}" d="${d}"/>`)).join('')
+}
+const svgOf = ([, , wide, high]: View, inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wide * 2} ${high * 2}" shape-rendering="crispEdges" fill="none">${inside}</svg>`
+
+/** One moment alone, as a picture that never moves. */
+export const stillOf = (parts: readonly Part[], view: View): string => {
+  const [book, lines]: [Book, Lines] = [newBook(), new Map()]
+  const cell = cellOf(book, parts, parts.map(String), view)
+  const ranks = ranksOf(book, [cell])
+  drawOver(lines, book, [], cell, ranks, new Map(), 0)
+
+  return svgOf(view, pathsOf(lines, ranks, book))
+}
 
 /** The most characters there may be to one. The app takes twice as many, and none of his own needs all of these. */
 export const MOST = 65_000
@@ -111,44 +253,34 @@ export const MOST = 65_000
 const thinned = ({ moments, rests, still, pace = PACE }: Reel): Reel => ({ moments: moments.filter((_, i) => i % 2 === 0), rests: rests / 2, still, pace: pace / 2 })
 const round = (n: number): number => Math.round(n * 1000) / 1000
 
-const svgOf = (across: number, down: number, inside: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${across} ${down}" shape-rendering="crispEdges" fill="none">${inside}</svg>`
-/** The colors by their numbers, the one there is most of first. */
-const ranked = (cells: readonly Dots[], colors: number): number[] => {
-  const areas = new Uint32Array(colors + 1)
-  for (const dots of cells) for (let i = 0; i < dots.length; i++) areas[dots[i] ?? 0] = (areas[dots[i] ?? 0] ?? 0) + 1
-
-  return Array.from({ length: colors }, (_, i) => i + 1).sort((one, other) => (areas[other] ?? 0) - (areas[one] ?? 0))
-}
-/** One moment alone, as a picture that never moves. */
-export const stillOf = (parts: readonly Part[], view: View): string => {
-  const numbers = new Map<string, number>()
-  const dots = dotsOf(parts, view, numbers)
-  const [lines, ranks, across]: [Lines, number[], number] = [new Map(), ranked([dots], numbers.size), view[2] * 2]
-  drawOver(lines, new Uint8Array(dots.length), dots, ranks, across, 0)
-
-  return svgOf(across, view[3] * 2, pathsOf(lines, ranks, [...numbers.keys()]))
-}
-
 /** The picture that `plays`, which stands still for whoever asked for less motion, and the one that `always` does. */
 export type Film = { plays: string; always: string }
 /** What there is to see through `view` as `draw` has it, made into such a picture. */
 export const filmOf = (draw: (moment: number) => readonly Part[], reel: Reel, view: View): Film => {
   const { moments, rests, still, pace = PACE } = reel
-  const numbers = new Map<string, number>()
-  const { cells, order } = sorted([...moments, still].map(moment => dotsOf(draw(moment), view, numbers)))
-  const colors = [...numbers.keys()]
-  const [across, down] = [view[2] * 2, view[3] * 2]
-  const ranks = ranked(cells, colors.length)
-  const ground = groundOf(cells, colors.length)
-  const [under, strip]: [Lines, Lines] = [new Map(), new Map()]
-  drawOver(under, new Uint8Array(ground.length), ground, ranks, across, 0)
-  cells.forEach((dots, i) => drawOver(strip, ground.slice(), dots, ranks, across, i * down))
+  const book = newBook()
+  const cells: Cell[] = []
+  const [drawn, looks] = [new Map<string, number>(), new Map<string, number>()]
+  /** Which of the cells there is to see at each moment, and at last when it stands still. */
+  const order = [...moments, still].map(moment => {
+    const parts = draw(moment)
+    const names = parts.map(String)
+
+    return once(drawn, names.join(), () => {
+      const cell = cellOf(book, parts, names, view)
+      return once(looks, cell.map(({ to, row }) => `${to} ${row}`).join(), () => cells.push(cell) - 1)
+    })
+  })
+  const [ranks, ground] = [ranksOf(book, cells), groundOf(book, cells)]
+  const [under, strip, known]: [Lines, Lines, Map<number, Row>] = [new Map(), new Map(), new Map()]
+  const down = view[3] * 2
+  drawOver(under, book, [], ground, ranks, known, 0)
+  cells.forEach((cell, i) => drawOver(strip, book, ground, cell, ranks, known, i * down))
   const lasts = moments.length + rests
   const at = (cell = 0): string => `transform:translateY(${-cell * down}px)`
   const stops = moments.map((_, i) => (i > 0 && order[i] === order[i - 1] ? '' : `${round((100 * i) / lasts)}%{${at(order[i])}}`)).join('')
-  const film = (rule: string): string =>
-    svgOf(across, down, `<style>@keyframes a{${stops}}g{animation:a ${round(lasts / pace)}s step-end infinite}${rule}</style>${pathsOf(under, ranks, colors)}<g>${pathsOf(strip, ranks, colors)}</g>`)
+  const [low, high] = [pathsOf(under, ranks, book), pathsOf(strip, ranks, book)]
+  const film = (rule: string): string => svgOf(view, `<style>@keyframes a{${stops}}g{animation:a ${round(lasts / pace)}s step-end infinite}${rule}</style>${low}<g>${high}</g>`)
   const plays = film(`@media(prefers-reduced-motion:reduce){g{animation:none;${at(order.at(-1))}}}`)
 
   return plays.length > MOST && moments.length > 2 ? filmOf(draw, thinned(reel), view) : { plays, always: film('') }

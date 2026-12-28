@@ -231,7 +231,7 @@ export const SHELVES: readonly Shelf[] = [
     },
     view: [6, 0, 60, 48],
     sizes: [2, 4 / 3],
-    row: { id: 'blow', at: 42, view: [LEFT - 4, 0, 48, 48], size: SMALL },
+    row: { id: 'blow', at: 20, view: [LEFT - 4, 0, 48, 48], size: SMALL },
   },
   {
     kind: CHEER,
@@ -251,7 +251,7 @@ export const SHELVES: readonly Shelf[] = [
     reel: which => ({ moments: through(0, timed(IDLE, which).lasts ?? 0), rests: 12, still: stillOf(timed(IDLE, which)) }),
     view: ABOUT_HIM,
     sizes: [2, 4 / 3],
-    row: { id: 'coffee', at: 12, view: HIMSELF, size: 1 },
+    row: { id: 'book', view: HIMSELF, size: 1 },
   },
   {
     kind: ARRIVE,
@@ -260,7 +260,7 @@ export const SHELVES: readonly Shelf[] = [
     reel: which => ({ moments: [0, 0, 0, 0, ...through(0, (timed(ARRIVE, which).lasts ?? 0) + 1, 2)], rests: 14, still: stillOf(timed(ARRIVE, which)), pace: QUICK }),
     view: [9, 0, 54, 48],
     sizes: [2, 4 / 3],
-    row: { id: 'lift', at: 30, view: [LEFT, 2, 48, 46], size: SMALL },
+    row: { id: 'lift', view: [LEFT, 2, 48, 46], size: SMALL },
   },
   {
     kind: MESSAGE,
