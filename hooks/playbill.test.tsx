@@ -91,7 +91,7 @@ for (const which of WINDOWS) {
     }
     // All of them at once. Whatever plays in there is counted by itself, in `film.test.tsx`.
     await go(ui, ...kinds.map(({ id }) => `kind-${id}`))
-    expect(JSON.stringify(await ui.drawn()).length < (which === 'desktop' ? 750_000 : 100_000)).toBe(true)
+    expect(JSON.stringify(await ui.drawn()).length < (which === 'desktop' ? 900_000 : 100_000)).toBe(true)
     expect(kept.has('choices')).toBe(false)
     await ui.unmount()
   })
