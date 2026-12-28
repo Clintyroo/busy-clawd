@@ -149,9 +149,7 @@ test('in a terminal nothing that is pressed changes how many buttons come before
       const upTo = before.slice(0, before.indexOf(key) + 1)
       expect([key, (await keysOf(ui)).slice(0, upTo.length)]).toEqual([key, upTo])
     }
-    await press('side-outfits')
-    await press('side-animations')
-    await press('company-1')
+    for (const side of ['cosmetics', 'settings', 'animations']) await press(`side-${side}`)
     for (const { id, turns } of kinds) {
       await press(`kind-${id}`)
       const keys = (await keysOf(ui)).filter(key => key.endsWith(`-${id}`) && !key.startsWith('kind-'))
@@ -164,15 +162,24 @@ test('in a terminal nothing that is pressed changes how many buttons come before
 })
 
 for (const which of WINDOWS) {
-  test(`${which}: what he wears and what he does are on two sides, and how many minis there may be is with what he does`, async ($, on) => {
+  test(`${which}: what he wears, what he does and what there is to set are on three sides, each with nothing of the others`, async ($, on) => {
     engine(on, which)
     const ui = await open($, which)
     const has = async (start: string): Promise<boolean> => (await keysOf(ui)).some(key => key.startsWith(start))
-    const seen = async (): Promise<boolean[]> => [await has('company-'), await has('kind-'), await has('tab-'), await has('who-'), await has('side-outfits')]
-    expect([which, await seen()]).toEqual([which, [true, true, false, false, true]])
-    // What is unfolded stays so while the other side is looked at.
-    await go(ui, 'kind-letter', 'side-outfits')
-    expect([which, await seen()]).toEqual([which, [false, false, true, true, true]])
+    const seen = async (): Promise<string[]> => {
+      const all = []
+      for (const start of ['side-cosmetics', 'side-animations', 'side-settings', 'tab-', 'who-', 'kind-', 'movement-', 'more-company', 'more-idle', 'back-to-normal']) if (await has(start)) all.push(start)
+      return all
+    }
+    const SIDES = ['side-cosmetics', 'side-animations', 'side-settings']
+    expect([which, await seen()]).toEqual([which, [...SIDES, 'kind-']])
+    // What is unfolded stays so while another side is looked at.
+    await go(ui, 'kind-letter', 'side-cosmetics')
+    expect([which, await seen()]).toEqual([which, [...SIDES, 'tab-', 'who-']])
+    await go(ui, 'side-settings')
+    expect([which, await seen()]).toEqual([which, [...SIDES, 'movement-', 'more-company', 'more-idle', 'back-to-normal']])
+    const marks = (await ui.findAll({ type: 'Button' })).slice(0, 3).map(labelOf)
+    expect([which, marks]).toEqual([which, ['Cosmetics', 'Animations', which === 'desktop' ? 'Settings, showing' : 'Settings (on)']])
     await go(ui, 'side-animations')
     expect([which, await has('tick-jelly-letter')]).toEqual([which, true])
     await ui.unmount()
@@ -218,7 +225,7 @@ const ownWindow = (surface: 'desktop' | 'terminal') => {
     env: { get: async () => undefined },
     ui: { resolve: () => ({ Box: 'Box', Button: 'Button', Svg: 'Svg', Text: 'Text' }) },
   } as unknown as EngineInterface
-  held.set('window', { value: { tab: 'crews', who: 0, part: 'everyone', isActing: true, open: ['idle'] }, version: 1 })
+  held.set('window', { value: { tab: 'crews', who: 0, part: 'everyone', side: 'animations', open: ['idle'] }, version: 1 })
 
   return {
     $,

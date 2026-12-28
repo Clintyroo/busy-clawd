@@ -24,6 +24,8 @@ export type News =
   | { is: 'flagged' }
   /** Claude Code waits until you have answered something. */
   | { is: 'waitsForYou' }
+  /** It has taken so many seconds by now. That is only heard if he is to celebrate no others. */
+  | { is: 'takesLong'; seconds: number }
   /** Someone said no to a permission, and the response is about to end because of that. */
   | { is: 'toldNo' }
   /** Another conversation takes this one's place. */

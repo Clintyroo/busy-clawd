@@ -1,10 +1,11 @@
-import type { Act, Doing, Mail, OwnWork } from '../types'
+import type { Act, Dials, Doing, Mail, OwnWork } from '../types'
 import { addsTheirs, endsOne, forgetsAll, goesByList, NOTHING_ASIDE, startsOne, stateOf } from './aside'
 import type { Aside } from './aside'
 import type { Waits } from './clock'
 import { asks, begins, ends, getsStuck, getsThrough, isFlagged, isLost, isUpToYou, mayGetThrough, OPEN_LINE, stopsAsking, triesAgain } from './line'
 import type { Line } from './line'
-import { DUCK, FRAME_MS, LINGER, PAUSE_FOR } from './motion'
+import { DIALS, setTo, sillyChance, tenthsOf } from './dials'
+import { DUCK, FRAME_MS, LINGER } from './motion'
 import { MOUSE } from './mouse'
 import type { News } from './news'
 import { isTicked, pickPlace } from './repertoire'
@@ -57,6 +58,14 @@ export type Mind = {
    * well. Or there was news before he was up to do so, and he does it after that.
    */
   isOwed: boolean
+  /**
+   * If he only celebrates answers that took long: how many seconds this one has taken so far, as far as that matters, and what he
+   * waits for to know more. It goes on while his agents are at work, and in the next response if one of them reports back there.
+   * Without it there is no telling. `isQuick` is whether it was over too soon.
+   */
+  took?: number
+  lasts: Waits
+  isQuick: boolean
 
   /** The last work he did himself, kept from one response to the next. Watching his agents isn't any. */
   task: OwnWork | null
@@ -112,6 +121,8 @@ export const AT_FIRST: Mind = {
   wasCutShort: false,
   wasToldNo: false,
   isOwed: false,
+  lasts: {},
+  isQuick: false,
   task: null,
   computer: 0,
   before: 0,
@@ -183,6 +194,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...Object.fromEntries(counts),
     ...(mind.wasToldNo && !mind.isInTurn && { isToldNo: true as const }),
     ...(silly !== undefined && { silly }),
+    ...(mind.isQuick && actOf(mind) === 'done' && { isQuick: true as const }),
     ...(line.spent !== undefined && { spent: line.spent }),
     ...(copy > 0 && { copy }),
     ...(tiny.length > 0 && { tiny }),
@@ -195,15 +207,15 @@ export const doingOf = (mind: Mind): Doing => {
   }
 }
 /** All that he waits for meanwhile. */
-export const waitsOf = ({ team, line, aside }: Mind): readonly Waits[] => [line.waits, team.waits, aside.waits]
+export const waitsOf = ({ team, line, aside, lasts }: Mind): readonly Waits[] => [line.waits, team.waits, aside.waits, lasts]
 /** Whether anything goes on, so that a terminal's classic layout has him, and whether the last of it was cut short. */
 export const isBusy = (mind: Mind): boolean => mind.isInTurn || isAnyoneAtWork(mind) || mind.compactions.length > 0
 export const wasStopped = ({ wasCutShort, team }: Mind): boolean => wasCutShort || team.ended === 'stopped'
 
 // ---- What he makes of it ----
 
-/** What comes from outside: which of the things he can do are ticked, chance, and whether he is in a terminal, where he is too small for some. */
-export type Given = { chosen: Chosen; random: () => number; isInTerminal?: boolean }
+/** What comes from outside: which of the things he can do are ticked, how he is timed, chance, and whether he is in a terminal, where he is too small for some. */
+export type Given = { chosen: Chosen; dials?: Dials; random: () => number; isInTerminal?: boolean }
 
 /** One of those that are ticked, and never the same as the last time if there is another. */
 const anotherComputer = (before: number, { chosen, random }: Given): number => pickPlace(COMPUTER, chosen, computerAt(before).id, undefined, random) ?? before
@@ -227,7 +239,7 @@ const settles = (mind: Mind, given: Given): Mind => {
   if (isWork && act !== 'team' && act !== 'stuck' && act !== now.task) now = { ...now, task: act }
   if (act === 'mouse') now = takesMouse(now, given)
   // Now and then a think is a silly one. In a terminal its working word says which, if it goes with one, and otherwise it is any of them.
-  if (act !== now.last) now = { ...now, last: act, silly: act === 'think' || act === 'ponder' ? maybeSilly(act, now.word, given.chosen, given.random) : undefined }
+  if (act !== now.last) now = { ...now, last: act, silly: act === 'think' || act === 'ponder' ? maybeSilly(sillyChance(given.dials ?? {}), act, now.word, given.chosen, given.random) : undefined }
 
   return now
 }
@@ -247,6 +259,19 @@ const isFree = ({ line, compactions }: Mind): boolean => line.spent === undefine
 
 const withLine = (mind: Mind, line: Line): Mind => (line === mind.line ? mind : { ...mind, line })
 const withAside = (mind: Mind, aside: Aside): Mind => (aside === mind.aside ? mind : { ...mind, aside })
+
+/** The lengths there are to pick from, in seconds. */
+const LENGTHS = DIALS.cheer.steps.flatMap(([is]) => (typeof is === 'number' ? is : []))
+const UNCOUNTED: Pick<Mind, 'took' | 'lasts'> = { took: undefined, lasts: AT_FIRST.lasts }
+/** Counts on from so many seconds, until the next of those is reached. */
+const countsFrom = (took: number): Pick<Mind, 'took' | 'lasts'> => {
+  const next = LENGTHS.find(length => length > took)
+
+  return { took, lasts: next === undefined ? {} : { 'it takes long': { ms: (next - took) * 1000, then: { is: 'takesLong', seconds: next } } } }
+}
+/** Whether an answer that is over now was too quick to celebrate. */
+const isTooQuick = ({ took }: Mind, { dials = {} }: Given): boolean => took !== undefined && took < Number(setTo('cheer', dials))
+
 /** Something has changed about his agents. */
 const withTeam = (mind: Mind, team: Team, given: Given): Mind => {
   if (team === mind.team) return mind
@@ -263,7 +288,7 @@ const withTeam = (mind: Mind, team: Team, given: Given): Mind => {
   if (mind.isInTurn) return { ...now, main: thinking(mind) }
   const isAllWell = mind.isOwed && team.ended === 'done' && mind.compactions.length === 0
 
-  return { ...now, isOwed: false, main: isAllWell ? 'done' : mind.isUnasked || (team.ended === 'stopped' && mind.wasCutShort) ? 'pause' : 'idle' }
+  return { ...now, isOwed: false, isQuick: isTooQuick(mind, given), main: isAllWell ? 'done' : mind.isUnasked || (team.ended === 'stopped' && mind.wasCutShort) ? 'pause' : 'idle' }
 }
 
 /** How long after the end of a response he is up to celebrate it, in milliseconds. */
@@ -283,7 +308,7 @@ const beginsResponse = (mind: Mind, at: number | undefined, given: Given): Mind 
   const { next, computer } = mind
   const isWithin = (ms: number): boolean => at !== undefined && mind.endedAt !== undefined && at - mind.endedAt < ms
   // A new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after, as he does for as long as it takes with a shield there.
-  const isInterrupting = maySitOn(mind) && (mind.line.shield === 'down' || isWithin(mind.wasCutShort ? PAUSE_FOR * 100 : CUTS_IN))
+  const isInterrupting = maySitOn(mind) && (mind.line.shield === 'down' || isWithin(mind.wasCutShort ? tenthsOf('pause', given.dials ?? {}) * 100 : CUTS_IN))
   const now: Mind = {
     ...mind,
     isInTurn: true,
@@ -297,15 +322,18 @@ const beginsResponse = (mind: Mind, at: number | undefined, given: Given): Mind 
     team: { ...mind.team, ended: undefined },
     line: begins(mind.line, !next.isCarryingOn),
   }
+  // An agent that reports back is still the same job, and so is what he has yet to celebrate.
+  const isSameJob = now.isOwed || (next.isCarryingOn && !next.isByItself)
+  const counts = isSameJob ? {} : given.dials?.cheer === undefined ? UNCOUNTED : countsFrom(0)
   // One computer for the whole response, and never the one he had last. But he stays at his desk when an agent reports back,
   // and when he is interrupted there: it is still the same job.
   const there = sitsAtOnce(mind) ? sitsDown(now, given) : next.isCarryingOn || isInterrupting ? now : { ...now, isAtDesk: false, isAtMouse: false, before: computer, computer: anotherComputer(computer, given) }
-  const thinks = { ...there, main: thinking(there) }
+  const thinks = { ...there, ...counts, main: thinking(there) }
 
   // A letter he reads at that computer, rather than think about it on his feet.
   return next.isByLetter ? posts(thinks, given, 'in') : thinks
 }
-const endsResponse = (mind: Mind, how: 'answer' | 'refusal' | 'error' | 'aborted'): Mind => {
+const endsResponse = (mind: Mind, how: 'answer' | 'refusal' | 'error' | 'aborted', given: Given): Mind => {
   const wasCutShort = how !== 'answer' || mind.wasToldNo
   const isAllWell = !wasCutShort && (!mind.isUnasked || mind.isOwed)
   // Whoever said no has nothing to wait for him to do. With agents still at work he stays to keep an eye on them all the same.
@@ -313,7 +341,7 @@ const endsResponse = (mind: Mind, how: 'answer' | 'refusal' | 'error' | 'aborted
   // After mere news he sits on for a while, as there may be more.
   const main = isAnyoneAtWork(mind) ? 'team' : wasToldNo ? 'idle' : isAllWell ? 'done' : how === 'error' && isLost(mind.line) ? 'lost' : mind.isAtDesk ? 'pause' : 'idle'
 
-  return { ...mind, main, isInTurn: false, tools: [], writes: undefined, compactions: [], wasCutShort, wasToldNo, isAtDesk: mind.isAtDesk && !wasToldNo, isOwed: isAllWell && isAnyoneAtWork(mind), line: ends(mind.line, wasCutShort, how === 'refusal') }
+  return { ...mind, main, isInTurn: false, tools: [], writes: undefined, compactions: [], wasCutShort, wasToldNo, isAtDesk: mind.isAtDesk && !wasToldNo, isOwed: isAllWell && isAnyoneAtWork(mind), isQuick: isTooQuick(mind, given), line: ends(mind.line, wasCutShort, how === 'refusal') }
 }
 
 const takesIn = (mind: Mind, news: News, given: Given): Mind => {
@@ -339,13 +367,15 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     case 'begins':
       return beginsResponse(mind, news.at, given)
     case 'ends':
-      return endsResponse(mind, news.how)
+      return endsResponse(mind, news.how, given)
     case 'endedAt':
       return { ...mind, endedAt: news.at }
     case 'flagged':
       return mind.isInTurn ? withLine(mind, isFlagged(mind.line)) : mind
     case 'waitsForYou':
       return withLine(mind, isUpToYou(mind.line))
+    case 'takesLong':
+      return { ...mind, ...countsFrom(news.seconds) }
     case 'toldNo':
       return { ...mind, wasToldNo: true }
     // Nothing of the last conversation goes on, but for what runs beside him, and agents that are on the list of this one as well.

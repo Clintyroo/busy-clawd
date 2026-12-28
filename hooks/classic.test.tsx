@@ -274,7 +274,7 @@ test('what he is made of is picked in his wardrobe there too, and counts at once
   const isQuarters = async (): Promise<boolean> => (await ui.findAll({ type: 'Text', in: 'clawd-0' })).every(({ text }) => [...text].every(one => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)))
   expect(await isQuarters()).toBe(false)
   const pane = await $.ui.mount({ plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: true, bodyColumns: 90, placement: 'inline', scroll: { offset: 0, bodyRows: 12 }, view: {} }, surface: 'terminal' })
-  await pane.press({ key: 'side-animations' })
+  await pane.press({ key: 'side-settings' })
   await pane.press({ key: 'style-quarters' })
   await pass(ui, clock, 200)
   expect(await isQuarters()).toBe(true)
@@ -396,7 +396,7 @@ test('it is in his wardrobe in a terminal, beside the other two, and not in the 
   await $.session.start(START)
   const pane = (surface: 'terminal' | 'desktop') => ({ plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: true, bodyColumns: surface === 'terminal' ? 38 : 67, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} }, surface }) as const
   const ui = await $.ui.mount(pane('terminal'))
-  await ui.press({ key: 'side-animations' })
+  await ui.press({ key: 'side-settings' })
   const labels = async (): Promise<unknown[]> => (await ui.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith('classic-') === true).map(({ props }) => props.label)
   expect(await labels()).toEqual(['Off (on)', 'While Claude works'])
   await ui.press({ key: 'classic-on' })

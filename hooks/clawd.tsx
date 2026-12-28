@@ -1,11 +1,12 @@
 import type { ClientModule, ClientPointerEvent } from 'claude-code'
 
-import type { Doing, Everyone } from '../types'
+import type { Dials, Doing, Everyone } from '../types'
 import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
+import { sizeOf } from './dials'
 import { lookout } from './lookout'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, isSwarming, isTypingAway, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, isSwarming, isTypingAway, move, putsOffArriving, setDials, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { bestUp, perched, SETTLES, slide } from './perch'
@@ -23,7 +24,7 @@ import { everyoneFrom } from './wardrobe'
 type View = { room: number; style?: Style | undefined; isPlain?: boolean | undefined; rows?: number | undefined; isUp?: boolean | undefined; moves?: boolean | undefined }
 /** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
 const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
-type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen }
+type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen; dials?: Dials }
 
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
@@ -49,6 +50,8 @@ const lives = new WeakMap<object, Life>()
 const seen = (parts: readonly Part[], { room, style, isPlain }: View): string => JSON.stringify(style === undefined ? parts : cells(parts, room, style, isPlain))
 /** How many rows there are over him in a terminal, as high up as he is now. */
 const overHim = ({ rows = ROWS }: View, perch?: Perch): number => Math.max(0, rows - ROWS - (perch?.up ?? 0))
+/** A press at another size than he is made in, where it would be in that. */
+const unsized = (event: ClientPointerEvent, size: number): ClientPointerEvent => ({ ...event, fine: { x: (event.fine?.x ?? event.x + 0.5) / size, y: (event.fine?.y ?? event.y + 0.5) / size } })
 /** A press in a terminal, where the app would report it. */
 const asInApp = (event: ClientPointerEvent, view: View, perch?: Perch): ClientPointerEvent => ({
   ...event,
@@ -67,13 +70,13 @@ const lengthOf = (from: number, to: number, hair: number): number => short(short
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, moves, most, everyone: kept, arrives, chosen, dials, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh: Life = { live: begin(doing, everyone, arrives, most, chosen, Date.now()), view: { room, style, isPlain, rows, isUp, moves }, low: 0 }
+    const fresh: Life = { live: begin(doing, everyone, arrives, most, chosen, Date.now(), dials), view: { room, style, isPlain, rows, isUp, moves }, low: 0 }
     if (isUp === true && !holdsStill(surface, fresh.view)) fresh.low = HEIGHT
     const { live } = fresh
     mine = fresh
@@ -127,7 +130,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       press(
         live,
         fresh.view.room,
-        fresh.view.style === undefined ? event : asInApp(event, fresh.view, fresh.perch),
+        fresh.view.style === undefined ? unsized(event, sizeOf(live.dials)) : asInApp(event, fresh.view, fresh.perch),
         () => draw(live, fresh.view, holdsStill(surface, fresh.view)),
         () => {
           putOff()
@@ -139,6 +142,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
     mine.live.wants = everyone
     mine.live.most = most ?? MOST_HELPERS
     mine.live.chosen = chosen ?? {}
+    setDials(mine.live, dials ?? {})
     hear(mine.live, doing)
     if (moves === true && holdsStill(surface, mine.view)) goOnMoving(mine.live)
   }
@@ -161,17 +165,18 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       </Box>
     )
   }
-  const width = WIDTH + room * HELPER_WIDTH
+  // Everything he is made of has its place and its size in his own pixels, and only here is it said how large those are.
+  const [perColumn, perRow] = [PER_COLUMN / sizeOf(mine.live.dials), PER_ROW / sizeOf(mine.live.dials)]
 
   return (
-    <Box width={width / PER_COLUMN} height={HEIGHT / PER_ROW}>
+    <Box width={(WIDTH + room * HELPER_WIDTH) / perColumn} height={HEIGHT / perRow}>
       {fitting(parts).map(([x, y, across, down, color]) => (
         <Box
           position="absolute"
-          left={short(x / PER_COLUMN)}
-          top={short(y / PER_ROW)}
-          width={lengthOf(x / PER_COLUMN, (x + across) / PER_COLUMN, 0.003)}
-          height={lengthOf(y / PER_ROW, (y + down) / PER_ROW, 0.001)}
+          left={short(x / perColumn)}
+          top={short(y / perRow)}
+          width={lengthOf(x / perColumn, (x + across) / perColumn, 0.003)}
+          height={lengthOf(y / perRow, (y + down) / perRow, 0.001)}
           backgroundColor={color}
         />
       ))}

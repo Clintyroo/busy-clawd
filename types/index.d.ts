@@ -33,7 +33,7 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * the agents that an agent of his started itself, each with the number of the one whose mini it sits with: those aren't
  * among the helpers. `silly` says which silly thing he is to do in this think, if it lasts. `spent` is there while the account is
  * out of usage. `copy` says how many times he was loaded
- * afresh, once he was. An older version may have left them out.
+ * afresh, once he was. `isQuick` is there if an answer was over too soon for him to celebrate it. An older version may have left them out.
  *
  * The rest is being tried out, and only there if it is ticked. `pile` is how many pages the conversation comes to, once it fills up. `written` counts
  * the times you wrote something while he was at work, and `mishaps` the commands that failed. `isLocked` is there while you are
@@ -58,6 +58,7 @@ export type Doing = {
   looks?: readonly { id: number; look: number }[]
   swarm?: { run: number; done: number; way: number; over?: 'done' | 'stopped' }
   isToldNo?: true
+  isQuick?: true
   tiny?: readonly { id: number; of: number }[]
   silly?: number
   spent?: Spent
@@ -112,16 +113,23 @@ export type Held = { kept: unknown; steps: readonly Step[] }
 /** Something being added to the schedule in the window, or changed if one has its `id` already: its look, which is picked first, and when it is on. `which` says how its days are picked. */
 export type Draft = When & { id?: string; look?: { everyone: Everyone; crew?: string }; isPicking: boolean; which: 'every' | 'week' | 'weekend' | 'some' | 'dates' }
 /**
- * What the wardrobe shows: which tab, who is being dressed (him, or a mini from 1), and whom a crew is for. With `isActing` it
- * is what he does instead, and `open` has the kinds of that that are unfolded.
+ * What the wardrobe shows: which `side` of it, and on the first of them which tab, who is being dressed (him, or a mini from 1), and
+ * whom a crew is for. `open` has the kinds of what he does that are unfolded. An older version may have left `isActing` there
+ * instead of a side, which is that he does something.
  */
 export type Shown = {
+  side?: 'cosmetics' | 'animations' | 'settings'
   isActing?: boolean
   open?: readonly string[]
   tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
   part: 'everyone' | 'him' | 'minis'
 }
+/**
+ * His size, how often he does things, how soon and for how long, each by its name in `dials.ts`: only what differs from how he
+ * comes. A number is in seconds, but for `size`, which is per cent, and `silly`, where it is one think in so many.
+ */
+export type Dials = { readonly [dial in 'size' | 'idle' | 'first' | 'sleep' | 'silly' | 'cheer' | 'pause' | 'screen']?: number | 'never' | 'same' }
 /** Whether he holds still when less motion is asked for, as the system does, or always moves. */
 export type Movement = 'system' | 'always'
 /** Whether he comes to a terminal's classic layout while Claude works, and whether he is there just now: not at all, there, or on his way down behind the message box. */
@@ -155,6 +163,7 @@ declare module 'claude-code' {
       style: Material | null
       /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
       choices: { readonly [what: string]: boolean } | null
+      dials: Dials | null
       schedule: Held | null
       rings: string
       draft: Draft | null

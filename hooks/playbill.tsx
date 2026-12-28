@@ -13,7 +13,6 @@ import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repert
 import type { Chosen, Kind, Turn } from './repertoire'
 import { CHEER, COMPUTER, computerAt, frame } from './scenes'
 import type { Scene, Shown } from './scenes'
-import type { Setting } from './settings'
 import { SPENT } from './spent'
 import { terminal } from './terminal'
 import { SWARM, swarmOf } from './swarm'
@@ -22,7 +21,7 @@ import { atLock, nods, PAGE, PAGES, STILL_LOCK, STILL_PLAN, TRIAL, winces } from
 import type { Trying } from './trials'
 
 /**
- * The other side of his wardrobe: everything he can do, by the kind of moment it is for, with a tick beside each. What there
+ * The Animations side of his wardrobe: everything he can do, by the kind of moment it is for, with a tick beside each. What there
  * is on it is worked out once, and drawn twice: with pictures, and as a plain list.
  */
 
@@ -145,19 +144,8 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
 
 // ---- As a list ----
 
-type Plain = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
+export type Plain = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
 export const marked = (name: string, isOn: boolean): string => (isOn ? `${name} (on)` : name)
-/** The settings, which are above it. In a terminal there is more to say by some of them, and `isShort` leaves out what is under them. */
-export const listSettings = ({ Box, Button, Text }: Plain, settings: readonly Setting[], isTerminal: boolean, isShort: boolean) =>
-  settings.map(({ title, aside, hint, choices }) => [
-    <Box flexWrap="wrap" columnGap={2}>
-      <Text>{isTerminal && aside !== undefined ? `${title} ${aside}` : title}:</Text>
-      {choices.map(({ key, name, isChosen, choose }) => (
-        <Button key={key} plain label={marked(name, isChosen)} onPress={choose} />
-      ))}
-    </Box>,
-    !isShort && hint !== undefined && <Text dimColor>{hint}</Text>,
-  ])
 /** The whole of it. Whatever is pressed, there are as many buttons before it as there were, or a terminal's keys would end up on another one. */
 export const listPlaybill = ({ Box, Button, Text }: Plain, folds: Playbill, isNarrow: boolean) => (
   <Box flexDirection="column">
@@ -195,7 +183,7 @@ export type Lent = {
   columns: number
   isNarrow: boolean
 }
-type Drawn = Pick<Elements['desktop'], 'Box' | 'Button' | 'Svg' | 'Text'>
+export type Drawn = Pick<Elements['desktop'], 'Box' | 'Button' | 'Svg' | 'Text'>
 const CLEAR = '#00000000'
 /** Neither light nor dark, so that it shows on both. */
 const EDGE = '#8a8780'
@@ -206,36 +194,6 @@ const boxAt = (isOn: boolean): Picture =>
 const arrowAt = (isOpen: boolean): Picture => icon(12, `<path d="${isOpen ? 'M3 5.5 8 10.5 13 5.5' : 'M5.5 3 10.5 8 5.5 13'}" fill="none" stroke="${EDGE}" stroke-width="2"/>`)
 /** How wide a column is, in pixels, and what a card has besides its picture. */
 const [COLUMN, AROUND] = [8, 0.4] as const
-
-/** The settings, which are above it, each with a few small words to choose from. */
-export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button' | 'Text'>, settings: readonly Setting[], isNarrow: boolean) =>
-  settings.map(({ title, hint, more = '', choices }, i) => {
-    const under = i === settings.length - 1 ? 1 : 0.4
-    const says = isNarrow ? undefined : hint
-
-    return [
-      <Box marginBottom={says === undefined ? under : 0.3} flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
-        <Text size="footnote" dimColor>
-          {title}
-        </Text>
-        {choices.map(({ key, name, isChosen, choose }) => (
-          <Button key={key} plain label={`${title}: ${name}${isChosen ? ', chosen' : ''}`} onPress={choose}>
-            <Text size="footnote" dimColor={!isChosen} weight={isChosen ? 'medium' : 'regular'}>
-              {name}
-            </Text>
-          </Button>
-        ))}
-      </Box>,
-      says !== undefined && (
-        <Box marginBottom={under} justifyContent="center">
-          <Text size="caption" dimColor>
-            {says}
-            {more}
-          </Text>
-        </Box>
-      ),
-    ]
-  })
 
 export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, cardWidth, linesOf, columns, isNarrow }: Lent, folds: Playbill) => {
   const picture = ({ kind, draw, view }: Shelf, which: number, size: number): Picture => {

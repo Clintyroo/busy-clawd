@@ -40,7 +40,7 @@ Installing and updating need [Git](https://git-scm.com).
 <table>
 <tr>
 <td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web, replies and the mouse each have their own screen</td>
-<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or only one, or none</td>
+<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or as few as you like</td>
 <td align="center" width="33%"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Passes messages on</b><br>Paper planes to subagents, letters to other sessions</td>
 </tr>
 <tr>
@@ -112,7 +112,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 27 small idles, every 40 seconds or so</td>
+<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 27 small idles, every minute or so</td>
 <td align="center" width="33%"><img src="docs/asleep.gif" alt="Clawd sleeps standing up"><br><b>Five quiet minutes</b><br>He falls asleep</td>
 <td align="center" width="33%"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>You click him</b><br>A smile and a wave. The minis do it too</td>
 </tr>
@@ -145,7 +145,9 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 Until you pick something, he wears a Santa hat from 1 to 30 December.
 
-**Under Animations**, in the same window, you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time. **Minis beside him** sets how many there may be: five, one or none.
+**Under Animations**, in the same window, you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time.
+
+**Under Settings** you set how large he is in the app, how many minis may stand beside him, how often he finds something to do or gets silly, which answers he celebrates, when he falls asleep, how long he stays at his desk after you stop Claude, and how long each screen stays up at least. **Back to normal** undoes all of it.
 
 ### Experimental
 
@@ -168,9 +170,9 @@ They may still change, or go again. If you try them, [say what you think](https:
 He does the same things there at half his size, made of nothing but text, with room for one mini.
 
 - **He needs the fullscreen layout,** because the classic one has no spot for a mod beside the message box, **and a window at least 15 rows high.** If you don't see him, type `/tui fullscreen`, or make it taller.
-- **In the way?** `/clawd off` sends him away from a terminal's fullscreen layout, and `/clawd on` has him back. It's also in his wardrobe, under **Animations**.
+- **In the way?** `/clawd off` sends him away from a terminal's fullscreen layout, and `/clawd on` has him back. It's also in his wardrobe, under **Settings**.
 - **In the classic layout he is an experiment.** Type `/clawd on`, and he stands above the message box while Claude works, in windows at least 24 rows high. Now and then a piece of him may stay behind in the scrollback. `/clawd off` turns him off again.
-- **He looks odd?** Type `/clawd`, pick **Animations** and change **Look in the terminal**: **Blocks** is finer, and **Quarters** works with nearly every font.
+- **He looks odd?** Type `/clawd`, pick **Settings** and change **Look in the terminal**: **Blocks** is finer, and **Quarters** works with nearly every font.
 - **It's new.** He was tested on Windows. If something is off in your terminal, please [open an issue](https://github.com/samyin999/busy-clawd/issues) and say which one you use.
 
 ## Good to know
@@ -183,7 +185,7 @@ He does the same things there at half his size, made of nothing but text, with r
 
 - **He needs Claude Code 2.1.334 or newer.** Before 2.1.337 his wardrobe is a plain list.
 - **He hides while Claude asks you something,** and while the app has a session paused. He is back with your next message.
-- **Narrow windows** show fewer minis. If **animations are turned off** on your computer he holds still, unless you set **Movement** to **Always** in his wardrobe, under Animations.
+- **Narrow windows** show fewer minis. If **animations are turned off** on your computer he holds still, unless you set **Movement** to **Always** in his wardrobe, under Settings.
 
 ## Privacy
 
@@ -204,7 +206,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are and when they start over: after an error that says a limit was reached, and while he waits, when that time comes, after `/clear`, a reload or a message you stopped. Until then he follows your computer's clock, and whether it counts to 12 or 24
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
+- what you picked in the wardrobe. He saves the names of those things, how large he is, how many minis there may be, whether he always moves, how often and for how long he does things, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
@@ -271,7 +273,10 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/keeper.ts` | the one way that anything picked is kept: here, in other sessions, and until the store can take it |
 | `hooks/closet.ts` | what everyone has on, and the favourites |
 | `hooks/company.ts` | how many minis he may have beside him |
-| `hooks/settings.ts` | the list of settings that the window draws |
+| `hooks/dials.ts` | his size, how often he does things and for how long: the steps there are to each |
+| `hooks/dialled.ts` | which of them were picked |
+| `hooks/settings.ts` | the list of everything there is to set |
+| `hooks/controls.tsx` | the Settings side of the window |
 | `hooks/window.tsx` | the wardrobe's window |
 | `hooks/planner.tsx` | its Schedule tab |
 | `hooks/schedule.ts` | the rules about time: what they wear when |
@@ -306,7 +311,7 @@ claude plugin test .                  # all his tests, in a few minutes
 
 Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`. One for out of usage is a scene of its own, so it also needs its place in `sceneOf` in `motion.ts`, in `scenes.ts` and in `RESTING` in `playbill.tsx`.
 
-To see yours, open his wardrobe in your copy, pick **Animations** and choose **Only this one** beside it. He does an idle every 40 seconds or so.
+To see yours, open his wardrobe in your copy, pick **Animations** and choose **Only this one** beside it. He does an idle every minute or so, or every 20 seconds if you pick that under **Settings**.
 
 Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
 

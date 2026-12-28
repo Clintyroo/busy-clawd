@@ -1,8 +1,9 @@
 import type { On } from 'claude-code'
 import { expect, mock } from 'claude-code/testing'
 
-import type { Act, Doing } from '../types'
+import type { Act, Dials, Doing } from '../types'
 import { greet, press, step as answer, typing } from './clicks'
+import { sillyChance } from './dials'
 import { begin, betweenOf, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { test } from './patient'
@@ -330,9 +331,13 @@ test('a working word of the terminal gets the one that goes with it, and any oth
   for (const word of ['Smooshing', undefined]) expect(new Set(Array.from({ length: 300 }, () => sillyFor('ponder', word))).has(0)).toBe(false)
 })
 
-test('about one think in six is a silly one', () => {
-  const many = Array.from({ length: 6000 }, () => maybeSilly('think')).filter(which => which !== undefined).length
-  expect(many > 800 && many < 1200).toBe(true)
+test('about one think in six is a silly one, or as many as were picked', () => {
+  const many = (dials: Dials): number => Array.from({ length: 6000 }, () => maybeSilly(sillyChance(dials), 'think')).filter(which => which !== undefined).length
+  const inSix = many({})
+  expect(inSix > 800 && inSix < 1200).toBe(true)
+  const inTwo = many({ silly: 2 })
+  expect(inTwo > 2800 && inTwo < 3200).toBe(true)
+  expect([many({ silly: 'never' }), many({ silly: 1 })]).toEqual([0, 6000])
 })
 
 test('each think is silly or not from beginning to end, nothing else ever is, and the desktop’s own words are not looked at', async ($, on) => {

@@ -5,7 +5,7 @@ import type { MockClock } from 'claude-code/testing'
 import type { Act, Doing } from '../types'
 import { actForTool } from './acts'
 import { IDLES } from './idles'
-import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, move, PAUSE_FOR, tick, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { test } from './patient'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, restOf, WIDTH } from './scenes'
@@ -21,6 +21,8 @@ const beside = (floatColumns: number) =>
   }) as const
 const WORK = ['command', 'reply', 'code', 'read', 'web', 'team'] as const
 const SCENES: Scene[] = ['idle', 'ponder', 'think', 'pause', 'done', 'sleep', ...WORK]
+/** How long he waits at his desk after an interruption before he gets up, in tenths of a second. */
+const PAUSE_FOR = 300
 
 const isInside = (parts: readonly Part[], width: number): boolean =>
   parts.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= width && y + h <= HEIGHT)
@@ -363,7 +365,7 @@ test('everyone blinks every three to seven seconds, unevenly, each in their own 
   }
 })
 
-test('his first idle comes four seconds after a response, and each next one forty seconds after the last', () => {
+test('his first idle comes four seconds after a response, and each next one a minute after the last', () => {
   // Celebrating first, or cut short with nothing to celebrate, or over because someone said no to a permission.
   for (const ending of ['done', 'idle', 'no'] as const) {
     const live = begin(at('reply'))
@@ -372,7 +374,7 @@ test('his first idle comes four seconds after a response, and each next one fort
     const starts: number[] = []
     const ends: number[] = []
     let wasIdling = false
-    for (let i = 1; i <= 1500 * 3; i++) {
+    for (let i = 1; i <= 2100 * 3; i++) {
       if (i % 3 === 0) tick(live)
       move(live, 0, false)
       const isIdling = live.idle !== undefined
@@ -382,7 +384,7 @@ test('his first idle comes four seconds after a response, and each next one fort
     }
     expect([ending, (starts[0] ?? 0) >= 36 && (starts[0] ?? 0) <= 50]).toEqual([ending, true])
     const gaps = starts.slice(1).map((t, i) => t - (ends[i] ?? 0))
-    expect(gaps.length >= 2 && gaps.every(gap => Math.abs(gap - 400) <= 2)).toBe(true)
+    expect(gaps.length >= 2 && gaps.every(gap => Math.abs(gap - 600) <= 2)).toBe(true)
   }
 })
 
