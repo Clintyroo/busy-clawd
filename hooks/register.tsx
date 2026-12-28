@@ -183,6 +183,11 @@ export const register: Register = on => {
       })
       report($, { is: 'listed', all })
     }
+    // Loops and reminders: how many wait, and whether they come again. What they say is in there as well, and never looked at.
+    if (e.session_crons !== undefined) {
+      const often = e.session_crons.filter(({ recurring }) => recurring).length
+      report($, { is: 'planned', once: e.session_crons.length - often, often })
+    }
 
     return next(e)
   })

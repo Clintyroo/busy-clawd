@@ -19,6 +19,8 @@ import type { Tiny } from './tiny'
 import { clock } from './spent'
 import type { Clock } from './spent'
 import { dress, sew } from './wardrobe'
+import { attendsTo, holdNote, standsWith, stick } from './note'
+import type { Note } from './note'
 
 export { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
 export type { Part } from './pixels'
@@ -756,6 +758,8 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known, tiny
     else r(q, top + 2 + ey, 1, 2, INK)
   })
 }
+/** Whether a scene has him at a computer, so that his eyes are turned toward it a little. */
+const isAtComputer = (scene: Scene): boolean => scene === 'think' || scene === 'pause' || scene === 'lost' || scene === 'nap' || isScreenAct(scene)
 export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(SCREENS, scene)
 
 /** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. `free` is how far there was to wander when he began. */
@@ -811,6 +815,8 @@ export type Between = {
   clock?: Clock | undefined
   rung?: number | undefined
   guests?: readonly [Look, Look]
+  /** The note on his forehead, while a loop or a reminder waits. */
+  note?: Note | undefined
 }
 
 /**
@@ -829,6 +835,9 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   paint.origin = his + LEFT
   paint.drop = down
   dress(between.outfit, between.cap)
+  const { note } = between
+  const [notes, noteAt] = [attendsTo(note), isAtComputer(scene) ? 10 : 8]
+  if (note !== undefined) stick(note, noteAt)
   /** A screen he is only looking at: at rest, with a cursor waiting. */
   const resting = (x: number, y: number, w: number, h: number, what: Shown | undefined): void =>
     what === undefined ? blank(x, y, w, h, t) : what.act === 'zeds' ? zeds(x, y, w, h, what.t) : SCREENS[what.act](x, y, w, h, restOf(what), crew, t)
@@ -870,7 +879,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const refusing = no && { aside: false, ex: no.ex }
   paint.lean = no?.lean ?? 0
   const isNews = between.leftOn?.news !== undefined
-  if (scene === 'think' || scene === 'pause' || scene === 'lost') {
+  if (notes !== undefined && !isAtComputer(scene)) standsWith(notes)
+  else if (scene === 'think' || scene === 'pause' || scene === 'lost') {
     const beat = hisBeat ?? 0
     const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
     if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
@@ -884,6 +894,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       isPressing: off > 0 && off < 0.4,
       isThinking: scene === 'think',
       screen: covering((x, y, w, h) => resting(x, y, w, h, shown)),
+      ...(notes && { ex: notes.isSquinting ? 1 : notes.ex, ey: notes.isSquinting ? (paint.isCoarse ? 0 : -2) : notes.ey, look: notes.look, low: [14 * notes.hands, 14 * notes.hands] as const }),
       ...refusing,
       ...(staged && attending(staged)),
     })
@@ -964,6 +975,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   // Over a letter that takes him long.
   if (staged?.thought !== undefined) thoughtAt(hisBeat ?? 0, staged.thought.t, staged.thought.size)
   sew()
+  if (note !== undefined) holdNote(note, noteAt)
   if (between.leftOn !== undefined) leftOn(between.leftOn)
   // In front of the little terminal, as it is of his monitor. At his computer and at the bar it is drawn with the rest.
   if (between.clock !== undefined && (scene === 'flop' || scene === 'spent' || scene === 'sleep')) clock(between.clock)

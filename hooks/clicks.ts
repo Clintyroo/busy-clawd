@@ -1,7 +1,7 @@
 import type { ClientPointerEvent } from 'claude-code'
 
 import { IDLES } from './idles'
-import { FRAMES_PER_TICK, hasMoment, isAway, isNapping, timeOf, wake } from './motion'
+import { FRAMES_PER_TICK, hasMoment, isAtNote, isAway, isNapping, timeOf, wake } from './motion'
 import type { Live } from './motion'
 import { LIES } from './nap'
 import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, miniEyes, paint, put } from './pixels'
@@ -109,7 +109,7 @@ const restOfMini = (id: number, now: number): number => {
 const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const { him } = of(live)
   // Nor once there is something else for him to do: he is finishing off already, or about to shake his head.
-  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || live.scene === 'done') return
+  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || live.scene === 'done' || isAtNote(live)) return
   const isAsleep = live.scene === 'sleep'
   // Work that has just come in gets him up by itself.
   if (isAsleep && live.wanted !== 'sleep') return

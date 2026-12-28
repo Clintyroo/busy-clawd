@@ -218,6 +218,22 @@ test('loaded afresh he picks up where he was', () => {
   expect([mail?.map(({ id }) => id), refusals]).toEqual([[1, 2], 2])
 })
 
+test('there is a note while anything waits for its time, through `/clear` and a reload, until the last of it has gone off', () => {
+  const says = (mind: Mind): [boolean, number | undefined] => [doingOf(mind).note === true, doingOf(mind).calls]
+  const both = after(...BUSY, { is: 'planned', once: 1, often: 1 }, ends())
+  expect(says(both)).toEqual([true, undefined])
+  expect(hear(both, { is: 'planned', once: 1, often: 1 }, GIVEN)).toBe(both)
+  // Which of them it was isn't said. One that comes again stays.
+  expect(says(from(both, asked('schedule'), asked('schedule')))).toEqual([true, 2])
+  const once = from(both, { is: 'planned', once: 2, often: 0 })
+  expect([asked('schedule'), asked('schedule', { isMeanwhile: true })].map(goesOff => says(from(once, goesOff)))).toEqual([[true, 1], [true, 1]])
+  expect(says(from(once, asked('schedule'), asked('schedule')))).toEqual([false, 2])
+  expect(says(from(once, asked('schedule'), asked('schedule'), asked('schedule')))).toEqual([false, 2])
+  expect(says(from(once, asked('person'), asked('note')))).toEqual([true, undefined])
+  expect(says(from(once, 'startsOver'))).toEqual([true, undefined])
+  expect(says(after({ is: 'reloaded', last: doingOf(from(once, asked('schedule'))) }))).toEqual([true, 1])
+})
+
 const generator = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -263,6 +279,7 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
     () => ({ is: 'over', id, how: one(['completed', 'failed', 'stopped']) }),
     () => ({ is: 'started', ids: [id] }),
     () => ({ is: 'word', word: one(['Juggling', 'Thinking', '']) }),
+    () => ({ is: 'planned', once: Math.floor(random() * 3), often: Math.floor(random() * 2) }),
   ]
   // What he waits for comes as well, sooner or later.
   const due = waitsOf(mind).flatMap(some => Object.values(some))

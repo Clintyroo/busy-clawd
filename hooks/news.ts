@@ -82,3 +82,7 @@ export type News =
   | { is: 'over'; id: string; how: How }
   /** Nothing was heard of any of a kind for so long that it is as good as over. */
   | { is: 'forgotten'; kind: string }
+
+  // ---- What waits for its time ----
+  /** All the loops and reminders there are: how many that go off once, and how many that do so again and again. */
+  | { is: 'planned'; once: number; often: number }

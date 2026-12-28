@@ -70,6 +70,8 @@ export type Mind = {
   team: Team
   line: Line
   aside: Aside
+  /** How many loops and reminders wait: those that go off once, and those that do so again and again. */
+  planned: { once: number; often: number }
 }
 /** Those of which he is only told how many there were so far, and by which name. A reload goes on counting from there. */
 const COUNTED = [
@@ -77,6 +79,8 @@ const COUNTED = [
   ['headshake', 'refusals'],
   // Something that is being watched has news.
   ['news', 'news'],
+  // A loop or a reminder went off, and there was a note about it.
+  ['goesOff', 'calls'],
 ] as const
 type Happening = { is: 'message'; way: Mail['way']; to?: number } | { is: (typeof COUNTED)[number][0] }
 export type Moment = { id: number } & Happening
@@ -102,6 +106,7 @@ export const AT_FIRST: Mind = {
   team: NOBODY,
   line: OPEN_LINE,
   aside: NOTHING_ASIDE,
+  planned: { once: 0, often: 0 },
 }
 
 // ---- What he does ----
@@ -116,6 +121,15 @@ const FIRST: readonly (readonly [act: Act, isSo: (mind: Mind) => boolean])[] = [
   ['reply', mind => mind.main === 'team' && !isAnyoneAtWork(mind)],
 ]
 export const actOf = (mind: Mind): Act => FIRST.find(([, isSo]) => isSo(mind))?.[0] ?? mind.main
+
+/** Whether a loop or a reminder waits. */
+const isPlanned = ({ planned: { once, often } }: Mind): boolean => once + often > 0
+/** One of them goes off. Which one isn't said: one of those that come again if there is any, and those stay. The list at the end of the response puts it right. */
+const goesOff = (mind: Mind): Mind => {
+  const { once, often } = mind.planned
+
+  return isPlanned(mind) ? { ...happens(mind, { is: 'goesOff' }), planned: { once: often > 0 ? once : once - 1, often } } : mind
+}
 
 const thinking = ({ isAtDesk }: Mind): Act => (isAtDesk ? 'think' : 'ponder')
 /** What is left for him when something ends: a tool of his own first, then what he is writing, and only then his agents. */
@@ -150,6 +164,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(line.spent !== undefined && { spent: line.spent }),
     ...(copy > 0 && { copy }),
     ...(tiny.length > 0 && { tiny }),
+    ...(isPlanned(mind) && { note: true as const }),
   }
 }
 /** All that he waits for meanwhile. */
@@ -170,7 +185,7 @@ const sitsDown = (mind: Mind, given: Given): Mind => {
   if (mind.isAtDesk) return mind
   const isThere = isTicked(COMPUTER, computerAt(mind.computer), given.chosen)
 
-  return { ...mind, isAtDesk: true, main: mind.main === 'ponder' ? 'think' : mind.main, computer: isThere ? mind.computer : anotherComputer(mind.before, given) }
+  return { ...mind, isAtDesk: true, main: mind.main === 'ponder' ? 'think' : mind.main, ...(mind.writes === 'ponder' && { writes: 'think' as const }), computer: isThere ? mind.computer : anotherComputer(mind.before, given) }
 }
 /** What comes of what he does now, whatever the news was. */
 const settles = (mind: Mind, given: Given): Mind => {
@@ -274,7 +289,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     // ---- A response ----
     case 'asked': {
       const { by, over } = news
-      const now = { ...mind, byTheWay: mind.byTheWay.filter(id => !over.includes(id)) }
+      const was = by === 'schedule' ? goesOff(mind) : mind
+      const now = { ...was, byTheWay: mind.byTheWay.filter(id => !over.includes(id)) }
       // A session that begins with something scheduled was only opened for it, so there it is as good as a message.
       const isByItself = by === 'schedule' ? mind.endedAt !== undefined : by === 'note' && (news.isOngoing || (over.length > 0 && over.every(id => mind.byTheWay.includes(id))))
       // Somebody has written in the middle of it, or something has ended, and Claude answers that as well. It may only just be coming up.
@@ -298,9 +314,9 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return { ...mind, wasToldNo: true }
     // Nothing of the last conversation goes on, but for what runs beside him, and agents that are on the list of this one as well.
     case 'startsOver': {
-      const { computer, before, task, last, silly, word, moments, isCompacted, endedAt, copy, team, line, aside } = mind
+      const { computer, before, task, last, silly, word, moments, isCompacted, endedAt, copy, team, line, aside, planned } = mind
 
-      return { ...AT_FIRST, computer, before, task, last, silly, word, moments, isCompacted, endedAt, copy, team: startsOver(team), line: { ...OPEN_LINE, spent: line.spent }, aside }
+      return { ...AT_FIRST, computer, before, task, last, silly, word, moments, isCompacted, endedAt, copy, team: startsOver(team), line: { ...OPEN_LINE, spent: line.spent }, aside, planned }
     }
     // He picks up where he was, but counts his agents afresh.
     case 'reloaded': {
@@ -308,7 +324,8 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...COUNTED.map(([is, name]) => ({ is, id: news.last[name] ?? 0 })).filter(({ id }) => id > 0)]
 
       // What an older version left there may still be the bars, which are no work of his.
-      return { ...mind, computer, before: computer, moments, copy: copy + 1, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
+      // How many wait he only hears at the end of the next response, but that something does is known.
+      return { ...mind, computer, before: computer, moments, copy: copy + 1, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
     }
 
     // ---- His own work ----
@@ -412,6 +429,13 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return withAside(mind, endsOne(mind.aside, news.id, news.how))
     case 'forgotten':
       return withAside(mind, forgetsAll(mind.aside, news.kind))
+
+    // ---- What waits for its time ----
+    case 'planned': {
+      const { once, often } = news
+
+      return once === mind.planned.once && often === mind.planned.often ? mind : { ...mind, planned: { once, often } }
+    }
   }
 }
 /** Takes in what has happened. If the very same mind comes back, nothing has changed. Another one may still know just the same. */
