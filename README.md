@@ -155,6 +155,7 @@ Tell Claude what you'd like:
 A few seconds later it is in the same window, marked "(yours)": a costume for him and for the minis, in favourites and in the schedule, an animation with its tick. No restart.
 
 - **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The window says where that is on your computer. Updates never touch it.
+- **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It dresses all six at once, under Teams, and can be scheduled like the others.
 - **To give one to a friend,** send the file. It goes into the same folder there.
 - **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, the window says what, and everything else is still there.
 - **Claude Code asks you** before it writes there, as it does for anything in that folder.
@@ -291,6 +292,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/own.ts` | what people made themselves: where the folder is, what is in it, and what Claude is told as it writes one |
 | `hooks/format.ts`, `json.ts` | what may be in such a file, and the sentence that says what is wrong with it |
 | `hooks/tailor.ts` | makes something to wear of a costume in a file |
+| `hooks/teams.ts` | puts a team in a file together |
 | `hooks/puppet.ts` | plays an animation in a file |
 | `hooks/parcel.ts` | how that gets to his drawing |
 | `hooks/proof.ts` | the drawing and the picture that Claude gets of it |

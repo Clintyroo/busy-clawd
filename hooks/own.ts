@@ -2,16 +2,18 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look } from '../types'
-import { actFrom, costumeFrom, hintsFor, hintsForAct, isOwn, MOST_TEXT, ownId } from './format'
-import type { Act, Costume, Found } from './format'
+import { actFrom, hintsForAct, isOwn, isTeam, MOST_TEXT, ownId, wearableFrom } from './format'
+import type { Act, Costume, Found, Team } from './format'
 import { plain } from './json'
 import { isAsking, stampOf } from './parcel'
 import type { Handed, Parcel } from './parcel'
-import { lettersOf, sheetOf, sheetOfAct } from './proof'
+import { lettersOf, sheetOf, sheetOfAct, sheetOfTeam } from './proof'
 import { KIND_OF, teach } from './puppet'
 import { tickedOf } from './repertoire'
 import type { Chosen } from './repertoire'
-import { hangUp } from './tailor'
+import { hangUp, hintsFor } from './tailor'
+import { gather, namesFor } from './teams'
+import type { Crew } from './crews'
 import { WARDROBE } from './wardrobe'
 
 /**
@@ -40,16 +42,16 @@ export type KindOfFile = (typeof KINDS_OF_FILE)[number]
 
 /** Files looked at in each folder, by their names. */
 const MOST_FILES = 100
-/** One that nothing can be made of, and why. */
-export type Broken = { kind: KindOfFile; file: string; says: string }
-export type Own = { folder: string; costumes: Readonly<Record<string, Costume>>; acts: Readonly<Record<string, Act>>; broken: readonly Broken[] }
-let own: Own = { folder: '', costumes: {}, acts: {}, broken: [] }
+/** One that nothing can be made of, and why. A team `isThere` all the same if only something that it names isn't. */
+export type Broken = { kind: KindOfFile; file: string; says: string; isThere?: boolean }
+export type Own = { folder: string; costumes: Readonly<Record<string, Costume>>; teams: Readonly<Record<string, Crew>>; acts: Readonly<Record<string, Act>>; broken: readonly Broken[] }
+let own: Own = { folder: '', costumes: {}, teams: {}, acts: {}, broken: [] }
 /** What is there by now, for where nothing can be waited for. */
 export const ownHere = (): Own => own
 /** Changes whenever something else is there, so that whatever is drawn by it is drawn again. */
 const seen = atom({ plugin: 'busy-clawd', key: 'own' } as const, '')
 
-type Read = Found<Costume> | Found<Act>
+type Read = Found<Costume | Team> | Found<Act>
 /** What was made of each file, and how it stood then. Only one that was changed since is read again. */
 let made = new Map<string, { as: string; found: Read }>()
 let last: string | undefined
@@ -72,7 +74,7 @@ async function readOne($: EngineInterface, kind: KindOfFile, path: string, { siz
   if (size > MOST_TEXT * 4) return { wrong: `it is too long: ${MOST_TEXT} characters is the most` }
   const text = await $.fs.read(path).catch(() => undefined)
 
-  return text === undefined ? { wrong: 'it can’t be opened' } : (kind === 'costumes' ? costumeFrom : actFrom)(text)
+  return text === undefined ? { wrong: 'it can’t be opened' } : (kind === 'costumes' ? wearableFrom : actFrom)(text)
 }
 
 let looking: Promise<void> | undefined
@@ -81,8 +83,8 @@ export async function lookAtOwn($: EngineInterface, isDrawing = false): Promise<
   looking ??= look($).finally(() => (looking = undefined))
   await looking
   // Nothing can be told while something is being drawn, but what is drawn then has it already. Whoever has nothing of their own is told nothing.
-  const { costumes, acts, broken } = own
-  const now = [costumes, acts, broken].every(all => Object.keys(all).length === 0) ? '' : (last ?? '')
+  const { costumes, teams, acts, broken } = own
+  const now = [costumes, teams, acts, broken].every(all => Object.keys(all).length === 0) ? '' : (last ?? '')
   if (!isDrawing && (await read($, seen)) !== now) await update($, seen, () => now)
 }
 async function look($: EngineInterface): Promise<void> {
@@ -91,10 +93,12 @@ async function look($: EngineInterface): Promise<void> {
   const now = stampOf(JSON.stringify([folder, all]))
   if (now === last) return
   const next: typeof made = new Map()
-  const [costumes, acts, broken]: [Record<string, Costume>, Record<string, Act>, Broken[]] = [{}, {}, []]
+  const [wearables, acts, broken]: [Record<string, Costume | Team>, Record<string, Act>, Broken[]] = [{}, {}, []]
+  /** The files they are from, for what is said about a team. */
+  const fileOf: Record<string, string> = {}
   for (const { kind, files } of all) {
     if (files.length > MOST_FILES) broken.push({ kind, file: `${files.length} files`, says: `only the first ${MOST_FILES} by name are looked at` })
-    const into: Record<string, unknown> = kind === 'costumes' ? costumes : acts
+    const into: Record<string, unknown> = kind === 'costumes' ? wearables : acts
     for (const { name, as, ...file } of files.slice(0, MOST_FILES)) {
       const path = `${folder}/${kind}/${name}`
       const id = ownId(name.replace(/\.json$/i, '').normalize('NFC').toLowerCase())
@@ -106,14 +110,22 @@ async function look($: EngineInterface): Promise<void> {
         const found = before?.as === as ? before.found : await readOne($, kind, path, file)
         next.set(path, { as, found })
         if ('wrong' in found) no(found.wrong)
-        else into[id] = found.is
+        else {
+          into[id] = found.is
+          if (kind === 'costumes') fileOf[id] = plain(name, 60)
+        }
       }
     }
   }
   made = next
-  own = { folder, costumes, acts, broken }
-  last = now
+  const read = Object.entries(wearables)
+  const costumes = Object.fromEntries(read.flatMap(([id, one]) => (isTeam(one) ? [] : [[id, one]])))
   hangUp(costumes)
+  // Only now is it known who there is for a team.
+  const { teams, missing } = gather(Object.fromEntries(read.flatMap(([id, one]) => (isTeam(one) ? [[id, one]] : []))))
+  missing.forEach(({ id, says }) => broken.push({ kind: 'costumes', file: fileOf[id] ?? id, says, isThere: true }))
+  own = { folder, costumes, teams, acts, broken }
+  last = now
   teach(acts)
 }
 
@@ -185,10 +197,11 @@ async function lookOver($: EngineInterface, path: string): Promise<string | unde
   if (kind === undefined) return undefined
   await lookAtOwn($).catch(() => undefined)
   const file = path.split(/[\\/]/).at(-1) ?? ''
-  const wrong = own.broken.find(one => one.kind === kind && one.file === plain(file, 60))
+  const about = own.broken.filter(one => one.kind === kind && one.file === plain(file, 60))
+  const wrong = about.find(({ isThere }) => isThere !== true)
   if (wrong !== undefined) return `busy-clawd can’t use this file yet. ${wrong.says}`
   const id = ownId(file.replace(/\.json$/i, '').normalize('NFC').toLowerCase())
-  const [costume, act] = [own.costumes[id], own.acts[id]]
+  const [costume, team, act] = [own.costumes[id], own.teams[id], own.acts[id]]
   const picture = tidy(`${folder}/pictures/${file.replace(/\.json$/i, '')}.png`)
   const keep = (bytes: string): Promise<string> => $.fs.write(picture, { base64: bytes }).then(() => `A picture of it is in ${picture}`, () => '')
   if (kind === 'costumes' && costume !== undefined) {
@@ -196,6 +209,11 @@ async function lookOver($: EngineInterface, path: string): Promise<string | unde
     const saved = await keep(sheetOf(look))
 
     return ['busy-clawd has it, and nothing is wrong with it.', ...hintsFor(costume), 'This is him in it, a letter for each of his pixels (x is his skin, i his eyes):', ...lettersOf(look, costume.colors), saved && `${saved}: from the front and the back, at his computer and on a mini, on dark and on light.`].filter(Boolean).join('\n')
+  }
+  if (kind === 'costumes' && team !== undefined) {
+    const saved = await keep(sheetOfTeam(team))
+
+    return [about.length === 0 ? 'busy-clawd has it, and nothing is wrong with it.' : 'busy-clawd has it, but not all of it is there.', ...about.map(({ says }) => says), ...namesFor(about.map(({ says }) => says)), saved && `${saved}, on dark and on light.`].filter(Boolean).join('\n')
   }
   if (kind === 'animations' && act !== undefined) {
     const { turns } = KIND_OF[act.when]

@@ -66,11 +66,13 @@ async function copyPath($: EngineInterface, kind: KindOfFile, path: string, surf
   $.ui.toast(isCopied ? 'The path of your folder is copied' : `Your folder is ${path}`)
 }
 /** What there is to say on this page, or nothing on one that has nothing to do with it. */
-export function stallFor($: EngineInterface, { folder, costumes, acts, broken }: Own, kind: KindOfFile | undefined, surface: RenderSurface): Stall | undefined {
-  if (kind === undefined || folder === '') return undefined
+export function stallFor($: EngineInterface, { folder, costumes, teams, acts, broken }: Own, page: KindOfFile | 'teams' | undefined, surface: RenderSurface): Stall | undefined {
+  // Beside the teams there is nothing to say to whoever has none of their own.
+  if (page === undefined || folder === '' || (page === 'teams' && Object.keys(teams).length === 0 && !broken.some(one => one.kind === 'costumes'))) return undefined
+  const kind = page === 'teams' ? 'costumes' : page
   const path = `${folder}${folder.includes('\\') ? '\\' : '/'}${kind}`
-  const its = broken.filter(one => one.kind === kind).map(({ file, says }) => `${file} is left out: ${says}`)
-  const isAny = Object.keys(kind === 'costumes' ? costumes : acts).length > 0
+  const its = broken.filter(one => one.kind === kind).map(({ file, says, isThere }) => (isThere === true ? `${file}: ${says}` : `${file} is left out: ${says}`))
+  const isAny = Object.keys(kind === 'costumes' ? { ...costumes, ...teams } : acts).length > 0
 
   return {
     says: isAny || its.length > 0 ? 'Yours are in' : `Make your own: ask Claude for ${kind === 'costumes' ? 'a costume' : 'an animation'} for busy-clawd, or put a file in`,

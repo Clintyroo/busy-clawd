@@ -3,8 +3,8 @@ import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look } from '../types'
-import { actFrom, costumeFrom, hintsFor, hintsForAct, isOwn, LASTS } from './format'
-import type { Act, Costume } from './format'
+import { actFrom, costumeFrom, hintsForAct, isOwn, isTeam, LASTS, wearableFrom } from './format'
+import type { Act, Costume, Team } from './format'
 import { CREWS } from './crews'
 import { IDLE, IDLES } from './idles'
 import { plain, readJson, Wrong } from './json'
@@ -14,11 +14,13 @@ import { handOver, lookAtOwn, ownFolder, ownFor, ownHere } from './own'
 import { test } from './patient'
 import { HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
 import type { Part } from './pixels'
-import { lettersOf, sheetOf, sheetOfAct } from './proof'
+import { lettersOf, sheetOf, sheetOfAct, sheetOfTeam } from './proof'
 import { teach } from './puppet'
 import { pickPlace, tickedOf } from './repertoire'
 import { CHEER, frame } from './scenes'
-import { hangUp } from './tailor'
+import { timetableFrom } from './schedule'
+import { hangUp, hintsFor } from './tailor'
+import { gather, namesFor } from './teams'
 import { dress, everyoneFrom, isSameEveryone, NOBODY, WARDROBE } from './wardrobe'
 
 // What people make themselves: a file can do nothing but draw, a broken one takes nothing else with it, and a simple picture
@@ -188,6 +190,90 @@ test('his eyes stay in the hole of a hood, and from behind it is closed', () =>
     expect(on?.[4]).toBe('#62b96c')
   }))
 
+/** Hair that comes down to a point between his eyes, with one side longer than the other. */
+const FRINGE = {
+  down: 9,
+  picture: ['.....mmmmmmmmmmmmmm.....', '..mmmmmmmmmmmmmmmmmmmm..', 'mmmmmmmmmmmmmmmmmmmmmmmm', 'mmmmmmmmmmmmmmmmmmmmmmmm', 'mmmm..mmmmmmmmmmmm..mmmm', 'mm.....mmmmmmmmm....mmmm', 'm.......mmmmmmm......mmm', 'm........mmmmm........mm', 'm.........mmm.........mm', '..........mm...........m'],
+}
+/** Where his left eye is on him, how far apart the two are, and how high up, for every picture that he looks ahead or about in. */
+const eyesIn = (parts: readonly Part[]): readonly [x: number, y: number, apart: number] | undefined => {
+  const at = parts.findLastIndex(([, , w, , color]) => w === 24 && color === '#d97757')
+  const [left, right] = parts.slice(at).filter(([, , w, h, color]) => w === 2 && h === 4 && color === '#1f1e1d')
+  const [x = 0, y = 0] = parts[at] ?? []
+
+  return at === -1 || left === undefined || right === undefined ? undefined : [left[0] - x, left[1] - y, right[0] - left[0]]
+}
+test('a strand of hair between his eyes leaves them where they are, and from behind his hair is closed', () =>
+  withOwn({ 'own:fringe': costume({ hat: FRINGE }), 'own:said': costume({ hat: { ...FRINGE, picture: FRINGE.picture.map(row => row.replace(/^.{8}/, 'mmmmmmmm')), eyes: [3, 20, 3, 9] } }), 'own:hood': costume({ hat: HOOD }) }, {}, () => {
+    expect(WARDROBE.hat['own:fringe']?.view).toEqual([1, 21, Infinity, 3])
+    // What it says itself counts, whatever the picture is like.
+    expect(WARDROBE.hat['own:said']?.view).toEqual([3, 21, 10, 3])
+    // One that is open all the way across is as it was.
+    expect(WARDROBE.hat['own:hood']?.view).toEqual([2, 22, Infinity, 2])
+    const outfit: Look = { hat: 'own:fringe' }
+    expect(eyesIn(frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { outfit }))).toEqual([4, 4, 14])
+    for (const [which, { lasts }] of IDLES.slice(0, 27).entries())
+      for (let t = 0; t < lasts; t += 4) {
+        const [bare, his] = [{}, outfit].map(one => eyesIn(frame('idle', 0, 0, undefined, undefined, 0, { which, t }, false, { outfit: one })))
+        if (bare === undefined || his === undefined) continue
+        // Only looking up or to the side he can't go as far, or his eyes would be in the hair there.
+        expect([which, t, his[1]]).toEqual([which, t, Math.max(3, bare[1])])
+        expect(Math.abs(his[0] - bare[0]) <= 2).toBe(true)
+      }
+    const back = frame('idle', 0, 0, undefined, undefined, 0, { which: IDLES.findIndex(({ id }) => id === 'turn'), t: 20 }, false, { outfit })
+    const on = (x: number, y: number): string | undefined => back.findLast(([left, top, w, h]) => left <= LEFT + 12 + x && left + w > LEFT + 12 + x && top <= 28 + y && top + h > 28 + y)?.[4]
+    expect([on(3, 5), on(12, 5), on(20, 5)]).toEqual(['#8fd0b1', '#8fd0b1', '#8fd0b1'])
+  }))
+
+test('the hint about his eyes goes by what is beside them, in front of whatever else there is', () => {
+  const dark = { down: 12, picture: Array<string>(16).fill('k'.repeat(24)) }
+  const eyes = { on: 'eyes', picture: Array<string>(4).fill(`YYYY${'.'.repeat(10)}YYYY`) }
+  const says = (parts: object): string => hintsFor(costume(parts)).join()
+  expect(says({ hat: dark })).toContain('so is what is on both sides of them')
+  // With eyes of another color in front of that they can be seen.
+  expect(says({ hat: dark, accessory: eyes })).not.toContain('both sides of them')
+  expect(says({ hat: { down: 9, picture: Array<string>(12).fill('r'.repeat(24)) } })).toContain('pushed down')
+  expect(hintsFor(costume({ hat: FRINGE }))).toEqual([])
+})
+
+// ---- A team ----
+
+const teamFrom = (team: object): Team => {
+  const is = got(wearableFrom(JSON.stringify({ name: 'The gang', team })))
+  if (!isTeam(is)) throw new Error('that is no team')
+  return is
+}
+test('a team stands with the others: him and as many minis as there are, which take turns, each in a costume or in single things', () =>
+  withOwn(THINGS, {}, () => {
+    const before = Object.keys(CREWS)
+    const { teams, missing } = gather({ 'own:gang': teamFrom({ him: 'All', minis: ['suit.json', { hat: 'chefs hat', clothes: 'own-is-not-there', accessory: 'held' }] }) })
+    const [suit, mixed]: [Look, Look] = [{ clothes: 'own:suit' }, { hat: 'chef', accessory: 'own:held' }]
+    expect(teams['own:gang']).toEqual({ name: 'The gang', him: { hat: 'own:all', clothes: 'own:all', accessory: 'own:all' }, minis: [suit, mixed, suit, mixed, suit] })
+    expect(missing).toEqual([{ id: 'own:gang', says: 'there is no clothes “own-is-not-there”, so mini 2 goes without' }])
+    expect([namesFor(missing.map(({ says }) => says)).join().includes('Chef’s jacket'), namesFor([])]).toEqual([true, []])
+    expect(Object.keys(CREWS)).toEqual([...before, 'own:gang'])
+    expect(sheetOfTeam(teams['own:gang'] ?? NOBODY).startsWith('iVBORw0KGgo')).toBe(true)
+    // It is scheduled as any other, as it is by now, and one whose file is away is as it was, and is still that team.
+    const entry = { id: 'e1', isOn: true, crew: 'own:gang', everyone: worn({ hat: 'own:hat' }), from: 0, to: 48, days: [1] }
+    expect(timetableFrom({ entries: [entry] }).entries[0]?.everyone.him).toEqual({ hat: 'own:all', clothes: 'own:all', accessory: 'own:all' })
+    gather({})
+    expect(Object.keys(CREWS)).toEqual(before)
+    expect(timetableFrom({ entries: [entry] }).entries[0]).toMatchObject({ crew: 'own:gang', everyone: worn({ hat: 'own:hat' }) })
+  }))
+
+test('whoever is to wear a costume that is not there has nothing on, and it says what is wrong with a team', () => {
+  const { teams, missing } = gather({ 'own:gang': teamFrom({ him: 'nobody', minis: [{ hat: 'Top hat' }] }) })
+  gather({})
+  expect([teams['own:gang']?.him, missing]).toEqual([{}, [{ id: 'own:gang', says: 'there is no costume “nobody”, so he has nothing on' }]])
+  const wrong = (all: object): string => wrongIn(wearableFrom(JSON.stringify({ name: 'It', ...all })))
+  expect(wrong({ team: { him: 'a', minis: [] } })).toBe('team: minis has to be a list of one to 5')
+  expect(wrong({ team: { him: 'a', minis: ['a', 'a', 'a', 'a', 'a', 'a'] } })).toBe('team: minis has to be a list of one to 5')
+  expect(wrong({ team: { minis: ['a'] } })).toContain('team: him has to be the name of a costume file')
+  expect(wrong({ team: { him: { hut: 'a' }, minis: ['a'] } })).toBe('team: him: there is no “hut”, only hat, clothes, accessory')
+  expect(wrong({ team: { him: 'a', minis: ['a'] }, hat: HAT })).toBe('there is no “hat”, only name, team')
+  expect(wrong({ hat: { ...HAT, eyes: [2, 9, 3, 8] } })).toBe('hat: eyes leaves them no room: they need 14 columns and 4 rows')
+})
+
 test('one whose file is gone is as if there was nothing in that slot, but it stays picked', () => {
   const picked = everyoneFrom({ him: { hat: 'own:hat', clothes: 'suit' }, minis: [{ hat: 'own:hat' }, {}, {}, {}, {}] })
   expect([picked.him.hat, picked.minis[0].hat]).toEqual(['own:hat', 'own:hat'])
@@ -293,7 +379,7 @@ test('Claude is told how it looks, in letters and in a picture, and what could b
     expect(new Set(letters.map(row => row.length)).size).toBe(1)
     expect([letters[0]?.includes('rrrr'), letters.some(row => row.includes('ii'))]).toEqual([true, true])
     for (const sheet of [sheetOf({ hat: 'own:hood', clothes: 'own:suit' }), sheetOfAct('waiting', IDLES.length - 1), sheetOfAct('finished', CHEER.turns.length - 1)]) expect([sheet.startsWith('iVBORw0KGgo'), sheet.length < 40_000]).toEqual([true, true])
-    expect(hintsFor(costume({ clothes: { up: 10, picture: Array<string>(16).fill('k'.repeat(24)) } })).join()).toContain('something dark is right behind them')
+    expect(hintsFor(costume({ clothes: { up: 10, picture: Array<string>(16).fill('k'.repeat(24)) } })).join()).toContain('so is what is on both sides of them')
     expect(hintsFor(costume({ hat: HOOD }))).toEqual([])
     expect(hintsForAct(act({ things: { far: { picture: ['rr'] } }, steps: [{ takes: 9, move: { far: [-20, 0] } }, { takes: 1, move: { far: [40, 0] } }] })).join()).toContain('looks like a jump')
   }))
@@ -369,6 +455,29 @@ test('a file in the folder is in the wardrobe, marked as yours, and a broken one
   await $.turn.start({ text: 'x', turnId: 't1' } as never).catch(() => undefined)
   await clock.advance(100)
   expect(read).toHaveLength(3)
+  await ui.unmount()
+})
+
+test('a team in a file is a card under Teams, marked as yours, and it can be put on and is what a favourite of it is called', async ($, on) => {
+  const files: Files = new Map([
+    [`${FOLDER}/costumes/bee.json`, file({ name: 'Bee', hat: HAT, clothes: SUIT })],
+    [`${FOLDER}/costumes/hive.json`, file({ name: 'The hive', team: { him: 'bee', minis: ['bee', 'wasp'] } })],
+  ])
+  const { clock, kept } = engine(on, files)
+  await start($)
+  await clock.advance(100)
+  const ui = await $.ui.mount(wardrobe)
+  const says = async (): Promise<string> => JSON.stringify([await ui.findAll({ type: 'Button' }), await ui.findAll({ type: 'Text' })])
+  await ui.press({ key: 'tab-crews' })
+  const teams = await says()
+  expect([teams.includes('The hive (yours)'), teams.includes('hive.json: there is no costume “wasp”, so mini 2 has nothing on'), teams.includes('Pirates')]).toEqual([true, true, true])
+  await ui.press({ key: 'crew-own:hive' })
+  await clock.advance(100)
+  const bee: Look = { hat: 'own:bee', clothes: 'own:bee' }
+  expect(kept.get('outfit')).toEqual({ him: bee, minis: [bee, {}, bee, {}, bee] })
+  await ui.press({ key: 'star' })
+  await ui.press({ key: 'tab-favourites' })
+  expect((await says()).includes('The hive (yours)')).toBe(true)
   await ui.unmount()
 })
 

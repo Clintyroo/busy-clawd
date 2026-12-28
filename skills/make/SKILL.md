@@ -69,12 +69,23 @@ Colors: `r` red `R` dark red `e` light red `a` orange `A` dark orange `o` gold `
 `name`, and one, two or all three of the parts. All rows of a picture are as long as each other: count them. Pictures are put in the middle of him.
 
 - **hat**: up to 36 wide. `down` says how many of its last rows come down over his head (1 if left out); the others stand above it, at most 10. For a hood, a helmet or a veil have
-  more come down and leave a hole of dots for his eyes: at least columns 2 to 21, rows 3 to 8.
+  more come down and leave a hole of dots for his eyes: at least columns 2 to 21, rows 3 to 8. A fringe may hang down between his eyes, if columns 3 to 6 and 17 to 20 are free from row 3 on. Should they
+  still end up in the wrong place, `"eyes": [2, 21, 3, 8]` says where they may be: from which column to which, and from which row to which.
 - **clothes**: 24 wide, or up to 30 if they reach out at his sides. The first row is at his collar. He shows 6 rows, and the last goes on downward. `sleeves` is a letter, or `""` for none;
   left out, it is the letter at the left end of the first row. For something with a hood `up` starts it that many rows higher: 10 is the top of his head.
 - **accessory**: `on` is `eyes` (glasses, with a hole for each eye), `nose` (below his eyes: a beard, a snout), `neck` (a tie, a scarf), `hand` (it stands on his hand, up to 10 wide and 16 high) or
   `back` (one wing, the left one; the other is its mirror). `down` moves it lower, or higher with a minus.
 - `back` in a hat or in clothes is a picture of the same size, from behind. Leave it out unless something would look wrong there, such as a face.
+
+## A team
+
+Him and his minis, dressed at once. It goes where the costumes go, after them:
+
+```json
+{ "name": "Garden party", "team": { "him": "gardener", "minis": ["beekeeper", { "hat": "Straw hat", "clothes": "Dungarees", "accessory": "gardener" }] } }
+```
+
+Each is the name of a costume file, or of single things as the wardrobe calls them or from a costume file. One to five minis; fewer than five take turns.
 
 ## An animation
 
@@ -112,5 +123,5 @@ is there all day. Whatever he holds moves in the same step as his arm. Nothing g
 
 1. Look at the drawing in the answer: is it clear what it is? Are his eyes free? Is it in the middle? The picture it names shows it as it is on the screen; look at it if you may.
 2. Better it once if it needs that, not five times.
-3. Tell the person where it is: right-click Clawd, or type `/clawd`. A costume is under Hats, Clothes or Accessories, and all of it at once under Sets, marked “(yours)”. An animation is under
+3. Tell the person where it is: right-click Clawd, or type `/clawd`. A costume is under Hats, Clothes or Accessories, and all of it at once under Sets, marked “(yours)”. A team is under Teams. An animation is under
    Animations; “Only this one” beside it has him do it soon. To give it to a friend, send them the file: it goes into the same folder there.

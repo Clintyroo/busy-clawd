@@ -1,4 +1,4 @@
-import type { Look } from '../types'
+import type { Everyone, Look } from '../types'
 import { inkOf } from './costumes'
 import type { Act } from './format'
 import { IDLES } from './idles'
@@ -56,6 +56,13 @@ export const sheetOf = (look: Look): string => {
   ]
 
   return png([DARK, LIGHT].flatMap(back => beside(views.map(([parts, cut]) => dotsOf(parts, cut, SIZE, back)))))
+}
+/** All six of a team, on dark and on light. */
+export const sheetOfTeam = ({ him, minis }: Everyone): string => {
+  const [SIZE, ROOM] = [3, minis.length] as const
+  const parts = frame('code', 45, 0, WORK, { helpers: minis.map((wears, i) => ({ id: i, age: 60, place: i, wears })), room: ROOM }, 0, undefined, false, { isResting: true, outfit: him })
+
+  return png([DARK, LIGHT].flatMap(back => dotsOf(parts, [0, 2, WIDTH + ROOM * HELPER_WIDTH, HEIGHT - 2], SIZE, back)))
 }
 /** Twelve moments of an animation, four to a row, the first just as it has begun. */
 export const sheetOfAct = (when: Act['when'], which: number): string => {

@@ -1,7 +1,7 @@
 import { inkOf, piecesIn } from './costumes'
 import { readJson, Wrong, plain } from './json'
 import type { Json } from './json'
-import { GOLD, HEIGHT, INK } from './pixels'
+import { HEIGHT } from './pixels'
 
 /**
  * What a costume and an animation of somebody's own look like in a file, and what may be in one. Whatever is written there is
@@ -18,14 +18,20 @@ export const isOwn = (id: string): boolean => /^own:[\p{L}\p{N} _-]{1,60}$/u.tes
 /** Rows of letters, one for each of his pixels, with `.` for none. */
 export type Rows = readonly string[]
 type Colors = Readonly<Record<string, string>>
+/** Where his eyes may be, if the picture alone doesn't show it: from the first to the last column of him, and from the first to the last row. */
+export type OwnEyes = readonly [from: number, to: number, top: number, low: number]
 /** `down` rows of it come down over his head, and the others stand above. */
-export type OwnHat = { picture: Rows; back?: Rows; down: number }
+export type OwnHat = { picture: Rows; back?: Rows; down: number; eyes?: OwnEyes }
 /** Its first row is `up` rows above his collar, and `sleeves` a letter for his arms, or empty. */
-export type OwnClothes = { picture: Rows; back?: Rows; up: number; sleeves?: string }
+export type OwnClothes = { picture: Rows; back?: Rows; up: number; sleeves?: string; eyes?: OwnEyes }
 /** Where an accessory goes. `down` moves it from there. */
 export const PLACES = ['eyes', 'nose', 'neck', 'hand', 'back'] as const
 export type OwnAccessory = { on: (typeof PLACES)[number]; picture: Rows; down: number }
 export type Costume = { name: string; colors: Colors; hat?: OwnHat; clothes?: OwnClothes; accessory?: OwnAccessory }
+/** Someone in a team: the name of a costume file, or of a single thing for each slot, his own or somebody's. */
+export type Member = string | { readonly [slot in 'hat' | 'clothes' | 'accessory']?: string }
+/** Him and his minis, dressed at once. With fewer than five of them they take turns. */
+export type Team = { name: string; him: Member; minis: readonly Member[] }
 
 /** What it is for: while he waits, or once an answer is finished. */
 export const WHENS = ['waiting', 'finished'] as const
@@ -155,16 +161,22 @@ const backOf = (where: string, value: Json, colors: Colors, front: Rows): Rows =
   return back.length === front.length ? back : no(where, `has ${back.length} rows and the front has ${front.length}`)
 }
 
+const eyesOf = (where: string, value: Json): OwnEyes => {
+  const [from = 0, to = 0, top = 0, low = 0] = numbers(where, value, [[0, WIDE - 1], [0, WIDE - 1], [0, 15], [0, 15]], 'four numbers: the first and the last column his eyes may be in, and the first and the last row, such as [2, 21, 3, 8]').map(Math.round)
+  if (to - from < 13 || low - top < 3) no(where, 'leaves them no room: they need 14 columns and 4 rows')
+
+  return [from, to, top, low]
+}
 const hatOf = (value: Json, colors: Colors): OwnHat => {
-  const fields = fieldsOf('hat', value, ['picture', 'back', 'down'])
+  const fields = fieldsOf('hat', value, ['picture', 'back', 'down', 'eyes'])
   const down = whole('hat: down', fields.down ?? 1, [-3, 16])
   const picture = rowsOf('hat', fields.picture ?? null, colors, [2, HAT_LEFT + HAT_RIGHT], HAT_HIGH + 16)
   if (picture.length - down > HAT_HIGH) no('hat', `stands ${picture.length - down} rows above his head, and ${HAT_HIGH} is the most there is room for. Take rows out, or have more of them come down over his head with "down"`)
 
-  return { picture, down, ...given(fields, 'back', back => backOf('hat: back', back, colors, picture)) }
+  return { picture, down, ...given(fields, 'back', back => backOf('hat: back', back, colors, picture)), ...given(fields, 'eyes', eyes => eyesOf('hat: eyes', eyes)) }
 }
 const clothesOf = (value: Json, colors: Colors): OwnClothes => {
-  const fields = fieldsOf('clothes', value, ['picture', 'back', 'up', 'sleeves'])
+  const fields = fieldsOf('clothes', value, ['picture', 'back', 'up', 'sleeves', 'eyes'])
   const up = whole('clothes: up', fields.up ?? 0, [0, COLLAR + 6])
   const picture = rowsOf('clothes', fields.picture ?? null, colors, [WIDE, WIDEST], up + COLLAR)
   if ((picture[0]?.length ?? 0) % 2 === 1) no('clothes', `are ${picture[0]?.length} wide. That has to be an even number, or they aren’t in the middle of him`)
@@ -173,6 +185,7 @@ const clothesOf = (value: Json, colors: Colors): OwnClothes => {
     picture,
     up,
     ...given(fields, 'back', back => backOf('clothes: back', back, colors, picture)),
+    ...given(fields, 'eyes', eyes => eyesOf('clothes: eyes', eyes)),
     ...given(fields, 'sleeves', letter => (typeof letter === 'string' && (letter === '' || inkOf(letter, colors) !== undefined) ? letter : no('clothes: sleeves', 'has to be one letter with a color, or "" for none'))),
   }
 }
@@ -192,6 +205,23 @@ const costumeOf = (all: Json): Costume => {
   const parts: Omit<Costume, 'name' | 'colors'> = Object.assign({}, ...together<object>([() => given(fields, 'hat', hat => hatOf(hat, colors)), () => given(fields, 'clothes', clothes => clothesOf(clothes, colors)), () => given(fields, 'accessory', one => accessoryOf(one, colors))]))
 
   return Object.keys(parts).length === 0 ? no('', 'there is nothing to wear in it: it needs a hat, clothes or an accessory') : { name, colors, ...parts }
+}
+
+const MINIS = 5
+const SLOTS = ['hat', 'clothes', 'accessory'] as const
+const memberOf = (where: string, value: Json | undefined): Member => {
+  if (typeof value === 'string') return plain(value, 60)
+  if (typeof value !== 'object' || value === null) return no(where, 'has to be the name of a costume file, such as "beekeeper", or something such as { "hat": "Top hat", "clothes": "Suit" }')
+  const fields = fieldsOf(where, value, SLOTS)
+
+  return Object.assign({}, ...SLOTS.map(slot => given(fields, slot, name => (typeof name === 'string' ? plain(name, 60) : no(`${where}: ${slot}`, 'has to be a name in " "')))))
+}
+const teamOf = (all: Json): Team => {
+  const fields = fieldsOf('', all, ['name', 'team'])
+  const { him, minis } = fieldsOf('team', fields.team, ['him', 'minis'])
+  if (!Array.isArray(minis) || minis.length === 0 || minis.length > MINIS) return no('team: minis', `has to be a list of one to ${MINIS}`)
+
+  return { name: nameOf(fields.name), him: memberOf('team: him', him), minis: together(minis.map((mini: Json, i) => () => memberOf(`team: mini ${i + 1}`, mini))) }
 }
 
 const thingOf = (name: string, value: Json, colors: Colors): Thing => {
@@ -279,32 +309,13 @@ const found =
     }
   }
 export const costumeFrom = found(costumeOf)
+/** What may be in the folder with the costumes: one of them, or a team. */
+export const wearableFrom = found((all): Costume | Team => (Object.hasOwn(Object(all), 'team') ? teamOf(all) : costumeOf(all)))
+export const isTeam = (one: Costume | Team): one is Team => Object.hasOwn(one, 'minis')
 export const actFrom = found(actOf)
 
 // ---- What could be better ----
 
-const light = (color: string): number => [1, 3, 5].reduce((sum, i, at) => sum + parseInt(color.slice(i, i + 2), 16) * ([0.3, 0.59, 0.11][at] ?? 0), 0)
-/** Where his eyes are in a picture whose top left is that far from the top left of his head. */
-const underEyes = (rows: Rows, left: number, top: number): string[] =>
-  [4, 5, 18, 19].flatMap(x => [4, 5, 6, 7].map(y => rows[y - top]?.[x - left] ?? '.')).filter(letter => letter !== '.')
-/** Nothing is wrong with these, but they are easily missed by whoever only sees the letters. */
-export const hintsFor = ({ colors, hat, clothes, accessory }: Costume): string[] => {
-  const isDark = (letter: string): boolean => light(inkOf(letter, colors) ?? GOLD) < 75
-  const wide = (rows: Rows): number => rows[0]?.length ?? 0
-  const onEyes = [
-    ...(hat === undefined ? [] : underEyes(hat.picture, Math.floor((WIDE - wide(hat.picture)) / 2), hat.down - hat.picture.length)),
-    ...(clothes === undefined ? [] : underEyes(clothes.picture, (WIDE - wide(clothes.picture)) / 2, COLLAR - clothes.up)),
-    ...(accessory?.on === 'eyes' ? underEyes(accessory.picture, Math.floor((WIDE - wide(accessory.picture)) / 2), 6 + accessory.down - Math.floor(accessory.picture.length / 2)) : []),
-  ]
-  const all = [hat, clothes, accessory].flatMap(part => part?.picture.join('').replaceAll('.', '') ?? '').join('')
-  const most = [...new Set(all)].sort((one, other) => all.split(other).length - all.split(one).length)[0] ?? 'k'
-
-  return [
-    ...(onEyes.some(isDark) ? ['His eyes are dark, and something dark is right behind them: leave a hole there, or make it light.'] : []),
-    ...(light(inkOf(most, colors) ?? INK) < 45 ? ['Most of it is nearly black, which is gone on a dark screen: "k" is dark and still shows.'] : []),
-    ...(hat !== undefined && wide(hat.picture) < 10 && hat.picture.length < 4 ? ['The hat is very small: he is drawn about 50 screen pixels wide, so few and large shapes work best.'] : []),
-  ]
-}
 /** How far something may go in a tenth of a second and still be seen on its way. */
 const FAST = 9
 export const hintsForAct = ({ things, steps }: Act): string[] => {

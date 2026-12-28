@@ -270,7 +270,7 @@ const crewCard = (key: string, name: string, crew: Everyone, now: Everyone, part
 const nameOf = (everyone: Everyone): string =>
   idOfAll(everyone) === idOfAll(NOBODY)
     ? 'Nothing on'
-    : (Object.values(CREWS).find(crew => idOfAll(crew) === idOfAll(everyone))?.name ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
+    : (Object.entries(CREWS).flatMap(([id, crew]) => (idOfAll(crew) === idOfAll(everyone) ? [asYours(id, crew.name)] : []))[0] ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
 /** Every different look in the crews for him or for a mini. A crew whose minis aren't all alike has its number on each. */
 const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
   const seen = new Set<string>()
@@ -281,7 +281,7 @@ const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
     return slots.length < 2 || all.indexOf(id) !== i ? [] : [{ key: `set-${id}`, name: asYours(id, name), look: Object.fromEntries(slots.map(slot => [slot, id])) as Look }]
   })
 
-  return yours.concat(Object.entries(CREWS).flatMap(([id, { name, him, minis }]) => {
+  return yours.concat(Object.entries(CREWS).filter(([id]) => !isOwn(id)).flatMap(([id, { name, him, minis }]) => {
     const looks = (who === 0 ? [him] : minis).filter(look => !seen.has(idOf(look)) && seen.add(idOf(look)))
 
     return looks.map((look, i) => ({ key: `set-${id}-${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, look }))
@@ -290,7 +290,7 @@ const setsFor = (who: number): { key: string; name: string; look: Look }[] => {
 const cardsOf = (now: Everyone, favourites: readonly Everyone[], { tab, who, part }: Shown, photoSize: number): Card[] => {
   if (tab === 'favourites') return favourites.map(one => crewCard(`saved-${idOfAll(one)}`, nameOf(one), one, now, part, photoSize))
   if (tab === 'schedule') return []
-  if (tab === 'crews') return Object.entries(CREWS).map(([id, crew]) => crewCard(`crew-${id}`, crew.name, crew, now, part, photoSize))
+  if (tab === 'crews') return yoursFirst(Object.entries(CREWS)).map(([id, crew]) => crewCard(`crew-${id}`, asYours(id, crew.name), crew, now, part, photoSize))
   const look = lookOf(now, who)
   if (tab === 'sets')
     return setsFor(who).map(({ key, name, look: set }) => ({
@@ -374,7 +374,7 @@ export function hangWardrobe(on: On): void {
     const isForAll = tab === 'favourites' || tab === 'crews'
     const isPlanning = tab === 'schedule'
     const plans = await planner($, now, favourites, nameOf)
-    const own = stallFor($, await ownNow($), isActing ? 'animations' : tab === 'sets' || !(isForAll || isPlanning) ? 'costumes' : undefined, e.surface)
+    const own = stallFor($, await ownNow($), isActing ? 'animations' : tab === 'crews' ? 'teams' : tab === 'sets' || !(isForAll || isPlanning) ? 'costumes' : undefined, e.surface)
     const none = 'None yet. Dress them up and press ☆ Save this look.'
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = isActing ? await playbill($, view.open ?? [], turnOver) : []
