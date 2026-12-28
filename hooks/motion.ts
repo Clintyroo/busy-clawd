@@ -305,8 +305,15 @@ export const isSpent = (scene: Scene): boolean => scene === 'spent' || scene ===
 const isOutOfUsage = ({ scene, cap }: Live): boolean => isSpent(scene) || (scene === 'sleep' && cap > 0)
 /** Whether he lies there asleep. */
 export const isNapping = ({ scene }: Live): boolean => scene === 'nap' || scene === 'flop'
+/**
+ * Whether there is a message to send or to read, or one is on its way. All of that is where his keyboard is, so he puts the mouse
+ * down for it, and has it back afterwards. While he is at his note it waits.
+ */
+const isAtPost = (live: Live): boolean => (live.post.waiting.length > 0 || live.show !== undefined || live.planes.length > 0) && !isAtNote(live)
 /** Which way he is to have the mouse next, if that has a seat of its own. He keeps it as he thinks over what he did with it. */
-const nextMouse = ({ wanted, doing, computer, mouse }: Live): number | undefined => {
+const nextMouse = (live: Live): number | undefined => {
+  const { wanted, doing, computer, mouse } = live
+  if (isAtPost(live)) return undefined
   if (wanted === 'mouse') return seatFor(doing.mouse)
 
   return (wanted === 'think' || wanted === 'pause' || wanted === 'lost') && doing.task === 'mouse' && doing.computer === computer ? mouse : undefined
@@ -343,11 +350,16 @@ export const isAtNote = (live: Live): boolean => live.note?.t !== undefined && (
 /** Whether he stays on his feet to read it. As soon as there is more to do than to think he is off, and it is back on when he comes up at his desk. */
 const isReadingNote = (live: Live): boolean => isAtNote(live) && seatOf(live.scene, 0) === -1 && !isAway(live) && (live.wanted === 'think' || live.wanted === 'pause' || live.wanted === 'lost')
 /**
+ * For how long he is at a scene at least. A message that has him put the mouse down doesn't wait for that, or Claude may have read it
+ * by then, nor does he before he has it back.
+ */
+const leastHere = (live: Live): number => ((live.mouse !== undefined && isAtPost(live)) || (live.scene === 'mouse' && live.wanted === 'mouse') ? 0 : leastFor(live.scene))
+/**
  * Whether he has to stay as he is a little longer: he has only just started, the response may not really be over, he is
  * shaking his head, or his screen was going off and has to come back on.
  */
 const isHeld = (live: Live): boolean =>
-  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || isReadingNote(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isNoticing(live) && !isSameSeat(live)) || isOpening(live)
+  live.since + live.mailed < leastHere(live) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || isReadingNote(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isNoticing(live) && !isSameSeat(live)) || isOpening(live)
 /** Whether he couldn't get through and now does, rather than having given up. */
 export const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
 /** Whether he is shaking his head just now. */
@@ -660,7 +672,7 @@ const moveOn = (live: Live): void => {
   // He starts finishing before the least time is up, so that a quick step doesn't hold up the next.
   const early = isScreenAct(live.scene) ? FINISH : hasAloft(live.scene) ? ALOFT : 0
   if (live.finishing === undefined) {
-    if (live.since + live.mailed < leastFor(live.scene) - early / FRAMES_PER_TICK) return
+    if (live.since + live.mailed < leastHere(live) - early / FRAMES_PER_TICK) return
     live.finishing = 0
     if (isThrough(live) && live.shown !== undefined) live.shown.t = THROUGH
     if (live.idle !== undefined && live.idle.away === undefined) Object.assign(live.idle, { t: live.idle.t + 1, away: 0 })

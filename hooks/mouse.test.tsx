@@ -7,6 +7,7 @@ import { actOf, AT_FIRST, doingOf, hear as takeIn } from './mind'
 import type { Given, Mind } from './mind'
 import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, seatOf, stillOf, stillTimeOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { isLetter, opens } from './mail'
 import { MOUSE, mouseRest, movedTo, seatFor } from './mouse'
 import type { News } from './news'
 import { test } from './patient'
@@ -178,7 +179,68 @@ test('he gets his mouse out of sight, keeps it while he thinks in between, and p
   expect([live.shown?.way, live.mouse]).toEqual([POINTER, POINTER])
 })
 
-test('newly at his desk he has his keyboard, whatever he did before, and a letter waits while he has the mouse', () => {
+/** What becomes of a message: whether it was there, was put away before its end or dropped on its way, how long it was read, and for how many frames he then sat there without the mouse. */
+type Fate = { isSeen: boolean; isCut: boolean; read: number; grins: boolean; lands: boolean; lacks: number }
+/** Plays so many frames, with whatever he is told by the frame, and follows the message. */
+const follow = (live: Live, frames: number, news: Readonly<Record<number, Partial<Doing>>>, room = 0): Fate => {
+  const fate: Fate = { isSeen: false, isCut: false, read: 0, grins: false, lands: false, lacks: 0 }
+  for (let i = 1; i <= frames; i++) {
+    if (news[i] !== undefined) hear(live, { ...live.doing, ...news[i] })
+    if (i % FRAMES_PER_TICK === 0) tick(live, false, room)
+    deliver(live, room, false)
+    move(live, room, false)
+    const { show, planes, helpers, scene, mouse, doing } = live
+    fate.isSeen ||= show !== undefined
+    fate.isCut ||= show?.away !== undefined || planes.some(({ fallen }) => fallen !== undefined)
+    fate.read = Math.max(fate.read, show?.read ?? 0)
+    // It is open, and the other one is about to go.
+    fate.grins ||= show !== undefined && isLetter(show) && show.age > opens(show) + 5
+    fate.lands ||= helpers.some(({ reads }) => reads !== undefined && reads.how !== 'nod')
+    if (fate.isSeen && show === undefined && planes.length === 0 && scene === 'mouse' && mouse !== seatFor(doing.mouse)) fate.lacks += 1
+    // He is only ever at it at his keyboard.
+    if (show !== undefined) expect(mouse).toBe(undefined)
+  }
+  return fate
+}
+
+test('for a letter he puts down the mouse or the pointer, reads it for as long as Claude thinks, and has them back', () => {
+  for (const way of WAYS) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      for (const letter of ['jelly', 'walk']) {
+        for (const [thinks, after] of [[90, 1], [90, 25], [240, 14], [900, 7]] as const) {
+          const live = begin(at({ computer, mouse: way }))
+          live.post.last.letter = letter === 'jelly' ? 'walk' : 'jelly'
+          play(live, 60)
+          // It comes as Claude begins to think, or a little later, and in the end there is the next click.
+          const { isSeen, isCut, read, grins, lacks } = follow(live, after + thinks + 240, { 1: { act: 'think' }, [after + 1]: { mail: [{ id: 1, way: 'in' }] }, [after + thinks]: { act: 'mouse' } })
+          const what = [way, computer, letter, thinks]
+          expect([...what, isSeen, isCut, grins, live.scene, live.mouse]).toEqual([...what, true, false, true, 'mouse', seatFor(way)])
+          // But for getting it out, unfolding it and, with the mouse in his hand, ducking first.
+          expect([...what, read >= Math.max(10, thinks / FRAMES_PER_TICK - 30), lacks <= 30]).toEqual([...what, true, true])
+        }
+      }
+    }
+  }
+})
+
+test('nor is anything else lost that he sends: a letter, a plane or a call', () => {
+  for (const way of WAYS) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      for (const [message, to] of [['plane', 0], ['call', 0], ['letter', undefined]] as const) {
+        const isLetter = to === undefined
+        const live = begin(at({ computer, mouse: way, ...(!isLetter && { helpers: [0], born: 1 }) }))
+        live.post.last.message = message === 'plane' ? 'call' : 'plane'
+        play(live, 60)
+        // Claude writes it, thinks for a moment, and goes on clicking.
+        const { isSeen, isCut, grins, lands } = follow(live, 400, { 1: { act: 'reply', task: 'reply' }, 20: { act: 'think', mail: [{ id: 1, way: 'out', ...(!isLetter && { to }) }] }, [isLetter ? 90 : 34]: { act: 'mouse', task: 'mouse' } }, 1)
+        const what = [way, computer, message]
+        expect([...what, isSeen, isCut, isLetter ? grins : lands, live.scene, live.mouse]).toEqual([...what, true, false, true, 'mouse', seatFor(way)])
+      }
+    }
+  }
+})
+
+test('newly at his desk he has his keyboard, whatever he did before', () => {
   const live = begin(at({ act: 'idle', mouse: IN_HAND }))
   play(live, 30)
   hear(live, at({ act: 'think', mouse: IN_HAND }))
@@ -186,8 +248,6 @@ test('newly at his desk he has his keyboard, whatever he did before, and a lette
   expect([live.scene, live.mouse, live.shown?.act, live.shown?.way]).toEqual(['think', undefined, 'mouse', IN_HAND])
   hear(live, at({ mouse: IN_HAND }))
   play(live, 90)
-  hear(live, at({ mouse: IN_HAND, mail: [{ id: 1, way: 'in' }] }))
-  play(live, 60, () => expect(live.show).toBe(undefined))
   expect(live.mouse).toBe(IN_HAND)
 })
 
