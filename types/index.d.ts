@@ -151,6 +151,8 @@ declare module 'claude-code' {
       /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
       choices: { readonly [what: string]: boolean } | null
       schedule: Held | null
+      /** Changes whenever there is something else of what people made themselves. Without anything of that it stays empty. */
+      own: string
       rings: string
       draft: Draft | null
     }

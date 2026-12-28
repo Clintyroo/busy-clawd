@@ -1,5 +1,6 @@
 import type { Everyone, Look } from '../types'
 import { ACCESSORIES, CLOTHES, HATS, lineAround, lined } from './costumes'
+import { isOwn } from './format'
 import { CLAY, cutFor, drawnBy, dressed, edge, half, HEIGHT, LINE, paint, PAPER, put, r, RED, times, within } from './pixels'
 import type { Part, View } from './pixels'
 
@@ -103,7 +104,8 @@ export const THERE_IS: Readonly<Record<keyof Look, readonly string[]>> = { hat: 
 export const NOTHING: Look = {}
 const lookFrom = (kept: unknown): Look => {
   const names = Object(kept) as { [slot: string]: unknown }
-  const worn = SLOTS.flatMap(slot => (typeof names[slot] === 'string' && Object.hasOwn(WARDROBE[slot], names[slot]) ? [{ [slot]: names[slot] }] : []))
+  // What somebody has made themselves stays picked while its file is away.
+  const worn = SLOTS.flatMap(slot => (typeof names[slot] === 'string' && (Object.hasOwn(WARDROBE[slot], names[slot]) || isOwn(names[slot])) ? [{ [slot]: names[slot] }] : []))
 
   return worn.length === 0 ? NOTHING : (Object.assign({}, ...worn) as Look)
 }
@@ -131,11 +133,17 @@ export const favouritesFrom = (kept: unknown): Everyone[] =>
 
 /** Something by its name, if there is any: what was kept or sent may come from another version. */
 const find = <T,>(shelf: Named<T>, name: string | undefined): T | undefined => (name !== undefined && Object.hasOwn(shelf, name) ? shelf[name] : undefined)
+/** How many times something else came to hang there, so that whatever was worked out before counts no more. */
+let fitted = 0
+export const refit = (): void => void (fitted += 1)
+export const timesFitted = (): number => fitted
 /** What `work` finds out about something, worked out once, and once more for a coarse drawing, where some of it is simpler. */
 const once = <K extends object, T>(work: (of: K) => T): ((of: K) => T) => {
-  const [fine, coarse] = [new WeakMap<K, T>(), new WeakMap<K, T>()]
+  let [fine, coarse] = [new WeakMap<K, T>(), new WeakMap<K, T>()]
+  let made = 0
 
   return of => {
+    if (made !== fitted) [fine, coarse, made] = [new WeakMap<K, T>(), new WeakMap<K, T>(), fitted]
     const known = paint.isCoarse ? coarse : fine
     const was = known.get(of) ?? work(of)
     known.set(of, was)
