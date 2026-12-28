@@ -3,6 +3,7 @@ import { atTheBar } from './bar'
 import type { Act, Cut, Look, ScreenAct } from '../types'
 import { callDrops, compacting, facing, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, shield, SHIELD_IS_UP, signal, signalRest, TRY, trying } from './cases'
 import type { LeftOn, Press } from './cases'
+import { BESIDE_HIM, FALLS, lettingGo } from './held'
 import { him, IDLES, isIn, turnedFace, turning } from './idles'
 import { attends, flying, heldPage, hisFace, holdsAt, isHolding, stage } from './mail'
 import type { Known, Place, Plane, Reading, Show, Staged } from './mail'
@@ -594,12 +595,15 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
       const { lift = 0, low } = pose
       const look = pose.hands === 'still' || pose.hands === 'try' ? 0 : pick([0, 1, 1, 0], Math.floor(pose.t / 9))
       desk.behind(pose.screen)
-      paint.lid = 32
+      Object.assign(paint, { lid: 32, isAside: true })
       body(10, 20 + down, 14)
-      delete paint.lid
+      Object.assign(paint, { lid: undefined, isAside: false })
       watch(15 + look, 24 + down, pose)
       desk.keys()
-      hand(2 + lift * 0.8, (tap === 0 ? 38 : 41) - lift * 2.6 + (low?.[0] ?? 0))
+      // The hand that has something in it leaves the typing to the other one.
+      const [x, y] = [2 + lift * 0.8, (tap === 0 && dressed.hold === undefined ? 38 : 41) - lift * 2.6 + (low?.[0] ?? 0)]
+      dressed.hold?.(x, y)
+      hand(x, y)
       hand(38, (tap === 1 ? 38 : 41) + (low?.[1] ?? 0))
     },
   ),
@@ -842,6 +846,8 @@ const ALONE: Crew = { helpers: [], room: 0 }
 
 /** How long the clock has been ringing when he opens his eyes. */
 const WAKES_AT = 9
+/** When he lets go of what he holds, once he has dozed off on his feet. */
+const NODS_OFF = 2
 
 /** Where he is between one thing and the next. Left out, he is right in the middle of the one he is at. */
 export type Between = {
@@ -943,6 +949,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
   const silly = between.silly && SILLIES[between.silly.which]
   const { t: into = 0, into: still = 1 } = between.silly ?? {}
+  /** How far he has let go of what he holds, if that takes both his hands. */
+  const free = (silly?.takesBoth?.(into) ?? 0) * still
   /** How he is meanwhile, on the way back from it to looking where he otherwise would. */
   const daft = (ex: number, ey: number): Required<Daft> => {
     const { dip = 0, lean = 0, turned = 0, arms = [0, 0], feet = [0, 0], offKeys = 0, ex: x = ex, ey: y = ey, look = 'open' } = silly?.pose(into) ?? {}
@@ -973,7 +981,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
     if (stares !== undefined) Object.assign(paint, { lean: stares.lean, shrug: stares.shrug })
     const isPressing = locked !== undefined && scene === 'lost' && isTryingKey(locked)
-    heeds(() => sits({
+    const { lid, drops } = computerAt(computer).bed(isFromRight(beat))
+    lettingGo(free, drops, () => heeds(() => sits({
       t,
       beat,
       hands: 'still',
@@ -987,7 +996,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...(notes && { ex: notes.isSquinting ? 1 : notes.ex, ey: notes.isSquinting ? (paint.isCoarse ? 0 : -2) : notes.ey, look: notes.look, low: [14 * notes.hands, 14 * notes.hands] as const }),
       ...minding,
       ...(staged && attending(staged)),
-    }))
+    })), lid === undefined ? undefined : [4, 41])
     Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0], shrug: 0 })
     if (silly !== undefined) silly.draw(into, { x: moved(beat), y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
     else if (scene === 'think') thoughtAt(beat, t, aloft)
@@ -1018,21 +1027,22 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     } else {
       const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
       const pose = { squash: dip, lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }
-      if (Math.round(turned) === 0) him(pose)
-      else turning(turned, pose)
+      lettingGo(free, BESIDE_HIM, () => (Math.round(turned) === 0 ? him(pose) : turning(turned, pose)))
       silly.draw(into, { x: 0, y: 28, size: aloft, front: 16, into: still, plain: t })
     }
   } else if (scene === 'done') {
     ;(CHEER.turns[between.cheer ?? 0]?.draw ?? smiles)(t)
   } else if (scene === 'sleep') {
     const breath = t % 30 < 15 ? 0 : 1
-    legs(12, 44)
-    stub(8, 36)
-    stub(35, 36, true)
-    body(12, 28 + breath, 16 - breath)
-    // The clock wakes him, if it is his nightcap he sleeps in, and so does news.
-    eyes(isNews ? 19 : 16, 32 + breath, isNews || (rung ?? 0) > WAKES_AT ? 'open' : 'shut', 14)
-    nightcap(28 + breath, between.cap ?? 0)
+    lettingGo(Math.min((t - NODS_OFF) / FALLS, aloft), BESIDE_HIM, () => {
+      legs(12, 44)
+      stub(8, 36)
+      stub(35, 36, true)
+      body(12, 28 + breath, 16 - breath)
+      // The clock wakes him, if it is his nightcap he sleeps in, and so does news.
+      eyes(isNews ? 19 : 16, 32 + breath, isNews || (rung ?? 0) > WAKES_AT ? 'open' : 'shut', 14)
+      nightcap(28 + breath, between.cap ?? 0)
+    })
     ;[0, 20, 40].forEach(offset => {
       const u = (t + offset) % 60
       const rows = u < 18 ? 3 : 4

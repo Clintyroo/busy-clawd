@@ -190,7 +190,7 @@ const accessoryFrom = (name: string, colors: Colors, { on, picture, down }: OwnA
     case 'hand': {
       const left = Math.round(-2 - wide / 2)
 
-      return { ...its, view: [Math.max(0, left + wide), WIDE, Infinity], over: (x, _, floor) => all(x + left, floor - high + down) }
+      return { ...its, view: [Math.max(0, left + wide), WIDE, Infinity], isHeld: true, over: (x, _, floor) => all(x + left, floor - high + down) }
     }
     case 'back': {
       const mirrored = drawn(picture.map(row => [...row].reverse().join('')), colors)

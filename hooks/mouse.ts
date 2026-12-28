@@ -1,4 +1,4 @@
-import { body, CLAY, ease, GOLD, GRAY, GREEN, HAND, hand, INK, keys, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, stub, times, within } from './pixels'
+import { body, CLAY, dressed, ease, GOLD, GRAY, GREEN, HAND, hand, INK, keys, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, stub, times, within } from './pixels'
 import type { Desk } from './nap'
 import type { Kind, Turn } from './repertoire'
 
@@ -284,12 +284,13 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     watch(17, 32)
     mouse(36 + mx, down, low[1])
   } else {
-    paint.lid = 32
+    Object.assign(paint, { lid: 32, isAside: true })
     body(10, 20, 14)
-    delete paint.lid
+    Object.assign(paint, { lid: undefined, isAside: false })
     watch(15, 24)
     desk.keys()
     r(36, 46, 20, 2, MAT)
+    dressed.hold?.(2, 41 + low[0])
     hand(2, 41 + low[0])
     mouse(38 + mx, down, low[1])
   }
@@ -318,12 +319,13 @@ const withPointer = ({ computer, glass, behind, desk, low, watch }: Seated, t: n
   if (computer === 1) legs(x, 36)
   stub(x - 4, y + 9)
   stub(x + 23, Math.min(holds, y + h - 5), true)
-  if (computer === 4) paint.lid = 32
+  if (computer === 4) Object.assign(paint, { lid: 32, isAside: true })
   body(x, y, h)
-  if (computer === 4) delete paint.lid
+  if (computer === 4) Object.assign(paint, { lid: undefined, isAside: false })
   if (computer === 3) [2, 17].forEach(q => r(x + q, 46, 5, 2, HAND))
   watch(x + 7, y + 4)
   if (computer === 2 || computer === 4) keyboard()
+  if (computer === 4) dressed.hold?.(5, 41 + low[0])
   if (computer === 2 || computer === 4) hand(computer === 2 ? x - 4 : 5, (computer === 2 ? 36 : 41) + low[0])
   picture(tipX, tipY + down, HUGE)
   hand(tipX - 3, holds + down)

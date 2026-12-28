@@ -1,4 +1,5 @@
 import { isIn } from './idles'
+import { FALLS } from './held'
 import { CLAY, dressed, ease, eyes, GRAY, HAND, hand, HEIGHT, INK, paint, PALE, PAPER, put, r, stub, times, WIDTH, within } from './pixels'
 import type { Look } from './pixels'
 import { clock, QUIET } from './spent'
@@ -130,6 +131,12 @@ const isShutAt = (t: number): boolean => isIn(t, 9, JERKS) || t >= DROPS
 const stillDown = ({ rung = 0, leaving = 0 }: Moment): number => (1 - ease(rung, LIFTS, IS_UP)) * (1 - ease(leaving, 0, 1))
 
 type Box = readonly [x: number, y: number, w: number, h: number]
+/** It is his head that lies there, so it is lower than all of him would be, and only a thin line of his clothes shows under it. */
+const HEAD = 11
+/** His clothes begin so many rows below the top of it. */
+const COLLAR = 10
+/** Where it lies, by its left side, by what it lies on, and by how wide it is there. */
+const lies = (x: number, ground: number, w: number): Box => [x, ground - HEAD, w, HEAD]
 /**
  * Where he falls asleep: his body as he sits or stands there, `up`, and as he lies, `down`, which is always the same box; how
  * far his left eye is from its left side at first, and how far apart they are; the top of what he lies on; how far his eyes
@@ -144,6 +151,8 @@ export type Bed = {
   line: number
   /** Where the clock stands: beside him, or on his other side if there is only room there. */
   clock: number
+  /** Where what he held comes to lie, by the end that was in his hand. */
+  drops: number
   /** How far something falls that drops off his face. */
   floor?: number
   side?: number
@@ -176,10 +185,11 @@ const legsTo = ([x, y, , h]: Box, ground: number): void => {
 }
 export const ON_LAPTOP: Bed = {
   up: [12, 27, 24, 17],
-  down: [17, 30, 27, 14],
+  down: lies(17, 44, 27),
   face: [7, 12],
   line: 41,
   clock: -12,
+  drops: 30,
   floor: 48,
   side: 3,
   lean: 2,
@@ -192,10 +202,11 @@ export const ON_LAPTOP: Bed = {
 /** He hops between two keys on this one, and lies the other way round if he is on the right one. */
 export const onGiant = (isRight: boolean): Bed => ({
   up: [isRight ? 14 : 6, 20, 24, 16],
-  down: [isRight ? 11 : 5, 26, 27, 14],
+  down: lies(isRight ? 11 : 5, 40, 27),
   face: [7, 12],
   line: 40,
   clock: 58,
+  drops: 2,
   behind: (p, box) => {
     legsTo(box, 40)
     leftArm(p, box, 28, 36)
@@ -204,10 +215,11 @@ export const onGiant = (isRight: boolean): Bed => ({
 })
 export const ON_BIG: Bed = {
   up: [12, 23, 24, 20],
-  down: [14, 28, 28, 14],
+  down: lies(14, 42, 28),
   face: [7, 12],
   line: 42,
   clock: 58,
+  drops: 3,
   perch: 40,
   behind: (p, box) => {
     if (p >= FLOPS) return
@@ -226,10 +238,11 @@ export const ON_BIG: Bed = {
 }
 export const ON_SMALL: Bed = {
   up: [10, 28, 24, 18],
-  down: [17, 33, 27, 14],
+  down: lies(17, 47, 27),
   face: [7, 12],
   line: 44,
   clock: 58,
+  drops: 11,
   floor: 48,
   side: 3,
   lean: 2,
@@ -242,12 +255,15 @@ export const ON_SMALL: Bed = {
 }
 /** Here the lid is between him and us, so he hangs over it. */
 const LID = 32
+/** His left hand, beside it. */
+const BESIDE = [2, 41] as const
 export const OVER_LID: Bed = {
   up: [10, 20, 24, 14],
-  down: [11, 21, 27, 14],
+  down: lies(11, 35, 27),
   face: [5, 12],
   line: 30,
   clock: 54,
+  drops: 1,
   floor: LID,
   lid: LID,
   behind: p => {
@@ -257,6 +273,10 @@ export const OVER_LID: Bed = {
     hand(38 - gone, 41)
   },
   over: (p, [x, , w]) => {
+    if (p <= 0.25) {
+      dressed.hold?.(...BESIDE)
+      hand(...BESIDE)
+    }
     if (p < FLOPS) return
     const long = Math.round(6 * Math.min(1, p))
     ;[x + 1, x + w - 6].forEach((q, i) => {
@@ -268,10 +288,11 @@ export const OVER_LID: Bed = {
 /** The message box, for when he had no computer. */
 const BOX: Bed = {
   up: [12, 28, 24, 16],
-  down: [11, 34, 27, 14],
+  down: lies(11, 48, 27),
   face: [4, 14],
   line: 48,
   clock: 58,
+  drops: 5,
   behind: (p, box) => {
     legsTo(box, 48)
     leftArm(p, box, 36, 44)
@@ -279,9 +300,11 @@ const BOX: Bed = {
   },
 }
 
-/** His body, `lean` of it bare at the top left, with all he wears. It is as wide as he is by now, and his clothes go along. */
-const lying = ([x, y, w, h]: Box, lean: number): void => {
-  paint.wider = w - 24
+/** His body, `lean` of it bare at the top left, with all he wears. It is as wide as he is by now, and his clothes go along. `p` is how far down
+ * he is: there the first row of them shows, whether he breathes in or out, and on the way there less and less. */
+const lying = ([x, y, w, h]: Box, lean: number, p: number): void => {
+  const [all, down] = [h - COLLAR, Math.max(0, Math.min(1, p))]
+  Object.assign(paint, { wider: w - 24, sunk: [y + h - Math.max(1, Math.round(all + (1 - all) * down)), down] })
   if (lean > 0) {
     r(x + lean, y, w - lean, 2, CLAY)
     r(x + lean / 2, y + 2, w - lean / 2, 3, CLAY)
@@ -289,6 +312,7 @@ const lying = ([x, y, w, h]: Box, lean: number): void => {
   } else r(x, y, w, h, CLAY)
   paint.head = [x, y]
   dressed.body?.(x, y, h)
+  paint.sunk = undefined
 }
 /** The key his face was on, which sticks to his cheek until it drops off. Below the top of the keys it is out of sight. */
 const stuckKey = (x: number, y: number, rung: number, floor: number): void => {
@@ -305,21 +329,24 @@ type Around = { behind: () => void; front: () => void; edge: number }
  * Him asleep there, or on his way down or up again. Nothing of him but his eyes, his arms and his legs moves in that box. What
  * he wears goes behind the screen, if it reaches that far, and never over it.
  */
-const sleeps = ({ up, down, face: [across, gap], line, floor = line, side = 0, lean = 0, lid, perch, behind, over }: Bed, around: Around, moment: Moment, hasKey: boolean): void => {
+const sleeps = ({ up, down, face: [across, gap], line, floor = line, side = 0, lean = 0, lid, perch, drops, behind, over }: Bed, around: Around, moment: Moment, hasKey: boolean): void => {
   const { t, rung, leaving = 0 } = moment
   const isWaking = rung !== undefined
   const p = downAt(t) * stillDown(moment)
+  // He lets go of what he holds as he drops off, and has it again before he is all the way up.
+  const letGo = Math.min((t - DROPS) / FALLS, (p - 0.15) / 0.5)
+  paint.isLetGo = letGo > 0
   // His eyes are a little behind the rest of him.
   const q = Math.max(0, downAt(t - 0.7) * stillDown({ ...moment, rung: Math.max(0, (rung ?? 0) - 0.7) }))
   const breath = t > LIES && !isWaking && leaving === 0 ? Math.round((1 - Math.cos(((t - LIES) / BREATH) * Math.PI * 2)) / 2) : 0
   const [x, y, w, h] = [0, 1, 2, 3].map(i => at(up[i] ?? 0, down[i] ?? 0, p)) as unknown as Box
-  const him = (from: number, to: number): void => within(from, -HEIGHT, to, lid ?? HEIGHT, () => lying([x, y - breath, w, h + breath], p > FLOPS ? lean : 0))
+  const him = (from: number, to: number): void => within(from, -HEIGHT, to, lid ?? HEIGHT, () => lying([x, y - breath, w, h + breath], p > FLOPS ? lean : 0, p))
   him(Math.max(x + w, around.edge), 2 * WIDTH)
   around.behind()
   behind(p, [x, y, w, h])
-  paint.lid = p >= FLOPS ? (perch ?? lid) : lid
+  Object.assign(paint, { lid: p >= FLOPS ? (perch ?? lid) : lid, isAside: lid !== undefined })
   him(-WIDTH, around.edge)
-  delete paint.lid
+  Object.assign(paint, { lid: undefined, isAside: false })
   paint.head = [x, y]
   // Awake again he looks at what he wrote, and blinks at it.
   const isAwake = (rung ?? 0) >= IS_UP - 2
@@ -334,6 +361,7 @@ const sleeps = ({ up, down, face: [across, gap], line, floor = line, side = 0, l
   paint.wider = 0
   around.front()
   over?.(p, [x, y, w, h])
+  if (letGo > 0) dressed.falls?.(Math.min(1, letGo), drops, lid === undefined ? undefined : [BESIDE[0] + 2, BESIDE[1]])
 }
 
 /** A computer without him: what is behind him, with whatever is on its screen, and the keys or the lid that he sits at, or sleeps on. */

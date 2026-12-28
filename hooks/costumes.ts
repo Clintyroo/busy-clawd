@@ -1872,6 +1872,8 @@ export type Accessory = {
   body?: (x: number, y: number, h: number) => void
   face?: (left: number, y: number, gap: number) => void
   over?: (x: number, y: number, floor: number) => void
+  /** Whether that is in his left hand. */
+  isHeld?: true
   icon: Picture
   view?: View
   mouth?: number
@@ -1950,11 +1952,11 @@ const pair = (across: number, up: number, ...rows: readonly string[]): ((x: numb
 }
 const WINGS = pair(9, 1, '.www.....', 'wwwww....', 'wwwwwww..', '.wwwwwwww', '.wwwwwwww', '...wwwwww', '....wwwww')
 const BAT_WINGS = pair(9, 1, 'v........', 'vv.....vv', 'vvvv.vvvv', 'vvvvvvvvv', '.vvvvvvvv', '.vv.vv.vv', '.v...v..v')
-/** A tool in his left hand. It stands on that arm, or on the laptop he sits behind, and reaches a little over his side. */
+/** A tool in his left hand. It stands on that arm, or behind a laptop on the hand itself, and reaches a little over his side. */
 const tool = (name: string, icon: readonly string[], ...rows: readonly string[]): Accessory => {
   const draw = picture(...rows)
 
-  return { name, icon: small(icon), view: [2, 24, Infinity], over: (x, _, floor) => draw(x - 6, floor - rows.length) }
+  return { name, icon: small(icon), view: [2, 24, Infinity], isHeld: true, over: (x, _, floor) => draw(x - 6, floor - rows.length) }
 }
 
 export const ACCESSORIES: Record<string, Accessory> = {
@@ -2192,12 +2194,14 @@ export const ACCESSORIES: Record<string, Accessory> = {
     name: 'Teddy',
     icon: small(['TT....TT', 'TTTTTTTT', 'TTiTTiTT', 'TThiihTT', '.TTTTTT.', 'TTThhTTT', 'TTThhTTT']),
     view: [2, 24, Infinity],
+    isHeld: true,
     over: orCoarse((x, _, floor) => TEDDY(x - 6, floor - 9), (x, _, floor) => COARSE_TEDDY(x - 6, floor - 8)),
   },
   sparkler: {
     name: 'Sparkler',
     icon: small(['...a...', '.a.Y.a.', '..YWY..', 'aYWWWYa', '..YWY..', '.a.y.a.', '...y...']),
     view: [2, 24, Infinity],
+    isHeld: true,
     over: orCoarse((x, _, floor) => SPARKLER(x - 6, floor - 10), (x, _, floor) => coarseSparkler(x - 6, floor - 4)),
   },
   hammer: tool('Builder’s hammer', ['.yyyyyyy', 'yyyyyyyy', 'y..tt...', '...tt...', '...tt...', '...tt...'], '.yyyyyyy', 'yyyyyyyy', 'yyyyyyyy', 'y..tt...', ...Array<string>(6).fill('...tt...')),

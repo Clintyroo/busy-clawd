@@ -2,6 +2,7 @@ import type { Shell } from '../types'
 import type { JobKind } from './aside'
 import { DOWN } from './cells'
 import { nightcapOn } from './costumes'
+import { BESIDE_HIM, lettingGo } from './held'
 import { during, him, isIn, mug } from './idles'
 import { miniLegs, ownHat } from './minis'
 import type { Worn } from './minis'
@@ -196,7 +197,8 @@ export const goodnight = (t: number, comes: number, cocoa: number, leaving: numb
   const squash = (isSettling ? 1 : 0) + 2.4 * nod
   const isAwake = isWoken || cap < 1 || cocoa < 0.5 || leaving > 0 || isIn(p, NODS[3] - 1, WIDE_AWAKE)
   const isShut = sip > 0.7 || nod > 0.6
-  him({ squash, right: sip - has, look: isShut ? 'shut' : isAwake ? 'open' : 'none', ey: cap < 1 ? -2 * (1 - ease(cap, 0, 1)) : 0 })
+  // Whatever he had in his other hand, the end of the cap hangs down there. It is time for bed.
+  lettingGo(has, BESIDE_HIM, () => him({ squash, right: sip - has, look: isShut ? 'shut' : isAwake ? 'open' : 'none', ey: cap < 1 ? -2 * (1 - ease(cap, 0, 1)) : 0 }))
   const y = 28 + Math.round(squash)
   // Heavy eyes: only the lower half of them.
   if (!isShut && !isAwake && clicked.him?.(16, y + 4, 14) !== true) {

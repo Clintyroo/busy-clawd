@@ -45,9 +45,12 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * there while something of his is drawn
  * on a mini, half as big: where on it his own left side and the top of his head come. `isCoarse` is for a drawing
  * with no room for anything finer than two of his pixels, and `isCoarsest` for one with no room for anything lower than four.
- * `wider` is how much wider he is than he stands, as he lies there: his clothes are cut for 24 pixels, and go along.
+ * `wider` is how much wider he is than he stands, as he lies there: his clothes are cut for 24 pixels, and go along. Those that begin at
+ * his collar slip down behind what he lies on then: `sunk` is where his collar is, and how far down he is, from 0 to 1. His
+ * hands are `isAside` behind a laptop: down at its sides, and not at the end of his arms. `isLetGo` is
+ * there while he is drawn without what he holds.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; arms: readonly [left: readonly [number, number], right: readonly [number, number]]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number } = {
+export const paint: { parts: Part[]; origin: number; drop: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; arms: readonly [left: readonly [number, number], right: readonly [number, number]]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number; sunk?: readonly [collar: number, down: number] | undefined; isAside?: boolean; isLetGo?: boolean } = {
   parts: [],
   origin: LEFT,
   drop: 0,
@@ -214,6 +217,10 @@ export const dressed: {
   hang?: (x: number, y: number, isRight: boolean) => void
   face?: (left: number, y: number, gap: number) => void
   over?: () => void
+  /** Draws what he has in his left hand, if anything, where that hand is, for whoever has set `paint.isAside`. */
+  hold?: (x: number, y: number) => void
+  /** Draws it on its way from there to the floor, as in `held.ts`. */
+  falls?: (u: number, at: number, from?: readonly [x: number, y: number]) => void
   view?: View
   mouth?: number
   isCovered?: boolean

@@ -87,6 +87,8 @@ export type Silly = Turn & {
   /** The working words of Claude Code that go with it, as the terminal shows them. The desktop app has none. */
   words?: RegExp
   pose: (t: number) => Daft
+  /** How far he has let go of whatever he holds, from 0 to 1, if he needs both his hands. */
+  takesBoth?: (t: number) => number
   /** What is over his head meanwhile, and in front of him. */
   draw: (t: number, spot: Spot) => void
 }
@@ -181,6 +183,7 @@ const juggles: Silly = {
   name: 'Juggles his three dots',
   lasts: ALL_BACK + 8,
   still: 36,
+  takesBoth: t => during(t, 0, ALL_BACK + 6, 5),
   words: /^(Juggling|Prestidigitating|Razzle-dazzling|Razzmatazzing|Orchestrating|Choreographing|Tomfoolering|Shenaniganing)$/i,
   pose: t => {
     // His eyes stay with one of them, or they would never come to rest.
