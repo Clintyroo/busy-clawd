@@ -520,7 +520,7 @@ test('a team in a file is a card under Teams, and it can be put on and is what a
   await ui.press({ key: 'tab-crews' })
   await ui.press({ key: 'pack-own:' })
   const teams = await says()
-  expect([teams.includes('The hive'), teams.includes('hive.json: there is no costume “wasp”, so mini 2 has nothing on'), teams.includes('Pirates')]).toEqual([true, true, false])
+  expect([teams.includes('The hive'), teams.includes('hive.json: there is no costume “wasp”, so mini 2 has nothing on'), teams.includes(CREWS.pirates?.name ?? '')]).toEqual([true, true, false])
   await ui.press({ key: 'crew-own:hive' })
   await clock.advance(100)
   const bee: Look = { hat: 'own:bee', clothes: 'own:bee' }
