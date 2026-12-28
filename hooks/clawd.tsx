@@ -5,7 +5,7 @@ import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { lookout } from './lookout'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, isSwarming, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, isSwarming, isTypingAway, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { bestUp, perched, SETTLES, slide } from './perch'
@@ -110,8 +110,9 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       if (isLate) return
       // Between ticks there is only something new to draw while someone is on the move.
       const up = fresh.perch?.up ?? 0
-      // A swarm can go on for hours, so it only has all of its pictures while somebody may be looking.
-      const isQuick = isMoving(live) || isGreeting(live) || (isSwarming(live) && surface.isWindowFocused && fresh.view.style === undefined)
+      // What can go on for hours only has all of its pictures while somebody may be looking. In a terminal a swarm is only a number.
+      const isLong = isTypingAway(live) || (isSwarming(live) && fresh.view.style === undefined)
+      const isQuick = isMoving(live) || isGreeting(live) || (isLong && surface.isWindowFocused)
       if (frames !== 0 && !isQuick && up === stood && fresh.low === low) return
       const parts = lower(draw(live, fresh.view, isStill), fresh.low)
       const key = `${up} ${seen(parts, fresh.view)}`

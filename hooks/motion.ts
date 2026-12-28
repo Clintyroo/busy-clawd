@@ -1199,6 +1199,8 @@ const isStirring = (live: Live): boolean => {
 
   return scene === 'nap' || (isNapping(live) && since < CLOCK_COMES)
 }
+/** Whether he lies on the key and fills one page after another, with nothing else on the move. That can go on for hours. */
+export const isTypingAway = ({ scene, since, clock, rung }: Live): boolean => scene === 'nap' && since >= CLOCK_COMES && rung === undefined && (clock <= 0 || clock >= CLOCK_UP)
 export const isMoving = (live: Live): boolean =>
   live.swap !== undefined ||
   live.arriving !== undefined ||
@@ -1208,7 +1210,7 @@ export const isMoving = (live: Live): boolean =>
   isJumping(live) ||
   live.off !== undefined ||
   (live.scene === 'spent' && live.cocoa < 1) ||
-  isStirring(live) ||
+  (isStirring(live) && !isTypingAway(live)) ||
   live.scene === 'compact' ||
   live.stop !== undefined ||
   live.planes.length > 0 ||

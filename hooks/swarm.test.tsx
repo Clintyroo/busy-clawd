@@ -231,8 +231,9 @@ test('with motion turned down nothing flies, and the number is on green for a mo
 
 // ---- How often he is drawn ----
 
-test('it has all of its pictures only while somebody may be looking', () => {
-  const many = (isWindowFocused: boolean, style?: 'quarters'): number => {
+test('it has all of its pictures only while somebody may be looking, and so do his pages of z', () => {
+  const ASLEEP: Doing = { act: 'spent', task: 'code', computer: 2, helpers: [], born: 0, spent: { how: 'slump', isAtDesk: true, from: 0 } }
+  const many = (isWindowFocused: boolean, style?: 'quarters', doing = at(60)): number => {
     let tock = (): void => undefined
     let drawn = 0
     const surface = {
@@ -246,8 +247,9 @@ test('it has all of its pictures only while somebody may be looking', () => {
       setState: () => (drawn += 1),
       beneath: undefined,
     }
-    ;(Clawd as unknown as (props: object, surface: ClientSurface<never>) => unknown)({ ...at(60), room: 0, most: 0, ...(style && { style }) }, surface as unknown as ClientSurface<never>)
-    for (let i = 0; i < 60; i++) tock()
+    ;(Clawd as unknown as (props: object, surface: ClientSurface<never>) => unknown)({ ...doing, room: 0, most: 0, ...(style && { style }) }, surface as unknown as ClientSurface<never>)
+    // Long enough for him to have settled, whatever he is at.
+    for (let i = 0; i < 300; i++) tock()
     drawn = 0
     for (let i = 0; i < 300; i++) tock()
 
@@ -255,6 +257,8 @@ test('it has all of its pictures only while somebody may be looking', () => {
   }
   expect(many(true) > 290).toBe(true)
   expect(many(false) <= 100).toBe(true)
+  expect(many(true, undefined, ASLEEP) > 270).toBe(true)
+  expect(many(false, undefined, ASLEEP) <= 100).toBe(true)
   // A terminal only has the number.
   expect(many(true, 'quarters') < 60).toBe(true)
   Object.assign(paint, { isCoarse: false, isCoarsest: false })
