@@ -50,6 +50,8 @@ Installing and updating need [Git](https://git-scm.com).
 </tr>
 </table>
 
+**[See everything he does, and what sets it off](https://samyin999.github.io/busy-clawd/)**
+
 He also shows when a command or a monitor is still running, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
 <details>
