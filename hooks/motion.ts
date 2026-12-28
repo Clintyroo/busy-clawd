@@ -17,7 +17,7 @@ import { isTwelve, QUIET, untilText } from './spent'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
 import { SILLIES, SILLY } from './thoughts'
-import { hearTrials, isInWay, isMinding, isTryingOn, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
+import { hearTrials, isInWay, isMinding, isOpening, isTryingOn, keepsLock, locks, stillPage, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
 import type { Trials } from './trying'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
@@ -313,7 +313,7 @@ const isShowing = ({ leftOn, scene, wanted }: Live): boolean =>
  * shaking his head, or his screen was going off and has to come back on.
  */
 const isHeld = (live: Live): boolean =>
-  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isMinding(live) && !isSameSeat(live))
+  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isMinding(live) && !isSameSeat(live)) || isOpening(live)
 /** Whether he couldn't get through and now does, rather than having given up. */
 export const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
 /** Whether he is shaking his head just now. */
@@ -353,6 +353,8 @@ const show = (live: Live, shown: Shown | undefined): void => {
 }
 /** Puts his own last work on his screen, unless it is there already: an empty prompt if he has done none. */
 const recall = (live: Live): void => {
+  // Something that is being tried out may have his screen instead.
+  if (keepsLock(live)) return
   const { task } = live.doing
   if (live.shown?.act !== (task ?? undefined)) show(live, task === null ? undefined : { act: task, t: 100 })
   if (live.shown !== undefined) live.shown.t = restOf(live.shown)
@@ -388,7 +390,8 @@ export const change = (live: Live): void => {
   if (live.scene === 'done') live.cheer = pickPlace(CHEER, live.chosen, CHEER.turns[live.cheer ?? -1]?.id)
   if (isScreenAct(live.scene) && live.shown?.act !== live.scene) show(live, { act: live.scene, t: 0 })
   // Once he has given up, what he sees is still that he didn't get through.
-  if (live.scene === 'lost' && live.shown?.act !== 'stuck') show(live, { act: 'stuck', t: 0 })
+  if (live.scene === 'lost' && live.doing.isLocked === true) locks(live, show)
+  else if (live.scene === 'lost' && live.shown?.act !== 'stuck') show(live, { act: 'stuck', t: 0 })
   // From his desk he comes up sitting on it, and on his feet it comes up under him.
   if (live.scene === 'compact') live.press = { n: (live.press?.n ?? -1) + 1, ...(live.swap === undefined ? { p: 0, up: 0, sat: 0 } : { p: FROM_DESK, up: 1, sat: 1 }) }
   // The signal keeps time with his hands.
@@ -419,6 +422,8 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
   delete live.cover
+  // He has tried it already.
+  if (live.shown?.act === 'lock') live.shown.t = stillPage('lock')
   live.aloft = fullAloft(scene)
   if (doing.spent !== undefined) live.alarm = doing.spent
   if (scene === 'spent') live.cap = live.cocoa = 1

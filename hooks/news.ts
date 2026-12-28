@@ -49,8 +49,8 @@ export type News =
   | { is: 'stuck' }
   | { is: 'maybeThrough' }
   | { is: 'through' }
-  /** Why a response is about to end in an error: there was no answer, there is no usage left, or something else. */
-  | { is: 'failed'; why: 'noAnswer' | 'noUsage' | 'other' }
+  /** Why a response is about to end in an error: there was no answer, there is no usage left, he isn't let in (which is being tried out), or something else. */
+  | { is: 'failed'; why: 'noAnswer' | 'noUsage' | 'noEntry' | 'other' }
   /** What was found out about usage: he is out of it, or there is some. */
   | { is: 'usage'; spent: Spent | undefined }
 

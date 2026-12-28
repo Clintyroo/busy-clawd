@@ -145,7 +145,7 @@ export const [OPENS, STAYS_OPEN] = [1000, 9] as const
 /** The moment to draw it at when nothing may move. */
 export const STILL_LOCK = 50
 /** Whether anything moves about it. For most of the time that he sits there nothing does. */
-export const isLockMoving = (t: number): boolean => t < SHRUGS[1] + 1 || t >= OPENS
+export const isLockMoving = (t: number): boolean => t < SHRUGS[1] + 1 || (t >= OPENS && t < OPENS + STAYS_OPEN)
 /** Its body is 16 by 12. Its bow is seven high, and comes out on one side once it is open. */
 const lock = (left: number, top: number, up: number, isOpen: boolean): void => {
   put(left + 3, top - 7 - up, 10, 2, PALE)

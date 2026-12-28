@@ -10,12 +10,12 @@ import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, stillOf,
 import type { Live } from './motion'
 import type { News } from './news'
 import { test } from './patient'
-import { LINE, PAPER, RED } from './pixels'
+import { GOLD, LINE, MINT, PAPER, RED } from './pixels'
 import type { Chosen } from './repertoire'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
-import { PAGES, pagesFor, TRIAL } from './trials'
-import { isTryingOn, STILL_RED, THROUGH_IT } from './trying'
+import { atLock, PAGES, pagesFor, TRIAL } from './trials'
+import { isTryingOn, stillPage, STILL_RED, THROUGH_IT } from './trying'
 
 // What is being tried out: what he hears of each if it is ticked, what comes of it, and that there is nothing of it if it isn't.
 
@@ -157,7 +157,7 @@ test('nothing he does comes into its place, but for the idles that wait until it
   play(live, 2700, () => expect(live.idle).toBe(undefined))
   // One that he is at goes on, and only then does the first page come.
   const walks = start({}, { ...ALL, ...wants })
-  play(walks, 450)
+  play(walks, 240)
   expect(walks.idle !== undefined).toBe(true)
   hear(walks, at({ pile: 1 }))
   play(walks, 600, parts => expect(walks.idle === undefined || highOf(parts) === 0 || walks.trials.pile.high === 0).toBe(true))
@@ -325,6 +325,95 @@ test('one that was too quick to be shown is red as well, and with less motion th
   expect([still.scene, still.shown?.red]).toEqual(['command', undefined])
 })
 
+// ---- Signed out ----
+
+const failed = (why: 'noEntry' | 'other'): News[] => [{ is: 'asked', by: 'person', over: [], isOngoing: false, isMeanwhile: false }, { is: 'begins', at: 1000 }, { is: 'asks' }, { is: 'failed', why }, { is: 'answered' }, { is: 'ends', how: 'error' }, { is: 'endedAt', at: 2000 }]
+/** The padlock's body: gold while it is shut, and green once it is open. */
+const isShut = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color]) => w === 16 && h === 12 && color === GOLD)
+const isOpen = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color]) => w === 16 && h === 12 && color === MINT)
+
+test('if he isn’t let in he sits down in front of a padlock, until something gets through', () => {
+  const out = from(AT_FIRST, ...failed('noEntry'))
+  expect([doingOf(out).act, doingOf(out).isLocked]).toEqual(['lost', true])
+  expect([doingOf(from(AT_FIRST, ...failed('other'))).act, doingOf(from(AT_FIRST, ...failed('other'))).isLocked]).toEqual(['idle', undefined])
+  // The next message says nothing yet, but whatever comes back does.
+  const [asked, begins, asks] = failed('other') as [News, News, News]
+  const again = from(out, asked, begins, asks)
+  expect([doingOf(again).act, doingOf(again).isLocked, doingOf(from(again, { is: 'thinks' })).isLocked]).toEqual(['think', true, true])
+  expect(doingOf(from(again, { is: 'through' }, { is: 'thinks' })).isLocked).toBe(undefined)
+  // A sign of life may only be the next failure, which is told a moment later.
+  const maybe = from(again, { is: 'maybeThrough' })
+  expect([doingOf(maybe).isLocked, Object.keys(maybe.line.waits).length]).toEqual([true, 1])
+  expect(doingOf(from(AT_FIRST, { is: 'reloaded', last: doingOf(out) })).isLocked).toBe(true)
+})
+
+test('the padlock comes down over his screen, he tries it, shrugs, and sits still until he gets up', () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const live = start({ act: 'think', computer })
+    play(live, 30)
+    hear(live, at({ act: 'lost', computer, isLocked: true }))
+    const seen: string[] = []
+    let shrugs = 0
+    play(live, 180, parts => {
+      expect(isInside(parts)).toBe(true)
+      if (isShut(parts)) seen.push(JSON.stringify(parts))
+      const { shown } = live
+      shrugs = Math.max(shrugs, shown?.act === 'lock' ? atLock(shown.t).arms : 0)
+    })
+    expect([computer, new Set(seen).size > 4, shrugs]).toEqual([computer, true, 4])
+    // For the rest of the half minute nothing moves, and then he gets up and it is gone.
+    const still = JSON.stringify(drawn(live))
+    play(live, 600, parts => expect([isTryingOn(live), JSON.stringify(parts) === still]).toEqual([false, true]))
+    play(live, 150)
+    expect([computer, live.scene, live.shown]).toEqual([computer, 'idle', undefined])
+  }
+})
+
+test('when it works again it springs open and he is glad, and only then does he go on', () => {
+  for (const next of ['reply', 'think'] as const) {
+    const live = start({ act: 'lost', isLocked: true })
+    play(live, 60, parts => expect(isShut(parts)).toBe(true))
+    // Still signed out: he tries it once more.
+    hear(live, at({ act: 'think', isLocked: true }))
+    play(live, 60, parts => expect(isShut(parts)).toBe(true))
+    hear(live, at({ act: 'lost', isLocked: true }))
+    play(live, 30)
+    expect(live.shown !== undefined && live.shown.t < 25).toBe(true)
+    hear(live, at({ act: 'think', isLocked: true }))
+    play(live, 60)
+    hear(live, at({ act: next }))
+    let [open, smiles] = [0, 0]
+    play(live, 90, parts => {
+      if (!isOpen(parts)) return
+      open += 1
+      if (atLock(live.shown?.t ?? 0).look === 'happy') smiles += 1
+    })
+    expect([next, open >= 24 && open < 34, smiles > 15, live.shown?.act, live.scene]).toEqual([next, true, true, next === 'reply' ? 'reply' : 'command', next])
+  }
+  // On his feet there is nothing to open, and it holds nobody up.
+  const live = start({ act: 'lost', isLocked: true })
+  live.since = 299
+  play(live, 90)
+  hear(live, at({ act: 'ponder', isLocked: true, computer: 1 }))
+  play(live, 60)
+  hear(live, at({ act: 'command', computer: 1 }))
+  play(live, 60, parts => expect(isOpen(parts) || isShut(parts)).toBe(false))
+  expect(live.scene).toBe('command')
+})
+
+test('with less motion, and drawn anew, the padlock is only there', () => {
+  const again = start({ act: 'lost', isLocked: true })
+  play(again, 60, () => expect(isTryingOn(again)).toBe(false))
+  expect([isShut(drawn(again)), again.shown?.t]).toEqual([true, stillPage('lock')])
+  const still = start({ act: 'think' })
+  hear(still, at({ act: 'lost', isLocked: true }))
+  play(still, 60, undefined, true)
+  expect([still.scene, still.shown?.act]).toEqual(['lost', 'lock'])
+  hear(still, at({ act: 'reply' }))
+  play(still, 60, undefined, true)
+  expect(still.shown?.act).toBe('reply')
+})
+
 // ---- Two at once ----
 
 test('he winces first and then nods, and never both at once', () => {
@@ -353,6 +442,8 @@ test('without a tick he is drawn exactly as if there were nothing of it, whateve
 })
 
 // ---- What he hears of it ----
+
+const NEW = ['pile', 'written', 'mishaps', 'isLocked']
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 400; i++) await Promise.resolve()
@@ -385,6 +476,7 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null } as const
   })
   on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('classic.StopFailure', () => ({}))
   on('session.compact', () => ({ messages: [] }) as never)
 
   return {
@@ -403,6 +495,12 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
     },
     asks: async (): Promise<void> => {
       for await (const _ of $.turn.step({ turnId: `t${now.turns}`, index: 0, model: 'm', messageCount: 1 } as never) as AsyncIterable<unknown>) void _
+      await settle()
+    },
+    /** The response is over with this error. */
+    fails: async (error: string): Promise<void> => {
+      await $.classic.StopFailure({ error } as Parameters<typeof $.classic.StopFailure>[0])
+      await $.turn.complete({ turnId: `t${now.turns}`, answer: '', durationMs: 1, reason: 'error', isAborted: false } as never)
       await settle()
     },
     /** Somebody has written something while he works. */
@@ -482,8 +580,20 @@ test('only a command of his own that ran and failed is a mishap', async ($, on) 
   expect(last()?.mishaps).toBe(2)
 })
 
+test('he is only told that he isn’t let in for a wrong key, being signed out, or a model that isn’t there', async ($, on) => {
+  const { starts, begins, fails, last } = session($, on, only('lock'))
+  await starts()
+  for (const why of ['authentication_failed', 'oauth_org_not_allowed', 'account_on_hold', 'verification_required', 'cloud_credential_error', 'model_not_found', 'invalid_request', 'max_output_tokens', 'unknown']) {
+    await begins()
+    await fails(why)
+    const isLocked = !['invalid_request', 'max_output_tokens', 'unknown'].includes(why)
+    if (isLocked) expect([why, last()?.act, last()?.isLocked]).toEqual([why, 'lost', true])
+    else expect([why, last()?.act === 'lost']).toEqual([why, false])
+  }
+})
+
 test('with nothing of it ticked, nothing is looked at for it', async ($, on) => {
-  const { starts, begins, asks, measures, writes, runs, asked, seen, now } = session($, on, {})
+  const { starts, begins, asks, measures, writes, runs, fails, asked, seen, now } = session($, on, {})
   now.tokens = 399_000
   await starts()
   await begins()
@@ -491,5 +601,6 @@ test('with nothing of it ticked, nothing is looked at for it', async ($, on) => 
   await measures()
   await writes('composer')
   await runs('Bash', { result: 'Error: Exit code 1', isError: true, text: 'Exit code 1' })
-  expect([asked, seen.length > 0, seen.some(({ pile, written, mishaps }) => pile !== undefined || written !== undefined || mishaps !== undefined)]).toEqual([[], true, false])
+  await fails('authentication_failed')
+  expect([asked, seen.length > 0, seen.some(one => NEW.some(key => key in one)), seen.at(-1)?.act]).toEqual([[], true, false, 'pause'])
 })

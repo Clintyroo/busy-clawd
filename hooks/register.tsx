@@ -48,6 +48,9 @@ const YOU: readonly string[] = ['composer', 'bridge', 'sdk']
 /** Why a response ended in an error, as far as that matters to him. */
 const WHY: Readonly<Record<string, 'noAnswer' | 'noUsage'>> = { overloaded: 'noAnswer', server_error: 'noAnswer', rate_limit: 'noUsage', billing_error: 'noUsage' }
 
+/** And why he isn't let in: you are signed out, the key is wrong or has run out, or this model isn't there for you. It is only told apart from the others if that is ticked. */
+const NO_ENTRY: readonly string[] = ['authentication_failed', 'oauth_org_not_allowed', 'account_on_hold', 'verification_required', 'cloud_credential_error', 'model_not_found']
+
 /** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had: someone may have a command of their own by that name. */
 let hasCommand = false
 async function addCommand($: EngineInterface): Promise<void> {
@@ -193,7 +196,7 @@ export const register: Register = on => {
 
   // Says what kind of error ended a response, just before it is over.
   on('classic.StopFailure', ($, e, next) => {
-    if (e.agent_id === undefined) report($, { is: 'failed', why: WHY[e.error] ?? 'other' })
+    if (e.agent_id === undefined) report($, { is: 'failed', why: WHY[e.error] ?? (isTried('lock') && NO_ENTRY.includes(e.error) ? 'noEntry' : 'other') })
 
     return next(e)
   })

@@ -158,6 +158,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(copy > 0 && { copy }),
     ...(tiny.length > 0 && { tiny }),
     ...(mind.pile > 0 && { pile: mind.pile }),
+    ...(line.isLocked === true && { isLocked: true }),
   }
 }
 /** All that he waits for meanwhile. */
@@ -312,11 +313,11 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     }
     // He picks up where he was, but counts his agents afresh.
     case 'reloaded': {
-      const { task, computer, born, mail = [], spent, copy = 0, pile = 0 } = news.last
+      const { task, computer, born, mail = [], spent, copy = 0, pile = 0, isLocked } = news.last
       const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...COUNTED.map(([is, name]) => ({ is, id: news.last[name] ?? 0 })).filter(({ id }) => id > 0)]
 
       // What an older version left there may still be the bars, which are no work of his.
-      return { ...mind, computer, before: computer, moments, copy: copy + 1, pile, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
+      return { ...mind, computer, before: computer, moments, copy: copy + 1, pile, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent, ...(isLocked === true && { isLocked }) } }
     }
 
     // ---- His own work ----

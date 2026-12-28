@@ -1,8 +1,9 @@
 import type { Doing } from '../types'
+import type { Page, Shown } from './scenes'
 import type { Live } from './motion'
 import { ease } from './pixels'
 import { isScreenAct, printedAt, roundAt } from './scenes'
-import { isFull, isTrying, nods, PAGE, SLIPS, WINCES, winces } from './trials'
+import { isFull, isLockMoving, isTrying, nods, OPENS, PAGE, SLIPS, STAYS_OPEN, STILL_LOCK, STILL_PLAN, WINCES, winces } from './trials'
 import type { Pile, Trial, Trying } from './trials'
 
 /**
@@ -163,6 +164,31 @@ const notice = (live: Live, isStill: boolean): void => {
 /** Whether he has to stay where he is until he is done with it. */
 export const isMinding = ({ trials }: Live): boolean => trials.minds !== undefined
 
+// ---- What is on his screen instead ----
+
+type Shows = (live: Live, shown: Shown) => void
+/** The moment to draw a page at when nothing may move, for all that he does and for these. */
+export const stillPage = (act: Page): number => (act === 'lock' ? STILL_LOCK : act === 'plan' ? STILL_PLAN : 18)
+/** The padlock comes down over his screen. If it is there already, he only tries it once more. */
+export const locks = (live: Live, show: Shows): void => {
+  if (live.shown?.act !== 'lock' || live.shown.t >= OPENS) show(live, { act: 'lock', t: 0 })
+  else live.shown.t = Math.min(live.shown.t, AGAIN)
+}
+const AGAIN = 8
+/** Whether he sits in front of it. Once he has got up it is gone. */
+const isAtLock = ({ scene, shown }: Live): boolean => shown?.act === 'lock' && (scene === 'lost' || scene === 'think' || scene === 'pause')
+/** Whether it stays there while he thinks: until he is let in, and for a moment after that. */
+export const keepsLock = (live: Live): boolean => isAtLock(live) && (live.doing.isLocked === true || (live.shown?.t ?? 0) < OPENS + STAYS_OPEN)
+/** Whether it has just sprung open, and he has yet to see that. */
+export const isOpening = (live: Live): boolean => isAtLock(live) && live.shown !== undefined && live.shown.t >= OPENS && isLockMoving(live.shown.t)
+const moveLock = (live: Live, isStill: boolean): void => {
+  const { doing, shown, swap } = live
+  if (shown?.act !== 'lock' || swap !== undefined) return
+  if (!isAtLock(live)) return void delete live.shown
+  if (doing.isLocked !== true && shown.t < OPENS) shown.t = isStill ? OPENS + STAYS_OPEN : OPENS
+  else if (isLockMoving(shown.t)) shown.t += FRAME
+}
+
 // ---- All of them ----
 
 /** Whatever is there already as he is first drawn. If he is only just turning up, the pile comes a page at a time. */
@@ -175,11 +201,12 @@ export const trialsFrom = (live: Pick<Live, 'doing' | 'chosen' | 'scene' | 'arri
 export const tryOn = (live: Live, isStill: boolean, walksThrough: boolean): void => {
   live.trials.calm += 1
   redden(live, isStill)
+  moveLock(live, isStill)
   notice(live, isStill)
   movePile(live, isStill, walksThrough)
 }
 /** Whether any of it moves, and so there is something new to draw every frame. */
-export const isTryingOn = ({ trials: { pile, minds }, shown }: Live): boolean => minds !== undefined || (shown?.red !== undefined && shown.red.by > 0 && shown.red.by < 1) || pile.falls !== undefined || pile.ducked > 0 || (pile.risen > 0 && pile.risen < RISES) || pile.from !== undefined
+export const isTryingOn = ({ trials: { pile, minds }, shown }: Live): boolean => minds !== undefined || (shown?.act === 'lock' && isLockMoving(shown.t)) || (shown?.red !== undefined && shown.red.by > 0 && shown.red.by < 1) || pile.falls !== undefined || pile.ducked > 0 || (pile.risen > 0 && pile.risen < RISES) || pile.from !== undefined
 /** What there is of it to draw. With less motion a page is simply there for a while, and he doesn't nod. */
 export const tryingOf = (live: Live, isStill = false): Trying | undefined => {
   const pile = pileOf(live)
