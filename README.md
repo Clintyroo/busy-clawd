@@ -151,7 +151,7 @@ Five small touches are being tried out. They are off until you tick them: right-
 | Tick | What he does then |
 |---|---|
 | **A pile grows as the conversation fills up** | From 60% on, one page at a time. It is full when Claude Code compacts the conversation, and that squashes it |
-| **Your page comes up if you write while he works** | He looks at it and nods. It goes down again, or onto the pile. Only for what you write here, not on your phone |
+| **Your page comes up if you write while he works** | He looks at it and nods. It goes down again, or onto the pile. Also for what you write on your phone |
 | **A red line if a command fails** | On his screen, and he winces. Only for commands, not for a search that finds nothing |
 | **A padlock if you are signed out** | On his screen, also if the key is wrong. It springs open when it works again |
 | **A blueprint while Claude plans** | In plan mode a small house is drawn on his screen, line by line |
