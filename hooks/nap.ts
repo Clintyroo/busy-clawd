@@ -17,51 +17,39 @@ const bump = (t: number, from: number, to: number): number => (t <= from || t >=
 
 // ---- His face holds down a key ----
 
-/** Letters in a tenth of a second, as fast as Windows repeats a key, and how long it waits before it does. */
+/**
+ * Letters in a tenth of a second, as fast as Windows repeats a key, and how long it waits before it does. It only waits once: he
+ * never lets go of it.
+ */
 const REPEATS = 3
 const WAITS = 5
-/** A page never holds more than this, on any of his screens. */
-const MOST_ON_PAGE = 30
-/** How long a page takes to make way for the next, to fill, and to fill if the key was only just pressed. */
+/** How long a full page takes to make way for the next. */
 const TURNS = 3.5
-const FILLS = (MOST_ON_PAGE - 1) / REPEATS
-const FIRST_FILLS = WAITS + FILLS
-/** How many pages he fills at a time, and how long the last of them stands still then, over and over. */
-const SPELLS = [[2, 130], [3, 180], [2, 110], [3, 150]] as const
-const typesFor = (pages: number): number => TURNS + FIRST_FILLS + (pages - 1) * (TURNS + FILLS)
-const ALL_SPELLS = SPELLS.reduce((sum, [pages, rests]) => sum + typesFor(pages) + rests, 0)
 /** `letters` are on the page he is at, which has come `turned` of the way up under the last one, from 0 to 1. */
-type Typed = { letters: number; turned: number; isBusy: boolean }
-/** What there is on the page `t` after his face came down on the key. Before that it is empty. */
-const typedAt = (t: number): Typed => {
-  if (t < 0) return { letters: 0, turned: 1, isBusy: false }
-  // The first page of all has none before it.
-  let p = (t + TURNS) % ALL_SPELLS
-  for (const [pages, rests] of SPELLS) {
-    const types = typesFor(pages)
-    if (p >= types + rests) {
-      p -= types + rests
-      continue
-    }
-    if (p >= types) return { letters: MOST_ON_PAGE, turned: 1, isBusy: false }
-    const isFirst = p < TURNS + FIRST_FILLS
-    const u = isFirst ? p : (p - TURNS - FIRST_FILLS) % (TURNS + FILLS)
-    if (u < TURNS) return { letters: 0, turned: u / TURNS, isBusy: true }
-    // One letter at once, then half a second of nothing, and then a stream: just like holding a key.
-    const since = u - TURNS - (isFirst ? WAITS : 0)
-    return { letters: since < 0 ? 1 : 1 + Math.floor(since * REPEATS + 0.001), turned: 1, isBusy: true }
-  }
-  return { letters: MOST_ON_PAGE, turned: 1, isBusy: false }
+type Typed = { letters: number; turned: number }
+/** What there is on the page `t` after his face came down on the key, if `most` go on one. Before that it is empty. */
+const typedAt = (t: number, most: number): Typed => {
+  if (t < WAITS) return { letters: t < 0 ? 0 : 1, turned: 1 }
+  // From then on page after page fills up, and slides away for the next.
+  const fills = most / REPEATS
+  const p = (t - WAITS) % (fills + TURNS)
+
+  return p < fills ? { letters: Math.min(most, 1 + Math.floor(p * REPEATS + 0.001)), turned: 1 } : { letters: 0, turned: (p - fills) / TURNS }
 }
-/** Whether there is something new on that page all the time. */
-export const isTyping = (t: number): boolean => typedAt(t).isBusy
-/** Before he is down on the key, the first time a page stands still, and a moment for a picture that never moves. */
+/** Before he is down on the key, and a moment in the middle of a page, for a picture that never moves and for one that begins there. */
 export const BEFORE_KEY = -25
-export const FULL_PAGE = typesFor(SPELLS[0][0]) - TURNS + 1
 export const STILL_PAGE = 8
 
 /** How far one letter is from the next, both ways. */
 const PITCH = 5
+/** How many go on a line, and how many lines on a page, on a screen of that size. */
+const roomOn = (w: number, h: number): readonly [across: number, down: number] => [Math.floor((w - 2) / PITCH), Math.floor((h - 2) / PITCH)]
+/** Whether there is a line on his page at least, and it doesn't slide just now: something to look at once he is awake. */
+export const isWritten = (t: number, [, , w, h]: readonly [number, number, number, number]): boolean => {
+  const [across, down] = roomOn(w, h)
+
+  return typedAt(t, across * down).letters >= across
+}
 /**
  * So many letters z in lines of `across`, from `x` and `y`. Drawn one by one each takes four pieces, and a whole page more than
  * the app draws in good time. So what they have in common is drawn in one go: the first stroke of all that are above each
@@ -82,19 +70,19 @@ const letters = (x: number, y: number, across: number, many: number): void => {
   times(Math.min(across, many) - 1, i => put(x + i * PITCH + 4, y, 1, deep(i + 1), PAPER))
   times(many, i => put(x + (i % across) * PITCH + 2, y + Math.floor(i / across) * PITCH + 1, 1, 1, INK))
 }
-/** The same where there is no room for any that small: a few large ones, or, with even less, only lines that get longer. */
+/** The same where there is no room for any that small: six large ones to a page, or, with even less, only three lines that get longer. `full` is how full it is, from 0 to 1. */
 const COARSE = ['####', '..#.', '.#..', '####'] as const
-const coarseLetters = (x: number, y: number, many: number): void => {
-  if (paint.isCoarsest) return times(Math.ceil(many / 10), j => r(x, y + j * 8, Math.min(28, (many - j * 10) * 3), 4, INK))
-  times(Math.ceil(many / 5), i => COARSE.forEach((row, j) => r(x + (i % 3) * 10 + row.indexOf('#') * 2, y + Math.floor(i / 3) * 10 + j * 2, (row.lastIndexOf('#') - row.indexOf('#') + 1) * 2, 2, INK)))
+const coarseLetters = (x: number, y: number, full: number): void => {
+  if (paint.isCoarsest) return times(Math.ceil(full * 3), j => r(x, y + j * 8, Math.min(28, (full * 3 - j) * 30), 4, INK))
+  times(Math.ceil(full * 6), i => COARSE.forEach((row, j) => r(x + (i % 3) * 10 + row.indexOf('#') * 2, y + Math.floor(i / 3) * 10 + j * 2, (row.lastIndexOf('#') - row.indexOf('#') + 1) * 2, 2, INK)))
 }
 /** The page on his screen, which fills with the letter his face is on. Once it is full it slides up, and an empty one follows. */
 export const zeds = (x: number, y: number, w: number, h: number, t: number): void => {
-  const { letters: many, turned } = typedAt(t)
-  const [across, down] = [Math.floor((w - 2) / PITCH), Math.floor((h - 2) / PITCH)]
+  const [across, down] = roomOn(w, h)
   const most = across * down
+  const { letters: typed, turned } = typedAt(t, most)
   r(x, y, w, h, PAPER)
-  if (paint.isCoarse) return coarseLetters(x + 2, y + (paint.isCoarsest ? 4 : 2), turned < 1 ? 0 : many)
+  if (paint.isCoarse) return coarseLetters(x + 2, y + (paint.isCoarsest ? 4 : 2), typed / most)
   // Two pixels of desk between one page and the next.
   const gone = Math.round((h + 2) * ease(turned, 0, 1))
   within(x, y, x + w, y + h, () => {
@@ -103,7 +91,6 @@ export const zeds = (x: number, y: number, w: number, h: number, t: number): voi
       r(x, y + h - gone, w, 2, PALE)
     }
     const top = turned < 1 ? y + h + 2 - gone : y
-    const typed = Math.min(most, many)
     if (typed > 0) letters(x + 2, top + 2, across, typed)
     // The cursor blinks until there is something to do.
     if (typed < most && (t >= 0 || Math.floor((t - BEFORE_KEY) / 5) % 2 === 0)) r(x + 2 + (typed % across) * PITCH, top + 2 + Math.floor(typed / across) * PITCH, 1, 4, INK)
