@@ -38,17 +38,15 @@ claude plugin update busy-clawd
 <table>
 <tr>
 <td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web, replies and the mouse each have their own screen</td>
-<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or as few as you like</td>
-<td align="center" width="33%"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Passes messages on</b><br>Paper planes to subagents, letters to other sessions</td>
+<td align="center" width="33%"><img src="docs/plane.gif" alt="Three mini Clawds work beside him, and a paper plane glides over two of them to the third, which reads it"><br><b>Has a mini for each subagent</b><br>Up to five, or as few as you like</td>
+<td align="center" width="33%"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
 <td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>27 small things to do while he waits, and then a nap</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
+<td align="center"><img src="docs/usage.gif" alt="Clawd is asleep on his keyboard and fills page after page with the letter z"><br><b>65 animations for you to discover</b><br>Or <a href="https://samyin999.github.io/busy-clawd/">click here</a> to see everything he does</td>
 </tr>
 </table>
-
-**[See everything he does, and what sets it off](https://samyin999.github.io/busy-clawd/)**
 
 He also shows when a command or a monitor is still running, when a loop or a reminder is waiting, when there is no connection, when a subagent fails and when Claude's safeguards stop an answer. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
@@ -348,7 +346,7 @@ Never change or reuse an `id`: people's choices are kept by it. `share` makes on
 
 To see yours, open his wardrobe in your copy, pick **Animations** and choose **Only this one** beside it. He does an idle every minute or so, or every 20 seconds if you pick that under **Settings**.
 
-Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
+Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, and how many animations in all, so change those as well.
 
 **Trying something out first:** add it to `TRIALS` in `trials.ts`, and it has a tick under Experimental and is off. Ask `isTried` in `choices.ts` before you look at anything for it, and `isTrying` before you draw it, as somebody may untick it at any time. `trying.test.tsx` holds that without the tick nothing is looked at and he is drawn as before.
 
