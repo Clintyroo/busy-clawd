@@ -10,7 +10,7 @@ import { CREWS } from './crews'
 import type { Crew } from './crews'
 import { dressPlace, standingNow } from './places'
 import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
-import { amongFolds, drawPlaybill, listPlaybill, marked, playbill, SHELVES } from './playbill'
+import { amongFolds, drawPlaybill, listPlaybill, marked, playbill } from './playbill'
 import type { Playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
@@ -18,6 +18,7 @@ import { miniLegs, ownHat, worn } from './minis'
 import { lookAtOwn, ownNow } from './own'
 import { folderOf, HIS, ownPack, packOfTeam, packOfThing } from './packs'
 import type { Pack } from './packs'
+import { SHELVES } from './reels'
 import { frame } from './scenes'
 import { BESIDE, drawScopes, editedFrom, listScopes, PANEL, scopesOf } from './scopes'
 import { finder, sorted } from './search'
@@ -251,13 +252,6 @@ const alone = (who: number, look: Look, [x, top, w, down]: View, size: number): 
   const by = (wide * scale > w / 2 || high * scale > -y ? FURTHER : 1) / scale
 
   return svgOf(shapes, [x * by, y * by, w * by, h * by], size / by)
-}
-
-/** Part of any other drawing, by where it is in that. */
-const pictureOf = (key: string, draw: () => readonly Part[], [x, y, w, h]: View, size: number): Picture => {
-  const middle = x + w / 2
-
-  return svgOf(once(`act/${key}`, () => figureOf(draw(), middle, Math.ceil(w / 2), FEET_Y)).shapes, [-w / 2, y - FEET_Y, w, h], size)
 }
 
 /** All six: him, and his minis in front of him. */
@@ -732,7 +726,7 @@ export function hangWardrobe(on: On): void {
           {folds.length > 0 && (
             <Box flexDirection="column" marginTop={1.5} rowGap={0.6}>
               <Text weight="medium">Animations</Text>
-              {drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
+              {drawPlaybill({ Box, Button, Svg, Text }, { cardWidth, linesOf, columns, isNarrow }, folds)}
             </Box>
           )}
           {groups.length > 0 && <Box marginTop={1.5} flexDirection="column">{drawSettings({ Box, Button, Text }, { groups }, { columns, isNarrow })}</Box>}
@@ -747,7 +741,7 @@ export function hangWardrobe(on: On): void {
           {sides}
           {field}
           {drawStall({ Box, Button, Text }, own)}
-          {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
+          {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { cardWidth, linesOf, columns, isNarrow }, folds)}
           {settings !== undefined && drawSettings({ Box, Button, Text }, settings, { columns, isNarrow })}
         </Box>
       )

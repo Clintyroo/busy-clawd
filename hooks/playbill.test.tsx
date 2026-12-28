@@ -2,12 +2,13 @@ import type { EngineInterface, On } from 'claude-code'
 import { expect, mock } from 'claude-code/testing'
 import type { Engine, FoundElement, Mounted } from 'claude-code/testing'
 
+import { ARRIVE } from './arrivals'
 import { choose } from './choices'
 import { him, IDLE } from './idles'
 import type { Pastime } from './idles'
 import { begin, betweenOf, dropOf, idleOf, move, tick, timeOf } from './motion'
 import { test } from './patient'
-import { SHELVES } from './playbill'
+import { SHELVES } from './reels'
 import { chosenFrom, tick as flip, tickedOf, tickOnly } from './repertoire'
 import type { Kind, Turn } from './repertoire'
 import { CLAY, r } from './pixels'
@@ -88,9 +89,9 @@ for (const which of WINDOWS) {
       await go(ui, `kind-${kind.id}`)
       expect(await keysOf(ui)).toEqual(folded)
     }
-    // All of them at once.
+    // All of them at once. Whatever plays in there is counted by itself, in `film.test.tsx`.
     await go(ui, ...kinds.map(({ id }) => `kind-${id}`))
-    expect(JSON.stringify(await ui.drawn()).length < 400_000).toBe(true)
+    expect(JSON.stringify(await ui.drawn()).length < (which === 'desktop' ? 900_000 : 100_000)).toBe(true)
     expect(kept.has('choices')).toBe(false)
     await ui.unmount()
   })
@@ -186,26 +187,66 @@ for (const which of WINDOWS) {
   })
 }
 
-test('each has a picture of its own, in which he is to be seen', async ($, on) => {
+/** The pictures in the window that have him in them, those that play and those that don't. */
+const picturesIn = async (ui: Ui): Promise<{ playing: string[]; standing: string[] }> => {
+  const all = (await ui.findAll({ type: 'Svg' })).map(({ props }) => String(props.source)).filter(source => source.includes(`<path fill="${CLAY}"`))
+
+  return { playing: all.filter(source => source.includes('<style>')), standing: all.filter(source => !source.includes('<style>')) }
+}
+test('each has a picture of its own that plays, and a folded row one that stands still', async ($, on) => {
   engine(on, 'desktop')
   for (const columns of [20, 39, 67, 90]) {
     const ui = await open($, 'desktop', columns)
-    const seen = async (): Promise<string[]> => (await ui.findAll({ type: 'Svg' })).map(({ props }) => `${String(props.width)} ${String(props.source)}`).filter(one => one.includes(`fill="${CLAY}" d="M`))
-    // One for each kind as well, but for a narrow window.
-    const small = await seen()
-    expect([columns, small.length]).toEqual([columns, columns < 65 ? 0 : kinds.length])
+    // One for each kind, but not in a narrow window.
+    const folded = await picturesIn(ui)
+    expect([columns, folded.standing.length, new Set(folded.standing).size, folded.playing.length]).toEqual([columns, ...(columns < 65 ? [0, 0] : [kinds.length, kinds.length]), 0])
     for (const kind of kinds) {
       await go(ui, `kind-${kind.id}`)
-      const pictures = (await seen()).filter(one => !small.includes(one)).map(one => one.replace(/^\d+ /, ''))
-      expect([columns, kind.id, pictures.length, new Set(pictures).size]).toEqual([columns, kind.id, kind.turns.length, kind.turns.length])
-      for (const source of pictures) expect(source).toMatch(/^<svg [^<>]*>(<path fill="#[0-9a-f]{6}" d="(M-?\d+ -?\d+h\d+v\d+h-\d+z)+"\/>)+<\/svg>$/)
-      // None is wider than the window.
+      const { playing, standing } = await picturesIn(ui)
+      expect([columns, kind.id, playing.length, new Set(playing).size, standing]).toEqual([columns, kind.id, kind.turns.length, kind.turns.length, folded.standing])
+      // All of one kind are as large as each other, and none is wider than the window.
+      const sizes = (await ui.findAll({ type: 'Svg' })).filter(({ props }) => String(props.source).includes('<style>')).map(({ props }) => `${String(props.width)} ${String(props.height)}`)
       const widths = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle === 'round' && props.width !== undefined).map(({ props }) => Number(props.width))
-      expect([columns, kind.id, widths.length, widths.every(width => width > 0 && width <= columns - 3)]).toEqual([columns, kind.id, kind.turns.length, true])
+      expect([columns, kind.id, new Set(sizes).size, widths.length, widths.every(width => width > 0 && width <= columns - 3)]).toEqual([columns, kind.id, 1, kind.turns.length, true])
       await go(ui, `kind-${kind.id}`)
     }
     await ui.unmount()
   }
+})
+
+test('a tick changes nothing about the others, so they play on, and one that is unticked is only dimmed', async ($, on) => {
+  engine(on, 'desktop')
+  const ui = await open($, 'desktop')
+  await go(ui, 'kind-arrive')
+  const [first, ...others] = (await picturesIn(ui)).playing
+  await go(ui, `tick-${ARRIVE.turns[0]?.id}-arrive`)
+  const [dimmed, ...still] = (await picturesIn(ui)).playing
+  expect([dimmed, still]).toEqual([first?.replace('<svg ', '<svg opacity="0.35" '), others])
+  // With none of them ticked the row is dimmed as well.
+  const row = async (): Promise<string | undefined> => (await picturesIn(ui)).standing[kinds.indexOf(ARRIVE)]
+  const lit = await row()
+  await go(ui, 'none-arrive')
+  expect(await row()).toBe(lit?.replace('<svg ', '<svg opacity="0.35" '))
+  // It shows the one that he does.
+  await go(ui, `only-${ARRIVE.turns[0]?.id}-arrive`)
+  const other = await row()
+  expect([other?.includes('opacity'), other === lit]).toEqual([false, false])
+  await ui.unmount()
+})
+
+test('they stand still for whoever asked for less motion, unless he is to move always', async ($, on) => {
+  engine(on, 'desktop')
+  const ui = await open($, 'desktop')
+  await go(ui, 'kind-silly')
+  const rule = '@media(prefers-reduced-motion:reduce)'
+  const { playing } = await picturesIn(ui)
+  expect(playing.every(source => source.includes(rule))).toBe(true)
+  await go(ui, 'side-settings', 'movement-always', 'side-animations')
+  const always = (await picturesIn(ui)).playing
+  expect([always.length, always.some(source => source.includes(rule))]).toEqual([playing.length, false])
+  await go(ui, 'side-settings', 'movement-system', 'side-animations')
+  expect((await picturesIn(ui)).playing).toEqual(playing)
+  await ui.unmount()
 })
 
 /** The window in this very file's own copy of him, so that a list can be added to. */

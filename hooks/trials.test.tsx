@@ -3,7 +3,7 @@ import { expect, mock } from 'claude-code/testing'
 import type { Engine, FoundElement } from 'claude-code/testing'
 
 import { test } from './patient'
-import { SHELVES } from './playbill'
+import { SHELVES } from './reels'
 import { chosenFrom, tickedOf } from './repertoire'
 import type { Chosen } from './repertoire'
 import { isTrying, TRIAL } from './trials'
