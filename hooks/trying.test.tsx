@@ -561,8 +561,8 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
       await $.session.start({ cwd: '/x', surface: 'desktop', source: 'startup' } as never)
       await settle()
     },
-    begins: async (): Promise<void> => {
-      await $.prompt.submit({ text: 'hi', origin: { kind: 'composer' } } as never)
+    begins: async (kind = 'composer'): Promise<void> => {
+      await $.prompt.submit({ text: 'hi', origin: { kind } } as never)
       await $.turn.start({ text: '', turnId: `t${(now.turns += 1)}` })
       await settle()
     },
@@ -621,16 +621,17 @@ test('only what you write yourself while he works is a page of yours', async ($,
   const { starts, begins, writes, last } = session($, on, only('page'))
   await starts()
   await begins()
-  for (const kind of ['task-notification', 'peer', 'scheduled-trigger', 'channel', 'unclassified']) await writes(kind)
+  for (const kind of ['task-notification', 'peer', 'scheduled-trigger', 'bridge', 'slack-ping', 'channel', 'unclassified']) await writes(kind)
   await writes('composer', { isMeta: true })
   expect(last()?.written).toBe(undefined)
-  for (const [i, kind] of ['composer', 'sdk', 'bridge'].entries()) {
+  for (const [i, kind] of ['composer', 'sdk'].entries()) {
     await writes(kind)
     expect([kind, last()?.written]).toEqual([kind, i + 1])
   }
-  // One that starts a response is none.
+  // One that starts a response is none, and one from a phone only has the phone.
   await begins()
-  expect(last()?.written).toBe(3)
+  await begins('bridge')
+  expect([last()?.written, last()?.pings]).toEqual([2, 1])
 })
 
 test('only a command of his own that ran and failed is a mishap', async ($, on) => {
