@@ -614,10 +614,10 @@ const settle = async (): Promise<void> => {
 const session = ($: Engine, on: On, ticked: Chosen) => {
   const seen: Doing[] = []
   const asked: string[] = []
-  const now = { tokens: 0, most: 367_000 as number | undefined, mode: 'default', answer: {} as object, pieces: [] as object[], turns: 0 }
+  const now = { ticked, tokens: 0, most: 367_000 as number | undefined, mode: 'default', answer: {} as object, pieces: [] as object[], turns: 0 }
   on('clock.now', () => ({ value: 1_000_000 }))
   on('clock.after', () => new Promise<never>(() => undefined))
-  on('store.get', (_, e) => ({ value: e.key === 'choices' ? ticked : undefined, ...(e.isVersioned === true && { version: 1 }) }) as never)
+  on('store.get', (_, e) => ({ value: e.key === 'choices' ? now.ticked : undefined, ...(e.isVersioned === true && { version: 1 }) }) as never)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: undefined }) as never)
   on('state.set', { key: 'crew' }, (_, e, next) => {
@@ -767,6 +767,36 @@ test('whether Claude plans is looked at before each request, as that changes in 
     await asks()
     expect([mode, last()?.isPlanning]).toEqual([mode, isPlanning])
   }
+})
+
+test('what is ticked in another session counts here as soon as he can be seen, in the middle of an answer as well', async ($, on) => {
+  const { starts, begins, asks, asked, now, last } = session($, on, {})
+  await starts()
+  await begins()
+  const him = await $.ui.mount({ plugin: 'busy-clawd', component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 12, floatRows: 14, floatColumns: 100, isWorking: false, view: {} }, surface: 'desktop' })
+  const chosen = async (): Promise<unknown> => ((await him.find({ type: 'Client' }))?.props.props as { chosen?: Chosen }).chosen
+  /** He looks every two seconds by the computer's own clock. */
+  const passes = async (): Promise<void> => {
+    for (const from = performance.now(); performance.now() - from < 2100; );
+    await him.advance(33)
+    await settle()
+    await him.advance(1)
+  }
+  await him.advance(1000)
+  now.tokens = 330_000
+  await asks()
+  expect([asked, await chosen()]).toEqual([[], undefined])
+  now.ticked = only('pile')
+  await passes()
+  await asks()
+  expect([new Set(asked).size, last()?.pile, await chosen()]).toEqual([1, 9, only('pile')])
+  // And the other way round.
+  now.ticked = {}
+  await passes()
+  const many = asked.length
+  await asks()
+  expect([asked.length, await chosen()]).toEqual([many, undefined])
+  await him.unmount()
 })
 
 test('with nothing of it ticked, nothing is looked at for it', async ($, on) => {
