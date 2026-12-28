@@ -299,7 +299,9 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
 test('whatever happens, in any order, this always holds', () => {
   for (let seed = 1; seed <= 150; seed++) {
     const random = generator(seed)
-    const given: Given = { chosen: seed % 3 === 0 ? { 'computer/*': false } : {}, random }
+    // Now and then he only celebrates long answers, and then he counts how long each takes.
+    const dials = seed % 4 === 0 ? { cheer: 60, silly: 1, pause: 5 } : {}
+    const given: Given = { chosen: seed % 3 === 0 ? { 'computer/*': false } : {}, dials, random }
     let mind = AT_FIRST
     let at = 1_000_000
     const lately: string[] = []
@@ -326,8 +328,9 @@ test('whatever happens, in any order, this always holds', () => {
       holds(doing.act !== 'ponder' || !now.isAtDesk, 'he thinks on his feet at his desk')
       holds(!['ponder', 'think'].includes(doing.act) || now.isInTurn, 'he thinks about nothing')
       holds(doing.act !== 'stuck' || now.line.isStuck, 'he is stuck with nothing')
+      holds(doing.isQuick !== true || (doing.act === 'done' && 'cheer' in dials), 'he makes light of an answer for no reason')
       holds((doing.mail ?? []).every(({ id }, i, all) => i === 0 || id === (all[i - 1]?.id ?? 0) + 1) && (doing.mail?.length ?? 0) <= 8, 'a message is lost')
-      holds(waits(now).length <= 2 + now.team.lingering.length + 1 + now.aside.running.length, 'he waits for something that is over')
+      holds(waits(now).length <= 2 + now.team.lingering.length + 1 + now.aside.running.length + Number('cheer' in dials), 'he waits for something that is over')
       mind = now
     }
     // Everything ends, and what he waits for comes.

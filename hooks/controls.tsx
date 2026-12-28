@@ -1,3 +1,5 @@
+import type { RenderElement } from 'claude-code'
+
 import { marked } from './playbill'
 import type { Drawn, Lent, Plain } from './playbill'
 import type { Press, Setting, Settings } from './settings'
@@ -24,22 +26,37 @@ export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Set
   const width = Math.min(WIDEST, columns)
   const button = ({ key, label, press, isIdle }: Press, sign?: string) => (
     <Button key={key} plain dimColor={isIdle} label={label} onPress={press}>
-      {sign === undefined || isOld ? undefined : ` ${sign} `}
+      {sign === undefined ? undefined : ` ${sign} `}
     </Button>
   )
-  const right = (setting: Setting) => {
-    if ('choices' in setting) {
-      return setting.choices.map(({ key, name, isChosen, choose }) => <Button key={key} plain label={marked(name, isChosen)} onPress={choose} />)
-    }
-    const { says, less, more, isChanged } = setting
+  /** A name on the left, and on the right whatever goes with it. */
+  const line = (name: string, right: RenderElement[], wraps = false) => (
+    <Box>
+      <Box flexGrow={1} flexShrink={1} minWidth={0}>
+        <Text>{name}</Text>
+      </Box>
+      <Box width={ROOM + SIGNS} flexShrink={0} {...(wraps && { flexWrap: 'wrap', columnGap: 2 })}>
+        {right}
+      </Box>
+    </Box>
+  )
+  const row = (setting: Setting) => {
+    const { title, aside, isChanged } = setting
+    const name = isTerminal && aside !== undefined ? `${title} ${aside}` : title
+    if ('choices' in setting) return line(name, setting.choices.map(({ key, name, isChosen, choose }) => <Button key={key} plain label={marked(name, isChosen)} onPress={choose} />), true)
+    const { says, less, more } = setting
+    const value = <Text {...(isChanged ? { color: 'claude' } : { dimColor: true })}>{says}</Text>
+    if (!isOld) return line(name, [button(less, '-'), <Box width={ROOM} justifyContent="center">{value}</Box>, button(more, '+')])
 
-    return [
-      button(less, '-'),
-      <Box width={ROOM} justifyContent="center">
-        <Text {...(isChanged ? { color: 'claude' } : { dimColor: true })}>{says}</Text>
-      </Box>,
-      button(more, '+'),
-    ]
+    return (
+      <Box flexDirection="column">
+        <Text>
+          {name}: {value}
+        </Text>
+        {button(less)}
+        {button(more)}
+      </Box>
+    )
   }
 
   return (
@@ -47,17 +64,7 @@ export const listSettings = ({ Box, Button, Text }: Plain, { groups, back }: Set
       {groups.map(({ title, settings }, i) => (
         <Box flexDirection="column" marginTop={i === 0 ? 0 : 1}>
           <Text weight="bold">{title}</Text>
-          {settings.map(setting => [
-            <Box>
-              <Box flexGrow={1} flexShrink={1} minWidth={0}>
-                <Text>{isTerminal && setting.aside !== undefined ? `${setting.title} ${setting.aside}` : setting.title}</Text>
-              </Box>
-              <Box width={ROOM + SIGNS} flexShrink={0} {...(isOld && 'says' in setting ? { flexDirection: 'column' } : { flexWrap: 'wrap', columnGap: 'choices' in setting ? 2 : 0 })}>
-                {right(setting)}
-              </Box>
-            </Box>,
-            !isShort && setting.hint !== undefined && <Text dimColor>{setting.hint}</Text>,
-          ])}
+          {settings.map(setting => [row(setting), !isShort && setting.hint !== undefined && <Text dimColor>{setting.hint}</Text>])}
         </Box>
       ))}
       <Box marginTop={1}>{button(back)}</Box>
@@ -103,7 +110,7 @@ export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button'
 
   return (
     <Box flexDirection="column" alignItems="center">
-      <Box flexDirection="column" rowGap={1.2} width={Math.min(WIDEST, columns)}>
+      <Box flexDirection="column" rowGap={1.6} width={Math.min(WIDEST, columns)}>
         {groups.map(({ title, settings }) => (
           <Box flexDirection="column" rowGap={isStacked ? 0.6 : 0.4}>
             <Text weight="medium">{title}</Text>
