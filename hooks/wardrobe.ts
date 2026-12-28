@@ -286,9 +286,9 @@ export const sew = (): void => {
     // One that is white has its thin edge first, and that goes on along the outside only.
     const white = paint.parts.slice(at, at + count).find(part => part[4] === PAPER)
     if (color === LINE && white !== undefined) more.push([from + (x < left ? 0.5 : 0), y + h - 0.5, wide - 0.5, long + 0.5, PAPER])
-    // Stripes go on as well.
+    // Stripes go on as well, unless there is only one row of them.
     const [stripe, next] = paint.parts.slice(at, at + count).filter(part => part[2] === w && part[3] === 1)
-    if (stripe !== undefined && next !== undefined) {
+    if (stripe !== undefined && next !== undefined && next[1] > stripe[1]) {
       const apart = next[1] - stripe[1]
       for (let row = next[1] + apart; row < y + h + long; row += apart) if (row >= y + h) more.push([from, row, wide, 1, stripe[4]])
     }
