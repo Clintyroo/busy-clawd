@@ -117,12 +117,15 @@ let round = 0
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    for (const hears of [hearInterruptions, hearWaiting]) {
-      try {
-        hears(on)
-      } catch {
-        // An older one, where he can't tell a no from an answer, or that you are asked how to go on.
-      }
+    try {
+      hearInterruptions(on)
+    } catch {
+      // An older one, where he can't tell a no from an answer.
+    }
+    try {
+      hearWaiting(on)
+    } catch {
+      // One that doesn't know of that either. He then has the shield a moment later, once the response is over.
     }
     terminal.isHere = e.surface === 'terminal'
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
