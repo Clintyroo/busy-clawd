@@ -185,7 +185,7 @@ type Stroke = readonly [x: number, y: number, x2: number, y2: number]
 /** A small house by its lines, 22 by 17, in the order they are drawn. */
 const HOUSE: readonly Stroke[] = [[2, 16, 20, 16], [3, 16, 3, 8], [19, 16, 19, 8], [0, 9, 11, 0], [22, 9, 11, 0], [9, 16, 9, 11], [9, 11, 13, 11], [13, 11, 13, 16]]
 /** From one line to the next, how long a sheet is there, and how long the next one takes to come down over it. A line takes as long as it is. */
-const [EVERY, SHEET, TURNS] = [28, 400, 5] as const
+const [EVERY, SHEET, TURNS] = [24, 400, 5] as const
 /** The moment at which the house stands there. */
 export const STILL_PLAN = 300
 const stroke = (x: number, y: number, [a, b, c, d]: Stroke, long: number): void => {

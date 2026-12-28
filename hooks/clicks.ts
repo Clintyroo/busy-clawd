@@ -7,7 +7,7 @@ import { LIES } from './nap'
 import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, miniEyes, paint, put } from './pixels'
 import { frame, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW } from './scenes'
 import type { Idle, Part, Scene } from './scenes'
-import { isMinding } from './trying'
+import { isNoticing } from './trying'
 
 /**
  * How he and his helpers answer a click. It is all laid over what they were doing: whoever is clicked first finishes the
@@ -110,7 +110,7 @@ const restOfMini = (id: number, now: number): number => {
 const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const { him } = of(live)
   // Nor once there is something else for him to do: he is finishing off already, or about to shake his head.
-  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || isMinding(live) || live.scene === 'done') return
+  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || isNoticing(live) || live.scene === 'done') return
   const isAsleep = live.scene === 'sleep'
   // Work that has just come in gets him up by itself.
   if (isAsleep && live.wanted !== 'sleep') return

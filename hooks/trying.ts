@@ -2,7 +2,7 @@ import type { Doing } from '../types'
 import type { Page, Scene, Shown } from './scenes'
 import type { Live } from './motion'
 import { ease } from './pixels'
-import { isScreenAct, printedAt, roundAt } from './scenes'
+import { computerAt, isScreenAct, printedAt, roundAt } from './scenes'
 import { isFull, isLockMoving, isTrying, nods, OPENS, PAGE, SLIPS, STAYS_OPEN, STILL_LOCK, STILL_PLAN, WINCES, winces } from './trials'
 import type { Pile, Trial, Trying } from './trials'
 
@@ -48,20 +48,21 @@ const wants = (live: Live): number => (isOn(live, 'pile') ? (live.doing.pile ?? 
 export const THROUGH_IT: readonly string[] = ['stroll', 'moonwalk', 'trip']
 export const isInWay = (live: Live, { id }: { id: string }): boolean => THROUGH_IT.includes(id) && (live.trials.pile.high > 0 || wants(live) > 0)
 const isSitting = ({ scene, swap, press }: Live): boolean => scene === 'compact' && swap === undefined && press !== undefined && press.up === 1 && press.isLeaving !== true
+/** Whether something else has its place: one of the two beside him at the bar, or his clock where that is on his left as he sleeps. */
+const isTaken = ({ scene, computer }: Pick<Live, 'scene' | 'computer'>): boolean => scene === 'bar' || (scene === 'nap' && computerAt(computer).bed(false).clock < 0)
 const movePile = (live: Live, isStill: boolean, walksThrough: boolean): void => {
   const { pile } = live.trials
   const high = wants(live)
   if (pile.high === 0 && high === 0) return
   if (high < pile.told) pile.isLess = true
   pile.told = high
-  // At the bar one of the two beside him stands there.
-  const isBar = live.scene === 'bar'
-  if (isStill) return void Object.assign(pile, { high, risen: isBar ? 0 : RISES, ducked: 0, isLess: false, falls: undefined, rests: 0, from: undefined, give: 0 })
+  const isAway = isTaken(live)
+  if (isStill) return void Object.assign(pile, { high, risen: isAway ? 0 : RISES, ducked: 0, isLess: false, falls: undefined, rests: 0, from: undefined, give: 0 })
   pile.give = 0
   // Your page lies down on it first.
   if (live.trials.minds?.what === 'page') return
   // He comes down on his laptop, and with that on the pile. What is left of it goes once he is off.
-  if (isSitting(live) && !isBar && pile.risen === RISES) {
+  if (isSitting(live) && pile.risen === RISES) {
     const p = live.press?.p ?? 0
     if (p < LANDS[0]) pile.from = pile.high
     else if (pile.from !== undefined) pile.high = pile.from + (pressed(pile.from) - pile.from) * ease(p, ...LANDS)
@@ -69,7 +70,7 @@ const movePile = (live: Live, isStill: boolean, walksThrough: boolean): void => 
     return
   }
   delete pile.from
-  if (pile.isLess || isBar) {
+  if (pile.isLess || isAway) {
     if (pile.risen > 0) pile.ducked += 1
     if (pile.ducked < SINKS && pile.risen > 0) return
     // Out of sight it is as high as it should be, and comes up again if that is anything.
@@ -166,7 +167,7 @@ const notice = (live: Live, isStill: boolean): void => {
   delete due[what]
 }
 /** Whether he has to stay where he is until he is done with it. */
-export const isMinding = ({ trials }: Live): boolean => trials.minds !== undefined
+export const isNoticing = ({ trials }: Live): boolean => trials.minds !== undefined
 
 // ---- What is on his screen instead ----
 
@@ -207,10 +208,10 @@ const moveLock = (live: Live, isStill: boolean): void => {
 // ---- All of them ----
 
 /** Whatever is there already as he is first drawn. If he is only just turning up, the pile comes a page at a time. */
-export const trialsFrom = (live: Pick<Live, 'doing' | 'chosen' | 'scene' | 'arriving'>): Trials => {
+export const trialsFrom = (live: Pick<Live, 'doing' | 'chosen' | 'scene' | 'computer' | 'arriving'>): Trials => {
   const high = isTrying('pile', live.chosen) && live.arriving === undefined ? (live.doing.pile ?? 0) * PAGE : 0
 
-  return { pile: { high, told: high, risen: live.scene === 'bar' ? 0 : RISES, ducked: 0, isLess: false, rests: 0, give: 0 }, seen: countsOf(live.doing), due: {}, calm: MINUTE, plan: 0 }
+  return { pile: { high, told: high, risen: isTaken(live) ? 0 : RISES, ducked: 0, isLess: false, rests: 0, give: 0 }, seen: countsOf(live.doing), due: {}, calm: MINUTE, plan: 0 }
 }
 /** One frame of all that. `walksThrough` is while he passes the time where the pile would be. */
 export const tryOn = (live: Live, isStill: boolean, walksThrough: boolean): void => {

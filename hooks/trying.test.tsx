@@ -12,7 +12,7 @@ import type { News } from './news'
 import { test } from './patient'
 import { drawnBy, GOLD, LINE, MINT, PAPER, RED } from './pixels'
 import type { Chosen } from './repertoire'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 import { atLock, blueprint, PAGES, pagesFor, TRIAL } from './trials'
 import { isTryingOn, stillPage, STILL_RED, THROUGH_IT } from './trying'
@@ -162,6 +162,20 @@ test('nothing he does comes into its place, but for the idles that wait until it
   hear(walks, at({ pile: 1 }))
   play(walks, 600, parts => expect(walks.idle === undefined || highOf(parts) === 0 || walks.trials.pile.high === 0).toBe(true))
   expect(highOf(play(walks, 1200))).toBe(2.5)
+})
+
+test('where his clock stands on his left as he sleeps, the pile makes room for it', () => {
+  const clock = { how: 'slump', isAtDesk: true, from: 0, until: 9_000_000 }
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const live = start({ act: 'reply', task: 'reply', computer, pile: 9 })
+    hear(live, at({ act: 'spent', computer, pile: 9, spent: clock }))
+    const isLeft = computerAt(computer).bed(false).clock < 0
+    play(live, 600, () => {
+      const { clock, trying } = betweenOf(live)
+      if (isLeft && clock !== undefined) expect([computer, trying?.pile]).toEqual([computer, undefined])
+    })
+    expect([computer, live.scene, betweenOf(live).clock !== undefined, betweenOf(live).trying?.pile === undefined]).toEqual([computer, 'nap', true, isLeft])
+  }
 })
 
 test('at the bar it is out of the way, and with less motion it is simply there', () => {
@@ -535,7 +549,6 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
     for (const piece of now.pieces) yield piece as never
     return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null } as const
   })
-  on('session.measure', (_, e) => ({ changed: e.changed }))
   on('classic.StopFailure', () => ({}))
   on('session.compact', () => ({ messages: [] }) as never)
 
@@ -575,15 +588,15 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
       await settle()
       return done
     },
-    measures: async (): Promise<void> => {
-      await $.session.measure({ context: { tokens: now.tokens, window: 1_000_000 }, rateLimits: [], changed: ['context'] } as never)
+    ends: async (): Promise<void> => {
+      await $.turn.complete({ turnId: `t${now.turns}`, answer: '', durationMs: 1, reason: 'answer', isAborted: false } as never)
       await settle()
     },
   }
 }
 
 test('how full the conversation is counts from when Claude Code compacts it, and is looked at before each request and after each answer', async ($, on) => {
-  const { starts, begins, asks, measures, last, now, asked } = session($, on, only('pile'))
+  const { starts, begins, asks, ends, last, now, asked } = session($, on, only('pile'))
   await starts()
   await begins()
   await asks()
@@ -592,15 +605,15 @@ test('how full the conversation is counts from when Claude Code compacts it, and
   await asks()
   expect(last()?.pile).toBe(3)
   now.tokens = 367_100
-  await measures()
+  await ends()
   expect(last()?.pile).toBe(PAGES)
   // Claude Code has put it off.
   now.most = 690_000
-  await measures()
+  await ends()
   expect(last()?.pile).toBe(undefined)
   // It never does it by itself, so there is only the end of the window.
   now.most = undefined
-  await measures()
+  await ends()
   expect(last()?.pile).toBe(10)
 })
 
@@ -664,12 +677,12 @@ test('whether Claude plans is looked at before each request, as that changes in 
 })
 
 test('with nothing of it ticked, nothing is looked at for it', async ($, on) => {
-  const { starts, begins, asks, measures, writes, runs, fails, asked, seen, now } = session($, on, {})
+  const { starts, begins, asks, ends, writes, runs, fails, asked, seen, now } = session($, on, {})
   now.tokens = 399_000
   await starts()
   await begins()
   await asks()
-  await measures()
+  await ends()
   await writes('composer')
   await runs('Bash', { result: 'Error: Exit code 1', isError: true, text: 'Exit code 1' })
   await fails('authentication_failed')

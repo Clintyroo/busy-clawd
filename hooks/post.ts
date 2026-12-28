@@ -6,7 +6,7 @@ import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isExpecting, i
 import type { Live, Mini } from './motion'
 import { pick } from './repertoire'
 import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
-import { isMinding } from './trying'
+import { isNoticing } from './trying'
 
 /**
  * When he sends or gets a message, and what cuts it short. It plays over what he is doing: he finishes the movement he is
@@ -287,7 +287,7 @@ export const deliver = (live: Live, room: number, isStill: boolean): void => {
   else if (post.waiting.length === 0) delete live.stop
   else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && live.scene !== 'nap' && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, true)
   // Asleep on his keyboard he gets up to his work first, or he would have hands and eyes for nothing.
-  else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.scene === 'nap' || live.off !== undefined || isLookingUp(live) || isMinding(live)) delete live.stop
+  else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.scene === 'nap' || live.off !== undefined || isLookingUp(live) || isNoticing(live)) delete live.stop
   else {
     if (live.stop === undefined) {
       live.stop = 0

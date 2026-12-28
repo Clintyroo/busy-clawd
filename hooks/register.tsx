@@ -84,18 +84,6 @@ const hearInterruptions = (on: On): void => {
   })
 }
 
-/**
- * Comes once a response is over and there is something new to measure. That itself isn't looked at. An older Claude Code may not have
- * it either, so it is asked for in the same way, and there he only looks before every request.
- */
-const hearMeasures = (on: On): void => {
-  on('session.measure', ($, e, next) => {
-    void lookAtFill($).catch(() => undefined)
-
-    return next(e)
-  })
-}
-
 /** Which compaction this is, as two may overlap. */
 let round = 0
 
@@ -106,11 +94,6 @@ export const register: Register = on => {
       hearInterruptions(on)
     } catch {
       // An older one, where he can't tell a no from an answer.
-    }
-    try {
-      hearMeasures(on)
-    } catch {
-      // An older one still.
     }
     terminal.isHere = e.surface === 'terminal'
     // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
@@ -232,7 +215,7 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     const isHis = e.agentId === undefined
     if (isHis) report($, { is: 'asks' })
-    // An answer may take hours, and nobody says how full the conversation is before it is over. Nor is it looked at if that isn't ticked, or whether Claude plans.
+    // How full the conversation is and whether Claude plans may change with every request. Neither is looked at if that isn't ticked.
     if (isHis) void lookAtFill($).catch(() => undefined)
     if (isHis) void lookAtPlan($).catch(() => undefined)
     try {
@@ -291,6 +274,7 @@ export const register: Register = on => {
       report($, { is: 'ends', how: e.reason })
       if (report($, { is: 'endedAt', at: await $.clock.now() }).line.isUnsure) void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
+      void lookAtFill($).catch(() => undefined)
     } else report($, { is: 'agentEnded', id: e.agentId, how: HOW_CUT[e.reason] })
 
     return next(e)
