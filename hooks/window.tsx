@@ -241,13 +241,6 @@ const alone = (who: number, look: Look, [x, top, w, down]: View, size: number): 
   return svgOf(shapes, [x * by, y * by, w * by, h * by], size / by)
 }
 
-/** Part of any other drawing, by where it is in that. */
-const pictureOf = (key: string, draw: () => readonly Part[], [x, y, w, h]: View, size: number): Picture => {
-  const middle = x + w / 2
-
-  return svgOf(once(`act/${key}`, () => figureOf(draw(), middle, Math.ceil(w / 2), FEET_Y)).shapes, [-w / 2, y - FEET_Y, w, h], size)
-}
-
 /** All six: him, and his minis in front of him. */
 const ROOM = 17
 const PHOTO: View = [-44, -31.5, 88, 47.5]
@@ -547,7 +540,7 @@ export function hangWardrobe(on: On): void {
         <Box flexDirection="column">
           {sides}
           {drawStall({ Box, Button, Text }, own)}
-          {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
+          {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { cardWidth, linesOf, columns, isNarrow }, folds)}
           {settings !== undefined && drawSettings({ Box, Button, Text }, settings, { columns, isNarrow })}
         </Box>
       )

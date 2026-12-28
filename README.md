@@ -146,7 +146,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 Until you pick something, he wears a Santa hat from 1 to 30 December.
 
-**Under Animations** you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time.
+**Under Animations** you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. Each one plays there from beginning to end, so you can see what it is. **Only this one** makes it the one he does every time.
 
 **Under Settings** you set how large he is in the app, how many minis may stand beside him, how often he finds something to do or gets silly, which answers he celebrates, when he falls asleep, how long he stays at his desk after you stop Claude, and how long each screen stays up at least. **Back to normal** undoes all of it.
 
@@ -315,6 +315,8 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
 | `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
+| `hooks/reels.ts` | what each animation shows there, from beginning to end, and the order of the kinds |
+| `hooks/film.ts` | makes one picture of that, which plays by itself |
 | `hooks/trials.ts` | what is being tried out: its ticks and its drawings |
 | `hooks/trying.ts` | when each of those comes and goes |
 | `hooks/movement.ts` | whether he moves even if animations are turned off |
@@ -341,7 +343,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | out of usage | `SPENT` in `spent.ts` |
 | idles | `IDLES` in `idles.ts` |
 
-Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment in its picture. New ones go last. A whole new kind also takes a line in `SHELVES` in `playbill.tsx`. One for out of usage is a scene of its own, so it also needs its place in `sceneOf` in `motion.ts`, in `scenes.ts` and in `RESTING` in `playbill.tsx`.
+Never change or reuse an `id`: people's choices are kept by it. `share` makes one rarer, `isExtra` has it wait to be ticked, and `still` is the moment at which its picture in the wardrobe stands still for whoever has animations turned off. New ones go last. A whole new kind also takes a line in `SHELVES` in `reels.ts`, which says from when to when its pictures play. One for out of usage is a scene of its own, so it also needs its place in `sceneOf` in `motion.ts`, in `scenes.ts` and in `RESTING` and `RESTS` in `reels.ts`.
 
 To see yours, open his wardrobe in your copy, pick **Animations** and choose **Only this one** beside it. He does an idle every minute or so, or every 20 seconds if you pick that under **Settings**.
 

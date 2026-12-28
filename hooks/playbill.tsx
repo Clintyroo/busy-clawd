@@ -1,93 +1,23 @@
 import type { Elements, EngineInterface } from 'claude-code'
 
-import { ARRIVE } from './arrivals'
+import type { Movement } from '../types'
 import { choose, chosenNow } from './choices'
-import { IDLE } from './idles'
-import { fliesFor, LETTER, MESSAGE, thrownFrom } from './mail'
-import type { Show } from './mail'
-import { MOUSE, seatFor } from './mouse'
-import { STILL_PAGE } from './nap'
-import { CLAY, LEFT } from './pixels'
-import type { Part } from './pixels'
+import { filmOf, stillOf } from './film'
+import type { Film } from './film'
+import { movementNow } from './movement'
+import { CLAY } from './pixels'
+import { SHELVES } from './reels'
+import type { Shelf } from './reels'
 import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repertoire'
-import type { Chosen, Kind, Turn } from './repertoire'
-import { CHEER, COMPUTER, computerAt, frame } from './scenes'
-import type { Scene, Shown } from './scenes'
+import type { Chosen, Turn } from './repertoire'
 import { asYours } from './stall'
-import { SPENT } from './spent'
 import { terminal } from './terminal'
-import { SWARM, swarmOf } from './swarm'
-import { SILLY } from './thoughts'
-import { atLock, nods, PAGE, PAGES, STILL_LOCK, STILL_PLAN, TRIAL, winces } from './trials'
-import type { Trying } from './trials'
 
 /**
  * The Animations side of his wardrobe: everything he can do, by the kind of moment it is for, with a tick beside each. What there
- * is on it is worked out once, and drawn twice: with pictures, and as a plain list.
+ * is on it is worked out once, and drawn twice: with pictures that play, which are in `reels.ts`, and as a plain list.
  */
 
-// ---- Every kind there is to tick ----
-
-/** Part of a drawing: from where, how wide and how high, in his pixels. He has some room to his left in it. */
-type View = readonly [x: number, y: number, w: number, h: number]
-/** A kind, and a picture of him at each of it: what is drawn, how much of that is to be seen, and how large each of his pixels is, also in a narrow window. */
-type Shelf = { kind: Kind; draw: (which: number, still: number) => Part[]; view: View; sizes: readonly [number, number] }
-/** Right in the middle of it, unless it says otherwise. */
-const stillOf = (turn: Turn & { lasts?: number }): number => turn.still ?? (turn.lasts ?? 0) / 2
-/** On his feet with nothing beside him, and at a computer. */
-const [ALONE, AT_WORK] = [[LEFT, 2, 46, 46], [LEFT, 0, 84, 48]] as const
-/** Seen from the front, with his work beside him left out, a desk takes no more room than he does. */
-const [FROM_THE_FRONT, BESIDE] = [COMPUTER.turns.findIndex(({ id }) => id === 'behind'), LEFT + 42] as const
-const daft = (which: number, t: number): Part[] => {
-  const isAtDesk = SILLY.turns[which]?.isAtDesk === true
-
-  return frame(isAtDesk ? 'think' : 'ponder', t, FROM_THE_FRONT, WORK, undefined, 0, undefined, false, { silly: { which, t, into: 1 } }).filter(([x]) => !isAtDesk || x < BESIDE)
-}
-const WORK = { act: 'code', t: 45 } as const
-const showing = (way: string, t: number): Show => ({ way, isGetting: false, age: t, t, over: 1, to: 0, isSeen: true, isSent: true })
-const messaging = (which: number, t: number): Part[] => {
-  const { id = '', flies } = MESSAGE.turns[which] ?? {}
-  const reads = flies === true ? undefined : ({ how: 'face', age: 5, t: 5 } as const)
-  const planes = flies === true ? [{ to: 0, t, flies: fliesFor(0), from: thrownFrom(computerAt(0).place, false), isDiving: false, place: 0 }] : []
-
-  return frame('code', 45, 0, WORK, { helpers: [{ id: 0, age: 60, place: 0, ...(reads && { reads }) }], room: 1 }, 0, undefined, false, { isResting: true, show: showing(id, t), planes })
-}
-/** Out of usage, with the clock as it is halfway through the wait. */
-const RESTING: readonly Scene[] = ['nap', 'spent', 'bar']
-const resting = (which: number, t: number): Part[] => frame(RESTING[which] ?? 'nap', t, 2, { act: 'zeds', t: STILL_PAGE }, undefined, 0, undefined, false, { clock: { text: '16:05', gone: 0.5, up: 1 } })
-/** What is being tried out, each at its clearest moment. */
-const trying = (which: number): Part[] => {
-  const at = (trying: Trying, act: 'think' | 'read' = 'think', shown: Shown = WORK): Part[] => frame(act, 0, 0, shown, undefined, 0, undefined, false, { isResting: true, trying })
-  switch (TRIAL.turns[which]?.id) {
-    case 'pile':
-      return at({ pile: { high: PAGES * PAGE, drop: 0, give: 0 } }, 'read', { act: 'read', t: 20 })
-    case 'page':
-      return at({ page: { t: 6 }, minds: nods(6) })
-    case 'mishap':
-      return at({ minds: winces(2) }, 'think', { act: 'command', t: 60, red: { rounds: [0], by: 1 } })
-    case 'lock':
-      return at({ minds: atLock(STILL_LOCK) }, 'think', { act: 'lock', t: STILL_LOCK })
-    default:
-      return at({}, 'think', { act: 'plan', t: STILL_PLAN })
-  }
-}
-/**
- * What there is in the window, from top to bottom. Whatever is added to the list of one of these is there by itself. A whole
- * new kind takes a line here.
- */
-export const SHELVES: readonly Shelf[] = [
-  { kind: ARRIVE, view: ALONE, sizes: [2, 2], draw: (which, t) => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { arriving: { which, t } }) },
-  { kind: COMPUTER, view: AT_WORK, sizes: [2, 4 / 3], draw: which => frame('code', 45, which, WORK, undefined, 0, undefined, false, { isResting: true }) },
-  { kind: MOUSE, view: AT_WORK, sizes: [2, 4 / 3], draw: (way, t) => frame('mouse', t, 2, { act: 'mouse', t, way }, undefined, 0, undefined, false, { mouse: seatFor(way) }) },
-  { kind: SWARM, view: AT_WORK, sizes: [2, 4 / 3], draw: way => frame('team', 45, 2, undefined, { helpers: [], room: 0, swarm: swarmOf(way, 64) }, 0, undefined, false, { isResting: true }) },
-  { kind: SILLY, view: ALONE, sizes: [2, 2], draw: daft },
-  { kind: MESSAGE, view: [0, 0, 134, 48], sizes: [4 / 3, 1], draw: messaging },
-  { kind: LETTER, view: AT_WORK, sizes: [2, 4 / 3], draw: (which, t) => frame('reply', 45, 2, WORK, undefined, 0, undefined, false, { isResting: true, show: showing(LETTER.turns[which]?.id ?? '', t) }) },
-  { kind: CHEER, view: ALONE, sizes: [2, 2], draw: (cheer, t) => frame('done', t, 0, undefined, undefined, 0, undefined, false, { cheer }) },
-  { kind: IDLE, view: [LEFT + 5, 16, 44, 32], sizes: [2, 2], draw: (which, t) => frame('idle', 0, 0, undefined, undefined, 0, { which, t }) },
-  { kind: SPENT, view: [0, 0, 96, 48], sizes: [2, 4 / 3], draw: resting },
-  { kind: TRIAL, view: [0, 0, 96, 48], sizes: [2, 4 / 3], draw: trying },
-]
 /** Only what there is something to choose of. */
 const isChoice = ({ kind }: Shelf): boolean => kind.turns.length > 1 || kind.mayBeNone === true
 
@@ -96,18 +26,19 @@ const isChoice = ({ kind }: Shelf): boolean => kind.turns.length > 1 || kind.may
 type Act = { key: string; label: string; press: () => Promise<void> }
 /** One of a kind. `isOnly` is one that he does every time. */
 type Card = { name: string; isOn: boolean; isOnly: boolean; which: number; flip: Act; only?: Act }
-type Fold = { shelf: Shelf; title: string; when: string; count: string; isOpen: boolean; always?: string; note?: string; fold: Act; all: Act; none?: Act; cards: Card[] }
+/** `moves` is what he does if less motion was asked for, which his pictures do as well. */
+type Fold = { shelf: Shelf; moves: Movement; title: string; when: string; count: string; isOpen: boolean; always?: string; note?: string; fold: Act; all: Act; none?: Act; cards: Card[] }
 export type Playbill = readonly Fold[]
 
 /** Everything on it, and what each thing does. The kinds in `open` are unfolded, and `turnOver` folds one or unfolds it. */
 export async function playbill($: EngineInterface, open: readonly string[], turnOver: (kind: string) => Promise<unknown>): Promise<Playbill> {
-  const chosen = await chosenNow($)
+  const [chosen, moves] = await Promise.all([chosenNow($), movementNow($)])
 
-  return SHELVES.filter(isChoice).map(shelf => foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver))
+  return SHELVES.filter(isChoice).map(shelf => ({ ...foldOf($, shelf, chosen, open.includes(shelf.kind.id), turnOver), moves }))
 }
 /** What it is called here. In a terminal it says so of one that he only does in the app. */
 const nameHere = ({ id, name, isInApp }: Turn): string => (isInApp === true && terminal.isHere ? `${name} (in the app)` : asYours(id, name))
-function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Fold {
+function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolean, turnOver: (kind: string) => Promise<unknown>): Omit<Fold, 'moves'> {
   const { kind } = shelf
   const { id, title, when, turns } = kind
   const ticked = tickedOf(kind, chosen)
@@ -176,9 +107,8 @@ export const listPlaybill = ({ Box, Button, Text }: Plain, folds: Playbill, isNa
 // ---- With pictures ----
 
 type Picture = { source: string; width: number; height: number }
-/** What the window lends: how something that was drawn becomes a picture, known by its key, how wide its cards are, and a long name on two lines. */
+/** What the window lends: how wide its cards are, and a long name on two lines. */
 export type Lent = {
-  pictureOf: (key: string, draw: () => readonly Part[], view: View, size: number) => Picture
   cardWidth: (columns: number, least: number) => number
   linesOf: (name: string, width: number) => string[]
   columns: number
@@ -196,12 +126,34 @@ const arrowAt = (isOpen: boolean): Picture => icon(12, `<path d="${isOpen ? 'M3 
 /** How wide a column is, in pixels, and what a card has besides its picture. */
 const [COLUMN, AROUND] = [8, 0.4] as const
 
-export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, cardWidth, linesOf, columns, isNarrow }: Lent, folds: Playbill) => {
-  const picture = ({ kind, draw, view }: Shelf, which: number, size: number): Picture => {
-    const turn = kind.turns[which]
+/**
+ * What was made for each of them, which is only done once, when a kind is first unfolded. One of one's own is another as soon as its file
+ * says something else, and gets another picture with that.
+ */
+const [films, stills] = [new WeakMap<Turn, Film>(), new WeakMap<Turn, string>()] as const
+const once = <T,>(all: WeakMap<Turn, T>, turn: Turn, make: () => T): T => {
+  const one = all.get(turn) ?? make()
+  all.set(turn, one)
 
-    return pictureOf(`${kind.id}/${turn?.id}`, () => draw(which, turn === undefined ? 0 : stillOf(turn)), view, size)
-  }
+  return one
+}
+const NONE: Turn = { id: '', name: '' }
+/** One of a kind, as it plays. */
+const moving = ({ kind, draw, reel, view }: Shelf, which: number, size: number, moves: Movement): Picture => {
+  const { plays, always } = once(films, kind.turns[which] ?? NONE, () => filmOf(t => draw(which, t), reel(which), view))
+
+  return { source: moves === 'always' ? always : plays, width: Math.round(view[2] * size), height: Math.round(view[3] * size) }
+}
+/** What a folded row shows, which stands still, as a page of them would never come to rest: the one that says best what the kind is, or another if he doesn't do that. */
+const standing = ({ kind, draw, reel, row: { id, at, view, size } }: Shelf, cards: readonly Card[]): Picture => {
+  const best = cards.find(({ which }) => kind.turns[which]?.id === id)
+  const { which = 0 } = (best?.isOn === false ? cards.find(({ isOn }) => isOn) : undefined) ?? best ?? {}
+  const source = once(stills, kind.turns[which] ?? NONE, () => stillOf(draw(which, (which === best?.which ? at : undefined) ?? reel(which).still), view))
+
+  return { source, width: Math.round(view[2] * size), height: Math.round(view[3] * size) }
+}
+
+export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { cardWidth, linesOf, columns, isNarrow }: Lent, folds: Playbill) => {
   const button = ({ key, label, press }: Act, title: string) => (
     <Button key={key} plain label={`${label}: ${title}`} onPress={press}>
       <Text size="footnote" dimColor>
@@ -213,20 +165,19 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
 
   return (
     <Box flexDirection="column" rowGap={0.5}>
-      {folds.map(({ shelf, title, when, count, isOpen, always, note, fold, all, none, cards }) => {
+      {folds.map(({ shelf, moves, title, when, count, isOpen, always, note, fold, all, none, cards }) => {
         const size = shelf.sizes[isNarrow ? 1 : 0]
         const width = cardWidth(inside, (shelf.view[2] * size) / COLUMN + AROUND)
-        const first = cards.find(({ isOn }) => isOn)
-        const small = picture(shelf, first?.which ?? 0, shelf.view[3] > 40 ? 2 / 3 : 1)
+        const small = isNarrow ? undefined : standing(shelf, cards)
 
         return (
           <Box flexDirection="column" borderStyle="round" borderColor={isOpen ? 'inactive' : 'subtle'} paddingX={1} paddingY={0.4}>
             <Button key={fold.key} plain label={`${title}, ${count}, ${isOpen ? 'unfolded' : 'folded'}`} onPress={fold.press}>
               <Box width={inside} alignItems="center" columnGap={1.25}>
                 <Svg {...arrowAt(isOpen)} alt="" />
-                {!isNarrow && (
+                {small !== undefined && (
                   <Box width={12} justifyContent="center">
-                    <Svg {...(first === undefined ? faded(small) : small)} alt="" />
+                    <Svg {...(cards.some(({ isOn }) => isOn) ? small : faded(small))} alt="" />
                   </Box>
                 )}
                 <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
@@ -260,13 +211,13 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
             {isOpen && (
               <Box flexWrap="wrap" gap={0.75}>
                 {cards.map(({ name, isOn, isOnly, which, flip, only }) => {
-                  const still = picture(shelf, which, size)
+                  const film = moving(shelf, which, size, moves)
 
                   return (
                     <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOnly ? 'claude' : CLEAR} paddingX={0} paddingTop={0.5} paddingBottom={0.4}>
                       <Button key={flip.key} plain label={isOn ? `${name}, ticked` : name} onPress={flip.press}>
                         <Box width={width - 0.5} flexDirection="column" alignItems="center">
-                          <Svg {...(isOn ? still : faded(still))} alt="" />
+                          <Svg {...(isOn ? film : faded(film))} alt="" />
                           <Box marginTop={0.5} alignItems="center" columnGap={0.7}>
                             <Svg {...boxAt(isOn)} alt="" />
                             <Box flexDirection="column">
