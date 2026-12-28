@@ -124,7 +124,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 <summary><b>See his idles, and how he turns up</b></summary>
 <br>
 
-![24 of the idles, each with its name](docs/idles.gif)
+![25 of his idles, each with its name](docs/idles.gif)
 
 ![Clawd puts on a fedora, one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
 
@@ -138,15 +138,15 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 ![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
 
-**Right-click him, or type `/clawd`.** There are 21 teams that dress all six of them at once, and about 130 hats, clothes and accessories to mix yourself, for him or for any mini.
+**Right-click him, or type `/clawd`.** His wardrobe has three tabs. Under **Cosmetics** there are 21 teams that dress all six of them at once, and about 130 hats, clothes and accessories to mix yourself, for him or for any mini.
 
 - **Favourites** keep the looks you like.
 - **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
-- **Costumes by folder and session**, once ticked, lets a project or a single session have a costume of its own. Each keeps its own even while it isn't in use, and the closest one counts: this session, then this folder, then all sessions.
+- **Costumes by folder and session**, once ticked, lets a project or a single session have a costume of its own. Each keeps its own even while it isn't in use, and the closest one counts: this session, then this folder, then what they wear in all sessions.
 
 Until you pick something, he wears a Santa hat from 1 to 30 December.
 
-**Under Animations**, in the same window, you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time.
+**Under Animations** you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. **Only this one** makes it the one he does every time.
 
 **Under Settings** you set how large he is in the app, how many minis may stand beside him, how often he finds something to do or gets silly, which answers he celebrates, when he falls asleep, how long he stays at his desk after you stop Claude, and how long each screen stays up at least. **Back to normal** undoes all of it.
 
@@ -158,12 +158,12 @@ Tell Claude what you'd like:
 
 > make busy-clawd an animation in which he flies a kite
 
-A few seconds later it is in the same window, marked "(yours)": a costume for him and for the minis, in favourites and in the schedule, an animation with its tick. No restart.
+A few seconds later it is in his wardrobe, marked "(yours)", without a restart. A costume fits him and the minis, and an animation takes its turn with his own.
 
-- **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The window says where that is on your computer. Updates never touch it.
-- **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It dresses all six at once, under Teams, and can be scheduled like the others.
+- **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The wardrobe says where that is on your computer. Updates never touch it.
+- **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It is under Teams, and can be scheduled like the others.
 - **To give one to a friend,** send the file. It goes into the same folder there.
-- **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, the window says what, and everything else is still there.
+- **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, it is left out and the wardrobe says why. Everything else is still there.
 - **Claude Code asks you** before it writes there, as it does for anything in that folder.
 
 ### Experimental
@@ -275,7 +275,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
 | `hooks/scenes.ts` | the computers, screens, helpers and celebration |
-| `hooks/cases.ts` | no connection, a refusal, out of usage, a subagent that fails, a command or a monitor left running, compacting |
+| `hooks/cases.ts` | no connection, the shield, out of usage, a subagent that fails, a command or a monitor left running, compacting |
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
 | `hooks/idles.ts` | the 27 idles |
@@ -335,6 +335,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | turning up | `ARRIVE` in `arrivals.ts` |
 | computers, celebrations | `COMPUTER`, `CHEER` in `scenes.ts` |
 | mouse and keyboard | `MOUSE` in `mouse.ts` |
+| a large workflow | `SWARM` in `swarm.ts` |
 | silly thinks | `SILLIES` in `thoughts.ts` |
 | messages, letters | `MESSAGE`, `LETTER` in `mail.ts` |
 | out of usage | `SPENT` in `spent.ts` |
