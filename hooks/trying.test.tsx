@@ -572,6 +572,25 @@ test('the pile makes room for the phone, and for his mouse where he has that on 
   }
 })
 
+test('with the mouse or the pointer in his hand he has no plan on his screen, or he would point at that', () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    for (const mouse of MOUSE.turns.keys()) {
+      const live = start({ act: 'read', task: 'read', computer, isPlanning: true })
+      expect(isBlue(play(live, 60))).toBe(true)
+      hear(live, at({ act: 'mouse', task: 'mouse', computer, mouse, isPlanning: true }))
+      play(live, 90)
+      expect([computer, mouse, live.shown?.act, live.shown?.way]).toEqual([computer, mouse, 'mouse', mouse])
+      hear(live, at({ act: 'think', task: 'mouse', computer, mouse, isPlanning: true }))
+      play(live, 90)
+      expect([computer, mouse, live.scene, live.shown?.act]).toEqual([computer, mouse, 'think', seatFor(mouse) === undefined ? 'plan' : 'mouse'])
+      // Back at his keyboard he goes on with the plan where he was.
+      hear(live, at({ act: 'read', task: 'read', computer, mouse, isPlanning: true }))
+      play(live, 90)
+      expect([computer, mouse, live.scene, live.shown?.act]).toEqual([computer, mouse, 'read', 'plan'])
+    }
+  }
+})
+
 // ---- Whatever isn't ticked ----
 
 test('without a tick he is drawn exactly as if there were nothing of it, whatever he is told', () => {

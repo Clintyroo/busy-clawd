@@ -200,9 +200,12 @@ const isAtLock = ({ scene, shown }: Live): boolean => shown?.act === 'lock' && (
 export const keepsLock = (live: Live): boolean => isAtLock(live) && (live.doing.isLocked === true || (live.shown?.t ?? 0) < OPENS + STAYS_OPEN)
 /** Whether it has just sprung open, and he has yet to see that. */
 export const isOpening = (live: Live): boolean => isAtLock(live) && live.shown !== undefined && live.shown.t >= OPENS && isLockMoving(live.shown.t)
-/** What he has the plan in front of him for: he reads up on it, thinks it over and writes it down. For anything else he has his screen as always. */
+/**
+ * What he has the plan in front of him for: he reads up on it, thinks it over and writes it down. For anything else he has his screen as
+ * always, and so he does for as long as he has the mouse or the pointer in his hand, or he would be pointing at the plan.
+ */
 const PLANS: readonly Scene[] = ['read', 'code', 'think', 'pause']
-export const isPlanning = (live: Live): boolean => live.doing.isPlanning === true && isOn(live, 'plan') && PLANS.includes(live.scene)
+export const isPlanning = (live: Live): boolean => live.doing.isPlanning === true && isOn(live, 'plan') && PLANS.includes(live.scene) && live.mouse === undefined
 /** The page that goes with what he does. Thinking over his work has none of its own. */
 export const pageFor = (live: Live): Shown | undefined => (isPlanning(live) ? { act: 'plan', t: live.trials.plan } : isScreenAct(live.scene) ? { act: live.scene, t: 0 } : undefined)
 /** The plan goes on while he thinks as well, where his screen would wait for him. */
