@@ -105,8 +105,13 @@ test('it comes down over his screen at every computer, as large as that, whateve
   }
 })
 
-test('it gives him a small start, his hands go off the keys, and then he only looks at it', () => {
+/** Where each of his hands is. Whoever hops from key to key has none. */
+const handsOf = (parts: readonly Part[]): string[] => parts.flatMap(([x, y, , , color]) => (color === '#bf5f3e' && y < HEIGHT ? [`${x},${y}`] : [])).sort()
+test('it gives him a small start, his hands bounce off the keys and are back on them, and then he only looks at it', () => {
   for (const computer of EVERYWHERE) {
+    const resting = begin(at({ act: 'think', computer }))
+    play(resting, 90)
+    const lowest = Math.max(0, ...handsOf(see(resting)).map(hand => Number(hand.split(',')[1])))
     const live = begin(at({ computer }))
     play(live, 90)
     live.lids.next = 1e9
@@ -117,6 +122,8 @@ test('it gives him a small start, his hands go off the keys, and then he only lo
       if (live.scene !== 'shielded') return
       const now = faceOf(parts)
       sides.add(now.side)
+      // They never go down any further than they rest.
+      for (const hand of handsOf(parts)) expect([computer, Number(hand.split(',')[1]) <= lowest]).toEqual([computer, true])
       if (last !== undefined && !Number.isNaN(now.eye) && !Number.isNaN(last.eye)) expect([computer, Math.abs(now.eye - last.eye) <= 3, Math.abs(now.side - last.side) <= 1]).toEqual([computer, true, true])
       if (!Number.isNaN(now.eye)) expect([computer, now.eye > now.side && now.eye + 14 < now.side + 24]).toEqual([computer, true])
       last = now
@@ -126,8 +133,8 @@ test('it gives him a small start, his hands go off the keys, and then he only lo
     const [calm, thinks] = [see(live), begin(at({ act: 'think', computer }))]
     thinks.lids.next = 1e9
     expect([computer, faceOf(calm).eye > faceOf(see(thinks)).eye]).toEqual([computer, true])
-    // None of his hands is on the keys, nor anywhere else.
-    expect([computer, calm.filter(([, y, w, h, color]) => color === '#bf5f3e' && w === 4 && h === 4 && y < HEIGHT).length]).toEqual([computer, 0])
+    // They are just where they are while he thinks.
+    expect([computer, handsOf(calm)]).toEqual([computer, handsOf(see(resting))])
   }
 })
 

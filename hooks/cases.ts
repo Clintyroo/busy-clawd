@@ -147,15 +147,14 @@ export const shield = (x: number, y: number, w: number, h: number, t: number, le
   })
 }
 /**
- * How he sits there. It gives him a start, small as it is: he shuts his eyes, leans back and has his hands up off the keys. Then they are in his lap, and
+ * How he sits there. It gives him a start, small as it is: he shuts his eyes, leans back and has his hands up off the keys. Then they are back on them, and
  * he only looks at it.
  */
-export const facing = (t: number, leaving: number): { lean: number; shrug: number; low: number; ex: number; ey: number; look: Look } => {
+export const facing = (t: number, leaving: number): { lean: number; shrug: number; ex: number; ey: number; look: Look } => {
   const start = ease(t, THUD - 0.4, THUD + 0.8) - ease(t, THUD + 2, THUD + 4.8)
-  const stays = 1 - ease(leaving, 0, 1)
   const isLooking = t >= THUD + 1.6 && leaving < 0.5
 
-  return { lean: -1.4 * start, shrug: 3 * start, low: 14 * ease(t, THUD + 2, THUD + 5) * stays, ex: isLooking ? 2 : 0, ey: isLooking ? -1 : 0, look: isIn(t, THUD, THUD + 1.4) ? 'shut' : 'open' }
+  return { lean: -1.4 * start, shrug: 3 * start, ex: isLooking ? 2 : 0, ey: isLooking ? -1 : 0, look: isIn(t, THUD, THUD + 1.4) ? 'shut' : 'open' }
 }
 
 // ---- The usage has run out ----
