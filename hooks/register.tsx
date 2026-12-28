@@ -2,6 +2,7 @@ import type { EngineInterface, On, Register } from 'claude-code'
 
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import type { JobKind } from './aside'
+import { isTried } from './choices'
 import { classicNow, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
@@ -39,6 +40,8 @@ const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)
 const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command', monitor: 'watch' }
 /** Who wants something, if it isn't somebody who has written it here. */
 const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule'>> = { 'task-notification': 'note', peer: 'agent', 'scheduled-trigger': 'schedule' }
+/** Somebody who writes here himself, on this computer or another of his. */
+const YOU: readonly string[] = ['composer', 'bridge', 'sdk']
 /** Why a response ended in an error, as far as that matters to him. */
 const WHY: Readonly<Record<string, 'noAnswer' | 'noUsage'>> = { overloaded: 'noAnswer', server_error: 'noAnswer', rate_limit: 'noUsage', billing_error: 'noUsage' }
 
@@ -139,6 +142,7 @@ export const register: Register = on => {
     const over = by === 'note' ? [...e.text.matchAll(ENDED)].map(([, id = '', , status = '']) => ({ id, how: status === 'completed' || status === 'failed' ? status : 'stopped' }) as const) : []
     report($, { is: 'asked', by, over: over.map(({ id }) => id), isOngoing: by === 'note' && over.length === 0 && NEWS.test(e.text), isMeanwhile: e.turnId !== undefined })
     over.forEach(({ id, how }) => report($, { is: 'over', id, how }))
+    if (isTried('page') && e.turnId !== undefined && e.isMeta !== true && YOU.includes(e.origin.kind)) report($, { is: 'page' })
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)
     if (done.drop === undefined) report($, { is: 'letter', way: 'in' })

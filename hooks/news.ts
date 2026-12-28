@@ -86,3 +86,5 @@ export type News =
   // ---- What is being tried out: it only comes if that is ticked ----
   /** How full the conversation is, where 1 is when Claude Code compacts it. */
   | { is: 'fills'; full: number }
+  /** You wrote something while he works, and Claude has it now. */
+  | { is: 'page' }

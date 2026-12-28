@@ -180,10 +180,94 @@ test('at the bar it is out of the way, and with less motion it is simply there',
   expect([highOf(first), JSON.stringify(atSide(play(still, 300, undefined, true))) === JSON.stringify(atSide(first))]).toEqual([10.5, true])
 })
 
+// ---- Your page ----
+
+test('what you write while he works comes up at his side, he nods, and it goes down again', () => {
+  const written = from(AT_FIRST, { is: 'comesUp' }, { is: 'page' }, { is: 'page' })
+  expect([doingOf(written).written, doingOf(from(AT_FIRST, { is: 'page' })).written]).toEqual([2, undefined])
+
+  for (const act of ['command', 'think', 'ponder'] as const) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      const live = start({ act, computer })
+      play(live, 60)
+      hear(live, at({ act, computer, written: 1 }))
+      const highs: number[] = []
+      let [looks, shut] = [0, 0]
+      play(live, 90, parts => {
+        expect(isInside(parts)).toBe(true)
+        highs.push(highOf(parts))
+        const { minds } = betweenOf(live).trying ?? {}
+        looks += minds?.ex === -3 ? 1 : 0
+        shut += minds?.look === 'shut' ? 1 : 0
+      })
+      // It is there for a second and a half, slides both ways, and all of his work goes on.
+      const there = highs.filter(high => high > 0).length
+      expect([act, computer, Math.max(...highs) >= 14, there > 38 && there <= 45, Math.max(...highs.map((high, i) => Math.abs(high - (highs[i - 1] ?? 0)))) < 7, looks > 30, shut > 3 && shut < 8, highs.at(-1)]).toEqual([act, computer, true, true, true, true, true, 0])
+      expect(live.scene).toBe(act)
+    }
+  }
+})
+
+test('if the pile is there it lies down on that, and on a full one there is no room for it', () => {
+  for (const pile of [1, 5, PAGES - 1, PAGES]) {
+    const live = start({ act: 'reply', task: 'reply', pile })
+    play(live, 30)
+    hear(live, at({ act: 'reply', task: 'reply', pile, written: 1 }))
+    let most = 0
+    const after = highOf(play(live, 90, parts => (most = Math.max(most, highOf(parts)))))
+    expect([pile, most >= pile * 2 + 13, after]).toEqual([pile, true, Math.min(PAGES, pile + 1) * 2 + 0.5])
+    // The next page of the conversation is that one, so nothing more comes down for it.
+    hear(live, at({ act: 'reply', task: 'reply', pile: Math.min(PAGES, pile + 1), written: 1 }))
+    expect([pile, highOf(play(live, 90))]).toEqual([pile, after])
+  }
+})
+
+test('he has one page at a time, and one that he can’t get to for too long never comes', () => {
+  const live = start({ act: 'reply', task: 'reply' })
+  play(live, 30)
+  const pages = (frames: number): number => {
+    let [many, was] = [0, false]
+    play(live, frames, () => {
+      const is = live.trials.minds !== undefined
+      if (is && !was) many += 1
+      was = is
+    })
+    return many
+  }
+  // Three at once are one wave of the hand, and one that comes meanwhile is the next.
+  hear(live, at({ act: 'reply', task: 'reply', written: 3 }))
+  expect(pages(120)).toBe(1)
+  hear(live, at({ act: 'reply', task: 'reply', written: 4 }))
+  play(live, 10)
+  hear(live, at({ act: 'reply', task: 'reply', written: 5 }))
+  expect(pages(120)).toBe(2)
+  // He is off to his desk only once he has nodded.
+  const stands = start({ act: 'ponder' })
+  play(stands, 30)
+  hear(stands, at({ act: 'command', written: 1 }))
+  play(stands, 45, () => expect(stands.trials.minds === undefined || stands.swap === undefined).toBe(true))
+  expect(play(stands, 60).length > 0 && stands.scene).toBe('command')
+  // He is busy with the conversation for much longer than that.
+  const presses = start({ act: 'compact' })
+  hear(presses, at({ act: 'compact', written: 1 }))
+  play(presses, 100)
+  hear(presses, at({ act: 'think', written: 1 }))
+  play(presses, 200, () => expect(presses.trials.minds).toBe(undefined))
+})
+
+test('with less motion your page is only there for a while, and he holds still', () => {
+  const live = start({ act: 'reply', task: 'reply' })
+  hear(live, at({ act: 'reply', task: 'reply', written: 1 }))
+  const all: string[] = []
+  play(live, 120, parts => all.push(JSON.stringify(atSide(parts))), true)
+  const there = all.filter(one => one !== '[]').length
+  expect([new Set(all).size, there >= 58 && there <= 62, stillOf(live).trying]).toEqual([2, true, undefined])
+})
+
 // ---- Whatever isn't ticked ----
 
 test('without a tick he is drawn exactly as if there were nothing of it, whatever he is told', () => {
-  const more: Partial<Doing> = { pile: PAGES }
+  const more: Partial<Doing> = { pile: PAGES, written: 3 }
   for (const act of ['idle', 'think', 'command', 'compact', 'ponder'] as const) {
     const [plain, told] = [start({ act }, { 'idle/*': false }), start({ act, ...more }, { 'idle/*': false })]
     const frames: string[] = []
@@ -245,6 +329,11 @@ const session = ($: Engine, on: On, ticked: Chosen) => {
       for await (const _ of $.turn.step({ turnId: `t${now.turns}`, index: 0, model: 'm', messageCount: 1 } as never) as AsyncIterable<unknown>) void _
       await settle()
     },
+    /** Somebody has written something while he works. */
+    writes: async (kind: string, more: object = {}): Promise<void> => {
+      await $.prompt.submit({ text: 'and this', turnId: `t${now.turns}`, origin: { kind }, ...more } as never)
+      await settle()
+    },
     measures: async (): Promise<void> => {
       await $.session.measure({ context: { tokens: now.tokens, window: 1_000_000 }, rateLimits: [], changed: ['context'] } as never)
       await settle()
@@ -274,12 +363,29 @@ test('how full the conversation is counts from when Claude Code compacts it, and
   expect(last()?.pile).toBe(10)
 })
 
+test('only what you write yourself while he works is a page of yours', async ($, on) => {
+  const { starts, begins, writes, last } = session($, on, only('page'))
+  await starts()
+  await begins()
+  for (const kind of ['task-notification', 'peer', 'scheduled-trigger', 'channel', 'unclassified']) await writes(kind)
+  await writes('composer', { isMeta: true })
+  expect(last()?.written).toBe(undefined)
+  for (const [i, kind] of ['composer', 'sdk', 'bridge'].entries()) {
+    await writes(kind)
+    expect([kind, last()?.written]).toEqual([kind, i + 1])
+  }
+  // One that starts a response is none.
+  await begins()
+  expect(last()?.written).toBe(3)
+})
+
 test('with nothing of it ticked, nothing is looked at for it', async ($, on) => {
-  const { starts, begins, asks, measures, asked, seen, now } = session($, on, {})
+  const { starts, begins, asks, measures, writes, asked, seen, now } = session($, on, {})
   now.tokens = 399_000
   await starts()
   await begins()
   await asks()
   await measures()
-  expect([asked, seen.length > 0, seen.some(({ pile }) => pile !== undefined)]).toEqual([[], true, false])
+  await writes('composer')
+  expect([asked, seen.length > 0, seen.some(({ pile, written }) => pile !== undefined || written !== undefined)]).toEqual([[], true, false])
 })

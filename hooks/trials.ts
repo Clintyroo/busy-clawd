@@ -74,8 +74,9 @@ const fallen = (high: number, p: number): void => {
 
 /** How long it is there, and how far into that it lies down on the pile, if there is one, or goes. */
 export const [SLIPS, LIES_DOWN] = [15, 12] as const
-/** How far into it it is, and how high the pile is that it goes onto, if it does. */
+/** How far into it it is, and how high the pile is that it goes onto. On one that is full it finds no room, and goes down again behind it. */
 export type Slip = { t: number; onto?: number | undefined }
+export const isFull = (high: number): boolean => high >= PAGES * PAGE
 /** A page of yours: its first line is in color. */
 const sheet = (x: number, y: number, h: number): void => {
   const [top, high] = [half(y), half(h)]
@@ -93,12 +94,13 @@ const sheet = (x: number, y: number, h: number): void => {
   ;[7, 7, 4].forEach((long, i) => high > 7 + i * 2 && put(x + 2, top + 5.5 + i * 2.5, long, 1, LINE))
 }
 /** It slides up out of the message box, where you wrote it, behind the pile. Once he has seen it, it lies down on that, or goes down again. */
-const slip = ({ t, onto }: Slip): void => {
-  const lies = onto === undefined ? 0 : ease(t, LIES_DOWN, SLIPS)
+const slip = ({ t, onto = 0 }: Slip): void => {
+  const stays = onto > 0 && !isFull(onto)
+  const lies = stays ? ease(t, LIES_DOWN, SLIPS) : 0
   const high = 14 + (PAGE - 14) * lies
   const { drop } = paint
-  paint.drop += (16 + (onto ?? 0)) * (1 - ease(t, 0, 4)) - 1.5 * arc(t, 2.5, 5) + (onto === undefined ? 16 * Math.max(0, (t - LIES_DOWN) / (SLIPS - LIES_DOWN)) ** 2 : 0)
-  sheet(SIDE, 48 - (onto ?? 0) - high, high + (lies > 0 ? 0 : 6))
+  paint.drop += (16 + onto) * (1 - ease(t, 0, 4)) - 1.5 * arc(t, 2.5, 5) + (stays ? 0 : (16 + onto) * Math.max(0, (t - LIES_DOWN) / (SLIPS - LIES_DOWN)) ** 2)
+  sheet(SIDE, 48 - onto - high, high + (lies > 0 ? 0 : 6))
   paint.drop = drop
 }
 /** He looks across at it, and nods. */

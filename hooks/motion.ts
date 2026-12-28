@@ -17,7 +17,7 @@ import { isTwelve, QUIET, untilText } from './spent'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
 import { SILLIES, SILLY } from './thoughts'
-import { isInWay, isTryingOn, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
+import { hearTrials, isInWay, isMinding, isTryingOn, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
 import type { Trials } from './trying'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
@@ -313,7 +313,7 @@ const isShowing = ({ leftOn, scene, wanted }: Live): boolean =>
  * shaking his head, or his screen was going off and has to come back on.
  */
 const isHeld = (live: Live): boolean =>
-  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || (live.off !== undefined && !isSpent(live.wanted))
+  live.since + live.mailed < leastFor(live.scene) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isMinding(live) && !isSameSeat(live))
 /** Whether he couldn't get through and now does, rather than having given up. */
 export const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
 /** Whether he is shaking his head just now. */
@@ -497,6 +497,7 @@ export const hear = (live: Live, doing: Doing): void => {
   hearLeftOn(live, was, doing, 'watch')
   if ((doing.news ?? 0) > live.news && live.leftOn?.what === 'watch' && live.leftOn.risen >= RISE && live.leftOn.over === undefined) live.leftOn.news ??= 0
   live.news = doing.news ?? 0
+  hearTrials(live)
   doing.helpers.forEach(id => {
     if (!live.helpers.some(helper => helper.id === id)) live.helpers.push(newMini(live, id))
   })
@@ -544,7 +545,7 @@ const beSilly = (live: Live, isWatched: boolean): void => {
   }
   const one = SILLIES[doing.silly ?? -1]
   if (one === undefined || !isTicked(SILLY, one, live.chosen) || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
-  if (live.finishing !== undefined || live.stop !== undefined || live.show !== undefined || live.isChanging === true) return
+  if (live.finishing !== undefined || live.stop !== undefined || live.show !== undefined || live.isChanging === true || isMinding(live)) return
   if (untilSilly > 0) live.untilSilly -= 1
   else if (isWatched) live.silly = { which: doing.silly ?? 0, t: 0 }
 }
@@ -806,7 +807,7 @@ const shakeHead = (live: Live, isStill: boolean): void => {
   shake.age += 1
   if (shake.t === 0) {
     if (!isOn || isStill || shake.age > TOO_LATE * FRAMES_PER_TICK) return void delete live.shake
-    const isBusy = scene !== wanted || !isSameSeat(live) || live.swap !== undefined || live.show !== undefined || live.stop !== undefined || live.isLookingUp === true
+    const isBusy = scene !== wanted || !isSameSeat(live) || live.swap !== undefined || live.show !== undefined || live.stop !== undefined || live.isLookingUp === true || isMinding(live)
     if (isBusy || (isScreenAct(scene) && live.isResting !== true)) return
   } else if (wanted !== scene && shake.t < SHAKES - STOPS_SHAKING) shake.stops ??= 0
   shake.t += 1
@@ -823,7 +824,7 @@ const getDressed = (live: Live): void => {
   const { scene, finishing, stop, show, isResting } = live
   // A letter may take him long, so he goes down with it.
   const isWithLetter = show !== undefined && isReading(show)
-  if (finishing !== undefined || (!isWithLetter && (show !== undefined || stop !== undefined)) || isJumping(live) || isShaking(live) || live.silly !== undefined) return
+  if (finishing !== undefined || (!isWithLetter && (show !== undefined || stop !== undefined)) || isJumping(live) || isShaking(live) || isMinding(live) || live.silly !== undefined) return
   // His hands never take long to come to rest, and on the big keyboard that is when he has landed.
   if (isWithLetter || (scene === 'compact' ? hasMoment(live) : !isScreenAct(scene) || isResting === true)) live.swap = 0
 }
@@ -1115,9 +1116,9 @@ export const putsOffArriving = (live: Live): boolean => {
 }
 /** The same with motion turned down: held still, his hands are off the keys and nothing is on its way in or out. */
 export const stillOf = (live: Live): Between => {
-  const { cap, cocoa, leftOn, show, outfit, clock, guests, trying } = betweenOf(live)
+  const { cap, cocoa, leftOn, show, outfit, clock, guests } = betweenOf(live)
 
-  return { beat: 0, isResting: true, show, cap, cocoa, outfit, clock, guests, trying, cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
+  return { beat: 0, isResting: true, show, cap, cocoa, outfit, clock, guests, trying: tryingOf(live, true), cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
 }
 
 /** How far down behind the message box he is himself. */
