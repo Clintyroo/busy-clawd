@@ -10,11 +10,11 @@ import type { Listed } from './team'
 export type News =
   // ---- A response ----
   /**
-   * Somebody wants something: a person, another session, an agent of his, or nobody, as when something scheduled goes off or a
+   * Somebody wants something: a person, here or from their `phone`, another session, an agent of his, or nobody, as when something scheduled goes off or a
    * note says how something in the background goes on. `over` are those which that note says are over, and `isOngoing` is one with
    * other news. It only comes `isMeanwhile` if a response is under way, and otherwise it starts the next.
    */
-  | { is: 'asked'; by: 'person' | 'session' | 'agent' | 'schedule' | 'note'; over: readonly string[]; isOngoing: boolean; isMeanwhile: boolean }
+  | { is: 'asked'; by: 'person' | 'phone' | 'session' | 'agent' | 'schedule' | 'note'; over: readonly string[]; isOngoing: boolean; isMeanwhile: boolean }
   /** A response comes up, and it begins once he has heard what time it is, `at`, if that matters. */
   | { is: 'comesUp' }
   | { is: 'begins'; at: number | undefined }
@@ -82,3 +82,7 @@ export type News =
   | { is: 'over'; id: string; how: How }
   /** Nothing was heard of any of a kind for so long that it is as good as over. */
   | { is: 'forgotten'; kind: string }
+
+  // ---- What waits for its time ----
+  /** All the loops and reminders there are: how many that go off once, and how many that do so again and again. */
+  | { is: 'planned'; once: number; often: number }

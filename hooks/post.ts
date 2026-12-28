@@ -2,7 +2,7 @@ import type { Mail } from '../types'
 import { isLookingUp } from './clicks'
 import { ARRIVES, changesHands, COMES, fliesFor, isLetter, isThrown, landsAt, lastsFor, LEAST_READ, LETTER, MESSAGE, messageOf, opens, opensAt, READING_STILL, READS, stillAt, thrownFrom } from './mail'
 import type { Reading, Show } from './mail'
-import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
+import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isAtNote, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
 import type { Live, Mini } from './motion'
 import { pick } from './repertoire'
 import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct } from './scenes'
@@ -286,7 +286,7 @@ export const deliver = (live: Live, room: number, isStill: boolean): void => {
   else if (post.waiting.length === 0) delete live.stop
   else if (live.swap === DUCK && seatOf(live.scene, 0) !== -1 && live.scene !== 'nap' && post.waiting[0]?.mail.way === 'in') beginShow(live, room, isStill, true)
   // Asleep on his keyboard he gets up to his work first, or he would have hands and eyes for nothing.
-  else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.scene === 'nap' || live.off !== undefined || isLookingUp(live)) delete live.stop
+  else if (live.swap !== undefined || live.finishing !== undefined || isGoing || seatOf(live.scene, 0) === -1 || live.scene === 'nap' || live.off !== undefined || isLookingUp(live) || isAtNote(live) || live.mouse !== undefined) delete live.stop
   else {
     if (live.stop === undefined) {
       live.stop = 0

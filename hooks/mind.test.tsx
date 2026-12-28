@@ -13,7 +13,7 @@ import type { Listed } from './team'
 const GIVEN: Given = { chosen: {}, random: () => 0.5 }
 const after = (...all: (News | News['is'])[]): Mind => from(AT_FIRST, ...all)
 const from = (mind: Mind, ...all: (News | News['is'])[]): Mind => all.reduce((now, news) => hear(now, typeof news === 'string' ? ({ is: news } as News) : news, GIVEN), mind)
-const asked = (by: 'person' | 'session' | 'agent' | 'schedule' | 'note' = 'person', more: { over?: readonly string[]; isOngoing?: boolean; isMeanwhile?: boolean } = {}): News => ({ is: 'asked', by, over: [], isOngoing: false, isMeanwhile: false, ...more })
+const asked = (by: 'person' | 'phone' | 'session' | 'agent' | 'schedule' | 'note' = 'person', more: { over?: readonly string[]; isOngoing?: boolean; isMeanwhile?: boolean } = {}): News => ({ is: 'asked', by, over: [], isOngoing: false, isMeanwhile: false, ...more })
 const begins = (at?: number): News => ({ is: 'begins', at })
 const ends = (how: 'answer' | 'refusal' | 'error' | 'aborted' = 'answer'): News => ({ is: 'ends', how })
 const writes = (act: Act, id?: string): News => ({ is: 'writes', act, ...(id !== undefined && { id }) })
@@ -218,6 +218,28 @@ test('loaded afresh he picks up where he was', () => {
   expect([mail?.map(({ id }) => id), refusals]).toEqual([[1, 2], 2])
 })
 
+test('there is a note while anything waits for its time, through `/clear` and a reload, until the last of it has gone off', () => {
+  const says = (mind: Mind): [boolean, number | undefined] => [doingOf(mind).note === true, doingOf(mind).calls]
+  const both = after(...BUSY, { is: 'planned', once: 1, often: 1 }, ends())
+  expect(says(both)).toEqual([true, undefined])
+  expect(hear(both, { is: 'planned', once: 1, often: 1 }, GIVEN)).toBe(both)
+  // Which of them it was isn't said. One that comes again stays.
+  expect(says(from(both, asked('schedule'), asked('schedule')))).toEqual([true, 2])
+  const once = from(both, { is: 'planned', once: 2, often: 0 })
+  expect([asked('schedule'), asked('schedule', { isMeanwhile: true })].map(goesOff => says(from(once, goesOff)))).toEqual([[true, 1], [true, 1]])
+  expect(says(from(once, asked('schedule'), asked('schedule')))).toEqual([false, 2])
+  expect(says(from(once, asked('schedule'), asked('schedule'), asked('schedule')))).toEqual([false, 2])
+  expect(says(from(once, asked('person'), asked('note')))).toEqual([true, undefined])
+  expect(says(from(once, 'startsOver'))).toEqual([true, undefined])
+  expect(says(after({ is: 'reloaded', last: doingOf(from(once, asked('schedule'))) }))).toEqual([true, 1])
+})
+
+test('a message from the person’s phone is one like any other, but for being counted if nothing else goes on', () => {
+  const [here, there] = [after(asked(), 'comesUp', begins()), after(asked('phone'), 'comesUp', begins())]
+  expect([doingOf(there), doingOf(there).pings]).toEqual([{ ...doingOf(here), pings: 1 }, 1])
+  expect(doingOf(from(there, asked('phone', { isMeanwhile: true }))).pings).toBe(1)
+})
+
 const generator = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -235,7 +257,7 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
   const all = (): Listed[] => ['a', 'b', 'c', 'd', 'e', 'f'].filter(() => random() < 0.7).map(id => isAt(id, random() < 0.5 ? one(['a', 'b', 'c', 'd']) : undefined, one(['working', 'working', 'notYet', 'done', 'failed', 'stopped'])))
   const act = one<Act>(['command', 'reply', 'code', 'read', 'web', 'team'])
   const kinds: (() => News)[] = [
-    () => asked(one(['person', 'session', 'agent', 'schedule', 'note']), { over: random() < 0.5 ? [id] : [], isOngoing: random() < 0.3, isMeanwhile: mind.isInTurn }),
+    () => asked(one(['person', 'phone', 'session', 'agent', 'schedule', 'note']), { over: random() < 0.5 ? [id] : [], isOngoing: random() < 0.3, isMeanwhile: mind.isInTurn }),
     () => begins(random() < 0.8 ? at : undefined),
     () => ({ is: 'comesUp' }),
     () => ends(one(['answer', 'answer', 'refusal', 'error', 'aborted'])),
@@ -263,6 +285,7 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
     () => ({ is: 'over', id, how: one(['completed', 'failed', 'stopped']) }),
     () => ({ is: 'started', ids: [id] }),
     () => ({ is: 'word', word: one(['Juggling', 'Thinking', '']) }),
+    () => ({ is: 'planned', once: Math.floor(random() * 3), often: Math.floor(random() * 2) }),
   ]
   // What he waits for comes as well, sooner or later.
   const due = waitsOf(mind).flatMap(some => Object.values(some))

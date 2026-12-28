@@ -39,7 +39,7 @@ Installing and updating need [Git](https://git-scm.com).
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web and replies each have their own screen</td>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web, replies and the mouse each have their own screen</td>
 <td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or only one, or none</td>
 <td align="center" width="33%"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Passes messages on</b><br>Paper planes to subagents, letters to other sessions</td>
 </tr>
@@ -52,7 +52,7 @@ Installing and updating need [Git](https://git-scm.com).
 
 **[See everything he does, and what sets it off](https://samyin999.github.io/busy-clawd/)**
 
-He also shows when a command or a monitor is still running, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
+He also shows when a command or a monitor is still running, when a loop or a reminder is waiting, when there is no connection, when a subagent fails and when Claude says no. Out of usage, he falls asleep on his keyboard or has a cocoa in his nightcap, and a small clock shows when there is usage again and wakes him.
 
 <details>
 <summary><b>See all his screens</b></summary>
@@ -73,6 +73,11 @@ He also shows when a command or a monitor is still running, when there is no con
 <td align="center"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>Writing a reply</b><br>A page filling up</td>
 <td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Compacting the conversation</b><br>Batch after batch, squashed flat</td>
 <td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks and smiles"><br><b>Finished</b><br>Two small hops</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/mouse.gif" alt="Clawd pokes at boxes on the screen with a large mouse pointer, then moves a mouse, then sits at a small desktop"><br><b>Using your mouse and keyboard</b><br>One of three ways for each answer</td>
+<td align="center"><img src="docs/phone.gif" alt="A phone comes up beside Clawd, and a bubble hops out of it and becomes his thought"><br><b>A message from your phone</b><br>Straight into his head</td>
+<td align="center"><img src="docs/note.gif" alt="Clawd takes a yellow note off his forehead, reads it, sticks it back on and sits down to think"><br><b>A loop or a reminder is waiting</b><br>A note, until it goes off</td>
 </tr>
 </table>
 
@@ -174,7 +179,7 @@ Mods run code with your permissions, so here is the whole list:
 
 - which version of Claude Code this is, for the pictures in his wardrobe
 - the names of the tools Claude calls, and whether it is thinking, writing or using a tool. He follows only a few of them from start to finish: commands, monitors, subagents and messages to other sessions. The rest never pass through him, so they work exactly as they do without him
-- when a response starts and ends, what started it (you, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
+- when a response starts and ends, what started it (you, here or from somewhere else such as your phone, a finished agent, news from something Claude watches, or a loop or reminder), and whether it was answered, refused or cut short, also by a no to a permission
 - the ids and status of subagents, which of them started which, and how each one ended
 - that a request to Claude failed and is being tried again, and what kind of error ended a response
 - that a message is being sent or has arrived, and whether it is for one of Claude's own subagents: only the name it is sent to, whether it got there, and the first word of the note Claude Code puts around one that arrives are looked at, never what it says
@@ -184,6 +189,7 @@ Mods run code with your permissions, so here is the whole list:
 - what you picked in the wardrobe. He saves the names of those things, how many minis there may be, whether he always moves, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
+- how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
 - in a terminal: whether `on` or `off` comes after `/clawd`
 - in a terminal's classic layout: how large the window is, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
@@ -215,6 +221,9 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/team.ts` | his agents: who is there, where each sits, how each ends |
 | `hooks/line.ts` | whether he gets through to Claude |
 | `hooks/aside.ts` | what is left running beside him |
+| `hooks/note.ts` | the note on his forehead, while a loop or a reminder is waiting |
+| `hooks/phone.ts` | a message that you send from your phone |
+| `hooks/mouse.ts` | the three ways he uses the mouse and the keyboard, at each of his computers |
 | `hooks/clock.ts` | what he waits for, by name |
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
@@ -262,6 +271,7 @@ claude plugin test .                  # all his tests, in a few minutes
 |---|---|
 | turning up | `ARRIVE` in `arrivals.ts` |
 | computers, celebrations | `COMPUTER`, `CHEER` in `scenes.ts` |
+| mouse and keyboard | `MOUSE` in `mouse.ts` |
 | silly thinks | `SILLIES` in `thoughts.ts` |
 | messages, letters | `MESSAGE`, `LETTER` in `mail.ts` |
 | out of usage | `SPENT` in `spent.ts` |
@@ -274,6 +284,8 @@ To see yours, open his wardrobe in your copy, pick **Animations** and choose **O
 Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
 
 **Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a name in `Act`, in `types/index.d.ts`, and a line in `FIRST`. `validate` then asks for a line in `TELLS` in `head.ts`.
+
+Something that only happens once, such as news from a monitor, is a line in `COUNTED` in `mind.ts` instead: he is told how often it was so far, and `hear` in `motion.ts` sees that there is one more. And a screen of its own for some of Claude's tools takes no news at all: a name in `OwnWork`, in `types/index.d.ts`, the tools in `acts.ts`, how it looks in `SCREENS` and where it can stop in `RESTS`, both in `scenes.ts`.
 
 Last comes how it looks, which nothing asks for. In `motion.ts`, `live.doing` is all that he was told: hand on what his drawing needs in `betweenOf`, and in `stillOf` for when he holds still. Then draw it in `frame` in `scenes.ts`. A new `Act` has him stand there, unless `seatOf` in `motion.ts` puts him at his desk.
 

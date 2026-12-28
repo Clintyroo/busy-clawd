@@ -5,6 +5,7 @@ import { choose, chosenNow } from './choices'
 import { IDLE } from './idles'
 import { fliesFor, LETTER, MESSAGE, thrownFrom } from './mail'
 import type { Show } from './mail'
+import { MOUSE, seatFor } from './mouse'
 import { STILL_PAGE } from './nap'
 import { CLAY, LEFT } from './pixels'
 import type { Part } from './pixels'
@@ -58,6 +59,7 @@ const resting = (which: number, t: number): Part[] => frame(RESTING[which] ?? 'n
 export const SHELVES: readonly Shelf[] = [
   { kind: ARRIVE, view: ALONE, sizes: [2, 2], draw: (which, t) => frame('idle', 0, 0, undefined, undefined, 0, undefined, false, { arriving: { which, t } }) },
   { kind: COMPUTER, view: AT_WORK, sizes: [2, 4 / 3], draw: which => frame('code', 45, which, WORK, undefined, 0, undefined, false, { isResting: true }) },
+  { kind: MOUSE, view: AT_WORK, sizes: [2, 4 / 3], draw: (way, t) => frame('mouse', t, 2, { act: 'mouse', t, way }, undefined, 0, undefined, false, { mouse: seatFor(way) }) },
   { kind: SILLY, view: ALONE, sizes: [2, 2], draw: daft },
   { kind: MESSAGE, view: [0, 0, 134, 48], sizes: [4 / 3, 1], draw: messaging },
   { kind: LETTER, view: AT_WORK, sizes: [2, 4 / 3], draw: (which, t) => frame('reply', 45, 2, WORK, undefined, 0, undefined, false, { isResting: true, show: showing(LETTER.turns[which]?.id ?? '', t) }) },
