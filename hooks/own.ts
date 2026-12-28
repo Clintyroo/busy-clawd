@@ -119,10 +119,12 @@ async function look($: EngineInterface): Promise<void> {
 
 /** How long his first picture waits for the folder, in milliseconds. */
 const PATIENCE = 400
+let hasWaited = false
 /** Waits for the first look at it, but not for long. After that nothing ever waits, and whatever is drawn by it is drawn again when something changes. */
 export async function ownNow($: EngineInterface): Promise<Own> {
   await read($, seen)
-  if (last !== undefined) return own
+  if (last !== undefined || hasWaited) return own
+  hasWaited = true
   let wait: { cancel: () => void } | undefined
   await Promise.race([lookAtOwn($, true).catch(() => undefined), new Promise<void>(done => (wait = $.clock.after(PATIENCE, done)))])
   wait?.cancel()
