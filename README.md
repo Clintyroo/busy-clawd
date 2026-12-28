@@ -134,48 +134,21 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 ![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
 
-**Right-click him, or type `/clawd`.** His wardrobe has three tabs, and a search that goes through all of them. Under **Cosmetics** there are 23 teams, in two packs called Basic and Extra, that dress all six of them at once, and about 150 hats, clothes and accessories to mix yourself, for him or for any mini.
+**Right-click him, or type `/clawd`.**
 
-- **Favourites** keep the looks you like.
-- **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
-- **Costumes by folder and session**, once ticked, lets a project or a single session have a costume of its own. Each keeps its own even while it isn't in use. Only one of the two is ever ticked, and ticking this session changes nothing for the others in the folder.
-
-Until you pick something, he wears a Santa hat from 1 to 30 December.
-
-**Under Animations** you tick what he may do: how he turns up, his computers, his silly thinks, what he does while he waits and more. Each one plays there from beginning to end, so you can see what it is. **Only this one** makes it the one he does every time.
-
-**Under Settings** you set how large he is in the app, how many minis may stand beside him, how often he finds something to do or gets silly, which answers he celebrates, when he falls asleep, how long he stays at his desk after you stop Claude, and how long each screen stays up at least. **Back to normal** undoes all of it.
+- **Cosmetics:** 23 teams, and about 150 hats, clothes and accessories to mix yourself. They can change by the clock, or with the folder you are in.
+- **Animations:** tick the ones you like.
+- **Settings:** his size, how often he does things, how many minis he has and more.
 
 ### Make your own
 
-Tell Claude what you'd like:
+Just ask Claude, and a few seconds later it is in his wardrobe:
 
 > make busy-clawd a costume of a beekeeper
 
 > make busy-clawd an animation in which he flies a kite
 
-A few seconds later it is in his wardrobe, without a restart. A costume fits him and the minis, and an animation takes its turn with his own.
-
-- **Each one is a file,** in `busy-clawd/costumes` or `busy-clawd/animations` in Claude Code's settings folder, which is `~/.claude`. The wardrobe says where that is on your computer. Updates never touch it.
-- **A whole team** is a file as well: "make busy-clawd a team of a baker and two muffins". It is under Teams, and can be scheduled like the others.
-- **A folder in `costumes` is a pack,** and goes by the folder's name in the wardrobe, next to his own two, **Basic** and **Extra**. Files that are in no folder are under **Yours**.
-- **To give one to a friend,** send the file, or the folder for a whole pack. It goes into the same place there.
-- **A file can only draw.** It holds letters, colors and numbers, never code. If something is wrong with one, it is left out and the wardrobe says why. Everything else is still there.
-- **Claude Code asks you** before it writes there, as it does for anything in that folder.
-
-### Experimental
-
-Five small touches are being tried out. They are off until you tick them: right-click him, pick **Animations**, and they are at the very end.
-
-| Tick | What he does then |
-|---|---|
-| **A pile grows as the conversation fills up** | From 60% on, one page at a time. It is full when Claude Code compacts the conversation, and that squashes it |
-| **Your page comes up if you write while he works** | He looks at it and nods. It goes down again, or onto the pile. Also for what you write on your phone |
-| **A red line if a command fails** | On his screen, and he winces. Only for commands, not for a search that finds nothing |
-| **A padlock if you are signed out** | On his screen, also if the key is wrong. It springs open when it works again |
-| **A blueprint while Claude plans** | In plan mode a small house is drawn on his screen, line by line |
-
-They may still change, or go again. If you try them, [say what you think](https://github.com/samyin999/busy-clawd/issues).
+Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and they have it too.
 
 ## In the terminal
 
@@ -224,7 +197,7 @@ Mods run code with your permissions, so here is the whole list:
 - which folder and which session this is, but only once you tick **Costumes by folder and session**: the folder's path (its repository's, if it is in one) and the session's id. He saves them with what you picked for them, on this computer only
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
-- the costumes and animations you made yourself: which files are in their two folders, and what is in them. He looks at the list again with every message, every two seconds while he is on the screen, and when you open the wardrobe, and only opens a file again if it has changed. To find the folder he looks at where your home folder and Claude Code's settings are (`CLAUDE_CONFIG_DIR`, `USERPROFILE` and `HOME`)
+- the costumes and animations you made yourself: which files are in their two folders, and what is in them. He looks at the list again with every message, every two seconds while he is on the screen, and when you open the wardrobe, and only opens a file again if it has changed. To find the folder he looks at where your home folder and Claude Code's settings are (`CLAUDE_CONFIG_DIR`, `USERPROFILE` and `HOME`). Such a file can only draw: it holds letters, colors and numbers, never code
 - when Claude writes or changes one of those files, and no other: he tells Claude what is wrong with it or how it looks, and puts a picture of it in `pictures` beside them. **Copy path** in the wardrobe makes the folder, with a short text on how to make one
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
