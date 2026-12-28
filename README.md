@@ -8,30 +8,30 @@ A small Clawd who stands on Claude Code's message box and acts out what Claude i
 
 ## Install
 
-**In the desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd`, then choose **Add plugin**.
+**Pick one of these two:**
 
-**In a terminal:** type this in Claude Code, and he turns up at once.
+**Desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd` and choose **Add plugin**.
 
-```
-/plugin install samyin999/busy-clawd
-```
-
-**From a command line,** for both:
+**Command line,** for the terminal and the desktop app:
 
 ```
 claude plugin install busy-clawd --marketplace samyin999/busy-clawd
 ```
 
-**To update him**, run these two, then restart Claude:
+That's it. If Claude was already open, restart it. You need [Git](https://git-scm.com) for this.
+
+## Updating
+
+When there's a new version, run these two, then restart Claude:
 
 ```
 claude plugin marketplace update busy-clawd
 claude plugin update busy-clawd
 ```
 
-**To remove him:** `claude plugin uninstall busy-clawd`. He is gone once Claude has restarted. What you picked in his wardrobe is kept, in case he comes back.
+## Removing
 
-Installing and updating need [Git](https://git-scm.com).
+`claude plugin uninstall busy-clawd`, then restart Claude. What you picked in his wardrobe is kept, in case he comes back.
 
 ## What he does
 
