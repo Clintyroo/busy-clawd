@@ -12,6 +12,7 @@ import { COMPUTER, computerAt, isScreenAct } from './scenes'
 import { hearsEnd, hearsStart, helpersOf, NOBODY, places, reads, recounts, sends, startsAgents, startsOver, stopsLingering, stopsSending, tinyOf } from './team'
 import type { Team } from './team'
 import { maybeSilly, sillyFor } from './thoughts'
+import { pagesFor } from './trials'
 
 /**
  * What he knows, and what he makes of it. `hear` takes in whatever happens and `doingOf` is what he does then. Everything he
@@ -66,6 +67,8 @@ export type Mind = {
   moments: readonly Moment[]
   /** Which copy of him this is. Loaded afresh there is a new one, while the last is still in the middle of what it went round. */
   copy: number
+  /** What is being tried out, and only there if it is ticked: how many pages the conversation comes to by now. */
+  pile: number
 
   team: Team
   line: Line
@@ -99,6 +102,7 @@ export const AT_FIRST: Mind = {
   last: 'idle',
   moments: [],
   copy: 0,
+  pile: 0,
   team: NOBODY,
   line: OPEN_LINE,
   aside: NOTHING_ASIDE,
@@ -150,6 +154,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(line.spent !== undefined && { spent: line.spent }),
     ...(copy > 0 && { copy }),
     ...(tiny.length > 0 && { tiny }),
+    ...(mind.pile > 0 && { pile: mind.pile }),
   }
 }
 /** All that he waits for meanwhile. */
@@ -304,11 +309,11 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
     }
     // He picks up where he was, but counts his agents afresh.
     case 'reloaded': {
-      const { task, computer, born, mail = [], spent, copy = 0 } = news.last
+      const { task, computer, born, mail = [], spent, copy = 0, pile = 0 } = news.last
       const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...COUNTED.map(([is, name]) => ({ is, id: news.last[name] ?? 0 })).filter(({ id }) => id > 0)]
 
       // What an older version left there may still be the bars, which are no work of his.
-      return { ...mind, computer, before: computer, moments, copy: copy + 1, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
+      return { ...mind, computer, before: computer, moments, copy: copy + 1, pile, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
     }
 
     // ---- His own work ----
@@ -352,7 +357,7 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       // Whatever the last response left him with is over by now, so that he doesn't celebrate it again afterwards.
       return { ...mind, main: mind.isInTurn || mind.main === 'team' ? mind.main : 'idle', compactions: [...mind.compactions, news.id], isCompacted: false }
     case 'compacted':
-      return { ...mind, compactions: mind.compactions.filter(id => id !== news.id), isCompacted: news.isDone ?? mind.isCompacted }
+      return { ...mind, compactions: mind.compactions.filter(id => id !== news.id), isCompacted: news.isDone ?? mind.isCompacted, pile: news.isDone === true ? 0 : mind.pile }
     // Each response has a word of its own, which may only be known once he has begun to think. He does nothing silly for a
     // while then, so there is time to change it.
     case 'word':
@@ -412,6 +417,14 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return withAside(mind, endsOne(mind.aside, news.id, news.how))
     case 'forgotten':
       return withAside(mind, forgetsAll(mind.aside, news.kind))
+
+    // ---- What is being tried out ----
+    case 'fills': {
+      const pile = pagesFor(news.full)
+
+      // While it is being compacted there is no telling.
+      return pile === mind.pile || mind.compactions.length > 0 ? mind : { ...mind, pile }
+    }
   }
 }
 /** Takes in what has happened. If the very same mind comes back, nothing has changed. Another one may still know just the same. */

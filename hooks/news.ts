@@ -82,3 +82,7 @@ export type News =
   | { is: 'over'; id: string; how: How }
   /** Nothing was heard of any of a kind for so long that it is as good as over. */
   | { is: 'forgotten'; kind: string }
+
+  // ---- What is being tried out: it only comes if that is ticked ----
+  /** How full the conversation is, where 1 is when Claude Code compacts it. */
+  | { is: 'fills'; full: number }

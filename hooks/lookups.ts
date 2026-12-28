@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { Cut } from '../types'
+import { isTried } from './choices'
 import { callOff, waitFor } from './clock'
 import { stayOn } from './entrance'
 import { comeBack } from './falls'
@@ -11,7 +12,10 @@ import type { Listed } from './team'
 import { terminal } from './terminal'
 import { chooseAgain, countWait, isOutdated, isTime, lookAtUsage, spentNow, waitsFor } from './usage'
 
-/** What nobody says, so that it has to be looked up: who his agents are, and whether there is any usage. What comes of it is news like any other. */
+/**
+ * What nobody says, so that it has to be looked up: who his agents are, whether there is any usage, and, if that is ticked, how full the conversation is.
+ * What comes of it is news like any other.
+ */
 
 // ---- His agents ----
 
@@ -76,6 +80,22 @@ export async function seeWhatHeDoes($: EngineInterface): Promise<void> {
   if (await isOutdated($, isRoomForTwo()).catch(() => false)) $.clock.after(1, () => void changeOver($).catch(() => undefined))
 }
 
+// ---- What is being tried out ----
+
+/** What Claude Code leaves free of its window, in tokens, as it compacts a conversation by itself. Only for one that doesn't say when that is. */
+const LEFT_FREE = 33_000
+/**
+ * How full the conversation is, counted from when Claude Code compacts it. That isn't at the same part of the window for every model,
+ * people can change it, and Claude Code sometimes puts it off by itself. So it is asked as well, each time.
+ */
+export async function lookAtFill($: EngineInterface): Promise<void> {
+  if (!isTried('pile')) return
+  const { tokens = 0, window, breakdown } = (await $.session.usage({ breakdown: 'summary' })).context
+  // If it never does, there is still an end to it.
+  const most = breakdown === undefined ? window - LEFT_FREE : (breakdown.autoCompactThreshold ?? breakdown.rawMaxTokens)
+  report($, { is: 'fills', full: tokens / Math.max(1, most) })
+}
+
 /** Another conversation has taken this one's place: nothing of the last one goes on, but for agents that are on its list as well. */
 export function takeOver($: EngineInterface): void {
   startOver($)
@@ -83,6 +103,7 @@ export function takeOver($: EngineInterface): void {
   void comeBack($).catch(() => undefined)
   void lookAtPicked($).catch(() => undefined)
   void recount($).catch(() => tell($))
+  void lookAtFill($).catch(() => undefined)
   // Another conversation has no more usage than the last had. But there may be some again since then.
   if (spentNow() !== undefined) void checkUsage($).catch(() => undefined)
 }

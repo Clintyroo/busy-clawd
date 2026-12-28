@@ -1,0 +1,285 @@
+import type { On } from 'claude-code'
+import { expect } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+
+import type { Doing } from '../types'
+import { IDLES } from './idles'
+import { AT_FIRST, doingOf, hear as hears } from './mind'
+import type { Mind } from './mind'
+import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
+import type { Live } from './motion'
+import type { News } from './news'
+import { test } from './patient'
+import { LINE, PAPER } from './pixels'
+import type { Chosen } from './repertoire'
+import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, WIDTH } from './scenes'
+import type { Part, Scene } from './scenes'
+import { PAGES, pagesFor, TRIAL } from './trials'
+import { isTryingOn, THROUGH_IT } from './trying'
+
+// What is being tried out: what he hears of each if it is ticked, what comes of it, and that there is nothing of it if it isn't.
+
+const only = (...ids: string[]): Chosen => Object.fromEntries(ids.map(id => [`trial/${id}`, true]))
+const ALL = only(...TRIAL.turns.map(({ id }) => id))
+const at = (now: Partial<Doing> = {}): Doing => ({ act: 'idle', task: 'command', computer: 0, helpers: [], born: 0, ...now })
+const start = (now: Partial<Doing> = {}, chosen: Chosen = ALL): Live => begin(at(now), undefined, undefined, undefined, chosen)
+const drawn = (live: Live, isStill = false): Part[] =>
+  frame(live.scene, isStill ? stillTimeOf(live) : timeOf(live), live.computer, live.shown, { helpers: live.helpers, room: 0 }, dropOf(live), isStill ? undefined : idleOf(live), false, isStill ? stillOf(live) : betweenOf(live))
+/** Plays so many frames, and shows each as it is drawn for real. */
+const play = (live: Live, frames: number, see: (parts: Part[], i: number) => void = () => undefined, isStill = false): Part[] => {
+  for (let i = 1; i <= frames; i++) {
+    if (i % FRAMES_PER_TICK === 0) tick(live, !isStill)
+    move(live, 0, isStill)
+    see(drawn(live, isStill), i)
+  }
+  return drawn(live, isStill)
+}
+const isInside = (parts: readonly Part[]): boolean => parts.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= WIDTH && y + h <= HEIGHT)
+/** What stands where the pile does: from the left edge to where he begins. */
+const atSide = (parts: readonly Part[]): Part[] => parts.filter(([x, , w, , color]) => x < 13 && x + w <= 14 && (color === PAPER || color === LINE))
+/** How high whatever stands there is, as far as it goes on from the message box without a gap. */
+const highOf = (parts: readonly Part[]): number => {
+  let top = HEIGHT
+  for (const [, y, , h] of atSide(parts).sort((a, b) => b[1] - a[1])) if (y + h >= top - 0.5) top = Math.min(top, y)
+  return HEIGHT - top
+}
+
+// ---- The pile ----
+
+const fills = (full: number): News => ({ is: 'fills', full })
+const from = (mind: Mind, ...all: News[]): Mind => all.reduce((now, news) => hears(now, news, { chosen: {}, random: () => 0.5 }), mind)
+const pileOf = (mind: Mind): number | undefined => doingOf(mind).pile
+
+test('the pile begins when the conversation is six tenths of the way there, and is full just before Claude Code compacts it', () => {
+  expect([0, 0.3, 0.59, 0.6, 0.63, 0.64, 0.8, 0.93, 0.97, 1, 1.4].map(pagesFor)).toEqual([0, 0, 0, 1, 1, 2, 7, 10, 12, 12, 12])
+  const full = from(AT_FIRST, fills(1))
+  expect([pileOf(from(AT_FIRST, fills(0.5))), pileOf(full), pileOf(from(full, fills(0.7)))]).toEqual([undefined, PAGES, 4])
+  // While it is being compacted there is no telling, and after that there is none. If it came to nothing it is as full as before.
+  const compacts = from(full, { is: 'compacts', id: 1 }, fills(0.1))
+  expect([pileOf(compacts), pileOf(from(compacts, { is: 'compacted', id: 1, isDone: true })), pileOf(from(compacts, { is: 'compacted', id: 1 }))]).toEqual([PAGES, undefined, PAGES])
+  expect(pileOf(from(full, { is: 'startsOver' }))).toBe(undefined)
+  expect(pileOf(from(AT_FIRST, { is: 'reloaded', last: doingOf(full) }))).toBe(PAGES)
+})
+
+test('a page comes down at a time until it is a little higher than he is, and none of it ever jumps', () => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const live = start({ act: 'code', task: 'code', computer })
+    play(live, 30)
+    hear(live, at({ act: 'code', task: 'code', computer, pile: PAGES }))
+    let before = 0
+    play(live, 420, parts => {
+      const high = highOf(parts)
+      expect([computer, isInside(parts), high >= before && high - before <= 2.5]).toEqual([computer, true, true])
+      before = high
+    })
+    expect([computer, before]).toEqual([computer, 24.5])
+  }
+  // It is there at once if he was only drawn anew, and there is nothing of it in front of him.
+  const live = start({ pile: PAGES })
+  const [without, parts] = [drawn(start()), drawn(live)]
+  expect([highOf(parts), JSON.stringify(parts.slice(-without.length))]).toEqual([24.5, JSON.stringify(without)])
+  // Somebody who had it and unticks it sees it go.
+  live.chosen = {}
+  expect([highOf(play(live, 60)), live.trials.pile.high]).toEqual([0, 0])
+})
+
+test('he presses it flat with what he compacts, and what is left goes once that worked', () => {
+  const live = start({ act: 'think', pile: PAGES })
+  play(live, 30)
+  hear(live, at({ act: 'compact', pile: PAGES, isCompacted: false }))
+  const highs: number[] = []
+  play(live, 1200, parts => {
+    expect(isInside(parts)).toBe(true)
+    const high = live.trials.pile.high
+    const before = highs.at(-1) ?? 24
+    if (high !== before) expect([high < before, before - high < 5, live.press !== undefined && live.press.p >= 7.5 && live.press.p < 11]).toEqual([true, true, true])
+    highs.push(high)
+  })
+  // Lower with every press, but there is still something of it.
+  expect([...new Set(highs.filter((high, i) => high === highs[i + 30]).map(Math.round))].slice(0, 5)).toEqual([24, 13, 7, 4, 3])
+  expect(highs.at(-1)).toBe(2.5)
+  hear(live, at({ act: 'think', isCompacted: true }))
+  let before = highOf(drawn(live))
+  const after = play(live, 180, parts => {
+    expect(highOf(parts) <= before + 1).toBe(true)
+    before = Math.max(1, highOf(parts))
+  })
+  expect([live.scene, highOf(after)]).toEqual(['think', 0])
+
+  // It came to nothing, so it grows back a page at a time.
+  const again = start({ act: 'think', pile: PAGES })
+  hear(again, at({ act: 'compact', pile: PAGES, isCompacted: false }))
+  play(again, 150)
+  expect(again.trials.pile.high < 20).toBe(true)
+  hear(again, at({ act: 'think', pile: PAGES, isCompacted: false }))
+  expect(highOf(play(again, 600))).toBe(24.5)
+})
+
+test('a pile that is to be lower goes down and comes up as high as it should be', () => {
+  const live = start({ pile: 10 })
+  hear(live, at({ pile: 4 }))
+  const highs: number[] = []
+  play(live, 60, parts => {
+    expect(isInside(parts)).toBe(true)
+    highs.push(highOf(parts))
+  })
+  const least = highs.indexOf(0)
+  expect([least > 0, highs.slice(0, least).every((high, i) => i === 0 || high <= (highs[i - 1] ?? 0)), highs.at(-1)]).toEqual([true, true, 8.5])
+})
+
+test('it may stand there for hours, and nothing moves', () => {
+  const live = start({ pile: 7 })
+  live.chosen = { ...ALL, 'idle/*': false }
+  let first: string | undefined
+  play(live, 60 * 60 * 30, (parts, i) => {
+    if (i % 90 !== 0) return
+    const now = JSON.stringify(atSide(parts))
+    first ??= now
+    expect([now === first, isTryingOn(live)]).toEqual([true, false])
+  })
+  expect(live.scene).toBe('sleep')
+})
+
+test('nothing he does comes into its place, but for the idles that wait until it is gone', () => {
+  const reaches = (parts: readonly Part[]): boolean => parts.some(([x, y, , h]) => x < 12 && y + h > HEIGHT - 24)
+  /** Also where there is room to wander, and seen from where he stands. */
+  const idling = (which: number, t: number, room: number): Part[] => frame('idle', 0, 0, undefined, { helpers: [], room }, 0, { which, t, free: room * HELPER_WIDTH }).map(([x, ...rest]) => [x - room * HELPER_WIDTH, ...rest] as const)
+  const through = IDLES.filter(({ lasts }, which) => Array.from({ length: lasts * 2 }, (_, i) => [0, 5].flatMap(room => idling(which, i / 2, room))).some(reaches))
+  expect(through.map(({ id }) => id)).toEqual([...THROUGH_IT])
+  // He lies there as wide as he is, and at the bar somebody else is there, so then it goes.
+  const scenes: Scene[] = ['ponder', 'done', 'sleep', 'spent', 'flop']
+  for (const scene of scenes) expect([scene, Array.from({ length: 200 }, (_, t) => frame(scene, t, 0)).some(reaches)]).toEqual([scene, false])
+  for (let computer = 0; computer < COMPUTERS; computer++) for (const scene of ['think', 'command', 'stuck', 'nap'] as const) expect([scene, computer, Array.from({ length: 200 }, (_, t) => frame(scene, t, computer)).some(reaches)]).toEqual([scene, computer, false])
+
+  // With nothing else ticked he only stands there.
+  const wants = { 'idle/*': false, ...Object.fromEntries(THROUGH_IT.map(id => [`idle/${id}`, true])) }
+  const live = start({ pile: 3 }, { ...ALL, ...wants })
+  play(live, 2700, () => expect(live.idle).toBe(undefined))
+  // One that he is at goes on, and only then does the first page come.
+  const walks = start({}, { ...ALL, ...wants })
+  play(walks, 450)
+  expect(walks.idle !== undefined).toBe(true)
+  hear(walks, at({ pile: 1 }))
+  play(walks, 600, parts => expect(walks.idle === undefined || highOf(parts) === 0 || walks.trials.pile.high === 0).toBe(true))
+  expect(highOf(play(walks, 1200))).toBe(2.5)
+})
+
+test('at the bar it is out of the way, and with less motion it is simply there', () => {
+  const live = start({ pile: 8 })
+  hear(live, at({ act: 'spent', pile: 8, spent: { how: 'bar', isAtDesk: false, from: 0 } }))
+  play(live, 120)
+  expect([live.scene, betweenOf(live).trying?.pile]).toEqual(['bar', undefined])
+  hear(live, at({ pile: 8 }))
+  play(live, 300)
+  expect([live.scene, betweenOf(live).trying?.pile?.high]).toEqual(['idle', 16])
+
+  const still = start({ act: 'code', task: 'code' })
+  play(still, 6, undefined, true)
+  hear(still, at({ act: 'code', task: 'code', pile: 5 }))
+  const first = play(still, 1, undefined, true)
+  expect([highOf(first), JSON.stringify(atSide(play(still, 300, undefined, true))) === JSON.stringify(atSide(first))]).toEqual([10.5, true])
+})
+
+// ---- Whatever isn't ticked ----
+
+test('without a tick he is drawn exactly as if there were nothing of it, whatever he is told', () => {
+  const more: Partial<Doing> = { pile: PAGES }
+  for (const act of ['idle', 'think', 'command', 'compact', 'ponder'] as const) {
+    const [plain, told] = [start({ act }, { 'idle/*': false }), start({ act, ...more }, { 'idle/*': false })]
+    const frames: string[] = []
+    play(plain, 200, parts => frames.push(JSON.stringify(parts)))
+    play(told, 200, (parts, i) => expect([act, i, JSON.stringify(parts) === frames[i - 1]]).toEqual([act, i, true]))
+  }
+})
+
+// ---- What he hears of it ----
+
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 400; i++) await Promise.resolve()
+}
+/** A session with these ticked. `asked` is everything he looked at. */
+const session = ($: Engine, on: On, ticked: Chosen) => {
+  const seen: Doing[] = []
+  const asked: string[] = []
+  const now = { tokens: 0, most: 367_000 as number | undefined, mode: 'default', answer: {} as object, pieces: [] as object[], turns: 0 }
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.after', () => new Promise<never>(() => undefined))
+  on('store.get', (_, e) => ({ value: e.key === 'choices' ? ticked : undefined, ...(e.isVersioned === true && { version: 1 }) }) as never)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: undefined }) as never)
+  on('state.set', { key: 'crew' }, (_, e, next) => {
+    seen.push(e.value as Doing)
+    return next(e)
+  })
+  on('session.usage', (_, e) => {
+    asked.push(`usage ${String((e as { breakdown?: string }).breakdown)}`)
+    return { value: { startedAt: 0, context: { tokens: now.tokens, window: 1_000_000, breakdown: { rawMaxTokens: 400_000, autoCompactThreshold: now.most } }, rateLimits: [] } } as never
+  })
+  on('agent.list', () => ({ value: [] }) as never)
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('tool.call', () => now.answer as never)
+  on('turn.step', async function* (_, e) {
+    for (const piece of now.pieces) yield piece as never
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: null, usage: null } as const
+  })
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('session.compact', () => ({ messages: [] }) as never)
+
+  return {
+    seen,
+    asked,
+    now,
+    last: (): Doing | undefined => seen.at(-1),
+    starts: async (): Promise<void> => {
+      await $.session.start({ cwd: '/x', surface: 'desktop', source: 'startup' } as never)
+      await settle()
+    },
+    begins: async (): Promise<void> => {
+      await $.prompt.submit({ text: 'hi', origin: { kind: 'composer' } } as never)
+      await $.turn.start({ text: '', turnId: `t${(now.turns += 1)}` })
+      await settle()
+    },
+    asks: async (): Promise<void> => {
+      for await (const _ of $.turn.step({ turnId: `t${now.turns}`, index: 0, model: 'm', messageCount: 1 } as never) as AsyncIterable<unknown>) void _
+      await settle()
+    },
+    measures: async (): Promise<void> => {
+      await $.session.measure({ context: { tokens: now.tokens, window: 1_000_000 }, rateLimits: [], changed: ['context'] } as never)
+      await settle()
+    },
+  }
+}
+
+test('how full the conversation is counts from when Claude Code compacts it, and is looked at before each request and after each answer', async ($, on) => {
+  const { starts, begins, asks, measures, last, now, asked } = session($, on, only('pile'))
+  await starts()
+  await begins()
+  await asks()
+  expect([asked.length > 0, new Set(asked).size, last()?.pile]).toEqual([true, 1, undefined])
+  now.tokens = 250_000
+  await asks()
+  expect(last()?.pile).toBe(3)
+  now.tokens = 367_100
+  await measures()
+  expect(last()?.pile).toBe(PAGES)
+  // Claude Code has put it off.
+  now.most = 690_000
+  await measures()
+  expect(last()?.pile).toBe(undefined)
+  // It never does it by itself, so there is only the end of the window.
+  now.most = undefined
+  await measures()
+  expect(last()?.pile).toBe(10)
+})
+
+test('with nothing of it ticked, nothing is looked at for it', async ($, on) => {
+  const { starts, begins, asks, measures, asked, seen, now } = session($, on, {})
+  now.tokens = 399_000
+  await starts()
+  await begins()
+  await asks()
+  await measures()
+  expect([asked, seen.length > 0, seen.some(({ pile }) => pile !== undefined)]).toEqual([[], true, false])
+})

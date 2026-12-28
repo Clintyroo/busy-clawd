@@ -7,6 +7,7 @@ import type { LeftOn, Press } from './cases'
 import { holdsWork, isReading, LETTER, MESSAGE } from './mail'
 import type { Plane, Reading, Show } from './mail'
 import { IDLE, IDLES, OWN } from './idles'
+import type { Pastime } from './idles'
 import { BEFORE_KEY, CLEARS, CLOCK_COMES, FULL_PAGE, isTyping, LIES, LOOKS_AGAIN, STILL_ASLEEP, STILL_PAGE, WAKES, WAKES_ON_BOX } from './nap'
 import { isTicked, pickPlace, tickedOf } from './repertoire'
 import type { Chosen, Kind } from './repertoire'
@@ -16,6 +17,8 @@ import { isTwelve, QUIET, untilText } from './spent'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
 import { SILLIES, SILLY } from './thoughts'
+import { isInWay, isTryingOn, THROUGH_IT, trialsFrom, tryingOf, tryOn } from './trying'
+import type { Trials } from './trying'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
 /** He moves thirty times a second, and does everything else at a third of that. */
@@ -248,6 +251,8 @@ export type Live = {
   lately: number[]
   /** Which way he celebrates, or none if he only smiles. */
   cheer?: number | undefined
+  /** What is being tried out, which `trying.ts` looks after. */
+  trials: Trials
 }
 
 /** Starts off quickly, goes a touch too far and settles. */
@@ -409,7 +414,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, last: { message: lastOf(MESSAGE, seen), letter: lastOf(LETTER, seen) } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, news: doing.news ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [] }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, news: doing.news ?? 0, mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [], trials: trialsFrom({ doing, chosen, scene, ...(isArriving && { arriving: { which: arrives, t: 0, held: 0 } }) }) }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -517,7 +522,8 @@ const passTime = (live: Live, isWatched: boolean, room: number): void => {
   else if (isWatched) {
     const { lately, chosen } = live
     // With few of them ticked, what he did lately may be all there is.
-    const which = pickPlace(IDLE, chosen, undefined, one => !lately.includes(IDLES.indexOf(one))) ?? pickPlace(IDLE, chosen, IDLES[lately[0] ?? -1]?.id)
+    const can = (one: Pastime): boolean => !isInWay(live, one)
+    const which = pickPlace(IDLE, chosen, undefined, one => !lately.includes(IDLES.indexOf(one)) && can(one)) ?? pickPlace(IDLE, chosen, IDLES[lately[0] ?? -1]?.id, can)
     if (which === undefined) return
     // He only goes where the minis would be while there are none.
     live.idle = { which, t: 0, free: live.helpers.length === 0 ? room * HELPER_WIDTH : 0 }
@@ -979,6 +985,7 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
   keepTime(live, isStill)
   leaveOn(live, isStill)
   pressOn(live, isStill)
+  tryOn(live, isStill, live.idle !== undefined && THROUGH_IT.includes(IDLES[live.idle.which]?.id ?? ''))
 
   live.helpers = live.helpers.filter(helper => (helper.leaving ?? 0) < leavesIn(helper) || (helper.risen > 0 && helper.ducked < DUCK && !isStill))
   live.helpers.forEach((helper, i) => {
@@ -1046,6 +1053,7 @@ export const isMoving = (live: Live): boolean =>
   (live.leftOn !== undefined && (live.leftOn.risen < RISE || live.leftOn.ducked > 0 || live.leftOn.over !== undefined || live.leftOn.news !== undefined)) ||
   live.idle !== undefined ||
   live.silly !== undefined ||
+  isTryingOn(live) ||
   live.tiny.some(({ seat, risen, leaving }) => seat !== undefined && (risen < TINY_RISE || leaving !== undefined)) ||
   live.helpers.some(({ risen, walked, ducked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || ducked > 0 || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
 /** What he is passing the time with, drawn as finely as his jump. Once he is putting it away it goes no further. */
@@ -1093,6 +1101,7 @@ export const betweenOf = (live: Live): Between => {
     clock: clockOf(live),
     rung: live.rung,
     guests: live.guests,
+    trying: tryingOf(live),
   }
 }
 /** Frames he puts off arriving while the app can't keep up, so that it is seen. After that he is simply there. */
@@ -1106,9 +1115,9 @@ export const putsOffArriving = (live: Live): boolean => {
 }
 /** The same with motion turned down: held still, his hands are off the keys and nothing is on its way in or out. */
 export const stillOf = (live: Live): Between => {
-  const { cap, cocoa, leftOn, show, outfit, clock, guests } = betweenOf(live)
+  const { cap, cocoa, leftOn, show, outfit, clock, guests, trying } = betweenOf(live)
 
-  return { beat: 0, isResting: true, show, cap, cocoa, outfit, clock, guests, cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
+  return { beat: 0, isResting: true, show, cap, cocoa, outfit, clock, guests, trying, cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
 }
 
 /** How far down behind the message box he is himself. */

@@ -34,6 +34,10 @@ const [SIDE, WIDE] = [-11, 11] as const
 /** How high a page is as it lies there, and how many there are at most. Then it is a little higher than he is. */
 export const PAGE = 2
 export const PAGES = 12
+/** From how full on there is one, where 1 is when Claude Code compacts the conversation. */
+const FROM = 0.6
+/** How many pages that comes to. They are all there a little before it is time, as nobody says how full it is in the middle of an answer. */
+export const pagesFor = (full: number): number => (full >= FROM ? Math.min(PAGES, 1 + Math.floor(((full - FROM) / (1 - FROM)) * PAGES + 1e-9)) : 0)
 /** How far each few pages stick out. */
 const ASKEW = [0, 0.5, -0.5, 0.5, 1, 0, -0.5, 0, 0.5, -0.5, 1, 0] as const
 /** How high it is, how far down behind the message box, how wide it is pressed, and how far the next page is on its way, from 0 to 1. */
@@ -48,7 +52,9 @@ const stack = (high: number, give: number): void => {
   times(Math.ceil((48 - top) / PAGE), i => {
     const y = Math.max(top, 46 - i * PAGE)
     const [x, w] = [SIDE + (ASKEW[i % ASKEW.length] ?? 0) - give, WIDE + give * 2]
-    put(x - 0.5, y - 0.5, w + 1, 48 - i * PAGE - y + 0.5, LINE)
+    // Pressed wide it still stays inside his space.
+    const from = Math.max(-12, x - 0.5)
+    put(from, y - 0.5, x + w + 0.5 - from, 48 - i * PAGE - y + 0.5, LINE)
     // A few of them have a tab.
     if (i % 5 === 3) put(x + w, y, 1.5, 1, i % 2 === 0 ? CLAY : GOLD)
     put(x, y, w, 48 - i * PAGE - y - 0.5, PAPER)
