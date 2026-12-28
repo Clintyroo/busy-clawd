@@ -20,6 +20,8 @@ export type News =
   | { is: 'begins'; at: number | undefined }
   | { is: 'ends'; how: 'answer' | 'refusal' | 'error' | 'aborted' }
   | { is: 'endedAt'; at: number }
+  /** It has taken so many seconds by now. That is only heard if he is to celebrate no others. */
+  | { is: 'takesLong'; seconds: number }
   /** Someone said no to a permission, and the response is about to end because of that. */
   | { is: 'toldNo' }
   /** Another conversation takes this one's place. */

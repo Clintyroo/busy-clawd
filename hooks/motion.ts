@@ -1,9 +1,10 @@
-import type { Doing, Everyone, Look, Mail, Shell, Spent } from '../types'
+import type { Dials, Doing, Everyone, Look, Mail, Shell, Spent } from '../types'
 import { ARRIVALS } from './arrivals'
 import type { JobKind } from './aside'
 import { isAtDrinks, LEAVES_IN, STILL_BAR, TOASTED } from './bar'
 import { canGetOff, canLookUp, GIVES_OUT, HOPS, isGesturing, LAST_PRESS, ROUND, shakeAt, SHAKES, showsEnd, sitsStill, STOPS_SHAKING, THROUGH, TRY } from './cases'
 import type { LeftOn, Press } from './cases'
+import { idlesIn, tenthsOf } from './dials'
 import { holdsWork, isReading, LETTER, MESSAGE } from './mail'
 import type { Plane, Reading, Show } from './mail'
 import { IDLE, IDLES, OWN } from './idles'
@@ -49,17 +50,11 @@ export const timekeeper = (start: number): ((now: number) => boolean) => {
 
 /** Tenths of a second each scene stays up at least, so quick steps don't make him flicker. */
 const LEAST_THINKING = 8
-const LEAST_WORKING = 15
+const LEAST_WORKING = tenthsOf('screen', {})
 const LEAST_DONE = 12
 const DONE_FOR = 28
 /** How long he stays at his desk once a response is over, in case another message is already waiting. */
 export const LINGER = 10
-/** How long he waits at his desk after an interruption before he gets up, in tenths of a second. */
-export const PAUSE_FOR = 300
-const ASLEEP_AFTER = 3000
-/** Tenths of a second until he first finds something to do, counted from the end of a response, and between one and the next. */
-const FIRST_IDLE = 40
-const IDLE_GAP = 400
 /** Tenths of a second he only thinks before he does something silly, if he is to, and after it before he does it again. */
 const FIRST_SILLY = 40
 const SILLY_GAP = 200
@@ -188,8 +183,11 @@ export type Live = {
   tiny: Small[]
   /** How many of them may stand beside him at most, however much room there is. */
   most: number
-  /** Which of all he can do is ticked. */
+  /** Which of all he can do is ticked, and how often, how soon and for how long he does things. */
   chosen: Chosen
+  dials: Dials
+  /** For how many tenths of a second he has been at the same thing, with the same on his screen. */
+  steady: number
   lids: Lids
   /** What he has on, and the two beside him at the bar, what everyone is to have on, and whether he is about to change or changing. */
   outfit: Look
@@ -252,6 +250,10 @@ export type Live = {
   silly?: { which: number; t: number; away?: number }
   untilSilly: number
   untilIdle: number
+  /** Whether that is the first since he was up, how long he has waited for it, and from when on he counts how long he has been up, before he falls asleep. */
+  isFirst: boolean
+  waited: number
+  upSince: number
   lately: number[]
   /** Which way he celebrates, or none if he only smiles. */
   cheer?: number | undefined
@@ -349,17 +351,27 @@ const isFreeForNote = (live: Live): boolean => {
 export const isAtNote = (live: Live): boolean => live.note?.t !== undefined && (live.note.t >= TAKES_IT || isFreeForNote(live))
 /** Whether he stays on his feet to read it. As soon as there is more to do than to think he is off, and it is back on when he comes up at his desk. */
 const isReadingNote = (live: Live): boolean => isAtNote(live) && seatOf(live.scene, 0) === -1 && !isAway(live) && (live.wanted === 'think' || live.wanted === 'pause' || live.wanted === 'lost')
+/** Whether he is at work there, or thinks at his desk, where the last of it is still on his screen. */
+const isAtWork = (scene: Scene): boolean => scene === 'think' || isScreenAct(scene)
+/** How much longer his work is to stay as it is, for somebody who finds quick changes busy. */
+const steadyFor = ({ dials, steady }: Live): number => (dials.screen === undefined ? 0 : tenthsOf('screen', dials) - steady)
 /**
- * For how long he is at a scene at least. A message that has him put the mouse down doesn't wait for that, or Claude may have read it
- * by then, nor does he before he has it back.
+ * How much longer he is at a scene at least. A message that has him put the mouse down doesn't wait for that, or Claude may have read it
+ * by then, nor does he before he has it back. Only the next piece of work waits until this one was up for as long as was picked: an
+ * answer that is over, or was stopped, never does.
  */
-const leastHere = (live: Live): number => ((live.mouse !== undefined && isAtPost(live)) || (live.scene === 'mouse' && live.wanted === 'mouse') ? 0 : leastFor(live.scene))
+const leftHere = (live: Live): number => {
+  const { mouse, scene, wanted, since, mailed } = live
+  if ((mouse !== undefined && isAtPost(live)) || (scene === 'mouse' && wanted === 'mouse')) return 0
+
+  return Math.max(leastFor(scene) - since - mailed, isAtWork(scene) && isAtWork(wanted) ? steadyFor(live) : 0)
+}
 /**
  * Whether he has to stay as he is a little longer: he has only just started, the response may not really be over, he is
  * shaking his head, or his screen was going off and has to come back on.
  */
 const isHeld = (live: Live): boolean =>
-  live.since + live.mailed < leastHere(live) || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || isReadingNote(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isNoticing(live) && !isSameSeat(live)) || isOpening(live)
+  leftHere(live) > 0 || live.isMinding === true || (live.lingered > 0 && live.lingered < LINGER) || isShowing(live) || isShaking(live) || isReadingNote(live) || (live.off !== undefined && !isSpent(live.wanted)) || (isNoticing(live) && !isSameSeat(live)) || isOpening(live)
 /** Whether he couldn't get through and now does, rather than having given up. */
 export const isThrough = ({ scene, wanted }: Live): boolean => scene === 'stuck' && wanted !== 'stuck' && (wanted === 'think' || isScreenAct(wanted))
 /** Whether he is shaking his head just now. */
@@ -396,6 +408,7 @@ export const isFinished = (live: Live): boolean => {
 /** Puts something else on his screen, over what was there. */
 const show = (live: Live, shown: Shown | undefined): void => {
   live.cover = { from: live.shown, for: 0 }
+  live.steady = 0
   if (shown === undefined) delete live.shown
   else live.shown = shown
 }
@@ -416,6 +429,22 @@ const recall = (live: Live): void => {
   if (live.shown?.act !== (task ?? undefined) || isOtherWay(live, task)) show(live, task === null ? undefined : { act: task, t: 100, ...wayOf(live, task) })
   if (live.shown !== undefined) live.shown.t = restOf(live.shown)
 }
+/** Begins to wait for something to do: the first since he was up, with so much of that behind him already, or the next. */
+const waitForIdle = (live: Live, isFirst: boolean, waited = 0): void => {
+  Object.assign(live, { isFirst, waited, untilIdle: Math.max(0, idlesIn(isFirst, live.dials) - waited) })
+}
+/** Whether he has been up for so long that he falls asleep. */
+const isSleepy = ({ since, upSince, dials }: Live): boolean => since - upSince >= tenthsOf('sleep', dials)
+/**
+ * Goes by these from now on. The wait he is in counts from when it began, so he soon finds something to do, or waits on. But
+ * nobody is sent to sleep by it: with more behind him than he may now be up for, that counts from here.
+ */
+export const setDials = (live: Live, dials: Dials): void => {
+  const { dials: before, isFirst, waited, since } = live
+  live.dials = dials
+  if (idlesIn(isFirst, dials) !== idlesIn(isFirst, before)) waitForIdle(live, isFirst, waited)
+  if (tenthsOf('sleep', dials) !== tenthsOf('sleep', before) && isSleepy(live)) live.upSince = since
+}
 /** The two who come to the bar with him wear what the first two minis do. */
 const guestsOf = ({ minis: [first, second] }: Everyone): Live['guests'] => [first, second]
 export const change = (live: Live): void => {
@@ -425,7 +454,7 @@ export const change = (live: Live): void => {
   const isWoken = live.rung !== undefined && live.wanted === 'idle' && live.scene !== 'bar'
   // However long he took to finish comes out of what follows, so his first idle, getting up and falling asleep are no later.
   const took = live.scene === 'compact' ? 0 : Math.round((live.finishing ?? 0) / FRAMES_PER_TICK)
-  live.untilIdle = Math.max(0, FIRST_IDLE - (live.scene === 'done' ? WINDING_DOWN : took))
+  waitForIdle(live, true, live.scene === 'done' ? WINDING_DOWN : took)
   // His hands go on from where they stopped, if it is the same computer.
   const mouse = nextMouse(live)
   live.beat = live.computer === live.doing.computer && live.mouse === mouse ? (handsRest(live.scene, live.computer, live.beat) ?? 0) : 0
@@ -433,7 +462,7 @@ export const change = (live: Live): void => {
   live.scene = live.wanted
   live.computer = live.doing.computer
   live.since = live.scene === 'pause' || live.scene === 'lost' || live.scene === 'idle' ? took : 0
-  live.aloft = live.mailed = 0
+  live.aloft = live.mailed = live.steady = live.upSince = 0
   live.untilSilly = Math.max(0, FIRST_SILLY - took)
   delete live.idle
   delete live.silly
@@ -446,7 +475,7 @@ export const change = (live: Live): void => {
   if (!wasOut || !isOutOfUsage(live)) live.clock = 0
   if (isWoken) live.idle = { which: STRETCHES, t: 0, free: 0 }
   if (live.scene === 'nap') show(live, { act: 'zeds', t: BEFORE_KEY })
-  if (live.scene === 'done') live.cheer = pickPlace(CHEER, live.chosen, CHEER.turns[live.cheer ?? -1]?.id)
+  if (live.scene === 'done') live.cheer = live.doing.isQuick === true ? undefined : pickPlace(CHEER, live.chosen, CHEER.turns[live.cheer ?? -1]?.id)
   if (isScreenAct(live.scene)) turnTo(live)
   // Once he has given up, what he sees is still that he didn't get through.
   if (live.scene === 'lost' && live.doing.isLocked === true) locks(live, show)
@@ -467,7 +496,7 @@ const freeSeat = ({ tiny }: Live, of: number): number | undefined =>
 /** Which way it went last if there have been so many, so that they go on taking turns. */
 const lastOf = ({ turns }: Kind, many: number): string => turns[(many + turns.length - 1) % turns.length]?.id ?? ''
 /** Everyone already in place, for when he is first drawn. */
-export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS, chosen: Chosen = {}, now = doing.spent?.from ?? 0): Live => {
+export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: number, most = MOST_HELPERS, chosen: Chosen = {}, now = doing.spent?.from ?? 0, dials: Dials = {}): Live => {
   // A celebration that is already over isn't played again when he is redrawn.
   const wanted = doing.act === 'done' ? 'idle' : sceneOf(doing)
   // Once he has arrived he gets on with whatever there is to do.
@@ -476,7 +505,7 @@ export const begin = (doing: Doing, everyone: Everyone = NOBODY, arrives?: numbe
   // Nor is a message from before. Each kind goes on taking turns from how many there have been.
   const seen = doing.mail?.at(-1)?.id ?? 0
   const post = { waiting: [], seen, last: { message: lastOf(MESSAGE, seen), letter: lastOf(LETTER, seen) } }
-  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, news: doing.news ?? 0, calls: doing.calls ?? 0, pings: doing.pings ?? 0, ...(doing.note === true && { note: { on: STICKS, flaps: 0, away: 0 } }), mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: FIRST_IDLE, lately: [], trials: untried() }
+  const live: Live = { doing, wanted: scene, scene, since: 0, part: 0, beat: 0, aloft: 0, cap: 0, cocoa: 0, now, isTwelve: isTwelve(), clock: 0, lingered: 0, computer: doing.computer, helpers: [], tiny: [], most, chosen, dials, steady: 0, lids: lids(), outfit: everyone.him, guests: guestsOf(everyone), wants: everyone, post, refusals: doing.refusals ?? 0, news: doing.news ?? 0, calls: doing.calls ?? 0, pings: doing.pings ?? 0, ...(doing.note === true && { note: { on: STICKS, flaps: 0, away: 0 } }), mailed: 0, planes: [], untilSilly: FIRST_SILLY, untilIdle: 0, isFirst: true, waited: 0, upSince: 0, lately: [], trials: untried() }
   change(live)
   live.wanted = wanted
   if (isArriving) live.arriving = { which: arrives, t: 0, held: 0 }
@@ -572,12 +601,12 @@ export const hear = (live: Live, doing: Doing): void => {
   })
 }
 
-/** Woken by a click: up, with five more quiet minutes before he next falls asleep. */
+/** Woken by a click: up, with as long again before he next falls asleep. */
 export const wake = (live: Live): void => {
   // Out of usage he only has his cocoa again, and still nothing to do.
   live.wanted = live.cap > 0 ? 'spent' : 'idle'
   change(live)
-  live.untilIdle = IDLE_GAP
+  waitForIdle(live, false)
 }
 
 /** Passes the time while there is nothing to do: a small thing now and then, and none while nobody is looking. */
@@ -587,8 +616,11 @@ const passTime = (live: Live, isWatched: boolean, room: number): void => {
     live.idle.t += 1
     if (live.idle.t < (IDLES[live.idle.which]?.lasts ?? 0)) return
     delete live.idle
-    live.untilIdle = IDLE_GAP
-  } else if (live.untilIdle > 0) live.untilIdle -= 1
+    waitForIdle(live, false)
+  } else if (live.untilIdle > 0) {
+    live.untilIdle -= 1
+    live.waited += 1
+  }
   else if (isWatched) {
     const { lately, chosen } = live
     // With few of them ticked, what he did lately may be all there is.
@@ -613,7 +645,7 @@ const beSilly = (live: Live, isWatched: boolean): void => {
     return
   }
   const one = SILLIES[doing.silly ?? -1]
-  if (one === undefined || !isTicked(SILLY, one, live.chosen) || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
+  if (one === undefined || live.dials.silly === 'never' || !isTicked(SILLY, one, live.chosen) || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
   if (live.finishing !== undefined || live.stop !== undefined || live.show !== undefined || live.isChanging === true || isNoticing(live)) return
   if (untilSilly > 0) live.untilSilly -= 1
   else if (isWatched) live.silly = { which: doing.silly ?? 0, t: 0 }
@@ -657,10 +689,11 @@ const moveOn = (live: Live): void => {
     if (!isHoldingStill(live)) delete live.isResting
     // It was getting through, but not for long.
     if (live.scene === 'stuck' && live.shown !== undefined && live.shown.t >= THROUGH) live.shown.t = live.beat
+    if (live.cover !== undefined || steadyFor(live) > 0) return
     // What he did may have been too quick to show, but it is still what he is thinking over now.
-    if (live.scene === 'think' && live.cover === undefined) recall(live)
+    if (live.scene === 'think') recall(live)
     // Claude may begin to plan in the middle of it, or be done with that.
-    else if (isScreenAct(live.scene) && live.cover === undefined) turnTo(live)
+    else if (isScreenAct(live.scene)) turnTo(live)
     return
   }
   // Too far off to be back in time, he goes down where he is and comes up where he is wanted.
@@ -672,7 +705,7 @@ const moveOn = (live: Live): void => {
   // He starts finishing before the least time is up, so that a quick step doesn't hold up the next.
   const early = isScreenAct(live.scene) ? FINISH : hasAloft(live.scene) ? ALOFT : 0
   if (live.finishing === undefined) {
-    if (live.since + live.mailed < leastHere(live) - early / FRAMES_PER_TICK) return
+    if (leftHere(live) > early / FRAMES_PER_TICK) return
     live.finishing = 0
     if (isThrough(live) && live.shown !== undefined) live.shown.t = THROUGH
     if (live.idle !== undefined && live.idle.away === undefined) Object.assign(live.idle, { t: live.idle.t + 1, away: 0 })
@@ -710,6 +743,7 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
   // While he is at a message, what he was doing stands still.
   if (live.show === undefined) live.since += 1
   else live.mailed += 1
+  live.steady += 1
   live.part = 0
   live.isTicked = true
   // His screen and his hands only move on while he works, so they hold still while he thinks and then carry on.
@@ -721,11 +755,11 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
 
   beSilly(live, isWatched)
   if (live.scene === 'done' && live.wanted === 'done' && live.since >= Math.max(DONE_FOR, cheersFor(live))) live.wanted = 'idle'
-  if ((live.scene === 'pause' || live.scene === 'lost') && live.wanted === live.scene && live.since >= PAUSE_FOR) live.wanted = 'idle'
-  if (live.scene === 'spent' && live.wanted === 'spent' && live.since >= ASLEEP_AFTER) live.wanted = 'sleep'
+  if ((live.scene === 'pause' || live.scene === 'lost') && live.wanted === live.scene && live.since >= tenthsOf('pause', live.dials)) live.wanted = 'idle'
+  if (live.scene === 'spent' && live.wanted === 'spent' && isSleepy(live)) live.wanted = 'sleep'
   if (live.scene === 'idle' && live.wanted === 'idle') {
     passTime(live, isWatched, room)
-    if (live.since >= ASLEEP_AFTER && live.idle === undefined) live.wanted = 'sleep'
+    if (isSleepy(live) && live.idle === undefined) live.wanted = 'sleep'
   }
 
   // A response is only really over once nothing else is waiting, so he gives it a moment before he gets up to celebrate.
@@ -740,7 +774,7 @@ const finish = (live: Live): void => {
     live.idle.away += 1
     if (live.idle.away >= PUT_AWAY) {
       delete live.idle
-      live.untilIdle = IDLE_GAP
+      waitForIdle(live, false)
     }
   }
   const so = live.finishing ?? live.stop
@@ -908,7 +942,7 @@ const minds = (live: Live, isStill: boolean): void => {
     live.untilSilly = Math.max(live.untilSilly, LEAST_WORKING)
     // It wakes him, and he doesn't doze off again over it.
     if (live.scene === 'sleep' && note.t >= WAKES_HIM) {
-      Object.assign(live, { scene: 'idle', since: 0, aloft: 0 })
+      Object.assign(live, { scene: 'idle', since: 0, upSince: 0, aloft: 0 })
       if (live.wanted === 'sleep') live.wanted = 'idle'
     }
   } else if (note.flaps > FLAPS_FOR) return ends()
@@ -977,7 +1011,7 @@ const goOn = (live: Live): void => {
   delete live.isResting
   if (live.idle !== undefined) {
     delete live.idle
-    live.untilIdle = IDLE_GAP
+    waitForIdle(live, false)
   }
   // The signal keeps time with his hands, which stopped for this, and he with the signal.
   if (live.scene === 'stuck' && live.shown !== undefined) {

@@ -14,13 +14,14 @@ import { miniLegs, ownHat, worn } from './minis'
 import { frame } from './scenes'
 import { settingsNow } from './settings'
 import { styleHere, terminal } from './terminal'
+import { drawTiming, listTiming, timing, TIMING } from './timing'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, WARDROBE } from './wardrobe'
 
 /**
  * His wardrobe, a pane beside the chat. It has two sides. One is what they wear: the whole team as it is now, and under that
  * everything there is to put on, for all of them or for the one who is selected. The other is what he does: how many of the
- * minis may be about, whether he always moves, and a tick for each of his animations.
+ * minis may be about, whether he always moves, how often and for how long he does things, and a tick for each of his animations.
  */
 
 const PANE = 'wardrobe'
@@ -363,6 +364,7 @@ export function hangWardrobe(on: On): void {
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = isActing ? await playbill($, view.open ?? [], turnOver) : []
     const settings = isActing ? await settingsNow($, e.surface === 'terminal') : []
+    const times = isActing ? await timing($, view.open?.includes(TIMING) === true, turnOver) : undefined
 
     // They aren't drawn anywhere else, so there it is only lists.
     if (e.surface !== 'desktop' || !(await hasPictures($))) {
@@ -403,6 +405,7 @@ export function hangWardrobe(on: On): void {
             {top}
             {listSettings({ Box, Button, Text }, settings, isTerminal, isInline)}
             {picture}
+            {times !== undefined && listTiming({ Box, Button, Text }, times, columns, times.isOpen && !(await hasPictures($)))}
             {listPlaybill({ Box, Button, Text }, folds, isTerminal)}
           </Box>
         )
@@ -499,6 +502,7 @@ export function hangWardrobe(on: On): void {
         <Box flexDirection="column">
           {sides}
           {drawSettings({ Box, Button, Text }, settings, isNarrow)}
+          {times !== undefined && drawTiming({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, times)}
           {drawPlaybill({ Box, Button, Svg, Text }, { pictureOf, cardWidth, linesOf, columns, isNarrow }, folds)}
         </Box>
       )

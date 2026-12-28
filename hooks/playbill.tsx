@@ -1,4 +1,4 @@
-import type { Elements, EngineInterface } from 'claude-code'
+import type { Elements, EngineInterface, RenderElement } from 'claude-code'
 
 import { ARRIVE } from './arrivals'
 import { choose, chosenNow } from './choices'
@@ -91,7 +91,7 @@ const isChoice = ({ kind }: Shelf): boolean => kind.turns.length > 1 || kind.may
 
 // ---- What there is on it ----
 
-type Act = { key: string; label: string; press: () => Promise<void> }
+export type Act = { key: string; label: string; press: () => Promise<void> }
 /** One of a kind. `isOnly` is one that he does every time. */
 type Card = { name: string; isOn: boolean; isOnly: boolean; which: number; flip: Act; only?: Act }
 type Fold = { shelf: Shelf; title: string; when: string; count: string; isOpen: boolean; always?: string; note?: string; fold: Act; all: Act; none?: Act; cards: Card[] }
@@ -143,7 +143,7 @@ function foldOf($: EngineInterface, shelf: Shelf, chosen: Chosen, isOpen: boolea
 
 // ---- As a list ----
 
-type Plain = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
+export type Plain = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
 export const marked = (name: string, isOn: boolean): string => (isOn ? `${name} (on)` : name)
 /** The settings, which are above it. In a terminal there is more to say by some of them, and `isShort` leaves out what is under them. */
 export const listSettings = ({ Box, Button, Text }: Plain, settings: readonly Setting[], isTerminal: boolean, isShort: boolean) =>
@@ -184,7 +184,7 @@ export const listPlaybill = ({ Box, Button, Text }: Plain, folds: Playbill, isNa
 
 // ---- With pictures ----
 
-type Picture = { source: string; width: number; height: number }
+export type Picture = { source: string; width: number; height: number }
 /** What the window lends: how something that was drawn becomes a picture, known by its key, how wide its cards are, and a long name on two lines. */
 export type Lent = {
   pictureOf: (key: string, draw: () => readonly Part[], view: View, size: number) => Picture
@@ -193,11 +193,11 @@ export type Lent = {
   columns: number
   isNarrow: boolean
 }
-type Drawn = Pick<Elements['desktop'], 'Box' | 'Button' | 'Svg' | 'Text'>
+export type Drawn = Pick<Elements['desktop'], 'Box' | 'Button' | 'Svg' | 'Text'>
 const CLEAR = '#00000000'
 /** Neither light nor dark, so that it shows on both. */
 const EDGE = '#8a8780'
-const faded = ({ source, ...size }: Picture): Picture => ({ source: source.replace('<svg ', '<svg opacity="0.35" '), ...size })
+export const faded = ({ source, ...size }: Picture): Picture => ({ source: source.replace('<svg ', '<svg opacity="0.35" '), ...size })
 const icon = (size: number, inside: string): Picture => ({ source: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${inside}</svg>`, width: size, height: size })
 const boxAt = (isOn: boolean): Picture =>
   icon(14, isOn ? `<rect width="16" height="16" rx="4" fill="${CLAY}"/><path d="M4 8.4 7 11.3 12.2 5" fill="none" stroke="#ffffff" stroke-width="2.2"/>` : `<rect x="1" y="1" width="14" height="14" rx="3.5" fill="none" stroke="${EDGE}" stroke-width="1.6"/>`)
@@ -235,7 +235,33 @@ export const drawSettings = ({ Box, Button, Text }: Pick<Drawn, 'Box' | 'Button'
     ]
   })
 
-export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, cardWidth, linesOf, columns, isNarrow }: Lent, folds: Playbill) => {
+/** How much room there is inside a group. */
+export const insideOf = ({ columns }: Pick<Lent, 'columns'>): number => columns - 3.5
+/** The top of a group, which folds or unfolds it: a small picture, what it is, something `under` that, and at its other end how much of it there is. */
+export const topOf = ({ Box, Button, Svg, Text }: Drawn, lent: Pick<Lent, 'columns' | 'isNarrow'>, { key, label, press }: Act, small: Picture, { title, count, isOpen }: Pick<Fold, 'title' | 'count' | 'isOpen'>, under: RenderElement, leaves = 0) => (
+  <Button key={key} plain label={label} onPress={press}>
+    <Box width={insideOf(lent)} alignItems="center" columnGap={1.25}>
+      <Svg {...arrowAt(isOpen)} alt="" />
+      {!lent.isNarrow && (
+        <Box width={12} justifyContent="center">
+          <Svg {...small} alt="" />
+        </Box>
+      )}
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+        <Text weight="medium">{title}</Text>
+        {under}
+      </Box>
+      <Box flexShrink={0} minWidth={leaves} justifyContent="flex-end">
+        <Text size="footnote" dimColor tabular>
+          {count}
+        </Text>
+      </Box>
+    </Box>
+  </Button>
+)
+
+export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, lent: Lent, folds: Playbill) => {
+  const { pictureOf, cardWidth, linesOf, isNarrow } = lent
   const picture = ({ kind, draw, view }: Shelf, which: number, size: number): Picture => {
     const turn = kind.turns[which]
 
@@ -248,7 +274,7 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
       </Text>
     </Button>
   )
-  const inside = columns - 3.5
+  const inside = insideOf(lent)
 
   return (
     <Box flexDirection="column" rowGap={0.5}>
@@ -260,31 +286,20 @@ export const drawPlaybill = ({ Box, Button, Svg, Text }: Drawn, { pictureOf, car
 
         return (
           <Box flexDirection="column" borderStyle="round" borderColor={isOpen ? 'inactive' : 'subtle'} paddingX={1} paddingY={0.4}>
-            <Button key={fold.key} plain label={`${title}, ${count}, ${isOpen ? 'unfolded' : 'folded'}`} onPress={fold.press}>
-              <Box width={inside} alignItems="center" columnGap={1.25}>
-                <Svg {...arrowAt(isOpen)} alt="" />
-                {!isNarrow && (
-                  <Box width={12} justifyContent="center">
-                    <Svg {...(first === undefined ? faded(small) : small)} alt="" />
-                  </Box>
-                )}
-                <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-                  <Text weight="medium">{title}</Text>
-                  {always === undefined ? (
-                    <Text size="footnote" dimColor>
-                      {when}
-                    </Text>
-                  ) : (
-                    <Text size="footnote" color="claude">{`Every time: ${always}`}</Text>
-                  )}
-                </Box>
-                <Box flexShrink={0}>
-                  <Text size="footnote" dimColor tabular>
-                    {count}
-                  </Text>
-                </Box>
-              </Box>
-            </Button>
+            {topOf(
+              { Box, Button, Svg, Text },
+              lent,
+              { ...fold, label: `${title}, ${count}, ${isOpen ? 'unfolded' : 'folded'}` },
+              first === undefined ? faded(small) : small,
+              { title, count, isOpen },
+              always === undefined ? (
+                <Text size="footnote" dimColor>
+                  {when}
+                </Text>
+              ) : (
+                <Text size="footnote" color="claude">{`Every time: ${always}`}</Text>
+              ),
+            )}
             {isOpen && (
               <Box marginTop={0.6} marginBottom={0.6} flexWrap="wrap" alignItems="center" columnGap={1.5}>
                 {button(all, title)}

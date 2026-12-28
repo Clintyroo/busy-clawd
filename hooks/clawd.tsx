@@ -1,11 +1,11 @@
 import type { ClientModule, ClientPointerEvent } from 'claude-code'
 
-import type { Doing, Everyone } from '../types'
+import type { Dials, Doing, Everyone } from '../types'
 import { ACROSS, cells, columnsFor, DOWN, inked, marginFor, ROWS } from './cells'
 import type { Style } from './cells'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { lookout } from './lookout'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, idleOf, isMoving, move, putsOffArriving, setDials, stillOf, stillTimeOf, tick, timekeeper, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { bestUp, perched, SETTLES, slide } from './perch'
@@ -23,7 +23,7 @@ import { everyoneFrom } from './wardrobe'
 type View = { room: number; style?: Style | undefined; isPlain?: boolean | undefined; rows?: number | undefined; isUp?: boolean | undefined; moves?: boolean | undefined }
 /** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
 const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
-type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen }
+type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen; dials?: Dials }
 
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
@@ -67,13 +67,13 @@ const lengthOf = (from: number, to: number, hair: number): number => short(short
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, moves, most, everyone: kept, arrives, chosen, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, moves, most, everyone: kept, arrives, chosen, dials, ...doing }, surface) => {
   const { Box, Text } = surface.elements
   const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh: Life = { live: begin(doing, everyone, arrives, most, chosen, Date.now()), view: { room, style, isPlain, rows, isUp, moves }, low: 0 }
+    const fresh: Life = { live: begin(doing, everyone, arrives, most, chosen, Date.now(), dials), view: { room, style, isPlain, rows, isUp, moves }, low: 0 }
     if (isUp === true && !holdsStill(surface, fresh.view)) fresh.low = HEIGHT
     const { live } = fresh
     mine = fresh
@@ -136,6 +136,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
     mine.live.wants = everyone
     mine.live.most = most ?? MOST_HELPERS
     mine.live.chosen = chosen ?? {}
+    setDials(mine.live, dials ?? {})
     hear(mine.live, doing)
     if (moves === true && holdsStill(surface, mine.view)) goOnMoving(mine.live)
   }

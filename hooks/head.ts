@@ -5,6 +5,7 @@ import type { Doing } from '../types'
 import { chosenHere } from './choices'
 import { comeOrGo } from './classic'
 import { keepTo, waitFor } from './clock'
+import { dialsHere } from './dialled'
 import { actOf, AT_FIRST, doingOf, hear, isBusy, waitsOf, wasStopped } from './mind'
 import type { Mind } from './mind'
 import type { News } from './news'
@@ -25,7 +26,7 @@ const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
 /** Takes in what has happened, when there is nothing to tell him yet. */
 export function learn($: EngineInterface, news: News): Mind {
   const was = mind
-  mind = hear(was, news, { chosen: chosenHere(), random: Math.random, isInTerminal: terminal.isHere })
+  mind = hear(was, news, { chosen: chosenHere(), dials: dialsHere(), random: Math.random, isInTerminal: terminal.isHere })
   if (mind === was) return mind
   if (waitsOf(mind).some((waits, i) => waits !== waitsOf(was)[i])) keepTo($, waitsOf(mind), then => void report($, then))
   // `usage.ts` finds out whether there is any, but he may know better: something got through, or someone has written.
@@ -61,6 +62,7 @@ const TELLS: Readonly<Record<News['is'], 'told' | 'quiet' | 'anew' | 'again'>> =
   compacts: 'told',
   compacted: 'told',
   word: 'told',
+  takesLong: 'quiet',
   // ---- Getting through ----
   triesAgain: 'quiet',
   stuck: 'told',

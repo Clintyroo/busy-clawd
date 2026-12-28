@@ -11,6 +11,9 @@ import { MOST_HELPERS } from './pixels'
  */
 export const COMPANY = [
   [MOST_HELPERS, 'Up to five'],
+  [4, 'Four'],
+  [3, 'Three'],
+  [2, 'Two'],
   [1, 'One'],
   [0, 'None'],
 ] as const

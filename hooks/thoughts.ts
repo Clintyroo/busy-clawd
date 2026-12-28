@@ -291,7 +291,5 @@ export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math
 
   return one && SILLIES.indexOf(one)
 }
-/** How often he does one of them, once he has thought for a while. */
-const SOMETIMES = 1 / 6
-/** Which one it is to be for the think he has just begun, if any. */
-export const maybeSilly = (act: Act, word?: string, chosen?: Chosen, random = Math.random): number | undefined => (random() < SOMETIMES ? sillyFor(act, word, chosen, random) : undefined)
+/** Which one it is to be for the think he has just begun, if any. How `likely` that is, from 0 to 1, is said in `dials.ts`. */
+export const maybeSilly = (likely: number, act: Act, word?: string, chosen?: Chosen, random = Math.random): number | undefined => (random() < likely ? sillyFor(act, word, chosen, random) : undefined)
