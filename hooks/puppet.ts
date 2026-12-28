@@ -109,7 +109,9 @@ const player = (act: Act): { lasts: number; still: number; draw: (t: number) => 
       if (one.comes === 'grows') within(left - 1, -HEIGHT, left + one.wide + 1, Math.round(bottom), () => one.draw(left, top + one.high * (1 - here)))
       else one.draw(left, one.comes === 'above' ? top - Math.max(0, bottom) * (1 - here) : top + (HEIGHT - top) * (1 - here))
     }
-    things.filter(({ isBehind }) => isBehind).forEach(put)
+    // What is to be on his head comes up behind him, and not through him.
+    const isAfter = ({ name, isBehind, isOnHead, comes }: Made): boolean => isBehind || (isOnHead && comes === 'below' && to(leg.was.things[name]?.here ?? 0, leg.is.things[name]?.here ?? 0) * into < 1)
+    things.filter(isAfter).forEach(put)
     paint.drop -= high
     him({
       look: leg.is.look ?? rests,
@@ -124,7 +126,7 @@ const player = (act: Act): { lasts: number; still: number; draw: (t: number) => 
       ...(mouth > 0 && { mouth: [mouth, 37] as const }),
     })
     paint.drop += high
-    things.filter(({ isBehind }) => !isBehind).forEach(put)
+    things.filter(one => !isAfter(one)).forEach(put)
   }
 
   return { lasts, still: clearest(act, legs), draw }

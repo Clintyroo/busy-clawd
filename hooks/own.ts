@@ -172,6 +172,8 @@ export const handOver = (data: unknown): Handed | undefined => (isAsking(data) ?
 
 // ---- As Claude writes one ----
 
+/** What tells Claude how to make one, in `skills/make`. */
+const SKILL = 'busy-clawd:make'
 const IS_ONE = /[\\/]busy-clawd[\\/](costumes|animations)[\\/][^\\/]+\.json$/i
 const same = (path: string): string => path.replace(/[\\/]+/g, '/').toLowerCase()
 /** What Claude reads once it has written such a file: what is wrong with it, or how it looks. */
@@ -202,8 +204,15 @@ async function lookOver($: EngineInterface, path: string): Promise<string | unde
 
   return undefined
 }
-/** Hears it when Claude writes a file of this kind, and no other. It only adds how that looks to what Claude is told. */
+/** Hears it when Claude reads how to make one, and when it writes a file of this kind, and no other. It only adds where the folder is, and how that file looks, to what Claude is told. */
 export const hearOwn = (on: On): void => {
+  on('skill.prompt', { skill: SKILL }, async ($, e, next) => {
+    const done = await next(e)
+    const folder = await ownFolder($).catch(() => '~/.claude/busy-clawd')
+
+    return { ...done, text: done.text.replaceAll('{{folder}}', folder) }
+  })
+
   on('tool.call', { tool: ['Write', 'Edit'], file_path: IS_ONE }, async ($, e, next) => {
     const done = await next(e)
     if (done.deny !== undefined || done.isError === true) return done

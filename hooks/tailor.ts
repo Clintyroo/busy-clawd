@@ -47,11 +47,21 @@ const holeIn = (rows: Rows, left: number, top: number): View | undefined => {
   return from === 0 && to === WIDE && high === 0 && low === CHIN ? undefined : [from, to, low === CHIN ? Infinity : low, high]
 }
 
+/**
+ * A hood or a helmet from behind, unless somebody spelled that out: closed over his head, in the color there is most of. It is one if
+ * his face looks out of it, with some of it above his eyes and to both sides.
+ */
+const closed = (rows: Rows, down: number, view: View | undefined): Rows => {
+  const [from, to, , high = 0] = view ?? [0, WIDE, 0]
+  if (from === 0 || to === WIDE || high === 0) return rows
+
+  return rows.map((row, i) => (i < rows.length - down ? row : row.replace(/[^.].*[^.]/, inside => mostOf(rows).repeat(inside.length))))
+}
 const hatFrom = (name: string, colors: Colors, { picture, back, down }: OwnHat): Hat => {
   const left = Math.floor((WIDE - wideOf(picture)) / 2)
   const top = down - picture.length
-  const [front, behind] = [drawn(picture, colors), drawn(back ?? picture, colors)]
   const view = holeIn(picture, left, top)
+  const [front, behind] = [drawn(picture, colors), drawn(back ?? closed(picture, down, view), colors)]
 
   return { name, icon: nothing, draw: (x, y) => (isBack() ? behind : front)(x + left, y + top), ...(view !== undefined && { view }) }
 }
@@ -70,8 +80,8 @@ const clothesFrom = (name: string, colors: Colors, { picture, back, up, sleeves 
   const front = drawn(body, colors)
   // What reaches past his sides stays where it is as he turns.
   const [before, after] = [drawn(cut(picture, 0, out), colors), drawn(cut(picture, out + WIDE, out * 2 + WIDE), colors)]
-  // With no hole in it, it goes all the way round him.
-  const color = body.some(row => row.includes('.')) ? undefined : inkOf(mostOf(body), colors)
+  // With no hole in it, it goes all the way round him, in the color it has at his sides.
+  const color = body.some(row => row.includes('.')) ? undefined : inkOf(mostOf(body.slice(0, picture.length).map(row => `${row[0] ?? ''}${row[WIDE - 1] ?? ''}`)), colors)
   const behind = back === undefined ? undefined : drawn(cut(back, out, out + WIDE), colors)
   const whites = (rows: Rows) => [out, out + WIDE - 1].map((at, side) => ({ side, pieces: piecesIn(longer(rows).map(row => (isWhite(row[at]) ? 'l' : '.'))) }))
   const [edges, edgesBehind] = [whites(picture), whites(back ?? picture)]
