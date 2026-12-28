@@ -13,7 +13,7 @@ import { frame } from './scenes'
  */
 export const TIMING = 'timing'
 const TITLE = 'Timing'
-const ABOUT = 'How often he does things, how soon and for how long'
+const ABOUT = 'How often, how soon and for how long'
 
 /** A button, and whether that is as far as it goes. Then it stays, or a terminal's keys would end up on another one, and does nothing. */
 type Press = Act & { isEnd: boolean }
@@ -44,10 +44,13 @@ export async function timing($: EngineInterface, isOpen: boolean, turnOver: (kin
   }
 }
 
+/** How wide a row is at most, so that its buttons aren't far from what they are for. */
+const WIDEST = 64
+
 // ---- As a list ----
 
-/** How wide a row is at most, so that its buttons aren't far from what they are for, and how much room there is for what it is set to. */
-const [WIDEST, ROOM] = [64, 16] as const
+/** How much room there is for what one is set to, so that nothing moves as that changes. */
+const ROOM = 16
 /**
  * The whole of it. An old Claude Code has buttons that hold nothing but their label (`isOld`), so there each says in words what it
  * does.
@@ -101,8 +104,8 @@ export const listTiming = ({ Box, Button, Text }: Plain, { isOpen, changed, fold
 
 // ---- With pictures ----
 
-/** How wide what is between the two buttons is, so that nothing moves as it changes. */
-const WIDE = 14
+/** The same here, how wide the two buttons are, and how much room there is for a title at least. With less it is above them. */
+const [WIDE, BUTTONS, LEAST] = [14, 8.5, 18] as const
 /** His clock, as it comes with him when he is out of usage. */
 const clock = (): ReturnType<typeof frame> => frame('sleep', 0, 0, undefined, undefined, 0, undefined, false, { cap: 0, clock: { text: '1:00', gone: 0.35, up: 1 } }).filter(([x, , , , color]) => x >= 58 && color !== CLAY)
 
@@ -113,6 +116,9 @@ export const drawTiming = ({ Box, Button, Svg, Text }: Drawn, lent: Lent, { isOp
       <Text dimColor={isEnd}>{sign}</Text>
     </Button>
   )
+
+  const inside = insideOf(lent)
+  const isStacked = inside < LEAST + BUTTONS + WIDE
 
   return (
     <Box marginBottom={0.5} flexDirection="column" borderStyle="round" borderColor={isOpen ? 'inactive' : 'subtle'} paddingX={1} paddingY={0.4}>
@@ -137,15 +143,15 @@ export const drawTiming = ({ Box, Button, Svg, Text }: Drawn, lent: Lent, { isOp
         </Box>
       )}
       {isOpen && (
-        <Box flexDirection="column" rowGap={0.4} width={insideOf(lent)}>
+        <Box flexDirection="column" rowGap={isStacked ? 0.6 : 0.4} width={Math.min(WIDEST, inside)}>
           {rows.map(({ title, says, isChanged, less, more }) => (
-            <Box alignItems="center" columnGap={1}>
-              <Box flexGrow={1} flexShrink={1} minWidth={0}>
+            <Box {...(isStacked ? { flexDirection: 'column', rowGap: 0.2 } : { alignItems: 'center', columnGap: 1 })}>
+              <Box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={0.7}>
                 <Text size="footnote">{title}</Text>
               </Box>
               <Box flexShrink={0} alignItems="center">
                 {button(less, '−')}
-                <Box width={WIDE} justifyContent="center">
+                <Box width={Math.min(WIDE, inside - BUTTONS)} justifyContent="center">
                   <Text size="footnote" tabular {...(isChanged ? { color: 'claude', weight: 'medium' } : { dimColor: true })}>
                     {says}
                   </Text>
