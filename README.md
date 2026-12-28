@@ -142,6 +142,7 @@ He also shows when a command or a monitor is still running, when a loop or a rem
 
 - **Favourites** keep the looks you like.
 - **Schedule** dresses them by the clock or the calendar: pyjamas in the evening, New Year at New Year. Afterwards they change back.
+- **Costumes by folder and session**, once ticked, lets a project or a single session have a costume of its own. Each keeps its own even while it isn't in use, and the closest one counts: this session, then this folder, then all sessions.
 
 Until you pick something, he wears a Santa hat from 1 to 30 December.
 
@@ -207,6 +208,7 @@ Mods run code with your permissions, so here is the whole list:
 - how full your account's usage windows are and when they start over: after an error that says a limit was reached, and while he waits, when that time comes, after `/clear`, a reload or a message you stopped. Until then he follows your computer's clock, and whether it counts to 12 or 24
 - that the app lost his drawing, so that he can come back
 - what you picked in the wardrobe. He saves the names of those things, how large he is, how many minis there may be, whether he always moves, how often and for how long he does things, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
+- which folder and which session this is, but only once you tick **Costumes by folder and session**: the folder's path (its repository's, if it is in one) and the session's id. He saves them with what you picked for them, on this computer only
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
@@ -277,6 +279,8 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/dialled.ts` | which of them were picked |
 | `hooks/settings.ts` | the list of everything there is to set |
 | `hooks/controls.tsx` | the Settings side of the window |
+| `hooks/places.ts` | costumes for one folder or one session, and which of them counts |
+| `hooks/scopes.tsx` | the panel for that |
 | `hooks/window.tsx` | the wardrobe's window |
 | `hooks/planner.tsx` | its Schedule tab |
 | `hooks/schedule.ts` | the rules about time: what they wear when |

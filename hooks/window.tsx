@@ -1,18 +1,20 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
-import type { Everyone, Look, Shown } from '../types'
+import type { Everyone, Look, Scope, Shown } from '../types'
 import { cells, inked } from './cells'
 import type { Run, Style } from './cells'
-import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornNow } from './closet'
+import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONAL, wearOn, wornByAll } from './closet'
 import { drawSettings, listSettings } from './controls'
 import { CREWS } from './crews'
+import { dressPlace, standingNow } from './places'
 import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
 import { drawPlaybill, listPlaybill, marked, playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
 import { frame } from './scenes'
+import { BESIDE, drawScopes, editedFrom, listScopes, PANEL, scopesOf } from './scopes'
 import { settingsNow } from './settings'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
@@ -45,8 +47,8 @@ const NOBODY: Everyone = { him: {}, minis: [{}, {}, {}, {}, {}] }
  * put on over a scheduled look goes again with that look, and isn't added to what was picked before. The hat of the season,
  * which nobody picked, goes with the first thing that is picked or taken off, unless that is this very hat.
  */
-async function change($: EngineInterface, how: (now: Everyone) => Everyone, isThing = false): Promise<void> {
-  const [now, own, scheduled] = await Promise.all([wornNow($), pickedNow($), scheduledNow($)])
+async function changeAll($: EngineInterface, how: (now: Everyone) => Everyone, isThing: boolean): Promise<void> {
+  const [now, own, scheduled] = await Promise.all([wornByAll($), pickedNow($), scheduledNow($)])
   const next = how(now)
   if (own.isUnpicked === true && scheduled === undefined) return wearOn($, next.him.hat === SEASONAL.him.hat ? how(own) : next)
   const isOwn = (who: number): boolean => idOf(lookOf(now, who)) === idOf(lookOf(own, who))
@@ -54,6 +56,16 @@ async function change($: EngineInterface, how: (now: Everyone) => Everyone, isTh
   const isChoice = !isSameEveryone(picked, own) || (own.isUnpicked === true && !isThing)
   if (!isChoice && !isSameEveryone(picked, next)) await dressOver($, next)
   else await wearOn($, picked, next)
+}
+
+/** What was picked for a folder or a session. Until something is, they have on there what they wear in all sessions. */
+async function wornFor($: EngineInterface, scope: Scope): Promise<Everyone> {
+  return (scope === 'all' ? undefined : (await standingNow($))[scope]?.everyone) ?? wornByAll($)
+}
+/** The same for whichever sessions they are being dressed for. */
+async function change($: EngineInterface, scope: Scope, how: (now: Everyone) => Everyone, isThing = false): Promise<void> {
+  if (scope === 'all') await changeAll($, how, isThing)
+  else await dressPlace($, scope, how(await wornFor($, scope)))
 }
 
 type Slot = keyof Look
@@ -341,9 +353,12 @@ async function hasPictures($: EngineInterface): Promise<boolean> {
 /** Draws the window whenever it is open. */
 export function hangWardrobe(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const now = await wornNow($)
-    const favourites = await favouritesNow($)
     const view = await read($, shown)
+    const places = await standingNow($)
+    const scope = editedFrom(places, view.scope)
+    const now = await wornFor($, scope)
+    const favourites = await favouritesNow($)
+    const scopes = scopesOf($, places, scope, now, scope => update($, shown, before => ({ ...before, scope })))
     const { tab, who, part } = view
     const side = sideOf(view)
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
@@ -364,6 +379,9 @@ export function hangWardrobe(on: On): void {
     const isForAll = tab === 'favourites' || tab === 'crews'
     const isPlanning = tab === 'schedule'
     const plans = await planner($, now, favourites, nameOf)
+    // The schedule is for all sessions, so what it says of today only goes with those.
+    const lines = scope === 'all' ? plans.lines : []
+    const undressAll = (): Promise<void> => (scope === 'all' ? wearOn($, NOBODY) : change($, scope, () => NOBODY))
     const none = 'None yet. Dress them up and press ☆ Save this look.'
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = side === 'animations' ? await playbill($, view.open ?? [], turnOver) : undefined
@@ -380,8 +398,8 @@ export function hangWardrobe(on: On): void {
         <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={isTerminal ? 1 : 0}>
           {isAnyoneDressed && <Button key="star" plain label={star} onPress={keepOrDrop} />}
           {/* In a terminal it stays when it is done, or a second Enter would undress everyone. */}
-          {(isTerminal ? isAnyoneDressed : idOf(look) !== NOTHING) && <Button key="undress" plain label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
-          {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={() => wearOn($, NOBODY)} />}
+          {(isTerminal ? isAnyoneDressed : idOf(look) !== NOTHING) && <Button key="undress" plain label={undress} onPress={() => change($, scope, before => withLook(before, who, {}))} />}
+          {isAnyoneDressed && <Button key="undress-all" plain label="Undress everyone" onPress={undressAll} />}
         </Box>
       )
       // Beside the chat it is in front of him, and there is room to show whom it dresses, or what he is made of. Above the message box he stands on top of it.
@@ -420,8 +438,9 @@ export function hangWardrobe(on: On): void {
       return (
         <Box flexDirection="column">
           {top}
+          {listScopes({ Box, Button, Text }, scopes)}
           {picture}
-          <Box flexWrap="wrap" columnGap={2} marginTop={rows.length > 0 ? 1 : 0}>
+          <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {SEATS.map(one => (
               <Button key={`who-${one}`} plain label={marked(titleOf(one), one === who)} onPress={show({ who: one })} />
             ))}
@@ -429,7 +448,7 @@ export function hangWardrobe(on: On): void {
           <Text>
             {titleOf(who)}: {names}
           </Text>
-          {plans.lines.length > 0 && listLines({ Box, Button, Text }, plans)}
+          {lines.length > 0 && listLines({ Box, Button, Text }, plans)}
           {!isTerminal && keepOrUndress}
           <Box flexWrap="wrap" columnGap={2} marginTop={1}>
             {TABS.map(([id, title]) => (
@@ -449,7 +468,7 @@ export function hangWardrobe(on: On): void {
             <Box {...(isInline ? { flexWrap: 'wrap', columnGap: 2 } : { flexDirection: 'column' })} marginTop={1}>
               {cards.length === 0 && <Text dimColor>{none}</Text>}
               {cards.map(({ key, name, isOn, wear, isThing }) => (
-                <Button key={key} plain label={marked(name, isOn)} onPress={() => change($, wear, isThing)} />
+                <Button key={key} plain label={marked(name, isOn)} onPress={() => change($, scope, wear, isThing)} />
               ))}
             </Box>
           )}
@@ -503,6 +522,8 @@ export function hangWardrobe(on: On): void {
         </Box>
       </Box>
     )
+    const isBeside = columns >= BESIDE
+    const panel = drawScopes({ Box, Button, Svg, Text }, scopes, { isBeside, isNarrow })
     if (folds !== undefined || settings !== undefined) {
       return (
         <Box flexDirection="column">
@@ -516,9 +537,17 @@ export function hangWardrobe(on: On): void {
     return (
       <Box flexDirection="column">
         {sides}
-        <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end" rowGap={0.5}>
-          {person(0)}
-          <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end">{SEATS.slice(1).map(person)}</Box>
+        {!isBeside && panel}
+        <Box alignItems="center" justifyContent="center">
+          {isBeside && (
+            <Box width={PANEL} flexShrink={0}>
+              {panel}
+            </Box>
+          )}
+          <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end" rowGap={0.5} {...(isBeside && { flexGrow: 1, flexShrink: 1, minWidth: 0 })}>
+            {person(0)}
+            <Box flexWrap="wrap" justifyContent="center" alignItems="flex-end">{SEATS.slice(1).map(person)}</Box>
+          </Box>
         </Box>
         <Box marginTop={1} justifyContent="center">
           <Text>
@@ -526,13 +555,13 @@ export function hangWardrobe(on: On): void {
             <Text dimColor>{`  ${names}`}</Text>
           </Text>
         </Box>
-        {plans.lines.length > 0 && drawLines({ Box, Button, Svg, Text }, plans)}
+        {lines.length > 0 && drawLines({ Box, Button, Svg, Text }, plans)}
         <Box marginTop={0.5} minHeight={isNarrow ? 2.4 : 1.2} flexWrap="wrap" justifyContent="center" alignItems="flex-start" columnGap={1.5} rowGap={0.4}>
           {isAnyoneDressed && <Button key="star" plain dimColor label={star} onPress={keepOrDrop} />}
           {isAnyoneDressed && (
             <Box flexWrap="wrap" justifyContent="center" columnGap={1.5} rowGap={0.4}>
-              {idOf(look) !== NOTHING && <Button key="undress" plain dimColor label={undress} onPress={() => change($, before => withLook(before, who, {}))} />}
-              <Button key="undress-all" plain dimColor label="Undress everyone" onPress={() => wearOn($, NOBODY)} />
+              {idOf(look) !== NOTHING && <Button key="undress" plain dimColor label={undress} onPress={() => change($, scope, before => withLook(before, who, {}))} />}
+              <Button key="undress-all" plain dimColor label="Undress everyone" onPress={undressAll} />
             </Box>
           )}
         </Box>
@@ -567,7 +596,7 @@ export function hangWardrobe(on: On): void {
         )}
         <Box flexWrap="wrap" gap={GAP}>
           {cards.map(({ key, name, isOn, picture, wear, isThing }) => (
-            <Button key={key} plain label={isOn ? `${name}, on now` : name} onPress={() => change($, wear, isThing)}>
+            <Button key={key} plain label={isOn ? `${name}, on now` : name} onPress={() => change($, scope, wear, isThing)}>
               <Box width={width} flexDirection="column" alignItems="center" borderStyle="round" borderColor={isOn ? 'claude' : CLEAR} paddingX={0} paddingTop={0.8} paddingBottom={0.6}>
                 <Svg {...picture} alt="" />
                 <Box flexDirection="column" alignItems="center" marginTop={0.6}>

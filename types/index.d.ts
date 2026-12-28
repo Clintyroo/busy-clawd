@@ -74,6 +74,20 @@ export type Doing = {
 export type Look = { hat?: string; clothes?: string; accessory?: string }
 /** What everyone has on: he himself, and the five looks his helpers go by. */
 export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Look] }
+/** For whom a costume is picked: for all sessions, for those in one folder, or for one session. */
+export type Scope = 'all' | 'folder' | 'session'
+/** What was picked for one folder or session, whether that is in use, and when it was last changed, in milliseconds. */
+export type Place = { everyone: Everyone; isUsed: boolean; at: number }
+/** All of those, by the folder's path and the session's id. Unless it `isOn` none of them counts. */
+export type Places = { isOn: boolean; folder: Readonly<Record<string, Place>>; session: Readonly<Record<string, Place>> }
+/** Something that was done to them. One is `moved` when another session takes the place of the last in the same window. */
+export type Placing =
+  | { is: 'switched'; isOn: boolean }
+  | { is: 'dressed'; scope: 'folder' | 'session'; key: string; everyone: Everyone; at: number }
+  | { is: 'used'; scope: 'folder' | 'session'; key: string; isUsed: boolean; everyone: Everyone; at: number }
+  | { is: 'moved'; from: string; to: string; at: number }
+/** Which folder and session this is, and what the folder is called, as far as it can be found out. */
+export type Here = { folder?: string; name?: string; session?: string }
 /** What was picked for everyone. With `isUnpicked` nobody ever picked anything, and so there is nothing in it. */
 export type Picked = Everyone & { isUnpicked?: true }
 /** A favourite that was saved, or taken out again. */
@@ -124,6 +138,7 @@ export type Shown = {
   tab: 'favourites' | 'crews' | 'sets' | 'hat' | 'clothes' | 'accessory' | 'schedule'
   who: number
   part: 'everyone' | 'him' | 'minis'
+  scope?: Scope
 }
 /**
  * His size, how often he does things, how soon and for how long, each by its name in `dials.ts`: only what differs from how he
@@ -164,6 +179,8 @@ declare module 'claude-code' {
       /** What was ticked or unticked of all he can do, as `Chosen` in `repertoire.ts`. */
       choices: { readonly [what: string]: boolean } | null
       dials: Dials | null
+      places: Places | null
+      here: Here | null
       schedule: Held | null
       rings: string
       draft: Draft | null

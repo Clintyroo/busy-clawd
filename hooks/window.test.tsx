@@ -41,6 +41,8 @@ const NOBODY: Everyone = { him: {}, minis: [{}, {}, {}, {}, {}] }
 const TABS = ['favourites', 'crews', 'sets', 'hat', 'clothes', 'accessory'] as const
 const SLOTS = ['hat', 'clothes', 'accessory'] as const
 const PEOPLE = [0, 1, 2, 3, 4, 5]
+/** The tick over them, and the six of them, each of which is a picture as well. */
+const ABOVE = 1 + PEOPLE.length
 const crews = Object.entries(CREWS)
 const [first, second] = [crews[0], crews[1]]
 if (first === undefined || second === undefined) throw new Error('two crews are needed')
@@ -99,7 +101,7 @@ test('everything there is has one card with its name and its own picture, for hi
       const cards = await buttons(ui, slot)
       expect(cards.map(({ key }) => key)).toEqual(Object.keys(RACKS[slot]).map(id => `${slot}-${id}`))
       expect(cards.map(labelOf)).toEqual(Object.values(RACKS[slot]).map(({ name }) => name))
-      const pictures = (await ui.findAll({ type: 'Svg' })).slice(PEOPLE.length).map(({ props }) => String(props.source))
+      const pictures = (await ui.findAll({ type: 'Svg' })).slice(ABOVE).map(({ props }) => String(props.source))
       expect(pictures).toHaveLength(cards.length)
       expect(new Set(pictures).size).toBe(cards.length)
       for (const picture of pictures) expect(picture).toMatch(/^<svg [^<>]*>(<g [^<>]*>)?(<path fill="#[0-9a-f]{6}" d="(M-?\d+ -?\d+h\d+v\d+h-\d+z)+"\/>)+(<\/g>)?<\/svg>$/)
@@ -263,7 +265,7 @@ test('something that is no longer there is left out, whatever it was called', as
   on('state.get', (_, e, next) => (['worn', 'outfit'].includes(e.key) ? { value: { value: old, version: 1 } } : e.key === 'favourites' ? { value: { value: [old], version: 1 } } : next(e)))
   const ui = await $.ui.mount(window('desktop'))
   expect(await worn(ui)).toEqual(sayAll(NOBODY))
-  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(PEOPLE.length + crews.length)
+  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(ABOVE + crews.length)
   await ui.unmount()
 })
 

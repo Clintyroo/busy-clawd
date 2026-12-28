@@ -10,6 +10,7 @@ import { keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
 import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
+import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
 import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, SENT_AWAY, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
@@ -152,6 +153,8 @@ export const register: Register = on => {
   on('session.load', async ($, e, next) => {
     const done = await next(e)
     if (done.skip === undefined) takeOver($)
+    // One that goes on in this window, cleared, branched off or taken back a few steps, rather than a saved one that is opened in it.
+    if (done.skip === undefined && (e.id === undefined || e.messages !== undefined)) void carryOn($).catch(() => undefined)
 
     return done
   })
