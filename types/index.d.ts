@@ -1,5 +1,5 @@
-/** The kinds of work he does himself. */
-export type OwnWork = 'command' | 'reply' | 'code' | 'read' | 'web'
+/** The kinds of work he does himself. `mouse` is using the mouse and the keyboard of this computer. */
+export type OwnWork = 'command' | 'reply' | 'code' | 'read' | 'web' | 'mouse'
 /** What his screen can show: his own work, how his agents are getting on while he has none, or that he can't get through. */
 export type ScreenAct = OwnWork | 'team' | 'stuck'
 /** What Clawd is acting out. He ponders on his feet before the work starts, and thinks at his computer after that.
@@ -22,7 +22,8 @@ export type Spent = { how: string; isAtDesk: boolean; from: number; until?: numb
  * so no two ever share a number. `cut` has the latest agents that didn't finish, and `shell` is there once a command has
  * run in the background. `watch` is the same for monitors, and `news` counts the times one of those had something new.
  * `note` is there while a loop or a reminder waits, and `calls` counts the times one of those went off. `pings` counts the
- * messages that the person sent from somewhere else, such as their phone.
+ * messages that the person sent from somewhere else, such as their phone. `mouse` says which of the ways in `MOUSE` it is
+ * when he uses the mouse and the keyboard, once he has.
  * `isCompacted` says whether the last compaction worked, and `mail` has the latest messages,
  * oldest first. `looks` says which of the five looks each of the latest agents goes by. `refusals` counts the times Claude
  * wouldn't do something. `tiny` has the agents that an agent of his started itself, each with the number of the one whose
@@ -43,6 +44,7 @@ export type Doing = {
   note?: true
   calls?: number
   pings?: number
+  mouse?: number
   isCompacted?: boolean
   mail?: readonly Mail[]
   looks?: readonly { id: number; look: number }[]

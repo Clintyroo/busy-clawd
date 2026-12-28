@@ -25,7 +25,7 @@ const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
 /** Takes in what has happened, when there is nothing to tell him yet. */
 export function learn($: EngineInterface, news: News): Mind {
   const was = mind
-  mind = hear(was, news, { chosen: chosenHere(), random: Math.random })
+  mind = hear(was, news, { chosen: chosenHere(), random: Math.random, isInTerminal: terminal.isHere })
   if (mind === was) return mind
   if (waitsOf(mind).some((waits, i) => waits !== waitsOf(was)[i])) keepTo($, waitsOf(mind), then => void report($, then))
   // `usage.ts` finds out whether there is any, but he may know better: something got through, or someone has written.

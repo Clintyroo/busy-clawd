@@ -17,6 +17,8 @@ const QUIET =
   /update_plan|mark_?chapter|AskUserQuestion|wrap_?up|^Todo|^Task(Create|Update|List|Get)$|show_pane|get_layout|dismiss_task|^(Yield|Poll|NoReplyNeeded|EndConversation|WaitForMcpServers|EnterPlanMode|ExitPlanMode)$/i
 const BY_KIND: readonly (readonly [RegExp, Act])[] = [
   [/^Web|Claude_Browser|chrome|browser|web_?(search|fetch)/i, 'web'],
+  // After those, as a browser has a tool named `computer` as well.
+  [/computer[-_]?use|^mcp__remote-devices__computer|^(request_)?computer$/i, 'mouse'],
   [/^(Agent|Task|Workflow)$/, 'team'],
   // Over in a moment, so he is writing a message rather than waiting on anyone.
   [/SendMessage$|^(SendUserFile|PushNotification)$|start_session|send_message/, 'reply'],

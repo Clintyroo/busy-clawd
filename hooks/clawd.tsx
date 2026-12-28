@@ -26,7 +26,7 @@ type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: numb
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
   paint.isCoarsest = style === 'quarters'
-  const shown = isStill && live.shown !== undefined ? { act: live.shown.act, t: live.shown.act === 'zeds' ? STILL_PAGE : 18 } : live.shown
+  const shown = isStill && live.shown !== undefined ? { ...live.shown, t: live.shown.act === 'zeds' ? STILL_PAGE : 18 } : live.shown
   const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: helper.cut === undefined ? JUMP : 3 }) })) : typing(live)
   greet(live, isStill)
   const between = isStill ? stillOf(live) : betweenOf(live)

@@ -39,7 +39,7 @@ Installing and updating need [Git](https://git-scm.com).
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web and replies each have their own screen</td>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, the web, replies and the mouse each have their own screen</td>
 <td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, or only one, or none</td>
 <td align="center" width="33%"><img src="docs/plane.gif" alt="A paper plane glides over two minis to the third, which reads it"><br><b>Passes messages on</b><br>Paper planes to subagents, letters to other sessions</td>
 </tr>
@@ -214,6 +214,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/aside.ts` | what is left running beside him |
 | `hooks/note.ts` | the note on his forehead, while a loop or a reminder is waiting |
 | `hooks/phone.ts` | a message that you send from your phone |
+| `hooks/mouse.ts` | the three ways he uses the mouse and the keyboard, at each of his computers |
 | `hooks/clock.ts` | what he waits for, by name |
 | `hooks/acts.ts` | which tool gets which screen |
 | `hooks/motion.ts` | timing, movement and blinking |
@@ -259,6 +260,7 @@ claude plugin test .                  # all his tests, in a few minutes
 |---|---|
 | turning up | `ARRIVE` in `arrivals.ts` |
 | computers, celebrations | `COMPUTER`, `CHEER` in `scenes.ts` |
+| mouse and keyboard | `MOUSE` in `mouse.ts` |
 | silly thinks | `SILLIES` in `thoughts.ts` |
 | messages, letters | `MESSAGE`, `LETTER` in `mail.ts` |
 | out of usage | `SPENT` in `spent.ts` |
@@ -271,6 +273,8 @@ To see yours, open his wardrobe in your copy, pick **Animations** and choose **O
 Each kind has its own rules, and the tests hold yours to them. An idle, for one, begins and ends with him just standing there, never jumps, and takes 11 seconds at most. An `id` is small letters only. This readme says how many idles there are, so change that as well.
 
 **Adding a state:** something new that he notices, such as how full the conversation is. In this order: say what happens in `news.ts`, hear it in `register.tsx`, and in `mind.ts` say what he makes of it (`takesIn`) and what he is told (`doingOf`, and `Doing` in `types/index.d.ts`). If it takes the place of what Claude is doing, it also gets a name in `Act`, in `types/index.d.ts`, and a line in `FIRST`. `validate` then asks for a line in `TELLS` in `head.ts`.
+
+Something that only happens once, such as news from a monitor, is a line in `COUNTED` in `mind.ts` instead: he is told how often it was so far, and `hear` in `motion.ts` sees that there is one more. And a screen of its own for some of Claude's tools takes no news at all: a name in `OwnWork`, in `types/index.d.ts`, the tools in `acts.ts`, how it looks in `SCREENS` and where it can stop in `RESTS`, both in `scenes.ts`.
 
 Last comes how it looks, which nothing asks for. In `motion.ts`, `live.doing` is all that he was told: hand on what his drawing needs in `betweenOf`, and in `stillOf` for when he holds still. Then draw it in `frame` in `scenes.ts`. A new `Act` has him stand there, unless `seatOf` in `motion.ts` puts him at his desk.
 

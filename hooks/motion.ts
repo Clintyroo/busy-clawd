@@ -11,6 +11,7 @@ import { BEFORE_KEY, CLEARS, CLOCK_COMES, FULL_PAGE, isTyping, LIES, LOOKS_AGAIN
 import { NOTE_LASTS, TAKES_IT, WAKES_HIM } from './note'
 import type { Note } from './note'
 import { LANDS, PHONE_LASTS } from './phone'
+import { seatFor } from './mouse'
 import { isTicked, pickPlace, tickedOf } from './repertoire'
 import type { Chosen, Kind } from './repertoire'
 import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, MOST_HELPERS, restOf } from './scenes'
@@ -261,6 +262,8 @@ export type Live = {
   /** A message from the person's phone: how far it is, in tenths of a second, and for how many frames it has waited, or been going away for something else. */
   phone?: { t: number; waits: number; ducked: number }
   pings: number
+  /** Which way he sits there with the mouse, if that isn't as at his keyboard. */
+  mouse?: number | undefined
 }
 
 /** Starts off quickly, goes a touch too far and settles. */
@@ -297,7 +300,13 @@ export const isSpent = (scene: Scene): boolean => scene === 'spent' || scene ===
 const isOutOfUsage = ({ scene, cap }: Live): boolean => isSpent(scene) || (scene === 'sleep' && cap > 0)
 /** Whether he lies there asleep. */
 export const isNapping = ({ scene }: Live): boolean => scene === 'nap' || scene === 'flop'
-export const isSameSeat = (live: Live): boolean => seatOf(live.scene, live.computer) === seatOf(live.wanted, live.doing.computer)
+/** Which way he is to have the mouse next, if that has a seat of its own. He keeps it as he thinks over what he did with it. */
+const nextMouse = ({ wanted, doing, computer, mouse }: Live): number | undefined => {
+  if (wanted === 'mouse') return seatFor(doing.mouse)
+
+  return (wanted === 'think' || wanted === 'pause' || wanted === 'lost') && doing.task === 'mouse' && doing.computer === computer ? mouse : undefined
+}
+export const isSameSeat = (live: Live): boolean => seatOf(live.scene, live.computer) === seatOf(live.wanted, live.doing.computer) && live.mouse === nextMouse(live)
 /** Which of his idles is a stretch. */
 const STRETCHES = IDLES.findIndex(({ name }) => name === 'Stretches')
 /** Whether he only goes down to put something else on, and comes up at the same thing again. */
@@ -373,10 +382,13 @@ const show = (live: Live, shown: Shown | undefined): void => {
   if (shown === undefined) delete live.shown
   else live.shown = shown
 }
+/** With the mouse there is another picture for each way he uses it. */
+const wayOf = ({ doing }: Live, act: Scene | null): { way?: number } => (act === 'mouse' ? { way: doing.mouse ?? 0 } : {})
+const isOtherWay = (live: Live, act: Scene | null): boolean => act === 'mouse' && live.shown?.way !== (live.doing.mouse ?? 0)
 /** Puts his own last work on his screen, unless it is there already: an empty prompt if he has done none. */
 const recall = (live: Live): void => {
   const { task } = live.doing
-  if (live.shown?.act !== (task ?? undefined)) show(live, task === null ? undefined : { act: task, t: 100 })
+  if (live.shown?.act !== (task ?? undefined) || isOtherWay(live, task)) show(live, task === null ? undefined : { act: task, t: 100, ...wayOf(live, task) })
   if (live.shown !== undefined) live.shown.t = restOf(live.shown)
 }
 /** The two who come to the bar with him wear what the first two minis do. */
@@ -390,7 +402,9 @@ export const change = (live: Live): void => {
   const took = live.scene === 'compact' ? 0 : Math.round((live.finishing ?? 0) / FRAMES_PER_TICK)
   live.untilIdle = Math.max(0, FIRST_IDLE - (live.scene === 'done' ? WINDING_DOWN : took))
   // His hands go on from where they stopped, if it is the same computer.
-  live.beat = live.computer === live.doing.computer ? (handsRest(live.scene, live.computer, live.beat) ?? 0) : 0
+  const mouse = nextMouse(live)
+  live.beat = live.computer === live.doing.computer && live.mouse === mouse ? (handsRest(live.scene, live.computer, live.beat) ?? 0) : 0
+  live.mouse = mouse
   live.scene = live.wanted
   live.computer = live.doing.computer
   live.since = live.scene === 'pause' || live.scene === 'lost' || live.scene === 'idle' ? took : 0
@@ -408,7 +422,7 @@ export const change = (live: Live): void => {
   if (isWoken) live.idle = { which: STRETCHES, t: 0, free: 0 }
   if (live.scene === 'nap') show(live, { act: 'zeds', t: BEFORE_KEY })
   if (live.scene === 'done') live.cheer = pickPlace(CHEER, live.chosen, CHEER.turns[live.cheer ?? -1]?.id)
-  if (isScreenAct(live.scene) && live.shown?.act !== live.scene) show(live, { act: live.scene, t: 0 })
+  if (isScreenAct(live.scene) && (live.shown?.act !== live.scene || isOtherWay(live, live.scene))) show(live, { act: live.scene, t: 0, ...wayOf(live, live.scene) })
   // Once he has given up, what he sees is still that he didn't get through.
   if (live.scene === 'lost' && live.shown?.act !== 'stuck') show(live, { act: 'stuck', t: 0 })
   // From his desk he comes up sitting on it, and on his feet it comes up under him.
@@ -667,6 +681,8 @@ export const tick = (live: Live, isWatched = true, room = 0): void => {
   live.isTicked = true
   // His screen and his hands only move on while he works, so they hold still while he thinks and then carry on.
   const isWorking = isScreenAct(live.scene)
+  // With the mouse in his hand he has no keys to go from one to another.
+  if (live.mouse !== undefined) live.beat = -1
   if (isWorking && live.finishing === undefined && live.stop === undefined && live.shown !== undefined) live.shown.t += 1
   moveHands(live, isWorking && live.show === undefined)
 
@@ -1198,6 +1214,7 @@ export const betweenOf = (live: Live): Between => {
     rung: live.rung,
     guests: live.guests,
     note: noteOf(live),
+    mouse: live.mouse,
     phone: live.phone && live.phone.t > 0 ? { t: live.phone.t, gone: duck(live.phone.ducked / DUCK) } : undefined,
   }
 }
@@ -1212,9 +1229,9 @@ export const putsOffArriving = (live: Live): boolean => {
 }
 /** The same with motion turned down: held still, his hands are off the keys and nothing is on its way in or out. */
 export const stillOf = (live: Live): Between => {
-  const { cap, cocoa, leftOn, show, outfit, clock, guests, note } = betweenOf(live)
+  const { cap, cocoa, leftOn, show, outfit, clock, guests, note, mouse } = betweenOf(live)
 
-  return { beat: 0, isResting: true, show, cap, cocoa, outfit, clock, guests, note, cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
+  return { beat: 0, isResting: true, show, cap, cocoa, outfit, clock, guests, note, mouse, cheer: -1, press: { n: 0, p: 0, up: 1, sat: 1 }, leftOn: leftOn && { ...leftOn, t: 18, ...(leftOn.over !== undefined && { over: 5 }) } }
 }
 
 /** How far down behind the message box he is himself. */

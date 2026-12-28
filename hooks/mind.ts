@@ -5,6 +5,7 @@ import type { Waits } from './clock'
 import { asks, begins, ends, getsStuck, getsThrough, isLost, mayGetThrough, OPEN_LINE, stopsAsking, triesAgain } from './line'
 import type { Line } from './line'
 import { DUCK, FRAME_MS, LINGER, PAUSE_FOR } from './motion'
+import { MOUSE } from './mouse'
 import type { News } from './news'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
@@ -57,6 +58,9 @@ export type Mind = {
   /** Which computer he has, and the one he had for the last response. */
   computer: number
   before: number
+  /** Which way he uses the mouse and the keyboard, or did the last time, and whether he has this response. It is the same for all of it. */
+  mouse?: number
+  isAtMouse: boolean
   /** What he did last, and which silly thing he is to do in this think, if any and if it lasts. */
   last: Act
   silly?: number
@@ -102,6 +106,7 @@ export const AT_FIRST: Mind = {
   task: null,
   computer: 0,
   before: 0,
+  isAtMouse: false,
   last: 'idle',
   moments: [],
   copy: 0,
@@ -167,6 +172,7 @@ export const doingOf = (mind: Mind): Doing => {
     ...(copy > 0 && { copy }),
     ...(tiny.length > 0 && { tiny }),
     ...(isPlanned(mind) && { note: true as const }),
+    ...(mind.mouse !== undefined && { mouse: mind.mouse }),
   }
 }
 /** All that he waits for meanwhile. */
@@ -177,8 +183,8 @@ export const wasStopped = ({ wasCutShort, team }: Mind): boolean => wasCutShort 
 
 // ---- What he makes of it ----
 
-/** What comes from outside: which of the things he can do are ticked, and chance. */
-export type Given = { chosen: Chosen; random: () => number }
+/** What comes from outside: which of the things he can do are ticked, chance, and whether he is in a terminal, where he is too small for some. */
+export type Given = { chosen: Chosen; random: () => number; isInTerminal?: boolean }
 
 /** One of those that are ticked, and never the same as the last time if there is another. */
 const anotherComputer = (before: number, { chosen, random }: Given): number => pickPlace(COMPUTER, chosen, computerAt(before).id, undefined, random) ?? before
@@ -189,6 +195,9 @@ const sitsDown = (mind: Mind, given: Given): Mind => {
 
   return { ...mind, isAtDesk: true, main: mind.main === 'ponder' ? 'think' : mind.main, ...(mind.writes === 'ponder' && { writes: 'think' as const }), computer: isThere ? mind.computer : anotherComputer(mind.before, given) }
 }
+/** Another way to use the mouse and the keyboard than the last time, for all of this response. */
+const takesMouse = (mind: Mind, { chosen, random, isInTerminal }: Given): Mind =>
+  mind.isAtMouse ? mind : { ...mind, isAtMouse: true, mouse: pickPlace(MOUSE, chosen, MOUSE.turns[mind.mouse ?? -1]?.id, ({ isInApp }) => isInTerminal !== true || isInApp !== true, random) ?? 0 }
 /** What comes of what he does now, whatever the news was. */
 const settles = (mind: Mind, given: Given): Mind => {
   const act = actOf(mind)
@@ -197,6 +206,7 @@ const settles = (mind: Mind, given: Given): Mind => {
   // Out of usage he falls asleep wherever he was, and the next message finds him somewhere else.
   if (act === 'spent' && now.isAtDesk) now = { ...now, isAtDesk: false, line: { ...now.line, ...(now.line.spent && { spent: { ...now.line.spent, isAtDesk: true } }) } }
   if (isWork && act !== 'team' && act !== 'stuck' && act !== now.task) now = { ...now, task: act }
+  if (act === 'mouse') now = takesMouse(now, given)
   // Now and then a think is a silly one. In a terminal its working word says which, if it goes with one, and otherwise it is any of them.
   if (act !== now.last) now = { ...now, last: act, silly: act === 'think' || act === 'ponder' ? maybeSilly(act, now.word, given.chosen, given.random) : undefined }
 
@@ -270,7 +280,7 @@ const beginsResponse = (mind: Mind, at: number | undefined, given: Given): Mind 
   }
   // One computer for the whole response, and never the one he had last. But he stays at his desk when an agent reports back,
   // and when he is interrupted there: it is still the same job.
-  const there = sitsAtOnce(mind) ? sitsDown(now, given) : next.isCarryingOn || isInterrupting ? now : { ...now, isAtDesk: false, before: computer, computer: anotherComputer(computer, given) }
+  const there = sitsAtOnce(mind) ? sitsDown(now, given) : next.isCarryingOn || isInterrupting ? now : { ...now, isAtDesk: false, isAtMouse: false, before: computer, computer: anotherComputer(computer, given) }
   const thinks = { ...there, main: thinking(there) }
 
   // A letter he reads at that computer, rather than think about it on his feet.
@@ -316,18 +326,18 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return { ...mind, wasToldNo: true }
     // Nothing of the last conversation goes on, but for what runs beside him, and agents that are on the list of this one as well.
     case 'startsOver': {
-      const { computer, before, task, last, silly, word, moments, isCompacted, endedAt, copy, team, line, aside, planned } = mind
+      const { computer, before, mouse, task, last, silly, word, moments, isCompacted, endedAt, copy, team, line, aside, planned } = mind
 
-      return { ...AT_FIRST, computer, before, task, last, silly, word, moments, isCompacted, endedAt, copy, team: startsOver(team), line: { ...OPEN_LINE, spent: line.spent }, aside, planned }
+      return { ...AT_FIRST, computer, before, mouse, task, last, silly, word, moments, isCompacted, endedAt, copy, team: startsOver(team), line: { ...OPEN_LINE, spent: line.spent }, aside, planned }
     }
     // He picks up where he was, but counts his agents afresh.
     case 'reloaded': {
-      const { task, computer, born, mail = [], spent, copy = 0 } = news.last
+      const { task, computer, mouse, born, mail = [], spent, copy = 0 } = news.last
       const moments: Moment[] = [...mail.map(one => ({ is: 'message' as const, ...one })), ...COUNTED.map(([is, name]) => ({ is, id: news.last[name] ?? 0 })).filter(({ id }) => id > 0)]
 
       // What an older version left there may still be the bars, which are no work of his.
       // How many wait he only hears at the end of the next response, but that something does is known.
-      return { ...mind, computer, before: computer, moments, copy: copy + 1, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
+      return { ...mind, computer, before: computer, mouse, moments, copy: copy + 1, planned: { once: 0, often: news.last.note === true ? 1 : 0 }, task: mind.task ?? ((task as Act | null) === 'team' ? null : task), team: { ...mind.team, born: Math.max(mind.team.born, born) }, line: { ...mind.line, spent: mind.line.spent ?? spent } }
     }
 
     // ---- His own work ----
