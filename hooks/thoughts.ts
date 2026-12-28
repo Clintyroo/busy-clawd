@@ -42,20 +42,20 @@ const loop = (x: number, y: number, t: number): void => times(dotsAt(t), i => do
 const gathered = (t: number, plain: number): number => Math.min(3, dotsAt(plain - Math.floor(t)) + Math.floor(t / 3))
 /**
  * His thought, just above a head whose top is at `y`. `size` is how much of it is there, from 0 to 1, while it comes up from
- * his head or goes back. Its `dots` come and go one by one, unless there is something else in it. The more `empty` it is the
- * flatter it gets, up to where there is room for something under it, and its two small ones are out of the way.
+ * his head or goes back. Its `dots` come and go one by one, unless there is something else in it. To make room for something
+ * under it, its two small ones may have `gone` up into it, and it may be a little `flat`, both from 0 to 1.
  */
-const bubble = (x: number, y: number, size: number, dots: () => void, color: string = PALE, empty = 0): void => {
+const bubble = (x: number, y: number, size: number, dots: () => void, color: string = PALE, gone = 0, flat = 0): void => {
   const top = y - 20
   if (size > 0.45) {
     const across = Math.round(12 * ease(size, 0, 1)) * 2
     const tall = Math.round(10 * ease(size, 0, 1))
-    const flat = Math.round(FLATTER * empty)
+    const less = Math.round(FLATTER * flat)
     const left = x + 6 + Math.round((24 - across) * 0.6)
-    r(left, top + 11 - tall, across, tall - 2 - flat, color)
-    r(left + 2, top + 10 - tall, across - 4, tall - flat, color)
+    r(left, top + 11 - tall, across, tall - 2 - less, color)
+    r(left + 2, top + 10 - tall, across - 4, tall - less, color)
   }
-  trail(x, y, size, color, empty)
+  trail(x, y, size, color, gone)
   if (size >= 1) dots()
 }
 const FLATTER = 2
@@ -163,6 +163,11 @@ export const whereIs = (i: number, t: number): { from: Place; to: Place; p: numb
 /** How high a hand is as it lets go of one, as it waits for the next, and as it gives under it. */
 const [LETS_GO, WAITS, GIVES] = [4.8, 2.4, 0.4] as const
 const raised = (hand: 0 | 1, t: number): number => {
+  const up = raises(hand, t)
+  // Drawn coarsely it is either up or down, or it would share its characters with what is in it.
+  return !paint.isCoarse ? up : up > 3.4 ? 4 : 0
+}
+const raises = (hand: 0 | 1, t: number): number => {
   const [first, last] = [throwAt(hand), throwAt(THROWS + 2 - hand)]
   if (t < first - BEAT) return WAITS * ease(t, 2, 8)
   if (t >= last) return LETS_GO * (1 - ease(t, last + 1, last + 8))
@@ -194,13 +199,16 @@ const juggles: Silly = {
       within(side + 24, 0, side + 24 + LEFT, top + front, () => stub(side + 23, hang - raised(1, t) * into, true))
     }
     const { arms } = paint
-    bubble(x, y, size, () => undefined, PALE, busy)
+    // It only gets flat once the last one is out, and is itself again before the first is back.
+    const flat = (ease(t, FIRST - 1, FIRST + 3) - ease(t, throwAt(THROWS) - 3, throwAt(THROWS) + 1)) * into
+    bubble(x, y, size, () => undefined, PALE, busy, flat)
     const there = ease(size, 0, 1)
     // Its place in the bubble, also while that goes back into his head.
     const home = (i: number): readonly [number, number] => [x + 18 + 2.4 * (1 - there) + (i - 1) * 5 * there - 2, y - 11 - 5 * there]
     /** How high up one is in a hand that is raised so far. It lies right on top of it. */
-    const over = (hand: 0 | 1, up: number): number => Math.round(arms[hand][1] + raised(hand, t) * into) - up - 3
-    const beside = (hand: 0 | 1): number => arms[hand][0] + 2 * hand
+    const tall = paint.isCoarse ? 4 : 3
+    const over = (hand: 0 | 1, up: number): number => Math.round(arms[hand][1] + raised(hand, t) * into) - up - tall
+    const beside = (hand: 0 | 1): number => (!paint.isCoarse ? arms[hand][0] + 2 * hand : 4 * (hand === 0 ? Math.floor(arms[0][0] / 4) : Math.ceil((arms[1][0] + 1) / 4)))
     const place = (i: number): readonly [number, number] => {
       const { from, to, p } = whereIs(i, t)
       const [homeX, homeY] = home(i)
@@ -209,9 +217,9 @@ const juggles: Silly = {
         return to === 'bubble' ? [homeX, homeY] : [mix(homeX, beside(to), ease(p, 0.1, 0.85)), mix(homeY, over(to, WAITS), p ** 1.6)]
       }
       if (to === 'bubble') return [mix(beside(from), homeX, ease(p, 0.25, 1)), mix(over(from, LETS_GO), homeY, 1 - (1 - p) ** 2)]
-      if (from === to) return [beside(from), arms[from][1] - 3]
+      if (from === to) return [beside(from), arms[from][1] - tall]
       // From his left hand they go high over his head, and from the right one low, so that they never meet.
-      const [highest, steep] = from === 0 ? [top - 10, 3] : [top - 5, 2]
+      const [highest, steep] = from === 0 ? [top - (paint.isCoarse ? 8 : 10), 3] : [top - (paint.isCoarse ? 5.5 : 5), 2]
       const [starts, ends] = [over(from, LETS_GO), over(to, WAITS)]
 
       return [mix(beside(from), beside(to), ease(p, 0, 1)), mix(starts, ends, p) - (mix(starts, ends, 0.5) - highest) * (1 - Math.abs(2 * p - 1) ** steep)]
@@ -222,10 +230,18 @@ const juggles: Silly = {
       const [a, b] = place(i)
       const [homeX, homeY] = home(i)
       const big = half(3 * there * staysFor(i, plain, into))
-      const [left, high] = [half(mix(homeX, a, into * there)), half(mix(homeY, b, into * there))]
+      const [left, high] = [mix(homeX, a, into * there), mix(homeY, b, into * there)]
+      const low = y - 10 - Math.round(FLATTER * flat)
+      if (paint.isCoarse) {
+        // Drawn coarsely each fills half a character on the way, which has no room for more than two colors.
+        const [column, row] = [4 * Math.round(left / 4), 4 * Math.round(high / 4)]
+        if (row + 4 <= low) put(homeX, homeY, big, big, INK)
+        else if (big > 1) put(column, row, 4, 4, LINE)
+        return
+      }
       // Dark in there, and outside a color that can be made out on a dark background, on a light one and beside his arms.
-      put(left, high, big, big, LINE)
-      within(x + 6, 0, x + 30, y - 10 - Math.round(FLATTER * busy), () => put(left, high, big, big, INK))
+      put(half(left), half(high), big, big, LINE)
+      within(x + 6, 0, x + 30, low, () => put(half(left), half(high), big, big, INK))
     })
   },
 }
@@ -272,12 +288,15 @@ const POPS = 46
 /** How full of dots it is, from 0 to 1: a third more with every puff. */
 const fullAt = (t: number): number => PUFFS.reduce((sum, [from, to]) => sum + ease(t, from, to), 0) / 3
 /** Where they go, by columns and rows from the middle, and how full it is as each of them comes: always where there is room by then. */
-const CRAM: readonly (readonly [column: number, row: number, from: number])[] = [
+type Crammed = readonly [column: number, row: number, from: number]
+const CRAM: readonly [Crammed, Crammed, Crammed, Crammed, ...Crammed[]] = [
   [-1, 0, 0], [0, 0, 0], [1, 0, 0],
   [-2, 0, 0.06], [2, 0, 0.1], [0, -1, 0.17], [0, 1, 0.19], [-1, -1, 0.21], [1, 1, 0.23], [1, -1, 0.25], [-1, 1, 0.27],
   [-2, 1, 0.38], [2, -1, 0.41], [-2, -1, 0.45], [2, 1, 0.49], [3, 0, 0.54], [-3, 0, 0.58],
   [3, 1, 0.69], [-3, -1, 0.71], [3, -1, 0.73], [-3, 1, 0.75], [-4, 0, 0.83], [4, 0, 0.85], [4, -1, 0.87], [-4, 1, 0.89], [4, 1, 0.91], [-4, -1, 0.93],
 ]
+/** Drawn coarsely they are smaller, and each has a quarter of a character to itself, or they would run into each other. This is where that begins. */
+const inCharacter = (x: number, y: number): readonly [number, number] => [4 * Math.round(x / 4), 4 * Math.round(y / 4)]
 /** How much of one there is, from 0 to 1. The first three were there before. */
 const grownAt = (i: number, full: number): number => (i < 3 ? 1 : Math.max(0, Math.min(1, (full - (CRAM[i]?.[2] ?? 1)) / 0.06)))
 /** How many he has blown into it by then. */
@@ -312,7 +331,10 @@ const blows: Silly = {
         const [a, b] = at(column, row)
         const [over, down] = [half(a + column * 1.1 * ease(late, -2, 8)), half(Math.max(0, b + row * 0.6 * late - (0.9 + ((i * 5) % 7) * 0.12) * late + 0.3 * late ** 2))]
         const isOnHim = over > side - 3 && over < side + 24
-        within(-LEFT, 0, x + 42, isOnHim ? head - (dressed.hat?.over(over - side, over - side + 3) ?? 0) : y + 28, () => put(over, down, big, big, LINE))
+        const ground = isOnHim ? head - (dressed.hat?.over(over - side, over - side + 3) ?? 0) : y + 28
+        if (!paint.isCoarse) return within(-LEFT, 0, x + 42, ground, () => put(over, down, big, big, LINE))
+        const [left, line] = inCharacter(over, down)
+        if (big > 1 && left < x + 36 && line + 8 <= ground) put(left, line, 2, paint.isCoarsest ? 4 : 2, LINE)
       })
       return thought(x, y, plain, size * mix(1, ease(late, 10, 20), into))
     }
@@ -324,6 +346,12 @@ const blows: Silly = {
     r(left + 2 + Math.round(some), top, across - 4 - 2 * Math.round(some), low - top, PALE)
     CRAM.forEach(([column, row], i) => {
       const [a, b] = at(column, row)
+      if (paint.isCoarse && full >= CRAM[3][2]) {
+        const [first, line] = inCharacter(x + 16, center)
+        // Where a character is only two dots high, there is room between them if every other line of them is a little further on.
+        if (i < 3 || grownAt(i, full) > 0.5) put(first + column * 4 + (paint.isCoarsest && row !== 0 ? 2 : 0), line + row * 4, 2, paint.isCoarsest ? 4 : 2, INK)
+        return
+      }
       const grown = i < 3 ? (i < gathered(t, plain) ? staysFor(i, plain, into) : 0) : grownAt(i, full)
       const big = half(3 * grown * there)
       put(half(a + (3 - big) / 2), half(b + (3 - big) / 2), big, big, INK)
