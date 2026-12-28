@@ -1208,11 +1208,12 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} },
     surface: 'desktop',
   })
+  const drawn = async (): Promise<unknown[]> => (await ui.findAll({ type: 'Box', in: 'clawd-0' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
   const colors = async (): Promise<unknown[]> => {
     // The kit doesn't draw him again by itself while a reply is on its way.
     await ui.redraw()
     for (let i = 0; i < 40; i++) await ui.advance(100)
-    return (await ui.findAll({ type: 'Box', in: 'clawd-0' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
+    return drawn()
   }
   const number = async (color: string): Promise<number> => (await colors()).filter(other => other === color).length
   const ways = new Set<string | undefined>()
@@ -1231,7 +1232,13 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     const how = last()?.spent?.how
     ways.add(how)
     const isCapped = how === 'nightcap'
-    expect([isReduced, how, now.filter(color => color === BLUE).length, now.includes(GREEN), now.filter(color => color === DARK).length > 20]).toEqual([isReduced, how, isCapped ? 4 : 0, isCapped, !isCapped])
+    // A page fills and makes way for the next within a second and a half, so it is looked at for longer than that.
+    let letters = 0
+    for (let i = 0; i < 20 && !isCapped; i++) {
+      await ui.advance(100)
+      letters = Math.max(letters, (await drawn()).filter(color => color === DARK).length)
+    }
+    expect([isReduced, how, now.filter(color => color === BLUE).length, now.includes(GREEN), letters > 20]).toEqual([isReduced, how, isCapped ? 4 : 0, isCapped, !isCapped])
     await clock.advance(60_000)
   }
   expect([...ways].sort()).toEqual(['nightcap', 'slump'])
