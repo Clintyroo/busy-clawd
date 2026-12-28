@@ -4,7 +4,7 @@ import type { Doing, Everyone, Look as Outfit, Spent } from '../types'
 import { STILL_BAR } from './bar'
 import { cells } from './cells'
 import { greet, press, step } from './clicks'
-import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, isMoving, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
+import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, isMoving, isTypingAway, move, stillOf, stillTimeOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { STILL_PAGE, zeds } from './nap'
 import { test } from './patient'
@@ -55,7 +55,8 @@ const film = (from: Doing, { room = 0, isStill = false, wears = NOBODY }: { room
         deliver(live, room, isStill)
         move(live, room, isStill)
         step(live, isStill)
-        see?.(now(), live, i % FRAMES_PER_TICK === 0 || isMoving(live))
+        // As `clawd.tsx` has it while somebody may be looking.
+        see?.(now(), live, i % FRAMES_PER_TICK === 0 || isMoving(live) || isTypingAway(live))
       }
       return now()
     },
