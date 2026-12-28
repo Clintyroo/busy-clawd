@@ -65,7 +65,7 @@ for (const which of WINDOWS) {
     const texts = await said(ui)
     const headings = [...HEADINGS, ...(which === 'terminal' ? ['Where he is'] : [])]
     expect(texts.filter(text => headings.includes(text))).toEqual(headings)
-    for (const id of DIAL_IDS) expect([id, texts.includes(DIALS[id].title)]).toEqual([id, id !== 'size' || which !== 'terminal'])
+    for (const id of DIAL_IDS) expect([id, texts.some(text => text === DIALS[id].title || text.startsWith(`${DIALS[id].title}: `))]).toEqual([id, id !== 'size' || which !== 'terminal'])
     for (const [id, all, comes] of stepsIn(which)) expect([id, await labelOf(ui, `less-${id}`)]).toEqual([id, expect.stringMatching(new RegExp(`, ${all[comes]} now( \\(no further\\))?$`))])
     expect(['dials', 'company', 'movement'].some(key => kept.has(key))).toBe(false)
     await ui.unmount()
