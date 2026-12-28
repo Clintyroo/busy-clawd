@@ -209,7 +209,7 @@ Mods run code with your permissions, so here is the whole list:
 - in a terminal's classic layout: how large the window is, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 - only if you ticked it under **Experimental**, and not before:
   - for the pile: how many tokens the conversation has, and at how many Claude Code compacts it. That comes in a list of what takes up how much of it, of which he looks at nothing else
-  - for your page: whether it was you, right here, who wrote something while Claude works, never what
+  - for your page: whether it was you, here or from your phone, who wrote something while Claude works, never what
   - for the red line: whether a command failed, by the first words of its answer, such as `Exit code 1`
   - for the padlock: whether the error that ended a response means that you aren't let in
   - for the blueprint: whether Claude is in plan mode

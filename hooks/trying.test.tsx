@@ -713,17 +713,17 @@ test('only what you write yourself while he works is a page of yours', async ($,
   const { starts, begins, writes, last } = session($, on, only('page'))
   await starts()
   await begins()
-  for (const kind of ['task-notification', 'peer', 'scheduled-trigger', 'bridge', 'slack-ping', 'channel', 'unclassified']) await writes(kind)
+  for (const kind of ['task-notification', 'peer', 'scheduled-trigger', 'slack-ping', 'channel', 'unclassified']) await writes(kind)
   await writes('composer', { isMeta: true })
   expect(last()?.written).toBe(undefined)
-  for (const [i, kind] of ['composer', 'sdk'].entries()) {
+  for (const [i, kind] of ['composer', 'sdk', 'bridge'].entries()) {
     await writes(kind)
     expect([kind, last()?.written]).toEqual([kind, i + 1])
   }
-  // One that starts a response is none, and one from a phone only has the phone.
+  // One that starts a response is none, and then one from a phone has that.
   await begins()
   await begins('bridge')
-  expect([last()?.written, last()?.pings]).toEqual([2, 1])
+  expect([last()?.written, last()?.pings]).toEqual([3, 1])
 })
 
 test('only a command of his own that ran and failed is a mishap', async ($, on) => {

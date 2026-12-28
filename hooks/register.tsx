@@ -52,8 +52,8 @@ const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule' | 'phone'>> = {
 /** What a command answers that failed, at the very beginning. One that you stopped says so right after it, and one that wasn't allowed to run begins in another way. */
 const COMMAND = /^(Bash|PowerShell)$/
 const FAILED = /^Exit code \d+(?!\d|\s*\[Request interrupted)/
-/** Somebody who writes right here. What comes from a phone has that instead. */
-const YOU: readonly string[] = ['composer', 'sdk']
+/** The one he works for, here or from a phone. That only comes up where a response begins, and a page only in the middle of one. */
+const YOU: readonly string[] = ['composer', 'sdk', 'bridge']
 /** Why a response ended in an error, as far as that matters to him. */
 const WHY: Readonly<Record<string, 'noAnswer' | 'noUsage'>> = { overloaded: 'noAnswer', server_error: 'noAnswer', rate_limit: 'noUsage', billing_error: 'noUsage' }
 
