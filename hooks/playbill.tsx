@@ -40,8 +40,9 @@ export async function playbill($: EngineInterface, open: readonly string[], turn
 /** Only what was looked for: a kind that is called that with all it has, or else those of its cards that are. All of them are unfolded, and `goTo` goes to where that kind is. */
 export const amongFolds = (folds: Playbill, finds: Finds, goTo: (kind: string) => Promise<unknown>): Playbill =>
   folds.flatMap(({ all: _, none: _none, note: _note, ...fold }) => {
-    const { title, when, cards } = fold
-    const found = finds(title, when) ? cards : cards.filter(({ name }) => finds(name, title, when))
+    // Not by when he does it: that is a whole sentence, and most of them begin with “When”.
+    const { title, cards } = fold
+    const found = finds(title, 'animations') ? cards : cards.filter(({ name }) => finds(name, title, 'animations'))
 
     return found.length === 0 ? [] : [{ ...fold, isOpen: true, cards: found, fold: { ...fold.fold, press: async () => void (await goTo(fold.shelf.kind.id)) } }]
   })

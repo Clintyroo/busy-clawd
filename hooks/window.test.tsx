@@ -299,7 +299,7 @@ test('one field finds costumes from every pack, animations and settings, and wha
       expect(await ui.find({ key: 'search-clear' })).toBeUndefined()
     }
     // Whatever is found, there is only so much of it, each with a key of its own.
-    for (const typed of ['s', 'c', 'hat', 'a', 'team', 'set', 'e']) {
+    for (const typed of ['s', 'c', 'hat', 'a', 'w', 'team', 'set', 'e', 'animation']) {
       await type(typed)
       const keys = (await ui.findAll({ type: 'Button' })).map(({ key }) => key)
       expect([typed, keys.length - new Set(keys).size]).toEqual([typed, 0])
