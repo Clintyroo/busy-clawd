@@ -151,7 +151,7 @@ export type Dials = { readonly [dial in 'size' | 'idle' | 'first' | 'sleep' | 's
 export type Movement = 'system' | 'always'
 /** Whether he comes to a terminal's classic layout while Claude works, and whether he is there just now: not at all, there, or on his way down behind the message box. */
 export type Classic = 'off' | 'on'
-/** Whether he is there in a terminal's fullscreen layout. */
+/** Whether he is there where he comes by himself: in a terminal's fullscreen layout, or in VS Code. */
 export type Fullscreen = 'on' | 'off'
 export type Visit = 'gone' | 'here' | 'leaving'
 /** What he is to be made of in a terminal, or `auto` for whatever goes with that. */
@@ -175,6 +175,8 @@ declare module 'claude-code' {
       movement: Movement | null
       /** Whether he is there in a terminal's fullscreen layout. */
       fullscreen: Fullscreen | null
+      /** The same for VS Code's chat panel. */
+      editor: Fullscreen | null
       classic: Classic | null
       visit: Visit
       style: Material | null

@@ -4,6 +4,7 @@ import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import type { JobKind } from './aside'
 import { isTried } from './choices'
 import { classicNow, goFirst, keepClassic } from './classic'
+import { isInEditor, keepEditor } from './editor'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { keepFullscreen } from './fullscreen'
@@ -14,7 +15,7 @@ import { handOver, hearOwn } from './own'
 import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
-import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, SENT_AWAY, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
+import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, sentAwayFrom, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import { lookAtLast } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
 
@@ -78,13 +79,19 @@ async function answerInClassic($: EngineInterface, typed: string): Promise<strin
   return word === 'on' ? COMES : word === 'off' ? STAYS_AWAY : (await classicNow($)) === 'on' ? undefined : NO_PLACE
 }
 
-/** The same in the fullscreen layout, where he is unless he was sent away. */
-async function answerInFullscreen($: EngineInterface, typed: string): Promise<string | undefined> {
+/** The same where he is unless he was sent away: in the fullscreen layout, and in VS Code. */
+async function answerWhereHeIs(typed: string, place: string, keep: (which: 'on' | 'off') => Promise<void>): Promise<string | undefined> {
   const word = typed.trim().toLowerCase()
   if (word !== 'on' && word !== 'off') return undefined
-  await keepFullscreen($, word)
+  await keep(word)
 
-  return word === 'on' ? HERE_AGAIN : SENT_AWAY
+  return word === 'on' ? HERE_AGAIN : sentAwayFrom(place)
+}
+/** What `/clawd` answers here, or nothing if it is to open his wardrobe. */
+async function answer($: EngineInterface, typed: string, isFullscreen: boolean): Promise<string | undefined> {
+  if (terminal.isHere) return isFullscreen ? answerWhereHeIs(typed, 'the terminal', which => keepFullscreen($, which)) : answerInClassic($, typed)
+
+  return (await isInEditor($)) ? answerWhereHeIs(typed, 'VS Code', which => keepEditor($, which)) : undefined
 }
 
 /** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
@@ -355,7 +362,7 @@ export const register: Register = on => {
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
   on('command.run', { command: 'clawd' }, async ($, e, next) => {
     if (!hasCommand) return next(e)
-    const text = !terminal.isHere ? undefined : e.presentation.isFullscreen ? await answerInFullscreen($, e.args) : await answerInClassic($, e.args)
+    const text = await answer($, e.args, e.presentation.isFullscreen)
     if (text !== undefined) return { text, isTextDisplayOnly: true }
     const isOpen = await openWardrobe($).catch(() => false)
 

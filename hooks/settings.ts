@@ -1,4 +1,4 @@
-import type { EngineInterface } from 'claude-code'
+import type { EngineInterface, RenderSurface } from 'claude-code'
 
 import { lookAtChoices } from './choices'
 import { CLASSIC, classicNow, keepClassic, lookAtClassic } from './classic'
@@ -7,6 +7,7 @@ import { COMPANY, companyNow, keepCompany, lookAtCompany } from './company'
 import { dialsNow, lookAtDials, setDial } from './dialled'
 import { DIAL_IDS, DIALS, setTo } from './dials'
 import type { DialId, Is } from './dials'
+import { editorNow, keepEditor, lookAtEditor } from './editor'
 import { FULLSCREEN, fullscreenNow, keepFullscreen, lookAtFullscreen } from './fullscreen'
 import { startSession } from './keeper'
 import { keepMovement, lookAtMovement, MOVEMENT, movementNow } from './movement'
@@ -35,8 +36,8 @@ export type Settings = { groups: readonly { title: string; settings: readonly Se
 type SettingOf<T> = Pick<Setting, 'title' | 'aside' | 'hint' | 'rest'> & {
   id: string
   group: keyof typeof GROUPS
-  /** For what is only asked in a terminal, or only where it isn't one. */
-  only?: 'terminal' | 'app'
+  /** For what is only asked in a terminal, only where it isn't one, or only in VS Code. */
+  only?: 'terminal' | 'app' | 'vscode'
   options: readonly (readonly [is: T, name: string])[]
   comes: T
   /** What the two buttons do, read out loud, if its options are steps to go along. */
@@ -142,6 +143,17 @@ function settings($: EngineInterface): readonly AnySetting[] {
       look: () => (terminal.isHere ? lookAtFullscreen($) : Promise.resolve()),
     }),
     settingOf({
+      id: 'editor',
+      group: 'place',
+      title: 'In VS Code',
+      only: 'vscode',
+      options: FULLSCREEN,
+      comes: FULLSCREEN[0][0],
+      now: () => editorNow($),
+      keep: which => keepEditor($, which),
+      look: () => (terminal.isHere ? Promise.resolve() : lookAtEditor($)),
+    }),
+    settingOf({
       id: 'classic',
       group: 'place',
       title: 'In the classic layout',
@@ -155,8 +167,8 @@ function settings($: EngineInterface): readonly AnySetting[] {
   ]
 }
 /** Those that are asked here, as they are now, for the window. */
-export async function settingsNow($: EngineInterface, isTerminal: boolean): Promise<Settings> {
-  const asked = settings($).filter(({ only }) => only === undefined || (only === 'terminal') === isTerminal)
+export async function settingsNow($: EngineInterface, surface: RenderSurface): Promise<Settings> {
+  const asked = settings($).filter(({ only }) => only === undefined || only === surface || (only === 'app' && surface !== 'terminal'))
   const all = await Promise.all(asked.map(async ({ group, shown }) => ({ group, setting: await shown() })))
   const groups = Object.entries(GROUPS).map(([id, title]) => ({ title, settings: all.filter(({ group }) => group === id).map(({ setting }) => setting) }))
 
