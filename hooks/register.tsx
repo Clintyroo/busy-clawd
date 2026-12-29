@@ -14,7 +14,7 @@ import { isTimeAsked } from './mind'
 import { handOver, hearOwn } from './own'
 import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
-import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
+import { abovePrompt, besidePrompt, hisRowLast, inEditor, isReadOut } from './spots'
 import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, sentAwayFrom, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import { lookAtLast } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
@@ -384,6 +384,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => (await abovePrompt($, e)) ?? next(e))
+  on('ui.render', { component: 'AbovePrompt', surface: 'vscode' }, async ($, e, next) => (await inEditor($, e)) ?? next(e))
 
   // Other mods may have rows there as well. They go above him.
   on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, (_, e, next) => {

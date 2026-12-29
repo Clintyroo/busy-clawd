@@ -66,4 +66,4 @@ export const STAYS_AWAY = 'Clawd stays away from this layout. Type /clawd on to 
 export const HERE_AGAIN = 'Clawd is back. Type /clawd off to send him away, or /clawd for his wardrobe.'
 export const sentAwayFrom = (place: string): string => `Clawd is gone from ${place}. Type /clawd on to have him back.`
 export const TYPE_IT = 'Type /clawd to open Clawd’s wardrobe'
-export const NOWHERE = 'Clawd’s wardrobe can’t be opened here. He is in the desktop app, and in a terminal’s fullscreen layout.'
+export const NOWHERE = 'Clawd’s wardrobe can’t be opened here. He is in the desktop app, in VS Code’s chat panel, and in a terminal’s fullscreen layout.'

@@ -1,11 +1,12 @@
-import { expect } from 'claude-code/testing'
+import type { On } from 'claude-code'
+import { expect, mock } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { test } from './patient'
 import { PAPER } from './pixels'
 import { filmFor } from './takes'
 
-// VS Code's chat panel, where he is filmed: that a film shows what he does, goes on where the last one ended, and stays small.
+// VS Code's chat panel, where he is filmed: that a film shows what he does, goes on where the last one ended and stays small, and that he can be sent away.
 
 const IDLE: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
 const REPLY: Doing = { ...IDLE, act: 'reply', task: 'reply' }
@@ -95,4 +96,101 @@ test('asked for less motion he holds still, unless it was picked that he always 
   const at = later()
   expect(filmFor({ ...REPLY, room: 0 }, at).source).toContain('@media(prefers-reduced-motion:reduce){g{animation:none;')
   expect(filmFor({ ...REPLY, room: 0, moves: true }, at).source.includes('prefers-reduced-motion')).toBe(false)
+})
+
+// ---- In the panel ----
+
+const START = { cwd: '/', surface: null, isInteractive: false } as const
+const band = (props = {}) =>
+  ({
+    plugin: 'busy-clawd',
+    component: 'AbovePrompt',
+    requestId: 'above-prompt',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 80, scroll: { offset: 0, bodyRows: 12 }, view: {}, ...props },
+    surface: 'vscode',
+  }) as const
+const window = { plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: false, bodyColumns: 67, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as const
+/** Stands in for Claude Code in VS Code, with a store. */
+const engine = (on: On, kept: Record<string, unknown> = {}) => {
+  const opened: unknown[] = []
+  const clock = mock.clock(on, { now: later() })
+  mock.env(on, {})
+  on('agent.list', () => ({ value: [] }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.surfaces', () => ({ value: ['vscode'] }))
+  on('store.get', (_, e) => ({ value: kept[e.key] }))
+  on('store.set', (_, e) => {
+    kept[e.key] = e.value
+    return { value: undefined }
+  })
+  on('ui.open', (_, e) => {
+    opened.push(e)
+    return { value: { isPlaced: true } }
+  })
+
+  return { clock, kept, opened }
+}
+type Ui = { find: (query: { type: 'Svg' }) => Promise<{ props: Record<string, unknown> } | undefined> }
+const filmIn = async (ui: Ui): Promise<Record<string, unknown> | undefined> => (await ui.find({ type: 'Svg' }))?.props
+
+test('he is above the message box in VS Code with as many helpers as fit, at the size that was picked, and gives way to a survey', async ($, on) => {
+  engine(on, { dials: { size: 150 } })
+  await $.session.start(START)
+  const widths: unknown[] = []
+  for (const bodyColumns of [10, 60, 200]) {
+    const ui = await $.ui.mount(band({ bodyColumns }))
+    const film = await filmIn(ui)
+    widths.push([film?.width, film?.height])
+    await ui.unmount()
+  }
+  expect(widths).toEqual([[216, 108], [387, 108], [643.5, 108]])
+  const asked = await $.ui.mount(band({ hasSurvey: true }))
+  expect(await filmIn(asked)).toBe(undefined)
+  await asked.unmount()
+})
+
+test('the next take comes on by itself once one is over', async ($, on) => {
+  const { clock } = engine(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(band())
+  const first = (await filmIn(ui))?.source
+  await clock.advance(1000)
+  expect((await filmIn(ui))?.source === first).toBe(true)
+  await clock.advance(30_000)
+  expect((await filmIn(ui))?.source === first).toBe(false)
+  await ui.unmount()
+})
+
+test('`/clawd off` sends him away from VS Code and `/clawd on` has him back, and so does his wardrobe, which only asks it there', async ($, on) => {
+  const { kept, opened } = engine(on)
+  await $.session.start(START)
+  const says = async (args: string): Promise<string> => (await $.command.run({ command: 'clawd', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).text ?? ''
+  const ui = await $.ui.mount(band())
+  expect((await filmIn(ui))?.alt).toBe('Clawd')
+  const away = await says(' Off ')
+  expect([away.includes('VS Code'), away.includes('/clawd on'), await filmIn(ui), kept.editor, kept.fullscreen, opened]).toEqual([true, true, undefined, 'off', undefined, []])
+  await says('on')
+  expect((await filmIn(ui))?.alt).toBe('Clawd')
+
+  const pane = await $.ui.mount({ ...window, surface: 'vscode' })
+  await pane.press({ key: 'side-settings' })
+  await pane.press({ key: 'editor-off' })
+  expect(await filmIn(ui)).toBe(undefined)
+  await pane.press({ key: 'back-to-normal' })
+  expect((await filmIn(ui))?.alt).toBe('Clawd')
+  await pane.unmount()
+  await ui.unmount()
+  const app = await $.ui.mount({ ...window, surface: 'desktop' })
+  await app.press({ key: 'side-settings' })
+  expect(await app.find({ key: 'editor-off' })).toBe(undefined)
+  await app.unmount()
+})
+
+test('sent away before, he does not turn up for a moment as a session starts', async ($, on) => {
+  engine(on, { editor: 'off' })
+  await $.session.start(START)
+  const ui = await $.ui.mount(band())
+  expect(await filmIn(ui)).toBe(undefined)
+  await ui.unmount()
 })

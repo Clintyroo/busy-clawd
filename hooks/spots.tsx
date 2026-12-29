@@ -1,3 +1,4 @@
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, RenderInput } from 'claude-code'
 
 import { columnsFor, ROWS } from './cells'
@@ -5,9 +6,11 @@ import { chosenNow } from './choices'
 import { classicNow, visitNow } from './classic'
 import { wornNow } from './closet'
 import type { Told } from './clawd'
+import { waitFor } from './clock'
 import { companyNow } from './company'
 import { dialsNow } from './dialled'
 import { sizeOf } from './dials'
+import { editorNow } from './editor'
 import { arrives } from './entrance'
 import { nameOf, stageNow } from './falls'
 import { fullscreenNow } from './fullscreen'
@@ -17,10 +20,11 @@ import { movementNow } from './movement'
 import { ownFor } from './own'
 import { LOWER, rowsFor } from './perch'
 import { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { filmFor } from './takes'
 import { FROM_RIGHT, roomInClassic, roomInTerminal, styleHere, terminal } from './terminal'
 
 /**
- * Where he stands: beside the message box or, in a terminal's classic layout, on rows of his own above it. Here is how much
+ * Where he stands: beside the message box or, in a terminal's classic layout and in VS Code, on rows of his own above it. Here is how much
  * room there is and what his drawing is given. `clawd.tsx` draws him.
  */
 
@@ -107,6 +111,36 @@ export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePromp
     </Box>
   )
 }
+
+// ---- In VS Code ----
+
+/** Goes up when a take of him is over, so that he is drawn again and the next one comes on. */
+const reel = atom({ plugin: 'busy-clawd', key: 'reel' } as const, 0)
+/** How wide a column of the chat panel is, more or less, in its pixels. */
+const EDITOR_COLUMN = 7
+/** And how many of those each of his own is there, at the size he comes in. */
+const EDITOR_SCALE = 1.5
+/** VS Code's chat panel has only the band as well, and shows him there as a film: `takes.ts` makes it. */
+export async function inEditor($: EngineInterface, e: RenderInput<'AbovePrompt', 'vscode'>): Promise<RenderElement | undefined> {
+  const [now, picked] = await Promise.all([stageNow($), editorNow($)])
+  if (now.isOff || picked === 'off' || e.props.hasSurvey) return undefined
+  const { Box, Svg } = $.ui.resolve(e)
+  const told = await toldNow($)
+  const way = await arrives($, told.chosen ?? {})
+  await seeWhatHeDoes($)
+  await read($, reel)
+  const size = sizeOf(told.dials ?? {}) * EDITOR_SCALE
+  const room = fitIn(e.props.bodyColumns * EDITOR_COLUMN - WIDTH * size, HELPER_WIDTH * size)
+  const { source, due } = filmFor({ ...told, room }, await $.clock.now(), way)
+  waitFor($, 'films him again', due, () => void update($, reel, takes => takes + 1).catch(() => undefined))
+
+  return (
+    <Box justifyContent="flex-end">
+      <Svg source={source} width={(WIDTH + room * HELPER_WIDTH) * size} height={HEIGHT * size} alt="Clawd" />
+    </Box>
+  )
+}
+
 /** The rows above the message box with his at the end, as he is to stand on it, or nothing if they are fine as they are. */
 export const hisRowLast = <T extends { plugin: string }>(rows: readonly T[]): T[] | undefined => {
   const isHis = ({ plugin }: T): boolean => plugin === 'busy-clawd'

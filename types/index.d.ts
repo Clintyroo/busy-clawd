@@ -175,8 +175,9 @@ declare module 'claude-code' {
       movement: Movement | null
       /** Whether he is there in a terminal's fullscreen layout. */
       fullscreen: Fullscreen | null
-      /** The same for VS Code's chat panel. */
+      /** The same for VS Code's chat panel, and how many takes of him are over there. */
       editor: Fullscreen | null
+      reel: number
       classic: Classic | null
       visit: Visit
       style: Material | null
