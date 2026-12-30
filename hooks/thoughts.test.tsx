@@ -266,6 +266,33 @@ test('at his desk he gets up for what goes with the word, has his desk out of th
   }
 })
 
+test('as soon as there is something to see of one he tells which it is, once, and not if he is called away before', () => {
+  for (const now of [...EVERYWHERE, ...FOUR.flatMap(silly => [{ act: 'think' as Act, computer: 1, silly }, { act: 'ponder' as Act, computer: 0, silly }])]) {
+    const live = begin(at(now))
+    live.lids.next = 1e9
+    const told: [which: number, t: number | undefined][] = []
+    const goes = (frames: number, isOver: () => boolean = () => false): void => {
+      for (let i = 0; i < frames && !isOver(); i++) {
+        step(live)
+        if (live.did !== undefined) told.push([live.did, live.silly?.t])
+        // As `clawd.tsx` does once it has passed it on.
+        delete live.did
+      }
+    }
+    goes(600, () => live.silly !== undefined)
+    expect([now, live.silly?.which, told]).toEqual([now, now.silly, []])
+    goes(900, () => live.silly === undefined)
+    expect([now, told]).toEqual([now, [[now.silly, 1]]])
+    // Still on his way up from his desk he has done nothing yet, and he is to do it another time.
+    if (now.act !== 'think' || sillyAt(now.silly)?.plays === undefined) continue
+    goes(900, () => live.silly !== undefined)
+    goes(6)
+    hear(live, at({ ...now, act: 'reply' }))
+    goes(60)
+    expect([now, live.silly, live.scene, told.length]).toEqual([now, undefined, 'reply', 1])
+  }
+})
+
 test('he gets up for it as late and as seldom as for any other, and only while somebody looks', () => {
   for (const silly of FOUR) {
     const live = begin(at({ silly }))
@@ -323,6 +350,28 @@ test('called to work from up there he is at it as soon as from any other, wherev
       expect([...what, farthest, farthest <= 6]).toEqual([...what, farthest, true])
       play(live, 30)
       expect([...what, live.silly]).toEqual([...what, undefined])
+    }
+  }
+})
+
+test('called to work in the middle of it, what he has beside him goes away behind his computer as that comes up', () => {
+  for (const id of ['ours:baking', 'ours:frolicking', 'ours:pouncing']) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      const now = { silly: waitsAs(id), computer }
+      const live = riser(now)
+      while ((live.silly?.t ?? 1e9) < 30) step(live)
+      hear(live, at({ ...now, act: 'reply' }))
+      let both = 0
+      while (live.silly !== undefined) {
+        const parts = step(live)
+        // The frame of his screen, or of the window beside his laptop: nothing else is as wide.
+        const screen = parts.findIndex(([, , w, , color]) => w >= 30 && (color === '#7f958a' || color === '#c9d6ce'))
+        const he = parts.findLastIndex(([, , w, , color]) => w === 24 && color === '#d97757')
+        if (screen < 0 || live.silly?.away === undefined) continue
+        both += 1
+        expect([id, computer, live.silly.away, he < screen]).toEqual([id, computer, live.silly.away, true])
+      }
+      expect([id, computer, both >= 4]).toEqual([id, computer, true])
     }
   }
 })

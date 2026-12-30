@@ -106,6 +106,11 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, style, isPlain, rows, isUp, m
       deliver(live, fresh.view.room, isStill)
       move(live, fresh.view.room, isStill)
       step(live, isStill)
+      if (live.did !== undefined) {
+        putOff()
+        surface.post({ did: live.did })
+        delete live.did
+      }
       const { low } = fresh
       if (fresh.view.isUp !== undefined) fresh.low = isStill ? 0 : Math.max(0, Math.min(HEIGHT, low + (fresh.view.isUp ? -RISES : RISES)))
       else if (fresh.view.style !== undefined) {

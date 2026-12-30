@@ -2,7 +2,7 @@ import type { EngineInterface, On, Register } from 'claude-code'
 
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import type { JobKind } from './aside'
-import { isTried } from './choices'
+import { chosenHere, isTried } from './choices'
 import { classicNow, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
@@ -12,7 +12,7 @@ import { WORDS } from './ours'
 // What comes with this copy of him is added to his lists as this loads. His hooks and his drawing both need it, each by itself.
 import './puppet'
 import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
-import { isTimeAsked } from './mind'
+import { isTimeAsked, wantsWord, wordsLeft } from './mind'
 import { handOver, hearOwn } from './own'
 import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
@@ -118,9 +118,10 @@ const hearWaiting = (on: On): void => {
 
 /** Which compaction this is, as two may overlap. */
 let round = 0
-/** What the app's line says where it has no words, and the working word it has from him for this response instead. */
+/** What the app's line says where it has no words, and the working word it has from him just now instead. */
 const NO_WORD = 'Working'
 let appWord: string | undefined
+const anyOf = (words: readonly string[]): string | undefined => words[Math.floor(Math.random() * words.length)]
 
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
@@ -345,14 +346,20 @@ export const register: Register = on => {
   // What the classic layout drew last stays in the terminal, so there he goes first.
   on('command.run', { command: ['exit', 'quit', 'tui'] }, ($, e, next) => (terminal.isClassic ? goFirst($, () => next(e)) : next(e)))
 
-  // Comes from his own drawing, and only ever says one of three things: he was right-clicked, he is on the screen, and somebody may
-  // have picked something else for him in another session, or he is to have something on that they made themselves and he hasn't got.
+  // Comes from his own drawing, and only ever says one of four things: he was right-clicked, he is on the screen, and somebody may
+  // have picked something else for him in another session, he is to have something on that they made themselves and he hasn't got, or
+  // which silly thing he has begun with.
   on('ui.message', ($, e, next) => {
     const handed = handOver(e.data)
     if (handed !== undefined) return { props: handed }
     const said = JSON.stringify(e.data)
     if (said === '{"look":true}') {
       void lookAtPicked($).catch(() => undefined)
+      return {}
+    }
+    const { did } = Object(e.data) as { did?: unknown }
+    if (typeof did === 'number') {
+      report($, { is: 'did', which: did })
       return {}
     }
     if (said === '{"wardrobe":true}') void answerRightClick($).catch(() => undefined)
@@ -378,10 +385,12 @@ export const register: Register = on => {
   })
 
   // The app has no working words: its line says what the step is, and "Working" where it has nothing to say. There it gets one of
-  // the words a terminal has, the same one for a whole response, and he is told it as he is there.
+  // the words a terminal has, and he is told it as he is there. It keeps that until he has done what goes with it, or else for the
+  // whole response, and then it gets another.
   on('ui.render', { component: 'Spinner', surface: 'desktop' }, ($, e, next) => {
     if (e.props.word !== NO_WORD || e.props.message !== null) return next(e)
-    appWord ??= WORDS[Math.floor(Math.random() * WORDS.length)]
+    if (appWord === undefined) appWord = anyOf(WORDS)
+    else if (wantsWord(mindNow())) appWord = anyOf(wordsLeft(mindNow(), chosenHere())) ?? appWord
     if (appWord === undefined) return next(e)
     reportSoon($, { is: 'word', word: appWord })
 
