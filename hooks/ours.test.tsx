@@ -3,6 +3,9 @@ import { expect } from 'claude-code/testing'
 import type { Act } from './format'
 import { actFrom, isOwn } from './format'
 import { IDLE, IDLES } from './idles'
+import { actOf, AT_FIRST, hear } from './mind'
+import type { Mind } from './mind'
+import type { News } from './news'
 import { OURS } from './ours'
 import { test } from './patient'
 import { CLAY } from './pixels'
@@ -61,19 +64,17 @@ test('they take their turns as they come, after what he always could, and are no
 
 /** Where one of them is among all he does while he waits, and the number it has as a thought: below 0, counted down from -1. */
 const placeOf = (id: string): number => IDLES.findIndex(one => one.id === id)
-test('on his feet he does the one that goes with the working word, as a thought, and it is in no list but where he waits', () => {
+test('on his feet and at his desk he does the one that goes with the working word, as a thought, and it is in no list but where he waits', () => {
   expect(SILLIES.some(({ id }) => isOurs(id))).toBe(false)
   for (const { id, word } of ALL) {
     if (word === undefined) continue
     const which = -1 - placeOf(id)
-    for (const said of [word, word.toLowerCase(), word.toUpperCase()]) expect([said, sillyFor('ponder', said, {})]).toEqual([said, which])
+    for (const act of ['ponder', 'think'] as const) for (const said of [word, word.toLowerCase(), word.toUpperCase()]) expect([act, said, sillyFor(act, said, {})]).toEqual([act, said, which])
     expect([id, sillyAt(which)?.id, sillyAt(which)?.lasts, sillyAt(which)?.plays !== undefined, isSillyTicked(which, {})]).toEqual([id, id, IDLES[placeOf(id)]?.lasts, true, true])
-    // At his desk it is never one of them, word or not.
-    for (let i = 0; i < 20; i++) expect((sillyFor('think', word, {}) ?? 0) >= 0).toBe(true)
   }
   // His own still go with their words where he can do them, and without a word it is only ever one of his own.
   expect(SILLIES[sillyFor('think', 'Smooshing', {}) ?? -1]?.id).toBe('bonk')
-  for (const word of [undefined, '', 'Working', 'Smooshing']) for (let i = 0; i < 100; i++) expect([word, (sillyFor('ponder', word, {}) ?? 0) >= 0]).toEqual([word, true])
+  for (const act of ['ponder', 'think'] as const) for (const word of [undefined, '', 'Thinking', 'Working', 'Smooshing']) for (let i = 0; i < 100; i++) expect([act, word, (sillyFor(act, word, {}) ?? 0) >= 0]).toEqual([act, word, true])
   // What he always could while he waits goes with no word, and is no thought.
   expect([sillyAt(-1), isSillyTicked(-1, {}), sillyAt(-1 - IDLES.length), sillyAt(undefined)]).toEqual([undefined, false, undefined, undefined])
 })
@@ -81,11 +82,23 @@ test('on his feet he does the one that goes with the working word, as a thought,
 test('Moonwalking is the moonwalk he always could do, on the spot and in thought', () => {
   const which = -1 - placeOf('moonwalk')
   expect([placeOf('moonwalk') >= 0, isOurs('moonwalk'), sillyFor('ponder', 'Moonwalking', {}), sillyAt(which)?.id, sillyAt(which)?.plays !== undefined, isSillyTicked(which, {})]).toEqual([true, false, which, 'moonwalk', true, true])
-  expect((sillyFor('think', 'Moonwalking', {}) ?? 0) >= 0).toBe(true)
+  expect(sillyFor('think', 'Moonwalking', {})).toBe(which)
   const moonwalk = sillyAt(which)
   const plain = frame('ponder', 0, 0).length
   const drawn = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => frame('ponder', 0, 0, undefined, undefined, 0, undefined, false, { silly: { which, t: ((moonwalk?.lasts ?? 0) * i) / 8, into: 1 } }).length)
   expect([drawn.every(parts => parts > 0), drawn.some(parts => parts !== plain)]).toEqual([true, true])
+})
+
+test('thinking at his desk he is told the one that goes with the word there is then, whether it came before he sat down or comes after', () => {
+  const told = (mind: Mind, ...all: News[]): Mind => all.reduce((now, news) => hear(now, news, { chosen: {}, dials: { silly: 1 }, random: () => 0.5 }), mind)
+  const begun = told(AT_FIRST, { is: 'asked', by: 'person', over: [], isOngoing: false, isMeanwhile: false }, { is: 'begins', at: undefined }, { is: 'word', word: 'Baking' }, { is: 'asks' }, { is: 'thinks' })
+  expect([actOf(begun), begun.silly]).toEqual(['ponder', -1 - placeOf('ours:baking')])
+  const works = told(begun, { is: 'tool', id: '1', act: 'command' })
+  expect([actOf(works), works.silly]).toEqual(['command', undefined])
+  const again = told(works, { is: 'answered' }, { is: 'toolOver', id: '1' }, { is: 'asks' }, { is: 'thinks' })
+  expect([actOf(again), again.silly]).toEqual(['think', -1 - placeOf('ours:baking')])
+  expect(told(again, { is: 'word', word: 'Moonwalking' }).silly).toBe(-1 - placeOf('moonwalk'))
+  expect((told(again, { is: 'word', word: 'Working' }).silly ?? -1) >= 0).toBe(true)
 })
 
 test('one that is unticked where he waits he does not do in thought either', () => {
@@ -93,8 +106,10 @@ test('one that is unticked where he waits he does not do in thought either', () 
   if (baking === undefined) throw new Error('there is no baking')
   const without = flip(IDLE, baking, {})
   expect([isTicked(IDLE, baking, without), isSillyTicked(-1 - placeOf('ours:baking'), without)]).toEqual([false, false])
-  for (let i = 0; i < 100; i++) expect((sillyFor('ponder', 'Baking', without) ?? 0) >= 0).toBe(true)
-  expect(sillyFor('ponder', 'Frosting', without)).toBe(-1 - placeOf('ours:frosting'))
+  for (const act of ['ponder', 'think'] as const) {
+    for (let i = 0; i < 100; i++) expect((sillyFor(act, 'Baking', without) ?? 0) >= 0).toBe(true)
+    expect(sillyFor(act, 'Frosting', without)).toBe(-1 - placeOf('ours:frosting'))
+  }
 })
 
 test('each of them can be drawn from its first moment to its last, waiting and thinking', () => {
@@ -147,8 +162,9 @@ test('a file may be for thinking and name its working words, each a single word'
   withOwn({ 'own:thinks': { ...THINKS, words: ['Zzzing'] } }, () => {
     const theirs = SILLIES.find(({ id }) => id === 'own:thinks')
     expect([theirs?.plays !== undefined, theirs?.isAtDesk]).toEqual([true, undefined])
-    expect(SILLIES[sillyFor('ponder', 'zzzing', {}) ?? -1]?.id).toBe('own:thinks')
-    for (let i = 0; i < 50; i++) expect(SILLIES[sillyFor('think', 'Zzzing', {}) ?? -1]?.id).not.toBe('own:thinks')
+    for (const act of ['ponder', 'think'] as const) expect(SILLIES[sillyFor(act, 'zzzing', {}) ?? -1]?.id).toBe('own:thinks')
+    // He gets up from his desk for it with its word only.
+    for (const word of [undefined, 'Working']) for (let i = 0; i < 50; i++) expect(SILLIES[sillyFor('think', word, {}) ?? -1]?.id).not.toBe('own:thinks')
     expect(isTicked(SILLY, theirs as never, {})).toBe(true)
   })
 })

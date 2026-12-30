@@ -659,9 +659,9 @@ const shifted = (x: number, y: number, draw: () => void): void => {
 }
 /**
  * He never goes out of sight for it: only his desk goes down behind the message box, quicker and quicker, and he comes off it and
- * onto his feet. From high up he goes down with it until he is on the ground.
+ * onto his feet. From high up he goes down with it until he is on the ground. `draw` is him on the way, still so much at his desk, from 1 to 0.
  */
-const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen']): void => {
+const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen'], draw = (atDesk: number): void => stand('open', 3 * atDesk)): void => {
   const togo = 1 - ease(t, 0, STANDS_UP)
   // Out of sight he may have been already, so that goes quickest at first.
   const under = down * (1 - t / STANDS_UP) ** 2
@@ -674,7 +674,7 @@ const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown
     desk.behind(screen(left.shown))
     if (!isBehind) desk.keys()
   })
-  shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => stand('open', 3 * togo))
+  shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => draw(togo))
   if (isBehind) shifted(0, down + sinks, desk.keys)
 }
 
@@ -869,8 +869,8 @@ export type Between = {
   /** The message he is at, which plays over it all, and the planes in the air. */
   show?: Show | undefined
   planes?: readonly Plane[]
-  /** What silly thing he does instead of only thinking, how far into it he is, and how much he is still at it, from 1 to 0. */
-  silly?: { which: number; t: number; into: number } | undefined
+  /** What silly thing he does instead of only thinking, how far into it he is, and how much he is still at it, from 1 to 0. `up` is how far he is up from his desk, from 0 to 1, if he does it on his feet. */
+  silly?: { which: number; t: number; into: number; up?: number } | undefined
   /** What he has on. */
   outfit?: Look
   /** How he is turning up, and how many frames into it he is, or into getting `up` where he is. */
@@ -908,8 +908,12 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   if (between.trying !== undefined) beside(between.trying)
   paint.drop = down
   dress(between.outfit, between.cap)
+  const silly = between.silly && sillyAt(between.silly.which)
+  const { t: into = 0, into: still = 1, up = 1 } = between.silly ?? {}
+  /** Whether he is up from his desk for something silly, or on his way there or back. */
+  const isUp = scene === 'think' && silly?.plays !== undefined
   const { note } = between
-  const [notes, noteAt] = [attendsTo(note), isAtComputer(scene) ? 10 : 8]
+  const [notes, noteAt] = [attendsTo(note), isAtComputer(scene) ? Math.round(10 - (isUp ? 2 * up : 0)) : 8]
   if (note !== undefined) stick(note, noteAt)
   /** A screen he is only looking at: at rest, with a cursor waiting. */
   const resting = (x: number, y: number, w: number, h: number, what: Shown | undefined): void =>
@@ -947,8 +951,12 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   /** How far to the right he is of where he is at first. */
   const moved = (beat: number): number => movedAt({ computer, mouse: between.mouse, beat })
   const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
-  const silly = between.silly && sillyAt(between.silly.which)
-  const { t: into = 0, into: still = 1 } = between.silly ?? {}
+  /** One from a file is all of him and what he has there. */
+  const plays = (): void => {
+    paint.into = still
+    silly?.plays?.(into)
+    paint.into = 1
+  }
   /** How far he has let go of what he holds, if that takes both his hands. */
   const free = (silly?.takesBoth?.(into) ?? 0) * still
   /** The same at his computer, where he may take a letter in both hands as well. */
@@ -979,7 +987,15 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     Object.assign(paint, { dip, raised })
   }
   if (notes !== undefined && !isAtComputer(scene)) standsWith(notes)
-  else if (isSitting(scene)) {
+  else if (isUp) {
+    // He gets up as he does when someone says no, and sits down the same way backwards. His thought is away while he is up.
+    standsUp({ down: 0, desk: { computer, mouse: between.mouse, beat: hisBeat ?? 0, shown } }, up * STANDS_UP, left => covering((x, y, w, h) => resting(x, y, w, h, left)), atDesk => {
+      // Called away, whatever he puts away meanwhile goes down no further than his feet.
+      if (into > 0 && into < (silly?.lasts ?? 0)) within(-LEFT, -HEIGHT, WIDTH, HEIGHT, plays)
+      else stand('open', 3 * atDesk)
+      thought((24 - place.middle) * atDesk, 28, t, aloft * (1 - 2 * up))
+    })
+  } else if (isSitting(scene)) {
     const beat = hisBeat ?? 0
     const stares = scene === 'shielded' ? facing(t, leaving) : undefined
     const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
@@ -1029,11 +1045,9 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       him(between.phone !== undefined ? looksAt(between.phone.t) : minds === undefined ? { ex: looks, ey: -1 } : { ex: minds.ex, ey: minds.ey, look: minds.look, squash: minds.dip, left: minds.arms, right: minds.arms })
       thought(0, 28, t, aloft)
     } else if (silly.plays !== undefined) {
-      // One from a file is all of him and what he has there. His thought is away meanwhile, and comes back as he puts it all away.
-      paint.into = still
-      silly.plays(into)
-      paint.into = 1
-      if (still < 0.5) thought(0, 28, t, aloft * (1 - 2 * still))
+      // His thought is away meanwhile, and comes back as he puts it all away.
+      plays()
+      thought(0, 28, t, aloft * (1 - 2 * still))
     } else {
       const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
       const pose = { squash: dip, lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }

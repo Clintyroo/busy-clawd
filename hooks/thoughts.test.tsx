@@ -4,13 +4,15 @@ import { expect, mock } from 'claude-code/testing'
 import type { Act, Dials, Doing } from '../types'
 import { greet, press, step as answer, typing } from './clicks'
 import { sillyChance } from './dials'
+import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { test } from './patient'
 import { deliver } from './post'
+import { isOurs } from './puppet'
 import { COMPUTERS, frame, HEIGHT, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
-import { crammed, maybeSilly, SILLIES, sillyFor, whereIs } from './thoughts'
+import { crammed, maybeSilly, SILLIES, sillyAt, sillyFor, whereIs } from './thoughts'
 import { THERE_IS } from './wardrobe'
 
 // What he does now and then instead of only thinking: how each goes, when it comes, and that it never keeps him.
@@ -208,6 +210,161 @@ test('a message, something else to wear, and motion turned down in the middle of
     const parts = step(still, true, true)
     expect([still.silly, isWell(parts)]).toEqual([undefined, true])
     expect(isMoving(still)).toBe(false)
+  }
+})
+
+// ---- Up from his desk for it ----
+
+/** Everything he does while he waits that goes with a working word, by the number it has as a thought. */
+const WAITS = IDLES.flatMap(({ id }, place) => (id === 'moonwalk' || (isOurs(id) && sillyAt(-1 - place) !== undefined) ? [-1 - place] : []))
+const waitsAs = (id: string): number => -1 - IDLES.findIndex(one => one.id === id)
+/** One that walks, one with something beside him, one that jumps, and one with something on his head. */
+const FOUR = ['moonwalk', 'ours:baking', 'ours:pouncing', 'ours:frolicking'].map(waitsAs)
+/** Him at his desk, just as he starts to get up for it. */
+const riser = (now: Partial<Doing>): Live => {
+  const live = thinker(now)
+  live.untilSilly = 0
+  for (let i = 0; i < 9 && live.silly === undefined; i++) step(live)
+  return live
+}
+/** Where the top left of him is, if he is not out of sight, and how far it is from there to where he is next. */
+const placeOf = (parts: readonly Part[]): Part | undefined => parts.findLast(([, , w, , color]) => w === 24 && color === '#d97757')
+const wayFrom = (one: Part | undefined, other: Part | undefined): number => (one === undefined || other === undefined ? 0 : Math.max(Math.abs(one[0] - other[0]), Math.abs(one[1] - other[1])))
+
+test('at his desk he gets up for what goes with the word, has his desk out of the way for all of it, and sits down where he was', () => {
+  expect(WAITS.length >= 100).toBe(true)
+  const all = [...WAITS.map((silly, i) => ({ silly, computer: i % COMPUTERS })), ...FOUR.flatMap(silly => Array.from({ length: COMPUTERS }, (_, computer) => ({ silly, computer })))]
+  for (const { silly, computer } of all) {
+    const what = [sillyAt(silly)?.id, computer]
+    const live = riser({ silly, computer })
+    expect([...what, live.silly]).toEqual([...what, { which: silly, t: -4 }])
+    let [frames, onHisFeet, ducks, farthest] = [0, 0, 0, 0]
+    let last = placeOf(step(live))
+    while (live.silly !== undefined && frames < 1200) {
+      const parts = step(live)
+      frames += 1
+      if (!isWell(parts)) expect([...what, live.silly, parts.length]).toBe('inside, sharp and little enough to draw')
+      if (live.swap !== undefined) ducks += 1
+      const now = betweenOf(live).silly
+      const is = placeOf(parts)
+      // On the way there and back he goes no faster than when he gets up after a no.
+      if (now === undefined || now.t === 0) farthest = Math.max(farthest, wayFrom(last, is))
+      last = is
+      if (now === undefined || now.t === 0 || live.silly?.away !== undefined) continue
+      onHisFeet += 1
+      if (frames % 5 !== 0) continue
+      // Then it is to the dot what he does on his feet, and there is nothing of a desk. Every fifth frame is enough to see that.
+      const standing = frame('ponder', timeOf(live), computer, undefined, { helpers: [], room: 0 }, 0, undefined, false, { silly: { which: silly, t: now.t, into: 1 } })
+      if (differ(gridOf(parts), gridOf(standing)) > 0) expect([...what, now]).toBe('the same as on his feet')
+    }
+    const lasts = sillyAt(silly)?.lasts ?? 0
+    expect([...what, onHisFeet >= lasts * 3 - 3, frames <= (lasts + 4) * 3 + 14, ducks, farthest <= 4]).toEqual([...what, true, true, 0, true])
+    // And there he is again, at the same computer with only his thought.
+    expect([...what, live.scene, live.computer, live.untilSilly >= 195]).toEqual([...what, 'think', computer, true])
+    const plain = frame('think', timeOf(live), computer, live.shown, { helpers: [], room: 0 }, 0, undefined, false, betweenOf(live))
+    expect([...what, betweenOf(live).silly, differ(gridOf(step(live)), gridOf(plain)) <= 9 * 3 + 32]).toEqual([...what, undefined, true])
+  }
+})
+
+test('he gets up for it as late and as seldom as for any other, and only while somebody looks', () => {
+  for (const silly of FOUR) {
+    const live = begin(at({ silly }))
+    const starts: number[] = []
+    const ends: number[] = []
+    for (let i = 0, was = false; i < 1500; i++) {
+      step(live)
+      const is = live.silly !== undefined
+      if (is !== was) (is ? starts : ends).push(Math.round(i / 3))
+      was = is
+    }
+    const [first = 0, second = 0] = starts
+    expect([silly, first >= 40 && first <= 45, second - (ends[0] ?? 0) >= 200]).toEqual([silly, true, true])
+    const alone = begin(at({ silly }))
+    play(alone, 600, () => expect(alone.silly).toBe(undefined), false)
+  }
+})
+
+test('called to work from up there he is at it as soon as from any other, wherever he is in it, and without a jump', () => {
+  /** How many frames it takes until he is at that, and how far he goes in one of them as he puts it away. */
+  const until = (live: Live, next: Partial<Doing> & { act: Act }): { took: number; farthest: number; isFine: boolean } => {
+    let last = placeOf(step(live))
+    let [took, farthest, isFine] = [0, 0, true]
+    hear(live, at({ computer: live.computer, ...next }))
+    while (live.scene === 'think' && took < 90) {
+      const parts = step(live)
+      took += 1
+      isFine &&= isWell(parts)
+      const is = placeOf(parts)
+      if (live.silly !== undefined) farthest = Math.max(farthest, wayFrom(last, is))
+      last = is
+    }
+    return { took, farthest, isFine }
+  }
+  const NEXT = ['reply', 'command', 'read', 'pause', 'shielded', 'done', 'idle'] as const
+  // The longest it takes from one that he does in his chair, whenever that is.
+  const usual = NEXT.map(act => Math.max(...Array.from({ length: 15 }, (_, i) => {
+    const seated = riser({ silly: 1, computer: 2 })
+    play(seated, 60 + i)
+    return until(seated, { act }).took
+  })))
+  let turn = 0
+  for (const silly of FOUR) {
+    const lasts = (sillyAt(silly)?.lasts ?? 0) * 3
+    // Each frame of getting up, some of all the rest, and each of sitting down again, for one thing after another.
+    for (const after of [...Array.from({ length: 14 }, (_, i) => i), 40, 90, 151, lasts - 2, ...Array.from({ length: 12 }, (_, i) => lasts + 11 + i)]) {
+      const which = turn++ % NEXT.length
+      const [act = 'reply', computer] = [NEXT[which], turn % COMPUTERS]
+      const live = riser({ silly, computer })
+      play(live, after)
+      const { took, farthest, isFine } = until(live, { act })
+      const what = [act, computer, sillyAt(silly)?.id, after]
+      expect([...what, took, took <= (usual[which] ?? 0), isFine]).toEqual([...what, took, true, true])
+      // Up there he may be in the middle of a jump, and then he comes down from it.
+      expect([...what, farthest, farthest <= 6]).toEqual([...what, farthest, true])
+      play(live, 30)
+      expect([...what, live.silly]).toEqual([...what, undefined])
+    }
+  }
+})
+
+test('up from his desk, a click, a message, something else to wear and motion turned down all just end it', () => {
+  for (const silly of FOUR) {
+    for (const computer of [0, 2, 4]) {
+      const up = (now: Partial<Doing> = {}): Live => {
+        const live = riser({ silly, computer, ...now })
+        play(live, 70)
+        expect([silly, live.silly?.away, betweenOf(live).silly?.up]).toEqual([silly, undefined, 1])
+        return live
+      }
+      const clicked = up()
+      let parts = step(clicked)
+      const [x = 0, y = 0] = placeOf(parts) ?? []
+      press(clicked, 0, { type: 'down', button: 'left', x: 0, y: 0, fine: { x: (x + 1) / PER_COLUMN, y: (y + 8) / PER_ROW } } as never, () => parts)
+      let smiled = 0
+      play(clicked, 90, drawn => {
+        parts = drawn
+        const isSmiling = drawn.filter(([, , w, tall, color]) => w === 2 && tall === 2 && color === '#1f1e1d').length >= 6
+        if (isSmiling && clicked.silly === undefined) smiled += 1
+      })
+      expect([silly, computer, clicked.silly, smiled > 15, clicked.scene]).toEqual([silly, computer, undefined, true, 'think'])
+
+      const mailed = up({ mail: [{ id: 2, way: 'out' }] })
+      hear(mailed, at({ silly, computer, mail: [{ id: 2, way: 'out' }, { id: 3, way: 'in' }] }))
+      let hasBoth = false
+      play(mailed, 60, () => void (hasBoth ||= mailed.silly !== undefined && mailed.show !== undefined && mailed.show.t > 5))
+      expect([hasBoth, mailed.silly, mailed.show !== undefined]).toEqual([false, undefined, true])
+
+      const dressing = up()
+      dressing.wants = { ...dressing.wants, him: { hat: 'crown' } }
+      play(dressing, 60, () => {
+        if (dressing.swap !== undefined) expect(dressing.silly).toBe(undefined)
+      })
+      expect(dressing.outfit).toEqual({ hat: 'crown' })
+
+      const still = up()
+      const drawn = step(still, true, true)
+      expect([still.silly, isWell(drawn), isMoving(still)]).toEqual([undefined, true, false])
+    }
   }
 })
 
