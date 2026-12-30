@@ -6,6 +6,7 @@ import type { Everyone, Look } from '../types'
 import { CREWS } from './crews'
 import { test } from './patient'
 import { packOfTeam, packOfThing } from './packs'
+import { MARKETPLACE } from './stall'
 import { RACKS } from './window'
 
 const window = <S extends 'desktop' | 'terminal' | 'vscode' | 'mobile'>(surface: S, bodyColumns = 67, placement: 'dock' | 'widget' = 'dock') =>
@@ -113,6 +114,26 @@ test('everything there is has one card with its name and its own picture, for hi
   await go(ui, 'tab-crews')
   expect((await buttons(ui, 'crew')).map(labelOf)).toEqual(crews.filter(([id]) => packOfTeam(id) === 'extra').map(([, { name }]) => name))
   await ui.unmount()
+})
+
+test('a line leads to the marketplace, wherever there is something to pick, and only in the app', async ($, on) => {
+  engine(on)
+  const leads = async (ui: Pick<Mounted<'desktop', 'Pane'>, 'findAll'>): Promise<string[]> => (await ui.findAll({ type: 'Link' })).map(({ props }) => String(props.href))
+  const ui = await $.ui.mount(window('desktop'))
+  for (const tab of TABS) {
+    await go(ui, `tab-${tab}`)
+    expect(await leads(ui)).toEqual([MARKETPLACE])
+  }
+  await go(ui, 'side-animations')
+  expect(await leads(ui)).toEqual([MARKETPLACE])
+  await go(ui, 'side-settings')
+  expect(await leads(ui)).toEqual([])
+  await go(ui, 'side-cosmetics', 'tab-schedule')
+  expect(await leads(ui)).toEqual([])
+  await ui.unmount()
+  const inTerminal = await $.ui.mount(window('terminal'))
+  expect((await inTerminal.findAll({ type: 'Link' })).length).toBe(0)
+  await inTerminal.unmount()
 })
 
 test('a card puts a thing on, another in its place, and the same again takes it off', async ($, on) => {

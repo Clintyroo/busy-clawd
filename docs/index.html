@@ -134,7 +134,7 @@ main section{scroll-margin-top:0}.entry,:target{scroll-margin-top:14px}
 </head>
 <body>
 <a class="skip" href="#main">Skip to the list</a>
-<header><div class="wrap"><div class="words"><h1>Everything Clawd does</h1><p>He is a small pixel Clawd who stands on Claude Code’s message box and acts out what Claude is doing. Here is everything he does, what sets it off, how long it lasts and what stops it. The pictures are really him, drawn by his own code.</p><p class="fan">busy-clawd is fan-made. It isn’t from Anthropic, and Clawd belongs to them. You can get it at <a href="https://github.com/samyin999/busy-clawd">github.com/samyin999/busy-clawd</a>. This page is about version 3.0.0.</p></div></div></header>
+<header><div class="wrap"><div class="words"><h1>Everything Clawd does</h1><p>He is a small pixel Clawd who stands on Claude Code’s message box and acts out what Claude is doing. Here is everything he does, what sets it off, how long it lasts and what stops it. The pictures are really him, drawn by his own code.</p><p class="fan">busy-clawd is fan-made. It isn’t from Anthropic, and Clawd belongs to them. You can get it at <a href="https://github.com/samyin999/busy-clawd">github.com/samyin999/busy-clawd</a>. This page is about version 3.0.1.</p></div></div></header>
 <div class="wrap page">
 <div class="tools"><div class="find"><canvas data-s="hero" data-most="2" data-who="him" class="is-live" style="--w:96" role="img" aria-label="Clawd stands on the search box"></canvas><input id="q" type="search" placeholder="Search" aria-label="Search everything he does" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><kbd aria-hidden="true" title="Press / to search">/</kbd><button id="clear" type="button" hidden>Clear</button></div>
 <p class="count" id="count" role="status"></p>
@@ -995,7 +995,7 @@ main section{scroll-margin-top:0}.entry,:target{scroll-margin-top:14px}
 <article class="entry" id="quick" style="--pic:320px" data-find="time timing speed delay skip quick fast" data-short><div class="pics"><figure><div class="stage"><span class="says"></span><div><canvas data-s="quick" style="--w:96" role="img" aria-label="He goes straight from thinking to the last of four things"></canvas></div></div></figure><p class="note">After he has thought, four things begin within half a second. He goes straight to the last of them.</p></div>
 <div class="bars"><div><span>Each screen stays up for at least</span><span>1.5 seconds</span><i style="width:32.9%"></i></div><div><span>A thought stays up for at least</span><span>0.8 seconds</span><i style="width:17.6%"></i></div><div><span>Finishing the movement he is in: a hop, a key, a line</span><span>0.5 seconds at most</span><i style="width:11.0%"></i></div><div><span>Putting away an idle or a silly think</span><span>0.4 seconds</span><i style="width:8.8%"></i></div><div><span>The next screen sliding down over the last</span><span>0.2 seconds</span><i style="width:4.4%"></i></div><div><span>His thought bubble coming or going</span><span>0.2 seconds</span><i style="width:4.4%"></i></div><div><span>Ducking down, and popping up somewhere else</span><span>0.7 seconds</span><i style="width:15.4%"></i></div><div><span>Sitting on after an answer, in case you have already sent more</span><span>1 second</span><i style="width:22.0%"></i></div><div><span>Putting away a call or a letter</span><span>0.5 seconds</span><i style="width:10.2%"></i></div><div><span>The signal filling up, once he gets through</span><span>0.8 seconds</span><i style="width:17.6%"></i></div><div><span>Getting off the soft laptop, with work waiting</span><span>0.8 seconds at most</span><i style="width:18.1%"></i></div><div><span>Getting off it with nothing else to do, after a last press</span><span>1.1 to 4.6 seconds</span><i style="width:100.0%"></i></div></div></article></section>
 <p class="none" id="none" hidden>Nothing here has all of those words. Try fewer, or just one.</p>
-<footer>149 entries, made from the code of busy-clawd 3.0.0. Times are rounded to a tenth of a second. Fan-made, not from Anthropic. <a href="https://github.com/samyin999/busy-clawd">github.com/samyin999/busy-clawd</a></footer>
+<footer>149 entries, made from the code of busy-clawd 3.0.1. Times are rounded to a tenth of a second. Fan-made, not from Anthropic. <a href="https://github.com/samyin999/busy-clawd">github.com/samyin999/busy-clawd</a></footer>
 </main>
 </div>
 <script>
@@ -1024,11 +1024,30 @@ const HIS_IDLES = [...Mod.IDLES]
 Mod.hangUp(OWN.costumes)
 Mod.teach(OWN.animations)
 
+// ---- How long he only stands there ----
+/** Nobody watches a picture for that, so there are only so many frames of it before one telling and the next, and the first few of those come before he begins. */
+const [REST, BEFORE] = [14, 4]
+/** Once he has turned up it is a little longer, or he would be gone before anybody has seen him. */
+const HERE = 20
+/** From when to when there is something to see of what he does while he waits: he stands there for a while at either end of it. */
+const lively = ({ which, lasts }) => {
+  const at = t => String(Mod.frame('idle', 0, 0, undefined, undefined, 0, { which, t }))
+  let [from, to] = [0, lasts]
+  while (from + 1 < to && at(from + 1) === at(0)) from += 1
+  while (to - 1 > from && at(to - 1) === at(lasts)) to -= 1
+  return { from, to }
+}
+/** One of those, over and over. The next begins whether or not he was quite done: by then he only stood there. */
+const over = (which, { lasts }, still, room = 0) => {
+  const { from, to } = lively({ which, lasts })
+  return { room, from: { act: 'idle' }, loop: (to - from) * 3 + REST, on: { [BEFORE]: c => { c.live.idle = { which, t: from, free: room * Mod.HELPER_WIDTH } } }, still: BEFORE + Math.max(0, Math.round((still - from) * 3)) }
+}
+
 // ---- Turning up ----
 const arrivesAt = { climb: 0.5, drop: 0.9, switch: 0.35, lift: 0.55, wave: 0.62, spring: 0.3, sprout: 0.72, build: 0.4, parcel: 0.62 }
-Mod.ARRIVALS.forEach(({ id, lasts }, i) => { S[`arrive-${id}`] = { arrives: () => i, loop: lasts + 60, still: Math.round(lasts * (arrivesAt[id] ?? 0.6)) } })
+Mod.ARRIVALS.forEach(({ id, lasts }, i) => { S[`arrive-${id}`] = { arrives: () => i, loop: lasts + HERE, still: Math.round(lasts * (arrivesAt[id] ?? 0.6)) } })
 let lastWay
-S['arrive-any'] = { arrives: () => (lastWay = Mod.nextArrival(lastWay)), loop: 120, still: 90 }
+S['arrive-any'] = { arrives: () => { lastWay = Mod.nextArrival(lastWay); S['arrive-any'].loop = Mod.ARRIVALS[lastWay].lasts + HERE; return lastWay }, loop: 120, still: 60 }
 
 // ---- While Claude works ----
 S.ponder = { from: { act: 'ponder' }, still: 70 }
@@ -1041,9 +1060,9 @@ S.web = { from: { act: 'web', computer: 3 }, still: 90 }
 S.reply = { from: { act: 'reply', computer: 4 }, still: 100 }
 Mod.MOUSE.turns.forEach(({ id }, i) => { S[`mouse-${id}`] = { from: { act: 'mouse', mouse: i, computer: [3, 2, 4][i] ?? 0 }, still: 80 } })
 S['mouse-giant'] = { from: { act: 'mouse', mouse: at(Mod.MOUSE.turns, 'hand'), computer: 1 }, still: 80 }
-S.phone = { from: { act: 'idle' }, loop: 330, on: { 30: c => c.tell({ act: 'ponder', pings: c.n + 1 }), 150: say({ act: 'reply', computer: 0 }), 250: say('idle') }, still: 58 }
+S.phone = { from: { act: 'idle' }, loop: 268, on: { 30: c => c.tell({ act: 'ponder', pings: c.n + 1 }), 150: say({ act: 'reply', computer: 0 }), 250: say('idle') }, still: 58 }
 S.tools = { from: { act: 'command', computer: 3 }, loop: 540, on: { 110: say('read'), 220: say('web'), 330: say('code'), 440: say('reply'), 0: say('command') }, still: 140 }
-S.quick = { loop: 540, on: { 20: say({ act: 'ponder' }), 90: say({ act: 'command', computer: 2 }), 96: say({ act: 'think', task: 'command' }), 100: say('read'), 104: say('code'), 210: say({ act: 'think', task: 'code' }), 260: say('reply'), 350: say('done') }, still: 150 }
+S.quick = { loop: 470, on: { 20: say({ act: 'ponder' }), 90: say({ act: 'command', computer: 2 }), 96: say({ act: 'think', task: 'command' }), 100: say('read'), 104: say('code'), 210: say({ act: 'think', task: 'code' }), 260: say('reply'), 350: say('done') }, still: 150 }
 S.bars = { room: 3, from: { act: 'team', computer: 2, helpers: [0, 1, 2] }, set: l => l.helpers.forEach((h, i) => { h.age = [900, 260, 40][i] }), loop: 480, on: { 200: c => c.tell({ helpers: [c.n + 1, c.n + 2] }), 330: c => c.tell({ helpers: [c.n + 1, c.n + 2, c.n + 3] }) }, still: 60 }
 /** A large workflow from the first to the last, a few at a time once each has been counted. Then there is another. */
 const counted = [...[24, 60, 92, 122, 150, 176, 200, 222, 242, 260].map((on, i) => [on, i + 1]), [276, 12], [290, 15], [304, 19], [318, 24], [332, 30], [346, 37], [360, 44], [374, 50], [388, 55], [402, 59], [416, 62], [430, 64]]
@@ -1053,10 +1072,10 @@ const swarm = (way, computer, more = {}) => {
 }
 Mod.SWARM.turns.forEach(({ id }, i) => { S[`swarm-${id}`] = swarm(i, [2, 4][i] ?? 2) })
 S['term-swarm'] = swarm(0, 2, { style: 'blocks' })
-S.compact = { from: { act: 'idle' }, loop: 480, on: { 15: say('compact'), 330: say({ act: 'idle', isCompacted: true }) }, still: 95 }
+S.compact = { from: { act: 'idle' }, loop: 428, on: { 15: say('compact'), 330: say({ act: 'idle', isCompacted: true }) }, still: 95 }
 /** So that nobody has to watch him sit there for half a minute. */
 const soon = c => { c.live.since = Math.max(c.live.since, 295) }
-S['by-itself'] = { from: { act: 'idle', computer: 2, task: 'reply' }, loop: 540, on: { 30: say('think'), 100: say('read'), 210: say({ act: 'think', task: 'read' }), 260: say('reply'), 340: say({ act: 'pause', task: 'reply' }), 450: soon }, still: 150 }
+S['by-itself'] = { from: { act: 'idle', computer: 2, task: 'reply' }, loop: 480, on: { 30: say('think'), 100: say('read'), 210: say({ act: 'think', task: 'read' }), 260: say('reply'), 340: say({ act: 'pause', task: 'reply' }), 450: soon }, still: 150 }
 
 // ---- Silly thinks ----
 const sillyAt = { bonk: ['think', 2, 0.46], spin: ['ponder', 0, 0.2], juggle: ['ponder', 0, 0.5], tangle: ['think', 0, 0.5], blow: ['ponder', 0, 0.52], rain: ['think', 4, 0.5] }
@@ -1089,12 +1108,12 @@ S['plane-tiny'] = { room: 1, from: { act: 'reply', computer: 4, helpers: [0], ti
 const letter = (way, computer) => ({ from: { act: 'reply', computer }, loop: 330, on: { 25: c => { next(c, way); c.mail('out', undefined, { act: 'think' }) }, 190: say('reply') }, still: way === 'jelly' ? 55 : 57 })
 S['letter-out-jelly'] = letter('jelly', 3)
 S['letter-out-walk'] = letter('walk', 0)
-const comes = (way, computer) => ({ from: { act: 'idle' }, loop: 420, on: { 25: c => { next(c, way); c.mail('in', undefined, { act: 'think', computer }) }, 200: say('reply'), 330: say('idle') }, still: 130 })
+const comes = (way, computer) => ({ from: { act: 'idle' }, loop: 356, on: { 25: c => { next(c, way); c.mail('in', undefined, { act: 'think', computer }) }, 200: say('reply'), 330: say('idle') }, still: 130 })
 S['letter-in-jelly'] = comes('jelly', 4)
 S['letter-in-walk'] = comes('walk', 2)
 
 // ---- A command in the background ----
-const left = (how, what = 'shell') => ({ from: { act: 'idle' }, loop: 210, on: { 10: say({ [what]: 'running' }), 120: say({ [what]: how }) }, still: how === 'stopped' ? 129 : 142 })
+const left = (how, what = 'shell') => ({ from: { act: 'idle' }, loop: how === 'stopped' ? 158 : 173, on: { 10: say({ [what]: 'running' }), 120: say({ [what]: how }) }, still: how === 'stopped' ? 129 : 142 })
 S['left-on'] = { from: { act: 'idle', shell: 'running' }, loop: 420, on: { 90: say({ act: 'command', computer: 2 }), 230: say('idle') }, still: 60 }
 S['left-ok'] = left('completed')
 S['left-bad'] = left('failed')
@@ -1111,13 +1130,13 @@ S['monitor-dark'] = left('stopped', 'watch')
 
 // ---- The note on his forehead ----
 S.note = { from: { act: 'idle', note: true }, loop: 480, on: { 0: say({ note: true }), 60: say({ act: 'code', computer: 0 }), 200: say({ act: 'think', task: 'code' }), 280: say('done') }, still: 20 }
-const goesOff = again => ({ from: { act: 'idle', note: true, computer: 2, task: 'reply' }, loop: 390, on: { 0: say({ note: true }), 40: c => c.tell({ act: 'think', calls: c.n + 1, note: again }), 190: say('read'), 280: say({ act: 'pause', task: 'read' }), 310: soon }, still: 90 })
+const goesOff = again => ({ from: { act: 'idle', note: true, computer: 2, task: 'reply' }, loop: again ? 390 : 366, on: { 0: say({ note: true }), 40: c => c.tell({ act: 'think', calls: c.n + 1, note: again }), 190: say('read'), 280: say({ act: 'pause', task: 'read' }), 310: soon }, still: 90 })
 S['note-again'] = goesOff(true)
 S['note-last'] = goesOff(undefined)
 
 // ---- What is being tried out ----
 const ticks = (...ids) => Object.fromEntries(ids.map(id => [`trial/${id}`, true]))
-S.pile = { ticks: ticks('pile'), isFresh: true, from: { act: 'read', computer: 2, pile: 6 }, loop: 690, on: { 20: say({ pile: 12 }), 100: say('code'), 220: say('compact'), 560: say({ act: 'idle', isCompacted: true, pile: undefined }) }, still: 190 }
+S.pile = { ticks: ticks('pile'), isFresh: true, from: { act: 'read', computer: 2, pile: 6 }, loop: 660, on: { 20: say({ pile: 12 }), 100: say('code'), 220: say('compact'), 560: say({ act: 'idle', isCompacted: true, pile: undefined }) }, still: 190 }
 S.page = { ticks: ticks('page'), from: { act: 'command', computer: 3 }, loop: 240, on: { 60: c => c.tell({ written: c.n + 1 }) }, still: 78 }
 S['page-pile'] = { ticks: ticks('page', 'pile'), isFresh: true, from: { act: 'code', computer: 0, pile: 4 }, loop: 240, on: { 60: c => c.tell({ written: (c.doing.written ?? 0) + 1 }) }, still: 78 }
 S['red-line'] = { ticks: ticks('mishap'), from: { act: 'command', computer: 2 }, loop: 360, on: { 120: c => { c.live.trials.calm = 1e4; c.tell({ mishaps: c.n + 1 }) } }, still: 160 }
@@ -1125,14 +1144,14 @@ S.padlock = { ticks: ticks('lock'), from: { act: 'think', task: 'reply', compute
 S.blueprint = { ticks: ticks('plan'), from: { act: 'read', computer: 4, isPlanning: true }, loop: 600, on: { 0: say('read'), 240: say({ act: 'think', task: 'read' }), 420: say('code') }, still: 590 }
 
 // ---- How a response ends ----
-S.done = { from: { act: 'reply', computer: 2 }, loop: 330, on: { 0: say('reply'), 90: say('done') }, still: 156 }
-S.interrupted = { from: { act: 'command', computer: 3 }, loop: 330, on: { 0: say({ act: 'command', computer: 3 }), 90: say({ act: 'pause', task: 'command' }), 215: soon }, still: 130 }
-S.permission = { from: { act: 'command', computer: 0 }, loop: 300, on: { 0: say({ act: 'command', computer: 0, isToldNo: undefined }), 80: c => c.hide(), 115: c => c.show({ act: 'idle', task: 'command', isToldNo: true }) }, still: 200 }
+S.done = { from: { act: 'reply', computer: 2 }, loop: 230, on: { 0: say('reply'), 90: say('done') }, still: 156 }
+S.interrupted = { from: { act: 'command', computer: 3 }, loop: 270, on: { 0: say({ act: 'command', computer: 3 }), 90: say({ act: 'pause', task: 'command' }), 215: soon }, still: 130 }
+S.permission = { from: { act: 'command', computer: 0 }, loop: 165, on: { 0: say({ act: 'command', computer: 0, isToldNo: undefined }), 80: c => c.hide(), 115: c => c.show({ act: 'idle', task: 'command', isToldNo: true }) }, still: 140 }
 S['refused-desk'] = { from: { act: 'think', computer: 2 }, loop: 390, on: { 0: say('think'), 50: say('shielded'), 260: say('think'), 310: say('reply') }, still: 130 }
 S['refused-feet'] = { isFresh: true, from: { act: 'ponder', computer: 0 }, loop: 330, on: { 60: say('shielded') }, still: 180 }
 S.stuck = { from: { act: 'stuck', computer: 3 }, still: 70 }
 S.through = { from: { act: 'stuck', computer: 0 }, loop: 330, on: { 0: say('stuck'), 110: say({ act: 'think', task: 'reply' }), 190: say('reply') }, still: 126 }
-S.lost = { from: { act: 'stuck', computer: 4 }, loop: 330, on: { 0: say('stuck'), 90: say('lost'), 215: soon }, still: 130 }
+S.lost = { from: { act: 'stuck', computer: 4 }, loop: 270, on: { 0: say('stuck'), 90: say('lost'), 215: soon }, still: 130 }
 
 // ---- Out of usage ----
 /** A Wednesday, five past one: usage ran out two hours ago, and there is some again at five past four. */
@@ -1143,19 +1162,19 @@ const runsOut = (how, computer, isAtDesk) => ({ time: NOW, isFresh: true, from: 
 S.slouch = { ...runsOut('slump', 2, true), loop: 660, still: 420 }
 S['slouch-box'] = { ...runsOut('slump', 2, false), loop: 420, still: 300 }
 S.nightcap = { ...runsOut('nightcap', 0, true), loop: 640, still: 250 }
-S.bar = { time: NOW, from: { act: 'idle' }, loop: 600, on: { 0: c => { c.time = NOW }, 20: say(out('bar')), 390: rings }, still: 330 }
+S.bar = { time: NOW, from: { act: 'idle' }, loop: 512, on: { 0: c => { c.time = NOW }, 20: say(out('bar')), 390: rings }, still: 330 }
 S['usage-any'] = { time: NOW, isFresh: true, from: { act: 'reply', computer: 3 }, loop: 420, on: { 30: c => c.tell({ ...out(['slump', 'nightcap'][c.n % 2]), computer: 3 }) }, still: 300 }
 S['clock-time'] = { time: NOW, from: { ...out('slump'), computer: 0 }, still: 30 }
 S['clock-day'] = { time: NOW, from: out('nightcap', true, 71), still: 30 }
 S['clock-days'] = { time: NOW, from: out('slump', false, 160), still: 30 }
-S['usage-back'] = { time: NOW, isFresh: true, from: out('slump'), loop: 420, on: { 50: rings }, still: 75 }
+S['usage-back'] = { time: NOW, isFresh: true, from: out('slump'), loop: 352, on: { 50: rings }, still: 75 }
 
 // ---- Waiting ----
-const idle = (which, room) => c => { if (c.live.idle === undefined) c.live.idle = { which, t: 0, free: room * Mod.HELPER_WIDTH } }
 const idleAt = { around: 0.6, box: 0.3, tap: 0.55, sway: 0.4, hum: 0.55, wave: 0.5, sneeze: 0.52, peek: 0.36, turn: 0.12, bubble: 0.62, moonwalk: 0.9, trip: 0.33, leaf: 0.5 }
-HIS_IDLES.forEach(({ id, lasts, at: goes }, i) => { const room = goes ? 3 : 0; S[`idle-${id}`] = { room, from: { act: 'idle' }, loop: lasts * 3 + 75, on: { 20: idle(i, room) }, still: 20 + Math.round(lasts * 3 * (idleAt[id] ?? 0.45)) } })
-S['idle-any'] = { from: { act: 'idle' }, loop: 420, on: { 30: c => idle(at(Mod.IDLES, ['coffee', 'ball', 'butterfly', 'sweep', 'music', 'book'][c.n % 6]), 0)(c) }, still: 150 }
-S.asleep = { from: { act: 'idle' }, loop: 660, on: { 60: c => { c.live.wanted = 'sleep' }, 600: c => Mod.wake(c.live) }, still: 400 }
+HIS_IDLES.forEach((one, i) => { S[`idle-${one.id}`] = over(i, one, one.lasts * (idleAt[one.id] ?? 0.45), one.at ? 3 : 0) })
+const SOME = ['coffee', 'ball', 'butterfly', 'sweep', 'music', 'book'].map(id => S[`idle-${id}`])
+S['idle-any'] = { ...SOME[0], on: { 0: c => { S['idle-any'].loop = SOME[c.n % SOME.length].loop }, [BEFORE]: c => SOME[c.n % SOME.length].on[BEFORE](c) } }
+S.asleep = { from: { act: 'idle' }, loop: 618, on: { 20: c => { c.live.wanted = 'sleep' }, 600: c => Mod.wake(c.live) }, still: 400 }
 const slept = l => { l.scene = l.wanted = 'sleep'; l.aloft = 6; l.since = 60 }
 S.wake = { from: { act: 'idle' }, set: slept, loop: 420, on: { 100: say('ponder'), 190: say('idle'), 235: c => { c.live.wanted = 'sleep' } }, still: 40 }
 S.stand = { from: { act: 'idle' }, still: 10 }
@@ -1163,14 +1182,14 @@ S.blink = { room: 2, from: { act: 'think', task: 'reply', computer: 4, helpers: 
 
 // ---- Clicks ----
 const click = who => c => c.click(who)
-S['click-stand'] = { from: { act: 'idle' }, loop: 150, on: { 30: click('him') }, still: 56 }
+S['click-stand'] = { from: { act: 'idle' }, loop: 82, on: { 30: click('him') }, still: 56 }
 S['click-desk'] = { from: { act: 'reply', computer: 2 }, loop: 150, on: { 40: click('him') }, still: 62 }
-S['click-sleep'] = { from: { act: 'idle' }, set: slept, loop: 420, on: { 110: click('him'), 225: c => { c.live.wanted = 'sleep' } }, still: 146 }
+S['click-sleep'] = { from: { act: 'idle' }, set: slept, loop: 385, on: { 110: click('him'), 190: c => { c.live.wanted = 'sleep' } }, still: 146 }
 S['click-nap'] = { time: NOW, from: { ...out('slump'), computer: 0 }, loop: 180, on: { 60: click('him') }, still: 80 }
 S['click-cocoa'] = { time: NOW, from: out('nightcap'), loop: 180, on: { 60: click('him') }, still: 80 }
 S['click-mini'] = { room: 2, from: { act: 'code', computer: 0, helpers: [0, 1] }, loop: 165, on: { 40: click('mini') }, still: 66 }
 S['click-tiny'] = { room: 1, from: { act: 'team', computer: 2, helpers: [0], tiny: [{ id: 1, of: 0 }, { id: 2, of: 0 }] }, loop: 165, on: { 40: click('tiny') }, still: 66 }
-S['click-ignored'] = { from: { act: 'reply', computer: 2 }, loop: 300, on: { 0: say('reply'), 60: say('done'), 118: click('him') }, still: 120 }
+S['click-ignored'] = { from: { act: 'reply', computer: 2 }, loop: 200, on: { 0: say('reply'), 60: say('done'), 118: click('him') }, still: 120 }
 S['right-click'] = { from: { act: 'command', computer: 1 }, loop: 180, on: { 60: c => c.click('him', 'right') }, still: 64 }
 
 // ---- Clothes ----
@@ -1193,8 +1212,8 @@ S['place-three'] = place({ him: { hat: 'party' } }, 2)
 
 // ---- Somebody's own ----
 const mine = name => Object.fromEntries(['hat', 'clothes', 'accessory'].filter(slot => OWN.costumes[`own:${name}`]?.[slot]).map(slot => [slot, `own:${name}`]))
-S['own-costume'] = { from: { act: 'idle' }, loop: 420, on: { 40: c => c.wear({ him: mine('beekeeper') }), 150: say({ act: 'code', computer: 2 }), 300: say('idle'), 370: c => c.wear() }, still: 100 }
-S['own-animation'] = { from: { act: 'idle' }, loop: Mod.IDLES[at(Mod.IDLES, 'own:kite')].lasts * 3 + 75, on: { 20: c => idle(at(Mod.IDLES, 'own:kite'), 0)(c) }, still: 130 }
+S['own-costume'] = { from: { act: 'idle' }, loop: 385, on: { 40: c => c.wear({ him: mine('beekeeper') }), 150: say({ act: 'code', computer: 2 }), 300: say('idle'), 370: c => c.wear() }, still: 100 }
+{ const kite = at(Mod.IDLES, 'own:kite'); S['own-animation'] = over(kite, Mod.IDLES[kite], 37) }
 S['own-team'] = { room: 2, from: { act: 'reply', computer: 4, helpers: [0, 1] }, set: (l, c) => c.dress({ him: { hat: 'chef', clothes: 'apron' }, minis: [mine('muffin-1'), mine('muffin-2'), mine('muffin-1'), mine('muffin-2'), mine('muffin-1')] }), still: 60 }
 S['own-friend'] = { room: 1, from: { act: 'reply', computer: 3, helpers: [0] }, set: (l, c) => c.dress({ him: mine('beekeeper'), minis: Array(5).fill(mine('beekeeper')) }), still: 60 }
 
@@ -1203,7 +1222,7 @@ S.size = { large: 1.5, from: { act: 'reply', computer: 2 }, first: '100%', loop:
 
 // ---- When he isn't there, or holds still ----
 S.question = { from: { act: 'think', task: 'code', computer: 0 }, loop: 300, on: { 0: say({ act: 'think', task: 'code' }), 90: c => c.hide(), 200: c => c.show({ act: 'command', computer: 0 }) }, still: 20 }
-S.paused = { from: { act: 'idle' }, loop: 330, on: { 60: c => c.hide(), 150: c => c.show({ act: 'ponder' }, [0, 1, 5][c.n % 3]), 290: say('idle') }, still: 20 }
+S.paused = { from: { act: 'idle' }, loop: 268, on: { 30: c => c.hide(), 110: c => c.show({ act: 'ponder' }, [0, 1, 5][c.n % 3]), 250: say('idle') }, still: 20 }
 S.narrow = { room: 3, from: { act: 'reply', computer: 0, helpers: [0, 1, 2] }, loop: 420, on: { 60: c => c.fits(2), 130: c => c.fits(1), 200: c => c.fits(0), 300: c => c.fits(3) }, still: 20 }
 S.reduced = { isStill: true, from: { act: 'ponder' }, loop: 360, on: { 0: say('ponder'), 60: say({ act: 'command', computer: 2 }), 130: say('code'), 200: say('reply'), 270: say('done') }, still: 100 }
 S.movement = { isStill: true, from: { act: 'code', computer: 1 }, loop: 330, first: 'Follow the system', on: { 0: c => { c.still(true); c.say('Follow the system') }, 90: c => { c.still(false); c.say('Always') } }, still: 160 }

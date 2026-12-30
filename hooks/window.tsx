@@ -28,7 +28,7 @@ import { finder, sorted } from './search'
 import type { Finds } from './search'
 import { settingsNow } from './settings'
 import type { Settings } from './settings'
-import { asYours, drawStall, gone, isOwn, listStall, stallFor } from './stall'
+import { asYours, drawMarketplace, drawStall, gone, isOwn, listStall, stallFor } from './stall'
 import { styleHere, terminal } from './terminal'
 import { dressOver, scheduledNow } from './timetable'
 import { dress, sew, timesFitted, WARDROBE } from './wardrobe'
@@ -624,7 +624,7 @@ export function hangWardrobe(on: On): void {
       )
     }
 
-    const { Box, Button, Input, Svg, Text } = $.ui.resolve(e)
+    const { Box, Button, Input, Link, Svg, Text } = $.ui.resolve(e)
     if (e.props.placement === 'widget') {
       return (
         <Box flexDirection="column" alignItems="center">
@@ -762,6 +762,7 @@ export function hangWardrobe(on: On): void {
           {sides}
           {field}
           {drawStall({ Box, Button, Text }, own)}
+          {folds !== undefined && drawMarketplace({ Box, Link, Text })}
           {folds !== undefined && drawPlaybill({ Box, Button, Svg, Text }, { cardWidth, linesOf, columns, isNarrow }, folds)}
           {settings !== undefined && drawSettings({ Box, Button, Text }, settings, { columns, isNarrow })}
         </Box>
@@ -819,6 +820,7 @@ export function hangWardrobe(on: On): void {
           </Box>
         )}
         {drawStall({ Box, Button, Text }, own)}
+        {!isPlanning && drawMarketplace({ Box, Link, Text })}
         {isPlanning && drawPlanner({ Box, Button, Svg, Text }, { photoOf, cardWidth, linesOf, columns, isNarrow }, plans)}
         {!isPlanning && cards.length === 0 && (
           <Box justifyContent="center">
