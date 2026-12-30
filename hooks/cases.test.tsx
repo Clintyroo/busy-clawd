@@ -67,6 +67,9 @@ const hasCross = (parts: readonly Part[]): boolean => count(parts.filter(([, y])
 const hasCap = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color]) => w === 26 && h === 3 && color === '#f4f1ea')
 /** The little terminal's screen, and nothing else, is 19 by 15. */
 const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')
+/** Whether his own computer is there: only that has a part so wide. What he does while he waits is left out, as a thing of that may be as wide by itself. */
+const hasComputer = (live: Live, parts: readonly Part[], room = 0): boolean =>
+  (live.idle === undefined ? parts : frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: live.helpers, room }, dropOf(live), undefined, false, betweenOf(live))).some(([, , w]) => w >= 36)
 
 test('every frame of these cases stays inside his space and small enough to draw', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
@@ -328,7 +331,7 @@ test('a command still running keeps a little terminal on beside him, once he has
       scenes.add(live.scene)
       if (live.idle !== undefined) idles += 1
       // Never beside his own computer.
-      if (hasTerminal(parts)) expect(parts.some(([, , w]) => w >= 36)).toBe(false)
+      if (hasTerminal(parts)) expect(hasComputer(live, parts)).toBe(false)
     })
     expect([[...scenes], idles > 60, hasTerminal(play(1))]).toEqual([['reply', 'done', 'idle'], true, true])
     play(3000)
@@ -357,7 +360,7 @@ test('a command that ends while he is at his desk shows how it went once he is u
       if (!hasTerminal(parts)) return
       expect(isInside(parts, WIDTH)).toBe(true)
       // Never beside his own computer.
-      expect(parts.some(([, , w]) => w >= 36)).toBe(false)
+      expect(hasComputer(live, parts)).toBe(false)
       const its = parts.filter(([x]) => x > 74)
       seen += 1
       if (live.leftOn?.over === undefined) return
