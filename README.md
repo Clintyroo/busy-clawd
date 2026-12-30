@@ -160,7 +160,7 @@ Just ask Claude, and a few seconds later it is in his wardrobe:
 
 > make busy-clawd an animation in which he flies a kite
 
-Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and they have it too.
+Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and they have it too. Making one for others? Here is [what a good set lives up to](skills/make/SETS.md).
 
 ## In the terminal
 
@@ -287,6 +287,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/proof.ts` | the drawing and the picture that Claude gets of it |
 | `hooks/stall.tsx` | what the window says about it |
 | `skills/make/SKILL.md` | how Claude makes one |
+| `skills/make/SETS.md` | what a good set lives up to: light and dark, held or worn, and the checklist |
 | `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
 | `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |
