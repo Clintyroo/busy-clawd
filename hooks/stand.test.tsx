@@ -12,7 +12,7 @@ import type { Spot } from './stand'
 import { paint } from './pixels'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
-import { NO_PLACE, SENT_AWAY, STANDS } from './terminal'
+import { NO_PLACE, sentAwayFrom, STANDS } from './terminal'
 
 // Where along the message box he stands: at the right end unless something else was picked, and never outside of it.
 
@@ -102,7 +102,7 @@ test('picked in his wardrobe or typed, he moves at once, and it is kept', async 
   await ui.unmount()
   await him.unmount()
   await type($, 'off')
-  expect(await type($, 'left')).toBe(`${STANDS.left} ${SENT_AWAY}`)
+  expect(await type($, 'left')).toBe(`${STANDS.left} ${sentAwayFrom('the terminal')}`)
 })
 
 test('in the classic layout he goes all the way, and where he doesn’t come it says so', async ($, on) => {

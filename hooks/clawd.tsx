@@ -25,9 +25,31 @@ import { everyoneFrom } from './wardrobe'
 type View = { room: number; isOnRight?: boolean | undefined; style?: Style | undefined; isPlain?: boolean | undefined; rows?: number | undefined; isUp?: boolean | undefined; moves?: boolean | undefined }
 /** Whether he is to hold still, because less motion was asked for and nobody picked that he moves all the same. */
 const holdsStill = ({ isMotionReduced }: { readonly isMotionReduced: boolean }, { moves }: View): boolean => isMotionReduced && moves !== true
-type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: number; chosen?: Chosen; dials?: Dials }
+/** What was picked for him, wherever he is drawn. */
+type PickedForHim = { most?: number; everyone?: Everyone; chosen?: Chosen; dials?: Dials }
+/** All that a drawing of him is told, but for what goes with the place it is in. */
+export type Told = Doing & PickedForHim & { moves?: boolean; own?: string }
+type Props = Doing & View & PickedForHim & { arrives?: number }
 
-const draw = (live: Live, { room, isOnRight, style }: View, isStill: boolean): Part[] => {
+/** Takes in what he does now, and what was picked for him, where he is drawn already. */
+export const hearAll = (live: Live, doing: Doing, { everyone, most = MOST_HELPERS, chosen = {}, dials = {} }: PickedForHim): void => {
+  live.wants = everyoneFrom(everyone)
+  live.most = most
+  live.chosen = chosen
+  setDials(live, dials)
+  hear(live, doing)
+}
+/** A frame goes by for him, `part` of the way to his next tick. He only passes the time while he `isSeen`, and motion is welcome. */
+export const play = (live: Live, part: number, room: number, { isStill, isSeen, isOnRight }: { isStill: boolean; isSeen: boolean; isOnRight?: boolean | undefined }): void => {
+  // With minis to his right there is nowhere for him to wander off to.
+  if (part === 0) tick(live, isSeen && !isStill, isOnRight === true ? 0 : room)
+  deliver(live, room, isStill)
+  move(live, room, isStill)
+  step(live, isStill)
+}
+
+/** Everything there is to see of him right now. */
+export const draw = (live: Live, { room, isOnRight, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
   paint.isCoarsest = style === 'quarters'
   const shown = isStill && live.shown !== undefined ? { ...live.shown, t: live.shown.act === 'zeds' ? STILL_PAGE : stillPage(live.shown.act), ...(live.shown.red !== undefined && { red: STILL_RED }) } : live.shown
@@ -71,13 +93,12 @@ const lengthOf = (from: number, to: number, hair: number): number => short(short
 /** What was last drawn, and how it was looked at then. */
 type Drawn = { parts: Part[]; view: View }
 
-const Clawd: ClientModule<Props, Drawn> = ({ room, isOnRight, style, isPlain, rows, isUp, moves, most, everyone: kept, arrives, chosen, dials, ...doing }, surface) => {
+const Clawd: ClientModule<Props, Drawn> = ({ room, isOnRight, style, isPlain, rows, isUp, moves, most, everyone, arrives, chosen, dials, ...doing }, surface) => {
   const { Box, Text } = surface.elements
-  const everyone = everyoneFrom(kept)
   let mine = lives.get(surface)
 
   if (mine === undefined) {
-    const fresh: Life = { live: begin(doing, everyone, arrives, most, chosen, Date.now(), dials), view: { room, isOnRight, style, isPlain, rows, isUp, moves }, low: 0 }
+    const fresh: Life = { live: begin(doing, everyoneFrom(everyone), arrives, most, chosen, Date.now(), dials), view: { room, isOnRight, style, isPlain, rows, isUp, moves }, low: 0 }
     if (isUp === true && !holdsStill(surface, fresh.view)) fresh.low = HEIGHT
     const { live } = fresh
     mine = fresh
@@ -99,11 +120,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, isOnRight, style, isPlain, ro
       // For the clock he has while he is out of usage.
       live.now = Date.now()
       const isStill = holdsStill(surface, fresh.view)
-      // He only passes the time while there is someone to see it, and motion is welcome.
-      if (frames === 0) tick(live, surface.isWindowFocused && !isStill, fresh.view.isOnRight === true ? 0 : fresh.view.room)
-      deliver(live, fresh.view.room, isStill)
-      move(live, fresh.view.room, isStill)
-      step(live, isStill)
+      play(live, frames, fresh.view.room, { isOnRight: fresh.view.isOnRight, isStill, isSeen: surface.isWindowFocused })
       const { low } = fresh
       if (fresh.view.isUp !== undefined) fresh.low = isStill ? 0 : Math.max(0, Math.min(HEIGHT, low + (fresh.view.isUp ? -RISES : RISES)))
       else if (fresh.view.style !== undefined) {
@@ -141,11 +158,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, isOnRight, style, isPlain, ro
       ),
     )
   } else {
-    mine.live.wants = everyone
-    mine.live.most = most ?? MOST_HELPERS
-    mine.live.chosen = chosen ?? {}
-    setDials(mine.live, dials ?? {})
-    hear(mine.live, doing)
+    hearAll(mine.live, doing, { everyone, most, chosen, dials })
     if (moves === true && holdsStill(surface, mine.view)) goOnMoving(mine.live)
   }
 
