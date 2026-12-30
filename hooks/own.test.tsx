@@ -3,7 +3,7 @@ import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look } from '../types'
-import { actFrom, costumeFrom, hintsForAct, isOwn, isTeam, LASTS, ownId, packOf, wearableFrom } from './format'
+import { actFrom, costumeFrom, hintsForAct, hintsForCli, isOwn, isTeam, LASTS, ownId, packOf, wearableFrom } from './format'
 import type { Act, Costume, Team } from './format'
 import { CREWS } from './crews'
 import { IDLE, IDLES } from './idles'
@@ -12,9 +12,10 @@ import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './mo
 import type { Live } from './motion'
 import { handOver, hearOwn, lookAtOwn, ownFolder, ownFor, ownHere } from './own'
 import { test } from './patient'
+import { terminal } from './terminal'
 import { GREEN, HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
 import type { Part } from './pixels'
-import { lettersOf, sheetOf, sheetOfAct, sheetOfTeam } from './proof'
+import { lettersOf, momentsOf, png, sheetOfTeam, viewsOf } from './proof'
 import { teach } from './puppet'
 import { pickPlace, tickedOf } from './repertoire'
 import { CHEER, frame } from './scenes'
@@ -411,7 +412,7 @@ test('Claude is told how it looks, in letters and in a picture, and what could b
     const letters = lettersOf({ hat: 'own:hat' }, {})
     expect(new Set(letters.map(row => row.length)).size).toBe(1)
     expect([letters[0]?.includes('rrrr'), letters.some(row => row.includes('ii'))]).toEqual([true, true])
-    for (const sheet of [sheetOf({ hat: 'own:hood', clothes: 'own:suit' }), sheetOfAct('waiting', IDLES.length - 1), sheetOfAct('finished', CHEER.turns.length - 1)]) expect([sheet.startsWith('iVBORw0KGgo'), sheet.length < 40_000]).toEqual([true, true])
+    for (const sheet of [png(viewsOf({ hat: 'own:hood', clothes: 'own:suit' })), png(momentsOf('waiting', IDLES.length - 1)), png(momentsOf('finished', CHEER.turns.length - 1))]) expect([sheet.startsWith('iVBORw0KGgo'), sheet.length < 40_000]).toEqual([true, true])
     expect(hintsFor(costume({ clothes: { up: 10, picture: Array<string>(16).fill('k'.repeat(24)) } })).join()).toContain('so is what is on both sides of them')
     expect(hintsFor(costume({ hat: HOOD }))).toEqual([])
     expect(hintsForAct(act({ things: { far: { picture: ['rr'] } }, steps: [{ takes: 9, move: { far: [-20, 0] } }, { takes: 1, move: { far: [40, 0] } }] })).join()).toContain('looks like a jump')
@@ -613,12 +614,12 @@ test('there are only so many packs, and one that Claude writes into is told of w
   }
   for (const path of [...files.keys()].slice(4)) files.delete(path)
   expect(await writes('costumes/p01/two.json', { name: 'Two', hat: HAT })).toContain('busy-clawd has it, and nothing is wrong with it.')
-  expect(written).toEqual([`${MINE}\\pictures\\p01\\two.png`])
+  expect(written).toEqual([`${MINE}\\pictures\\desktop\\p01\\two.png`])
   expect(await writes('costumes/p01/gang.json', { name: 'Gang', team: { him: 'two', minis: ['one', 'nobody'] } })).toContain('there is no costume “nobody”, so mini 2 has nothing on')
   expect(await writes('costumes/p02/bad.json', { name: 'Bad' })).toContain('busy-clawd can’t use this file yet.')
   expect(await writes('costumes/bad.pack/fine.json', { name: 'Fine', hat: HAT })).toContain('its name may only have letters')
   expect(await writes('costumes/three.json', { name: 'Three', hat: HAT })).toContain('nothing is wrong with it')
-  expect(written.at(-1)).toBe(`${MINE}\\pictures\\three.png`)
+  expect(written.at(-1)).toBe(`${MINE}\\pictures\\desktop\\three.png`)
   expect([await writes('costumes/a/b/deep.json', {}), await writes('animations/a/deep.json', {})]).toEqual(['nobody looks', 'nobody looks'])
   files.clear()
   await lookAtOwn($)
@@ -704,4 +705,106 @@ test('only what is worn or ticked is handed over, a folder that can not be read 
   const before = looks()
   await lookAtOwn($)
   expect(looks()).toBe(before)
+})
+
+// ---- For the app and for a terminal ----
+
+const cliHat = (hat: object, more: object = {}): { is: Costume | Team } | { wrong: string } => wearableFrom(JSON.stringify({ name: 'It', hat, ...more }), 'cli')
+const WIZARD = { picture: ['........vv......', '......vvvv......', '......vvyyvv....', '....vvvvvvvv....', '....yyyyyyyy....', 'vvvvvvvvvvvvvvvv'] }
+test('a hat for a terminal is spelled in its dots, stands high, and fits its characters', () => {
+  const hat = got(cliHat(WIZARD)) as Costume
+  // A dot is two of his pixels wide and four high.
+  expect([hat.hat?.picture.length, hat.hat?.picture[0]?.length, hat.hat?.down, hintsForCli(hat)]).toEqual([24, 32, 0, []])
+  for (const picture of [['.......rrrrrrr', '.......WWWWWWW'], ['..oo.oo.oo..', '..oooooooo..'], ['....kkkkkkkk....', '....rrrrrrrr....', 'kkkkkkkkkkkkkkkk']]) expect(hintsForCli(got(cliHat({ picture })) as Costume)).toEqual([])
+  const crowded = hintsForCli(got(cliHat({ picture: ['rgrgrgrgrgrg'] })) as Costume).join()
+  expect([crowded.includes('Too many colors'), crowded.includes('rows 1 and 2, letters 1 and 2')]).toEqual([true, true])
+})
+test('it says what is wrong with one, and what goes into the other folder', () => {
+  expect(wrongIn(cliHat({ picture: ['rrr'] }))).toContain('has to be an even number')
+  expect(wrongIn(cliHat({ picture: Array<string>(7).fill('rr') }))).toContain('has 7 rows, and 6 is the most')
+  expect(wrongIn(cliHat({ picture: ['r'.repeat(20)] }))).toContain('is 20 wide')
+  expect(wrongIn(cliHat({ picture: ['rr'] }, { clothes: SUIT }))).toContain('in a terminal there are only hats, and no clothes. For the app this file goes into costumes-desktop')
+  expect(wrongIn(cliHat({ picture: ['rr'] }, { accessory: HELD }))).toContain('no accessories')
+  expect(wrongIn(wearableFrom('{ "name": "It" }', 'cli'))).toContain('it needs a hat')
+  const kite = (picture: string[], surface: 'desktop' | 'cli') => actFrom(JSON.stringify({ name: 'It', when: 'waiting', things: { kite: { picture } }, steps: [{ takes: 9, move: { kite: [20, 4] } }] }), surface)
+  expect([(got(kite(['rr'], 'cli')) as Act).things.kite?.picture, (got(kite(['rr'], 'desktop')) as Act).things.kite?.picture]).toEqual([['rrrr', 'rrrr', 'rrrr', 'rrrr'], ['rr']])
+  expect(wrongIn(kite(['r'.repeat(22)], 'cli'))).toContain('is 22 wide')
+})
+
+/** Where the folder is for `folderOnly`. */
+const THERE = 'C:\\Users\\me\\settings\\busy-clawd'
+const NOD = { name: 'Nods', when: 'waiting', steps: [{ takes: 5, dip: 2 }] }
+const FOUR = (at = FOLDER): Files =>
+  new Map([
+    [`${at}/costumes-desktop/Mine/wizard.json`, file({ name: 'Wizard', hat: HAT, clothes: SUIT })],
+    [`${at}/costumes-cli/Mine/wizard.json`, file({ name: 'Wizard in a terminal', hat: WIZARD })],
+    [`${at}/costumes-desktop/bee.json`, file({ name: 'Bee', clothes: SUIT })],
+    [`${at}/costumes-cli/cone.json`, file({ name: 'Cone', hat: { picture: ['....aaaa....', 'aaaaaaaaaaaa'] } })],
+    // From before there was a folder for each.
+    [`${at}/costumes/old.json`, file({ name: 'Old one', hat: HAT })],
+    [`${at}/costumes/Mine/older.json`, file({ name: 'Older one', hat: HAT })],
+    [`${at}/animations-desktop/nod.json`, file(NOD)],
+    [`${at}/animations-cli/bow.json`, file({ ...NOD, name: 'Bows' })],
+    [`${at}/animations/shrug.json`, file({ ...NOD, name: 'Shrugs' })],
+  ])
+const inTerminal = async (is: boolean, run: () => Promise<void>): Promise<void> => {
+  try {
+    terminal.isHere = is
+    await run()
+  } finally {
+    terminal.isHere = false
+    await lookAtOwn(folderOnly(new Map()).$)
+  }
+}
+test('the app has what is in the folders for the app and in the two old ones, and a terminal only what is in its own', async () => {
+  const { $ } = folderOnly(FOUR(THERE))
+  await inTerminal(false, async () => {
+    await lookAtOwn($)
+    const { costumes, acts, packs, at, broken } = ownHere()
+    expect([Object.keys(costumes).sort(), Object.keys(acts).sort(), broken]).toEqual([['own:bee', 'own:mine/older', 'own:mine/wizard', 'own:old'], ['own:nod', 'own:shrug'], []])
+    // A pack that is in both is one.
+    expect([packs.map(({ name }) => name).sort(), at]).toEqual([['Mine', 'Yours'], { costumes: `${THERE}\\costumes-desktop`, animations: `${THERE}\\animations-desktop` }])
+  })
+  await inTerminal(true, async () => {
+    await lookAtOwn($)
+    const { costumes, acts, broken } = ownHere()
+    expect([Object.keys(costumes).sort(), Object.keys(acts), broken]).toEqual([['own:cone', 'own:mine/wizard'], ['own:bow'], []])
+    // By the same name it is the same costume, as it is drawn there. What has no file there stays picked, and he goes without.
+    const him: Look = { hat: 'own:mine/wizard', clothes: 'own:mine/wizard' }
+    expect([costumes['own:mine/wizard']?.hat?.picture.length, (await ownFor($, worn(him), {})).everyone.him, everyoneFrom(worn(him)).him]).toEqual([24, { hat: 'own:mine/wizard' }, him])
+  })
+})
+test('whoever only has the old folders is told of those, and whoever has none of the new ones', async () => {
+  const old = folderOnly(new Map([[`${THERE}/costumes/old.json`, file({ name: 'Old one', hat: HAT })]]))
+  await inTerminal(false, async () => {
+    await lookAtOwn(old.$)
+    expect(ownHere().at).toEqual({ costumes: `${THERE}\\costumes`, animations: `${THERE}\\animations-desktop` })
+  })
+  await inTerminal(true, async () => {
+    await lookAtOwn(old.$)
+    expect([Object.keys(ownHere().costumes), ownHere().at.costumes]).toEqual([[], `${THERE}\\costumes-cli`])
+  })
+})
+test('Claude may write for the other place as well, and all that is here stays as it was', async () => {
+  const files = FOUR(THERE)
+  const { $ } = folderOnly(files)
+  const pictures: string[] = []
+  Object.assign($.fs, { write: async (path: string) => void pictures.push(path.slice(THERE.length + 1)) })
+  type Hook = ($: EngineInterface, e: object, next: (e: object) => unknown) => Promise<{ context?: string[] }>
+  const hooks = new Map<string, { which: { file_path?: RegExp }; hook: Hook }>()
+  hearOwn(((event: string, which: object, hook: Hook) => void hooks.set(event, { which, hook })) as unknown as On)
+  const { which, hook } = hooks.get('tool.call') ?? {}
+  const write = async (name: string): Promise<string> => {
+    const path = `${THERE}\\${name.replaceAll('/', '\\')}.json`
+    return which?.file_path?.test(path) === true ? ((await hook?.($, { file_path: path }, () => ({})))?.context?.join('\n') ?? '') : 'nobody looks'
+  }
+  await inTerminal(false, async () => {
+    const [here, there, act] = [await write('costumes-desktop/Mine/wizard'), await write('costumes-cli/Mine/wizard'), await write('animations-cli/bow')]
+    expect([here.includes('nothing is wrong'), here.includes('It is for')]).toEqual([true, false])
+    expect([there.includes('nothing is wrong'), there.includes('It is for a terminal, and this is the app'), there.includes('....vvvvvvvv....') || there.includes('vvvvvvvv'), act.includes('It is for a terminal')]).toEqual([true, true, true, true])
+    expect(pictures).toEqual(['pictures\\desktop\\Mine\\wizard.png', 'pictures\\cli\\Mine\\wizard.png', 'pictures\\cli\\bow.png'])
+    expect([WARDROBE.clothes['own:mine/wizard']?.name, Object.hasOwn(WARDROBE.hat, 'own:cone'), IDLES.some(({ id }) => id === 'own:nod'), IDLES.some(({ id }) => id === 'own:bow')]).toEqual(['Wizard', false, true, false])
+    files.set(`${THERE}/costumes-cli/odd.json`, file({ name: 'Odd', hat: { picture: ['rrr'] } }))
+    expect([await write('costumes-cli/odd'), await write('costumes-vscode/odd')]).toEqual(['busy-clawd can’t use this file yet. hat is 3 wide. That has to be an even number, or it isn’t in the middle of his head', 'nobody looks'])
+  })
 })

@@ -4,6 +4,7 @@ import { isOwn } from './format'
 import { plain } from './json'
 import { packNameOf } from './own'
 import type { KindOfFile, Own } from './own'
+import { terminal } from './terminal'
 
 /**
  * What the window says about what people made themselves: where the files go, with a button that makes that folder and copies its path, and
@@ -13,8 +14,8 @@ export { isOwn } from './format'
 
 /** Names from a file are only ever shown as text, and marked with the pack they are from wherever they are among others. */
 export const asYours = (id: string, name: string): string => (isOwn(id) ? `${name} (${packNameOf(id)})` : name)
-/** What somebody has on whose file isn't there any more. It is as if there was nothing in that slot, so it had better be said. */
-export const gone = (id: string): string => `${plain(id.slice(id.indexOf(':') + 1))}, whose file is gone`
+/** What somebody has on that has no file here: it is gone, or it was picked in the other place. It is as if there was nothing in that slot, so it had better be said. */
+export const gone = (id: string): string => `${plain(id.slice(id.indexOf(':') + 1))}, which has no file in ${terminal.isHere ? 'costumes-cli' : 'costumes-desktop'}`
 /** What is one's own hangs in front, where it is found. */
 export const yoursFirst = <T,>(all: readonly (readonly [id: string, T])[]): readonly (readonly [id: string, T])[] => [...all.filter(([id]) => isOwn(id)), ...all.filter(([id]) => !isOwn(id))]
 
@@ -24,7 +25,7 @@ const MOST_SHOWN = 4
 
 /** What there is in a new folder, so that it isn't an empty one, and says what it is for. Nothing but `.json` is ever read. */
 const HOW: Readonly<Record<KindOfFile, string>> = {
-  costumes: `Put costumes for busy-clawd in this folder. Each is one file that ends in .json, and he has it within a few seconds.
+  costumes: `Put costumes for the desktop app in this folder. Those for a terminal go in costumes-cli. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code: "make busy-clawd a costume of a beekeeper". To give one to a friend, send the file.
 A folder in here is a pack, and goes by the folder's name in the wardrobe. A friend's pack goes in here just as it is.
@@ -45,7 +46,7 @@ By hand: a letter for each of his pixels, a dot for none. Save this as party.jso
   }
 }
 `,
-  animations: `Put animations for busy-clawd in this folder. Each is one file that ends in .json, and he has it within a few seconds.
+  animations: `Put animations for the desktop app in this folder. Those for a terminal go in animations-cli. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code: "make busy-clawd an animation in which he flies a kite". To give one to a friend, send the file.
 By hand: each step says how he is at its end, and "takes" how long he has for it, in tenths of a second. Save this as nod.json:
@@ -59,21 +60,54 @@ By hand: each step says how he is at its end, and "takes" how long he has for it
 }
 `,
 }
+/** And in one for a terminal. */
+const HOW_CLI: Readonly<Record<KindOfFile, string>> = {
+  costumes: `Put hats for a terminal in this folder. Costumes for the desktop app go in costumes-desktop. Each is one file that ends in .json, and he has it within a few seconds.
+
+The easiest way is to ask Claude Code in a terminal: "make busy-clawd a pirate hat". To give one to a friend, send the file.
+A folder in here is a pack, and goes by the folder's name in the wardrobe. A file with the same name in both folders is the same costume, drawn for each.
+By hand: a letter for each dot of the terminal, a dot for none. His head is 12 dots wide. Save this as party.json, and it is under Hats:
+
+{
+  "name": "Paper hat",
+  "hat": {
+    "picture": [
+      "....bbbb....",
+      "..bbbbbbbb..",
+      "bbbbbbbbbbbb"
+    ]
+  }
+}
+`,
+  animations: `Put animations for a terminal in this folder. Those for the desktop app go in animations-desktop. Each is one file that ends in .json, and he has it within a few seconds.
+
+The easiest way is to ask Claude Code in a terminal: "make busy-clawd an animation in which he waves". To give one to a friend, send the file.
+By hand: each step says how he is at its end, and "takes" how long he has for it, in tenths of a second. Save this as wave.json:
+
+{
+  "name": "Waves",
+  "when": "waiting",
+  "steps": [
+    { "repeat": 2, "steps": [{ "takes": 4, "arms": [0, 8] }, { "takes": 4, "arms": [0, 0] }] }
+  ]
+}
+`,
+}
 /** Makes the folder, if it isn't there, and copies where it is. A pack is there already, and nothing is put in it. */
 async function copyPath($: EngineInterface, kind: KindOfFile, path: string, surface: RenderSurface, isPack: boolean): Promise<void> {
   const how = `${path}/how to.txt`
   const isThere = isPack || (await $.fs.exists(how).catch(() => true))
-  if (!isThere) await $.fs.write(how, HOW[kind]).catch(() => undefined)
+  if (!isThere) await $.fs.write(how, (terminal.isHere ? HOW_CLI : HOW)[kind]).catch(() => undefined)
   const { isCopied } = await $.ui.copy({ text: path, surface }).catch(() => ({ isCopied: false }))
   $.ui.toast(isCopied ? 'The path of your folder is copied' : `Your folder is ${path}`)
 }
 /** What there is to say on this page, or nothing on one that has nothing to do with it. `shown` is the pack that is showing there, or `null` for what he comes with. */
-export function stallFor($: EngineInterface, { folder, packs, costumes, teams, acts, broken }: Own, page: KindOfFile | 'teams' | undefined, shown: string | null, surface: RenderSurface): Stall | undefined {
+export function stallFor($: EngineInterface, { folder, at, packs, costumes, teams, acts, broken }: Own, page: KindOfFile | 'teams' | undefined, shown: string | null, surface: RenderSurface): Stall | undefined {
   // Beside the teams there is nothing to say to whoever has none of their own.
   if (page === undefined || folder === '' || (page === 'teams' && Object.keys(teams).length === 0 && !broken.some(one => one.kind === 'costumes'))) return undefined
   const kind = page === 'teams' ? 'costumes' : page
   const pack = kind === 'costumes' ? packs.find(({ id }) => id === shown && id !== '') : undefined
-  const path = [folder, kind, ...(pack === undefined ? [] : [pack.name])].join(folder.includes('\\') ? '\\' : '/')
+  const path = pack?.at ?? at[kind]
   const its = broken.filter(one => one.kind === kind).map(({ file, says, isThere }) => (isThere === true ? `${file}: ${says}` : `${file} is left out: ${says}`))
   const isAny = Object.keys(kind === 'costumes' ? { ...costumes, ...teams } : acts).length > 0
 

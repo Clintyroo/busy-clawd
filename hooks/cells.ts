@@ -300,3 +300,20 @@ export const cells = (parts: readonly Part[], room: number, style: Style, isPlai
     return runs
   })
 }
+/** What there is to see of these rows, as rectangles again: each dot is two of his pixels wide and high, and all of it is where it was before. */
+export const boxesOf = (rows: readonly (readonly Run[])[], room: number): Part[] => {
+  const boxes: Part[] = []
+  rows.forEach((row, j) => {
+    let left = -marginFor(room)
+    row.map(inked).forEach(({ text, color, backgroundColor }) =>
+      [...text].forEach(one => {
+        if (backgroundColor !== undefined) boxes.push([left, j * DOWN, ACROSS, DOWN, backgroundColor])
+        const mask = BLOCKS.indexOf(one)
+        BITS.filter(i => ((mask >> i) & 1) === 1).forEach(i => boxes.push([left + (i & 1) * 2, j * DOWN + (i >> 1) * 2, 2, 2, color ?? PALE]))
+        left += ACROSS
+      }),
+    )
+  })
+
+  return boxes
+}
