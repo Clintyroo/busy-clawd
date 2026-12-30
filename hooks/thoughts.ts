@@ -87,7 +87,7 @@ export type Silly = Turn & {
   isAtDesk?: true
   /** The working words of Claude Code that go with it, as the terminal shows them. The desktop app has none. */
   words?: RegExp
-  /** One that somebody made in a file. It draws all of him itself, on his feet, so he only does it while he has no desk. */
+  /** One that somebody made in a file. It draws all of him itself, on his feet, so from his desk he gets up for it, and only if it goes with the working word. */
   plays?: (t: number) => void
   pose: (t: number) => Daft
   /** How far he has let go of whatever he holds, from 0 to 1, if he needs both his hands. */
@@ -425,13 +425,9 @@ const rains: Silly = {
 export const SILLIES: readonly Silly[] = [bonks, spins, juggles, tangles, blows, rains]
 export const SILLY: Kind<Silly> = { id: 'silly', title: 'Lost in thought', when: 'Now and then, in a long think', mayBeNone: true, without: 'He only thinks.', turns: SILLIES }
 
-/**
- * Which of those that are ticked to do for a working word, by its place in the list: the one that goes with it, if he can do
- * that where he is, or else any that he can. Without a word, as in the desktop app, it is any as well.
- */
 // ---- What he does while he waits, done in thought ----
 
-/** The working words that something he does while he waits goes with, by its id. With such a word he does it in thought too, on his feet. */
+/** The working words that something he does while he waits goes with, by its id. With such a word he does it in thought too, and gets up from his desk for it. */
 const WORDED = new Map<string, RegExp>()
 export const alsoInThought = (id: string, words: readonly string[]): void => void WORDED.set(id, new RegExp(`^(${words.map(word => word.replace(/[^\p{L}]/gu, '.')).join('|')})$`, 'iu'))
 const waitingAt = (which: number): Pastime | undefined => {
@@ -460,12 +456,18 @@ export const isSillyTicked = (which: number, chosen: Chosen): boolean => {
   return one !== undefined ? isTicked(SILLY, one, chosen) : waits !== undefined && isTicked(IDLE, waits, chosen)
 }
 
+/**
+ * Which of those that are ticked to do for a working word, by its number: the one that goes with it, if he can do that where he
+ * is, or else any that he can. Without a word, as in the desktop app, it is any as well. But he only gets up from his desk for
+ * one that goes with the word.
+ */
 export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random): number | undefined => {
-  const can = (one: Silly): boolean => (act === 'think' ? one.plays === undefined : one.isAtDesk !== true)
+  const can = (one: Silly): boolean => act === 'think' || one.isAtDesk !== true
+  const staysThere = (one: Silly): boolean => act !== 'think' || one.plays === undefined
   const named = SILLIES.find(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
-  const waits = named === undefined && act === 'ponder' ? IDLES.findIndex(one => one.isGone !== true && WORDED.get(one.id)?.test(word) === true && isTicked(IDLE, one, chosen)) : -1
+  const waits = named === undefined ? IDLES.findIndex(one => one.isGone !== true && WORDED.get(one.id)?.test(word) === true && isTicked(IDLE, one, chosen)) : -1
   if (waits >= 0) return -1 - waits
-  const one = named ?? choose(SILLY, chosen, undefined, can, random)
+  const one = named ?? choose(SILLY, chosen, undefined, one => can(one) && staysThere(one), random)
 
   return one && SILLIES.indexOf(one)
 }

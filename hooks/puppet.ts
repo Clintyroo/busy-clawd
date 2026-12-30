@@ -201,8 +201,8 @@ export const teach = (acts: Readonly<Record<string, Act>>, isKept = false): void
 const OUR = 'ours:'
 export const isOurs = (id: string): boolean => id.startsWith(OUR)
 /**
- * Has him do the animations from `animations/` as his own. One for waiting he also does in thought, on his feet, when the working
- * word is the one it is named for: it is in the one list, where he waits, and is ticked there for both. They come after what he
+ * Has him do the animations from `animations/` as his own. One for waiting he also does in thought, when the working word is the
+ * one it is named for, and gets up from his desk for it: it is in the one list, where he waits, and is ticked there for both. They come after what he
  * always could and before what somebody made themselves, in his hooks and in his drawing alike, as both know each of them by its
  * place in the list.
  */

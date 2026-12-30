@@ -145,16 +145,16 @@ test('he does a silly think only if it is ticked, also if it is unticked before 
     expect([one.id, another.live.silly]).toEqual([one.id, undefined])
   })
 })
-test('what he does while he waits he does in thought as well when its word comes, on his feet and if it is ticked where he waits', () => {
+test('what he does while he waits he does in thought as well when its word comes, on his feet or up from his desk, if it is ticked where he waits', () => {
   const which = sillyFor('ponder', 'Baking', {})
   expect(which).toBe(-1 - IDLE.turns.findIndex(({ id }) => id === 'ours:baking'))
-  const doesIt = film({ act: 'ponder', silly: which }, {})
-  doesIt.play(180)
-  expect(doesIt.live.silly?.which).toBe(which)
-  doesIt.play(600)
-  expect(doesIt.live.silly).toBe(undefined)
-  for (const [act, chosen] of [['ponder', flip(IDLE, turnOf(IDLE, 'ours:baking'), {})], ['think', {}]] as const) {
-    const another = film({ act, silly: which }, chosen)
+  for (const act of ['ponder', 'think'] as const) {
+    const doesIt = film({ act, silly: which }, {})
+    doesIt.play(180)
+    expect([act, doesIt.live.silly?.which]).toEqual([act, which])
+    doesIt.play(600)
+    expect([act, doesIt.live.silly]).toEqual([act, undefined])
+    const another = film({ act, silly: which }, flip(IDLE, turnOf(IDLE, 'ours:baking'), {}))
     another.play(300)
     expect([act, another.live.silly]).toEqual([act, undefined])
   }
