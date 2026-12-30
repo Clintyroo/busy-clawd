@@ -3,6 +3,7 @@ import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { cells, columnsFor } from './cells'
+import { play } from './clawd'
 import { greet, press, step, typing } from './clicks'
 import { flying } from './mail'
 import { begin } from './motion'
@@ -203,4 +204,17 @@ test('a mini to his right that is clicked waves, and nobody else does', () => {
   const zones = (parts: Part[]): string[] => [[0, WIDTH], [WIDTH, WIDTH + HELPER_WIDTH], [WIDTH + HELPER_WIDTH, WIDTH + 2 * HELPER_WIDTH]].map(([from = 0, to = 0]) => JSON.stringify(parts.filter(([x]) => x >= from && x < to)))
   const rest = zones(after())
   for (const clicked of [0, 1]) expect(zones(after(clicked)).map((zone, i) => zone !== rest[i])).toEqual([false, clicked === 0, clicked === 1])
+})
+
+test('with their place to his right he stays in his own, whatever comes to his mind', () => {
+  const goes = (isOnRight: boolean): Set<number> => {
+    const live = begin({ act: 'idle', task: null, computer: 0, helpers: [], born: 0 }, undefined as never, undefined, undefined, undefined, 0, { idle: 20, first: 1 })
+    const free = new Set<number>()
+    for (let i = 0; i < 6000; i++) {
+      play(live, i % 3, 5, { isStill: false, isSeen: true, isOnRight })
+      if (live.idle !== undefined) free.add(live.idle.free ?? 0)
+    }
+    return free
+  }
+  expect([[...goes(true)], [...goes(false)]]).toEqual([[0], [5 * HELPER_WIDTH]])
 })

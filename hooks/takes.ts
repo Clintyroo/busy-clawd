@@ -25,7 +25,7 @@ const STANDS = 30
 
 /** What he is filmed with: what any drawing of him is given, and how many helpers there is room for. */
 type Cast = Told & { room: number }
-/** A film of him, from when on it plays and for how many milliseconds, and how he was at each tick of it, with how it leaves him at last. */
+/** A film of him, from when on it plays and for how many milliseconds, and how he was right before each tick of it, with how it leaves him at last. */
 type Take = { key: string; cast: Cast; source: string; since: number; lasts: number; states: readonly Live[] }
 
 /** How many films there were so far. */
@@ -40,9 +40,9 @@ const shoot = (live: Live, { room, moves }: Cast, most = fits): Pick<Take, 'sour
   let same = 0
   while (frames.length < LONGEST && (pictures.size < most || frames.length < SHORTEST)) {
     const part = frames.length % FRAMES_PER_TICK
+    if (part === 0) states.push(structuredClone(live))
     live.now += FRAME_MS
     play(live, part, room, { isStill: false, isSeen: true })
-    if (part === 0) states.push(structuredClone(live))
     const parts = draw(live, { room }, false)
     const picture = JSON.stringify(parts)
     same = picture === last ? same + 1 : 0
@@ -53,10 +53,13 @@ const shoot = (live: Live, { room, moves }: Cast, most = fits): Pick<Take, 'sour
     frames.push(parts)
     if (pictures.size > 1 && same >= STANDS) break
   }
+  // It ends where a tick does, as the next one begins with a tick: anything in between would be left out.
+  const whole = Math.floor(frames.length / FRAMES_PER_TICK) * FRAMES_PER_TICK
+  let long = whole
+  if (states.length === long / FRAMES_PER_TICK) states.push(live)
   // For whoever asked for less motion, who only ever sees this one.
   const still = draw(live, { room }, true)
   const view: View = [0, 0, WIDTH + room * HELPER_WIDTH, HEIGHT]
-  let long = frames.length
   const film = () => filmOf(at => frames[at] ?? still, { moments: [...frames.keys()].slice(0, long), rests: 0, still: -1, pace: 1000 / FRAME_MS, take: (takes += 1) }, view)
   let made = pictures.size === 1 ? heldOf(frames[0] ?? still, still, view) : film()
   // With helpers there is much more to each picture. Then it ends sooner, at a tick, and the next one goes on from there.
@@ -64,16 +67,16 @@ const shoot = (live: Live, { room, moves }: Cast, most = fits): Pick<Take, 'sour
     long = Math.max(1, Math.floor((0.9 * long * MOST) / made.plays.length / FRAMES_PER_TICK)) * FRAMES_PER_TICK
     made = film()
   }
-  if (most > FIRST_PICTURES) fits = Math.max(FIRST_PICTURES, long < frames.length ? Math.floor((pictures.size * long) / frames.length) : Math.min(MOST_PICTURES, fits + 5))
+  if (most > FIRST_PICTURES) fits = Math.max(FIRST_PICTURES, long < whole ? Math.floor((pictures.size * long) / whole) : Math.min(MOST_PICTURES, fits + 5))
   const { plays, always } = made
 
-  return { source: moves === true ? always : plays, lasts: long * FRAME_MS, states: long < frames.length ? states.slice(0, long / FRAMES_PER_TICK + 1) : [...states, live] }
+  return { source: moves === true ? always : plays, lasts: long * FRAME_MS, states: states.slice(0, long / FRAMES_PER_TICK + 1) }
 }
 
 let take: Take | undefined
 /** The one after it, made while that still plays, so that he doesn't stand still until it is there. */
 let next: Take | undefined
-/** How he is at this moment of a take, or at the end of it once it is over. */
+/** How he is at this moment of a take, as the tick began that it is in, or at the end of it once it is over. */
 const stateAt = ({ since, states }: Take, now: number): Live | undefined => states[Math.min(states.length - 1, Math.max(0, Math.floor((now - since) / (FRAME_MS * FRAMES_PER_TICK))))]
 
 /**

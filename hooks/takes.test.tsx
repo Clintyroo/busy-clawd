@@ -78,6 +78,47 @@ test('standing still he is a picture that does not play, until he moves again', 
   }
 })
 
+test('once he stands still a film is soon over, as VS Code goes on painting it until then', () => {
+  let at = later()
+  for (const end = at + 120_000; at < end; ) {
+    const { source, due } = filmFor({ ...IDLE, room: 0 }, at)
+    const lasts = Number(/animation:a\d+ ([\d.]+)s/.exec(source)?.[1] ?? 0) * 1000
+    const moves = [...source.matchAll(/([\d.]+)%\{transform/g)].map(([, part]) => (Number(part) / 100) * lasts).filter(one => one < lasts)
+    if (lasts > 0) expect(lasts - Math.max(...moves) < 1200).toBe(true)
+    at += due
+  }
+})
+
+test('to whoever asked for less motion he simply stands there between two films, also as he is about to move', () => {
+  let at = later()
+  // Without his idles, in the middle of which he may hold still as well. And he has work first, or he may have waited for so long by now that he sleeps.
+  for (let i = 0; i < 6; i++) at += filmFor({ ...REPLY, room: 0 }, at).due
+  let many = 0
+  for (const end = at + 120_000; at < end; ) {
+    const { source, due } = filmFor({ ...IDLE, room: 0, chosen: { 'idle/*': false } }, at)
+    const [, usual, calm] = /<g class="a">(.*)<\/g><g class="b">(.*)<\/g>/.exec(source) ?? []
+    if (calm !== undefined) {
+      many += 1
+      expect(calm).toBe(usual)
+    }
+    at += due
+  }
+  expect(many > 3).toBe(true)
+})
+
+test('no two films go by the same name, or the second would be taken for the first and not begin', () => {
+  let at = later()
+  const names = Array.from({ length: 12 }, (_, i) => {
+    const { source, due } = filmFor({ ...REPLY, act: i % 4 === 0 ? 'code' : 'reply', room: 0 }, at)
+    if (i % 2 === 0) filmAhead()
+    at += due
+    const [, name, plays] = /@keyframes (\w+)\{.*g\{animation:(\w+) /.exec(source) ?? []
+    expect(plays).toBe(name)
+    return name
+  }).filter(name => name !== undefined)
+  expect([names.length > 8, new Set(names).size]).toEqual([true, names.length])
+})
+
 test('a take plays once and stays as it ends, as the next one may be a little late', () => {
   filmFor({ ...IDLE, room: 0 }, later())
   const { source } = filmFor({ ...REPLY, room: 0 }, now + 1000)
