@@ -148,7 +148,7 @@ claude plugin update busy-clawd
 
 **Right-click him, or type `/clawd`.**
 
-- **Cosmetics:** 23 teams, and about 150 hats, clothes and accessories to mix yourself. They can change by the clock, or with the folder you are in.
+- **Cosmetics:** 23 teams, and about 150 hats, clothes and accessories to mix yourself, in the desktop app. They can change by the clock, or with the folder you are in.
 - **Animations:** tick the ones you like.
 - **Settings:** his size, how often he does things, how many minis he has and more.
 
@@ -170,6 +170,7 @@ Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and the
 - **In the way?** `/clawd off` sends him away, and `/clawd on` brings him back.
 - **Rather somewhere else?** `/clawd left`, `/clawd center` and `/clawd right` move him. In the desktop app he stays on the right. Minis sit on his left, or on his right after `/clawd left`. In the fullscreen layout, left and center take six rows above the message box if the window is at least 24 rows high, because beside it nothing gets further than 40 columns from the right end.
 - **Looks odd?** Type `/clawd` and change **Look in the terminal** under **Settings**.
+- **What he wears there** is from a short list of its own: a Santa hat, a wizard's hat, a top hat or a crown, for him and for each mini. What you picked in the desktop app stays there.
 
 ## Good to know
 
@@ -305,6 +306,8 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/spent.ts`, `nap.ts`, `bar.ts`, `usage.ts` | out of usage: the three things he does, the clock, and waking up |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |
 | `hooks/cells.ts` | turns a frame into characters for the terminal |
+| `hooks/caps.ts` | what there is to wear in a terminal, and what each has to live up to |
+| `hooks/hatstand.ts` | what everyone has on there |
 | `hooks/terminal.ts` | which look goes with which terminal |
 | `hooks/perch.ts` | what he stands on there |
 | `hooks/classic.ts` | when he comes to its classic layout, and when he is gone |

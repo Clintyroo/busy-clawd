@@ -10,6 +10,7 @@ import { sizeOf } from './dials'
 import { arrives } from './entrance'
 import { nameOf, stageNow } from './falls'
 import { fullscreenNow } from './fullscreen'
+import { wornInTerminal } from './hatstand'
 import { doingNow } from './head'
 import { seeWhatHeDoes } from './lookups'
 import { movementNow } from './movement'
@@ -63,7 +64,7 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   if (fits === undefined || rows === undefined) return undefined
   const { right, room, isOnRight } = spotOf(side, { columns: floatColumns, his: columnsFor(0), mini: HELPER_WIDTH / ACROSS, room: fits, least: FROM_RIGHT })
   const doing = await doingNow($)
-  const [worn, movement] = await Promise.all([wornNow($), movementNow($)])
+  const [worn, movement] = await Promise.all([isTerminal ? wornInTerminal($) : wornNow($), movementNow($)])
   const most = await companyNow($)
   const chosen = await chosenNow($)
   const dressed = await ownFor($, worn, chosen)
@@ -100,7 +101,7 @@ export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePromp
   if (fits === undefined || e.props.maxRows < ROWS) return undefined
   const { Box, Client } = $.ui.resolve(e)
   const doing = await doingNow($)
-  const [worn, movement, most, chosen, dials] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($), dialsNow($)])
+  const [worn, movement, most, chosen, dials] = await Promise.all([wornInTerminal($), movementNow($), companyNow($), chosenNow($), dialsNow($)])
   const dressed = await ownFor($, worn, chosen)
   const { right, room, isOnRight } = spotOf(side, { columns: e.props.bodyColumns, his: columnsFor(0), mini: HELPER_WIDTH / ACROSS, room: fits, least: 0 })
   const columns = columnsFor(room)

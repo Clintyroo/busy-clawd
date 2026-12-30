@@ -5,6 +5,7 @@ import { choose, chosenHere } from './choices'
 import { classicNow, keepClassic } from './classic'
 import { favouritesNow, pickedNow, saveLook, wearOn } from './closet'
 import { companyNow } from './company'
+import { wornInTerminal } from './hatstand'
 import { holds, keeper, oneOf } from './keeper'
 import type { Access } from './keeper'
 import { test } from './patient'
@@ -89,25 +90,40 @@ test('nothing that was picked just before a reload is lost, whatever it is, thou
     style: 'quarters',
     classic: 'on',
     choices: { 'idle/wave': false, 'idle/coffee': false },
-    outfit: HAT,
-    favourites: [HAT, SUIT],
-    unkept: { worn: HAT, changes: [{ is: 'saved', everyone: HAT }] },
-    waiting: { company: [1, 0], movement: ['always'], style: ['quarters'], classic: ['on'], choices: [{ became: { 'idle/coffee': false, 'idle/tap': null } }] },
+    terminalOutfit: HAT,
+    waiting: { company: [1, 0], movement: ['always'], style: ['quarters'], classic: ['on'], terminalOutfit: [HAT], choices: [{ became: { 'idle/coffee': false, 'idle/tap': null } }] },
   }
   // Another session has changed the ticks since.
-  const store = { company: 5, movement: 'system', style: 'auto', choices: { 'idle/tap': false, 'done/*': false }, outfit: SUIT, favourites: [SUIT] }
+  const store = { company: 5, movement: 'system', style: 'auto', choices: { 'idle/tap': false, 'done/*': false }, outfit: SUIT, terminalOutfit: NOBODY }
   const held = (all: object): State => new Map(Object.entries(all).map(([key, value]) => [key, { value, version: 1 }]))
   const { $, kept, state: now } = session(held(store), held(state))
-  const drawn = async (): Promise<unknown[]> => [await companyNow($), await movementNow($), await materialNow($), await classicNow($), await pickedNow($), await favouritesNow($)]
-  const picked = [0, 'always', 'quarters', 'on', HAT, [HAT, SUIT]]
+  const drawn = async (): Promise<unknown[]> => [await companyNow($), await movementNow($), await materialNow($), await classicNow($), await wornInTerminal($)]
+  const picked = [0, 'always', 'quarters', 'on', HAT]
   expect(await drawn()).toEqual(picked)
   await lookAtFirst($)
   await rest()
   expect(await drawn()).toEqual(picked)
-  expect(['company', 'movement', 'style', 'classic', 'outfit', 'favourites'].map(kept)).toEqual(picked)
+  expect(['company', 'movement', 'style', 'classic', 'terminalOutfit'].map(kept)).toEqual(picked)
   const ticks = { 'done/*': false, 'idle/coffee': false }
   expect([kept('choices'), chosenHere()]).toEqual([ticks, ticks])
-  expect([now.get('waiting')?.value, now.get('unkept')?.value]).toEqual([{}, { changes: [] }])
+  // What is worn in the app is no business of a terminal.
+  expect([now.get('waiting')?.value, kept('outfit')]).toEqual([{}, SUIT])
+})
+
+test('nor is what was picked to wear in the app, and every favourite, just before one there', async () => {
+  terminal.isHere = false
+  try {
+    const held = (all: object): State => new Map(Object.entries(all).map(([key, value]) => [key, { value, version: 1 }]))
+    const { $, kept, state: now } = session(held({ outfit: SUIT, favourites: [SUIT], terminalOutfit: NOBODY }), held({ outfit: HAT, favourites: [HAT, SUIT], unkept: { worn: HAT, changes: [{ is: 'saved', everyone: HAT }] } }))
+    const drawn = async (): Promise<unknown[]> => [await pickedNow($), await favouritesNow($)]
+    expect(await drawn()).toEqual([HAT, [HAT, SUIT]])
+    await lookAtFirst($)
+    await rest()
+    expect([await drawn(), kept('outfit'), kept('favourites'), kept('terminalOutfit')]).toEqual([[HAT, [HAT, SUIT]], HAT, [HAT, SUIT], NOBODY])
+    expect(now.get('unkept')?.value).toEqual({ changes: [] })
+  } finally {
+    terminal.isHere = true
+  }
 })
 
 test('with a store that can not be read after `/clear`, everything stays as it was', async () => {
@@ -135,7 +151,7 @@ test('that nobody ever picked anything to wear is known after a reload as well, 
   const { $, state } = session()
   await lookAtFirst($)
   await rest()
-  expect(state.get('outfit')?.value).toEqual({ ...NOBODY, isUnpicked: true })
+  expect(state.get('terminalOutfit')?.value).toEqual({ ...NOBODY, isUnpicked: true })
   // But where there is nothing to say, nothing is written.
   expect(['choices', 'favourites', 'schedule', 'waiting', 'unkept'].filter(key => state.has(key))).toEqual([])
 })

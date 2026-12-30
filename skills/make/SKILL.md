@@ -129,27 +129,35 @@ is there all day. Whatever he holds moves in the same step as his arm. Nothing g
 
 ## In a terminal
 
-He is drawn out of characters there, each two dots across and two down, with two colors at most, and one if something behind it shows. So there are only **hats**, and only a few large shapes work.
+He is drawn out of characters there, each two dots across and two down, with two colors at most, and one if something behind it shows. So everyone wears **one thing, on their head**, and only a few large shapes work. It is a part of
+him: the same dots whatever he does, with a space of its own that everything else goes around. There are no teams.
 
 ```json
 {
   "name": "Wizard’s hat",
+  "colors": { "v": "#8a5fd0" },
   "hat": {
     "picture": [
       "........vv......",
       "......vvvv......",
-      "......vvoovv....",
-      "....vvvvvvvv....",
       "....oooooooo....",
       "vvvvvvvvvvvvvvvv"
+    ]
+  },
+  "mini": {
+    "picture": [
+      "..vv..",
+      "..oo..",
+      "vvvvvv"
     ]
   }
 }
 ```
 
-- A letter is one dot. His head is 12 dots wide and four high, and his eyes are in the second row of it. A picture has an even width, up to 18, and up to 6 rows above his head. `down` is 1 if its last row comes down over the top of his head.
-- Draw in pairs: two letters across of the same color, and rows in twos from the bottom, so that no character gets a third color. The answer to your Write says which ones do.
-- He stays Clawd in it: nothing that covers him or turns him into something else.
+- A letter is one dot, twice as high as it is wide. His head is 12 dots wide, and the last row lies right on top of it.
+- `hat` is for him: an even width up to 16, and up to 4 rows. `mini` is the same thing for his minis, whose heads are 6 dots wide: up to 6 wide and 3 rows. Draw that one anew, with only what it is known by. Without it only Clawd can wear it.
+- He moves by half a character, so every two rows that are next to each other have to get along, also the last one with his head. Draw in pairs: two letters across of the same color, beginning at an even place, and with a width of 14 or 10 at an odd one. The answer to your Write says which characters have too many.
+- He always stays Clawd in it: nothing covers his face or turns him into something else.
 - An animation is written as above, and only the pictures of its things are in dots, up to 20 wide and 9 high. Its places and moves are the same as in the app.
 
 ## Then

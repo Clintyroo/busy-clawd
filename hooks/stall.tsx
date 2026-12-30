@@ -65,8 +65,8 @@ const HOW_CLI: Readonly<Record<KindOfFile, string>> = {
   costumes: `Put hats for a terminal in this folder. Costumes for the desktop app go in costumes-desktop. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code in a terminal: "make busy-clawd a pirate hat". To give one to a friend, send the file.
-A folder in here is a pack, and goes by the folder's name in the wardrobe. A file with the same name in both folders is the same costume, drawn for each.
-By hand: a letter for each dot of the terminal, a dot for none. His head is 12 dots wide. Save this as party.json, and it is under Hats:
+A folder in here is only to keep them apart. A file with the same name in both folders is the same costume, drawn for each.
+By hand: a letter for each dot of the terminal, a dot for none. His head is 12 dots wide, and that of a mini 6. A hat has up to 4 rows, and 3 on a mini. Save this as party.json, and it is in his wardrobe:
 
 {
   "name": "Paper hat",
@@ -75,6 +75,12 @@ By hand: a letter for each dot of the terminal, a dot for none. His head is 12 d
       "....bbbb....",
       "..bbbbbbbb..",
       "bbbbbbbbbbbb"
+    ]
+  },
+  "mini": {
+    "picture": [
+      "..bb..",
+      "bbbbbb"
     ]
   }
 }

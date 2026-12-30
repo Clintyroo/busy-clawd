@@ -3,6 +3,7 @@ import { expect, mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look } from '../types'
+import { CAPS } from './caps'
 import { actFrom, costumeFrom, hintsForAct, hintsForCli, isOwn, isTeam, LASTS, ownId, packOf, wearableFrom } from './format'
 import type { Act, Costume, Team } from './format'
 import { CREWS } from './crews'
@@ -547,7 +548,7 @@ test('a folder among the costumes is a pack by the name of the folder, and only 
   const { clock, kept } = engine(on, files)
   await start($)
   await clock.advance(100)
-  for (const surface of ['desktop', 'terminal'] as const) {
+  for (const surface of ['desktop', 'vscode'] as const) {
     kept.clear()
     const ui = await $.ui.mount({ ...wardrobe, surface } as typeof wardrobe)
     const names = async (kind: string): Promise<string[]> => (await ui.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith(`${kind}-`)).map(({ props }) => String(props.label).replace(/, (showing|on now)$| \(on\)$/, ''))
@@ -711,19 +712,25 @@ test('only what is worn or ticked is handed over, a folder that can not be read 
 // ---- For the app and for a terminal ----
 
 const cliHat = (hat: object, more: object = {}): { is: Costume | Team } | { wrong: string } => wearableFrom(JSON.stringify({ name: 'It', hat, ...more }), 'cli')
-const WIZARD = { picture: ['........vv......', '......vvvv......', '......vvyyvv....', '....vvvvvvvv....', '....yyyyyyyy....', 'vvvvvvvvvvvvvvvv'] }
-test('a hat for a terminal is spelled in its dots, stands high, and fits its characters', () => {
-  const hat = got(cliHat(WIZARD)) as Costume
-  // A dot is two of his pixels wide and four high.
-  expect([hat.hat?.picture.length, hat.hat?.picture[0]?.length, hat.hat?.down, hintsForCli(hat)]).toEqual([24, 32, 0, []])
-  for (const picture of [['.......rrrrrrr', '.......WWWWWWW'], ['..oo.oo.oo..', '..oooooooo..'], ['....kkkkkkkk....', '....rrrrrrrr....', 'kkkkkkkkkkkkkkkk']]) expect(hintsForCli(got(cliHat({ picture })) as Costume)).toEqual([])
-  const crowded = hintsForCli(got(cliHat({ picture: ['rgrgrgrgrgrg'] })) as Costume).join()
-  expect([crowded.includes('Too many colors'), crowded.includes('rows 1 and 2, letters 1 and 2')]).toEqual([true, true])
+const WIZARD = { picture: ['........vv......', '......vvvv......', '....yyyyyyyy....', 'vvvvvvvvvvvvvvvv'] }
+const LITTLE = { picture: ['..vv..', '..yy..', 'vvvvvv'] }
+test('a hat for a terminal is spelled in its dots, for him and for a mini, and fits its characters', () => {
+  const hat = got(cliHat(WIZARD, { mini: LITTLE })) as Costume
+  expect([hat.cap, hat.hat, hintsForCli(hat)]).toEqual([{ his: WIZARD.picture, mini: LITTLE.picture }, undefined, []])
+  const of = (picture: string[], mini: object = LITTLE): string => hintsForCli(got(cliHat({ picture }, { mini })) as Costume).join()
+  for (const picture of [['.......rrrrrr.', '.......WWWWWWW'], ['..oo.oo.oo..', '..oooooooo..'], ['....kkkkkkkk....', '....rrrrrrrr....', 'kkkkkkkkkkkkkkkk']]) expect(of(picture)).toBe('')
+  const crowded = of(['rgrgrgrgrgrg'])
+  expect([crowded.includes('Too many colors'), crowded.includes('row 1, letters 1 and 2')]).toEqual([true, true])
+  expect(of(['rr'], { picture: ['rgrgrg'] })).toContain('On a mini: Too many colors')
+  // It may be only for him.
+  expect(hintsForCli(got(cliHat(WIZARD)) as Costume).join()).toContain('Only Clawd can wear it')
 })
 test('it says what is wrong with one, and what goes into the other folder', () => {
   expect(wrongIn(cliHat({ picture: ['rrr'] }))).toContain('has to be an even number')
-  expect(wrongIn(cliHat({ picture: Array<string>(7).fill('rr') }))).toContain('has 7 rows, and 6 is the most')
-  expect(wrongIn(cliHat({ picture: ['r'.repeat(20)] }))).toContain('is 20 wide')
+  expect(wrongIn(cliHat({ picture: Array<string>(5).fill('rr') }))).toContain('has 5 rows, and 4 is the most')
+  expect(wrongIn(cliHat({ picture: ['r'.repeat(18)] }))).toContain('is 18 wide')
+  expect(wrongIn(cliHat(WIZARD, { mini: WIZARD }))).toContain('mini has 4 rows, and 3 is the most')
+  expect(wrongIn(cliHat({ ...WIZARD, down: 1 }))).toContain('down')
   expect(wrongIn(cliHat({ picture: ['rr'] }, { clothes: SUIT }))).toContain('in a terminal there are only hats, and no clothes. For the app this file goes into costumes-desktop')
   expect(wrongIn(cliHat({ picture: ['rr'] }, { accessory: HELD }))).toContain('no accessories')
   expect(wrongIn(wearableFrom('{ "name": "It" }', 'cli'))).toContain('it needs a hat')
@@ -738,7 +745,7 @@ const NOD = { name: 'Nods', when: 'waiting', steps: [{ takes: 5, dip: 2 }] }
 const FOUR = (at = FOLDER): Files =>
   new Map([
     [`${at}/costumes-desktop/Mine/wizard.json`, file({ name: 'Wizard', hat: HAT, clothes: SUIT })],
-    [`${at}/costumes-cli/Mine/wizard.json`, file({ name: 'Wizard in a terminal', hat: WIZARD })],
+    [`${at}/costumes-cli/Mine/wizard.json`, file({ name: 'Wizard in a terminal', hat: WIZARD, mini: LITTLE })],
     [`${at}/costumes-desktop/bee.json`, file({ name: 'Bee', clothes: SUIT })],
     [`${at}/costumes-cli/cone.json`, file({ name: 'Cone', hat: { picture: ['....aaaa....', 'aaaaaaaaaaaa'] } })],
     // From before there was a folder for each.
@@ -772,7 +779,9 @@ test('the app has what is in the folders for the app and in the two old ones, an
     expect([Object.keys(costumes).sort(), Object.keys(acts), broken]).toEqual([['own:cone', 'own:mine/wizard'], ['own:bow'], []])
     // By the same name it is the same costume, as it is drawn there. What has no file there stays picked, and he goes without.
     const him: Look = { hat: 'own:mine/wizard', clothes: 'own:mine/wizard' }
-    expect([costumes['own:mine/wizard']?.hat?.picture.length, (await ownFor($, worn(him), {})).everyone.him, everyoneFrom(worn(him)).him]).toEqual([24, { hat: 'own:mine/wizard' }, him])
+    expect([costumes['own:mine/wizard']?.cap?.his.length, (await ownFor($, worn(him), {})).everyone.him, everyoneFrom(worn(him)).him]).toEqual([4, { hat: 'own:mine/wizard' }, him])
+    // It hangs with the others there, and goes again with its file.
+    expect([CAPS['own:mine/wizard']?.name, CAPS['own:cone']?.onMini]).toEqual(['Wizard in a terminal', undefined])
   })
 })
 test('whoever only has the old folders is told of those, and whoever has none of the new ones', async () => {
@@ -802,11 +811,11 @@ test('Claude may write for the other place as well, and all that is here stays a
   await inTerminal(false, async () => {
     const [here, there, act] = [await write('costumes-desktop/Mine/wizard'), await write('costumes-cli/Mine/wizard'), await write('animations-cli/bow')]
     expect([here.includes('nothing is wrong'), here.includes('It is for')]).toEqual([true, false])
-    expect([there.includes('nothing is wrong'), there.includes('It is for a terminal, and this is the app'), there.includes('....vvvvvvvv....') || there.includes('vvvvvvvv'), act.includes('It is for a terminal')]).toEqual([true, true, true, true])
+    expect([there.includes('nothing is wrong'), there.includes('It is for a terminal, and this is the app'), there.includes('....yyyyyyyy....') || there.includes('yyyyyyyy'), act.includes('It is for a terminal')]).toEqual([true, true, true, true])
     expect(pictures).toEqual(['pictures\\desktop\\Mine\\wizard.png', 'pictures\\cli\\Mine\\wizard.png', 'pictures\\cli\\bow.png'])
     expect([WARDROBE.clothes['own:mine/wizard']?.name, Object.hasOwn(WARDROBE.hat, 'own:cone'), IDLES.some(({ id }) => id === 'own:nod'), IDLES.some(({ id }) => id === 'own:bow')]).toEqual(['Wizard', false, true, false])
     files.set(`${THERE}/costumes-cli/odd.json`, file({ name: 'Odd', hat: { picture: ['rrr'] } }))
-    expect([await write('costumes-cli/odd'), await write('costumes-vscode/odd')]).toEqual(['busy-clawd can’t use this file yet. hat is 3 wide. That has to be an even number, or it isn’t in the middle of his head', 'nobody looks'])
+    expect([await write('costumes-cli/odd'), await write('costumes-vscode/odd')]).toEqual(['busy-clawd can’t use this file yet. hat is 3 wide. That has to be an even number, or it isn’t in the middle of the head', 'nobody looks'])
   })
 })
 test('Claude is told the folder for where it is', async () => {

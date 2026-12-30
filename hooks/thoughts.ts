@@ -1,6 +1,6 @@
 import type { Act } from '../types'
 import { during, isIn } from './idles'
-import { BLUE, dressed, ease, GRAY, half, INK, LEFT, LINE, paint, PALE, pick, put, r, stub, times, within } from './pixels'
+import { BLUE, dressed, ease, GRAY, half, INK, LEFT, LINE, paint, PALE, pick, put, r, STEP, stub, times, within } from './pixels'
 import type { Look } from './pixels'
 import { isTicked, pick as choose } from './repertoire'
 import type { Chosen, Kind, Turn } from './repertoire'
@@ -61,6 +61,19 @@ const bubble = (x: number, y: number, size: number, dots: () => void, color: str
   }
   trail(x, y, size, color, gone)
   if (size >= 1) dots()
+}
+/** How wide a character is, and how far it may go to the left at most: to where his own pixels begin. */
+const [ACROSS, FURTHEST] = [4, 20]
+/**
+ * How far to the left of him it hangs in a terminal while he has something on, which has the space over his head for itself: just
+ * beside whatever of that is as high up as this, by whole characters. In the app it is over all of them.
+ */
+export const besideHat = (x: number): number => {
+  const { hat, cap } = dressed
+  let by = 0
+  while (cap !== undefined && by < FURTHEST && (hat?.over(x + 4 - by - hat.x, x + 32 - by - hat.x) ?? 0) > STEP) by += ACROSS
+
+  return by
 }
 export const thought = (x: number, y: number, t: number, size: number): void => bubble(x, y, size, () => loop(x, y, t))
 
@@ -262,6 +275,8 @@ const THREAD: readonly (readonly [x: number, y: number, long: number, isDown?: t
 const isLeftward = (i: number): boolean => (i >= 3 && i <= 6) || (i >= 13 && i <= 16)
 /** Drawn coarsely it is twice as thick, so it only goes round him twice, over and under his eyes. The fourth goes to the left. */
 const THICK_THREAD: typeof THREAD = [[16, -12, 6, true], [16, -6, 8], [24, -6, 8, true], [0, 0, 26], [-2, 0, 12, true], [-2, 10, 28]]
+/** With a hat on in a terminal it comes down beside that, and only then goes round him. */
+const THREAD_BESIDE: typeof THREAD = [[-8, -12, 12, true], [-8, 0, 34], [24, 0, 12, true], [-2, 10, 28]]
 const longOf = (thread: typeof THREAD): number => thread.reduce((sum, [, , long]) => sum + long, 0)
 const tangles: Silly = {
   id: 'tangle',
@@ -275,7 +290,7 @@ const tangles: Silly = {
     thought(x, y, plain, size)
     if (out === 0) return
     const [side, top] = paint.head
-    const [thread, thick] = paint.isCoarse ? [THICK_THREAD, 2] : [THREAD, 1]
+    const [thread, thick] = !paint.isCoarse ? [THREAD, 1] : [dressed.cap === undefined ? THICK_THREAD : THREAD_BESIDE, 2]
     let left = longOf(thread) * out * size
     within(-20, 0, 100, top + front, () =>
       thread.forEach(([a, b, long, isDown], i) => {
@@ -301,10 +316,13 @@ const CRAM: readonly [Crammed, Crammed, Crammed, Crammed, ...Crammed[]] = [
   [-2, 1, 0.38], [2, -1, 0.41], [-2, -1, 0.45], [2, 1, 0.49], [3, 0, 0.54], [-3, 0, 0.58],
   [3, 1, 0.69], [-3, -1, 0.71], [3, -1, 0.73], [-3, 1, 0.75], [-4, 0, 0.83], [4, 0, 0.85], [4, -1, 0.87], [-4, 1, 0.89], [4, 1, 0.91], [-4, -1, 0.93],
 ]
+/** Beside a hat in a terminal there is less room, and it only gets taller. So there are fewer, until just before it pops as well. */
+const CRAM_BESIDE: readonly Crammed[] = CRAM.filter(([column]) => Math.abs(column) < 3).map(([column, row], i, { length }) => [column, row, i < 3 ? 0 : 0.05 + (0.88 * (i - 3)) / (length - 4)])
+const crams = (): readonly Crammed[] => (dressed.cap === undefined ? CRAM : CRAM_BESIDE)
 /** Drawn coarsely they are smaller, or they would run into each other: each has the first dot of half a character, which begins here. */
 const inCharacter = (x: number, y: number): readonly [number, number] => [4 * Math.round(x / 4), 4 * Math.round(y / 4)]
 /** How much of one there is, from 0 to 1. The first three were there before. */
-const grownAt = (i: number, full: number): number => (i < 3 ? 1 : Math.max(0, Math.min(1, (full - (CRAM[i]?.[2] ?? 1)) / 0.06)))
+const grownAt = (i: number, full: number): number => (i < 3 ? 1 : Math.max(0, Math.min(1, (full - (crams()[i]?.[2] ?? 1)) / 0.06)))
 /** How many he has blown into it by then. */
 export const crammed = (t: number): number => CRAM.filter((_, i) => grownAt(i, fullAt(t)) > 0).length
 /** From where to where it reaches, up and down, when it is that full. It gets taller first and then wider, as three rows go in there soon. */
@@ -312,7 +330,7 @@ const reaches = (y: number, full: number, there: number, quivers = 0): readonly 
   const more = Math.min(1, 1.8 * full)
   const top = Math.max(0, y - 10 - Math.round(10 * there + 4 * more))
 
-  return [top, Math.min(y - 3, Math.max(y - 10, top + Math.round(10 * there + 8 * more))) - quivers]
+  return [top, Math.min(y - (dressed.cap === undefined ? 3 : 2 * STEP), Math.max(y - 10, top + Math.round(10 * there + 8 * more))) - quivers]
 }
 const blows: Silly = {
   id: 'blow',
@@ -329,9 +347,10 @@ const blows: Silly = {
     // It quivers, never smaller than what is in it.
     const quivers = late < 0 && t > PUFFS[2][1] ? 0.6 * Math.max(0, wave(t, 3)) * into : 0
     // As big as there is room for: up to the top, and down to his head.
-    const across = 2 * Math.round(12 * there + 9 * full + quivers)
+    const wider = dressed.cap === undefined ? 9 * full + quivers : 0
+    const across = 2 * Math.round(12 * there + wider)
     const [top, low] = reaches(y, full, there, Math.round(quivers))
-    const left = x + 6 + Math.round(14.4 * (1 - there) - 9 * full - quivers)
+    const left = x + 6 + Math.round(14.4 * (1 - there) - wider)
     // Where its dots are: as in his plain thought at first, and then in rows that just fit in there. They stay where they are as
     // it gets smaller again around them.
     const blown = fullAt(t)
@@ -343,7 +362,7 @@ const blows: Silly = {
       // They fly up a little and drop, those over him no further than onto his head, and are gone before the next one comes.
       const [side, head] = paint.head
       const big = half(3 * (1 - ease(late, 5, 12)) * into * size)
-      CRAM.forEach(([column, row], i) => {
+      crams().forEach(([column, row], i) => {
         const [a, b] = at(column, row)
         const [over, down] = [half(a + column * 1.1 * ease(late, -2, 8)), half(Math.max(0, b + row * 0.6 * late - (0.9 + ((i * 5) % 7) * 0.12) * late + 0.3 * late ** 2))]
         const isOnHim = over > side - 3 && over < side + 24
@@ -360,7 +379,7 @@ const blows: Silly = {
     r(left, top + 1 + Math.round(2 * some), across, low - top - 2 - 2 * Math.round(2 * some), PALE)
     r(left + 1, top + 1, across - 2, low - top - 2, PALE)
     r(left + 2 + Math.round(some), top, across - 4 - 2 * Math.round(some), low - top, PALE)
-    within(left, top, left + across, low, () => CRAM.forEach(([column, row], i) => {
+    within(left, top, left + across, low, () => crams().forEach(([column, row], i) => {
       const [a, b] = at(column, row)
       if (paint.isCoarse && full >= CRAM[3][2]) {
         const [first, line] = inCharacter(x + 16, center)
@@ -406,8 +425,10 @@ const rains: Silly = {
       const u = (now - SOAKS[0] - after) % FALLS
       const began = now - u
       if (now < SOAKS[0] + after || began > Math.min(t, SOAKS[1])) return
-      const at = x + dx
-      const isOnHim = at > side - 2 && at < side + 25
+      // From beside a hat it is blown in under that, right in his face.
+      const isBlown = dressed.cap !== undefined
+      const at = x + dx + (isBlown ? 18 * (u / FALLS) : 0)
+      const isOnHim = !isBlown && at > side - 2 && at < side + 25
       const ground = isOnHim ? top - (dressed.hat?.over(at - side, at - side + 1) ?? 0) : top + 16
       const fallen = y - 10 + 34 * (u / FALLS) ** 1.6
       // Drawn coarsely, one right under the cloud would only make that longer.

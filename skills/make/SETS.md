@@ -9,8 +9,9 @@ A **set** is an outfit: a hat, clothes and an accessory, or two of those. A **te
 What is for the app and what is for a terminal are in folders of their own, `costumes-desktop` and `costumes-cli`, and neither is ever shown in the other place.
 
 - **Never turn one into the other.** What looks good in the app is a smudge in a terminal, whose dots are eight times as large. Draw it again for there, or leave it out: most sets are for the app alone, and that is fine.
-- In a terminal there are **only hats**, he always stays himself, and a hat has to be known by its outline in a dozen dots.
-- The rest of this page is about the app. For a terminal, look at the hat on light and on dark, at each computer, with his arms up and on a mini.
+- In a terminal everyone wears **one thing at most, on their head**. He always stays himself, and it has to be known by its outline in a dozen dots.
+- It is a part of him there and never changes its shape. So the answer to your Write must not name any character with too many colors, for him or for a mini.
+- The rest of this page is about the app. For a terminal, look at the hat on light and on dark, and draw the one for a mini anew.
 
 ## Known at a glance
 

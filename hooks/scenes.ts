@@ -1,6 +1,7 @@
 import { arrive } from './arrivals'
 import { atTheBar } from './bar'
 import type { Act, Cut, Look, ScreenAct } from '../types'
+import { makingWay } from './caps'
 import { callDrops, compacting, facing, gaveOut, goesOff, goodnight, leftOn, nightcap, NOTICED, ROUND, shield, SHIELD_IS_UP, signal, signalRest, TRY, trying } from './cases'
 import type { LeftOn, Press } from './cases'
 import { BESIDE_HIM, FALLS, lettingGo } from './held'
@@ -10,10 +11,10 @@ import type { Known, Place, Plane, Reading, Show, Staged } from './mail'
 import { miniLegs, ownHat, worn } from './minis'
 import { flopped, napping, ON_BIG, ON_LAPTOP, ON_SMALL, onGiant, OVER_LID, STILL_PAGE, zeds } from './nap'
 import type { Bed, Desk } from './nap'
-import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
+import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, half, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, inSteps, keys, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
 import type { Kind, Turn } from './repertoire'
-import { SILLIES, thought } from './thoughts'
+import { besideHat, SILLIES, thought } from './thoughts'
 import type { Daft } from './thoughts'
 import { tinyAt } from './tiny'
 import type { Tiny } from './tiny'
@@ -744,13 +745,14 @@ const littleScreen = (x: number, y: number, kind: number, t: number, frame: stri
  * One helper, half his size, right up against a little laptop. With nothing on it has a hat in the color of its bar. Once
  * it is dressed, its laptop has that color instead, whatever it wears. Agents of its own sit on that laptop.
  */
-const helperAt = (left: number, helper: Helper, { color, worn: on }: Known, tiny: readonly Tiny[]): void => {
+const helperAt = (left: number, his: number, helper: Helper, { color, worn: on }: Known, tiny: readonly Tiny[]): void => {
   const { id, age, cut, drop: down = 0, stride = 0, isBlinking, reads } = helper
   const leaving = cut === undefined && reads === undefined ? helper.leaving : undefined
   const { ey, isNodding } = reads === undefined ? { ey: 0, isNodding: false } : attends(reads)
   const holds = reads !== undefined && isHolding(reads)
-  // Drawn coarsely it comes out sharpest just there, and it is too small to nod along as it types.
-  paint.origin = left + INSET - (paint.isCoarse ? 1 : 0)
+  // Drawn coarsely it is always at the edge of a character, counted from where he is, which are four of his pixels wide: in between, its hat
+  // and its head would run into each other. And it is too small to nod along as it types.
+  paint.origin = paint.isCoarse ? his + 4 * Math.round((left + INSET - his) / 4) - 1 : left + INSET
   paint.drop = down
   // Drawn coarsely nothing of them could be made out. They still have their bars on his screen.
   const sitting = (): void => (paint.isCoarse ? undefined : tiny.forEach(one => tinyAt(one, hatOf(one.id))))
@@ -764,7 +766,8 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known, tiny
   const isDown = !isDone && reads === undefined && t % 26 < 19 && Math.floor(t / 2) % 2 === 1
   const { up, squash } = jumpAt(leaving ?? 0, 4)
   const give = Math.round(squash)
-  const top = 37 + ((isDown || isNodding) && !paint.isCoarse ? 1 : 0) + give
+  const least = 37 + ((isDown || isNodding) && !paint.isCoarse ? 1 : 0) + give
+  const top = paint.isCoarse ? inSteps(least, half(down - up)) : least
   const frame = on === undefined ? GRAY : color
   r(17, 32, 16, paint.isCoarse ? 16 : 13, frame)
   littleScreen(18, 33, id % 3, t, frame)
@@ -904,7 +907,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const his = isOnRight ? 0 : room * HELPER_WIDTH
   paint.toMinis = isOnRight ? 3 : -3
   const isBeside = ({ place, isHidden }: Helper): boolean => place <= room - 1 && isHidden !== true
-  helpers.filter(isBeside).forEach(helper => helperAt(isOnRight ? WIDTH + helper.place * HELPER_WIDTH : his - (helper.place + 1) * HELPER_WIDTH, helper, knownBy(crew, helper.id), (crew.tiny ?? []).filter(({ of }) => of === helper.id)))
+  helpers.filter(isBeside).forEach(helper => helperAt(isOnRight ? WIDTH + helper.place * HELPER_WIDTH : his - (helper.place + 1) * HELPER_WIDTH, his, helper, knownBy(crew, helper.id), (crew.tiny ?? []).filter(({ of }) => of === helper.id)))
   paint.origin = his + LEFT
   if (between.trying !== undefined) beside(between.trying)
   paint.drop = down
@@ -947,7 +950,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   }
   /** How far to the right he is of where he is at first. */
   const moved = (beat: number): number => movedAt({ computer, mouse: between.mouse, beat })
-  const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
+  const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat) - besideHat(moved(beat)), computerAt(computer).head, at, size)
   const silly = between.silly && SILLIES[between.silly.which]
   const { t: into = 0, into: still = 1 } = between.silly ?? {}
   /** How far he has let go of what he holds, if that takes both his hands. */
@@ -1003,7 +1006,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...(staged && attending(staged)),
     })))
     Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0], shrug: 0 })
-    if (silly !== undefined) silly.draw(into, { x: moved(beat), y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
+    if (silly !== undefined) silly.draw(into, { x: moved(beat) - besideHat(moved(beat)), y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
     else if (scene === 'think') thoughtAt(beat, t, aloft)
   } else if (isScreenAct(scene)) {
     const tries = scene === 'stuck' ? trying(t, shown?.t ?? t, leaving) : undefined
@@ -1028,12 +1031,12 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     const looks = t % 60 < 34 ? 2 : -1
     if (silly === undefined) {
       him(between.phone !== undefined ? looksAt(between.phone.t) : minds === undefined ? { ex: looks, ey: -1 } : { ex: minds.ex, ey: minds.ey, look: minds.look, squash: minds.dip, left: minds.arms, right: minds.arms })
-      thought(0, 28, t, aloft)
+      thought(-besideHat(0), 28, t, aloft)
     } else {
       const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
       const pose = { squash: dip, lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }
       lettingGo(free, BESIDE_HIM, () => (Math.round(turned) === 0 ? him(pose) : turning(turned, pose)))
-      silly.draw(into, { x: 0, y: 28, size: aloft, front: 16, into: still, plain: t })
+      silly.draw(into, { x: -besideHat(0), y: 28, size: aloft, front: 16, into: still, plain: t })
     }
   } else if (scene === 'done') {
     ;(CHEER.turns[between.cheer ?? 0]?.draw ?? smiles)(t)
@@ -1094,6 +1097,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     paint.origin = paint.drop = 0
     within(0, 0, room * HELPER_WIDTH + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, plane.place ?? helpers.find(({ id }) => id === plane.to)?.place ?? 0, room, isOnRight)))
   }
+  // Nothing ever hides what is worn in a terminal, but for what he turns up out of, such as a lift.
+  if (paint.isCoarse && between.arriving === undefined) paint.parts = makingWay(paint.parts)
 
   return paint.parts
 }

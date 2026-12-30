@@ -167,6 +167,8 @@ declare module 'claude-code' {
       crew: Doing
       stage: Stage
       outfit: Picked | null
+      /** The same in a terminal, where there are other things to wear. */
+      terminalOutfit: Picked | null
       favourites: readonly Everyone[] | null
       unkept: Unkept | null
       /** The same for everything else that is picked, by its key in the store: what was done to it, the oldest first. */

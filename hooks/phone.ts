@@ -1,6 +1,6 @@
 import { DOWN } from './cells'
 import { ease, GRAY, half, HEIGHT, LINE, paint, PALE, put, r } from './pixels'
-import { thought } from './thoughts'
+import { besideHat, thought } from './thoughts'
 
 /**
  * A message that the person sent from somewhere else, such as their phone: one comes up beside him and buzzes, and what is
@@ -52,7 +52,7 @@ export const phone = (t: number, gone: number): void => {
     if (p > 0) paint.drop = drop + HEIGHT * gone
     put(left, top + 1, half(w), half(h) - 2, PALE)
     put(left + corner, top, half(w) - corner * 2, half(h), PALE)
-    if (p > 0.8) thought(0, 28, 0, 2 * (p - 0.8))
+    if (p > 0.8) thought(-besideHat(0), 28, 0, 2 * (p - 0.8))
   }
   paint.drop = drop
 }
