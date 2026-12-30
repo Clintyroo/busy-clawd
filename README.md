@@ -160,7 +160,11 @@ Just ask Claude, and a few seconds later it is in his wardrobe:
 
 > make busy-clawd an animation in which he flies a kite
 
-Each one is a small file in `~/.claude/busy-clawd`, and so is every costume he comes with: open one and change it, and he wears it your way. Send a file to a friend, and they have it too. Making one for others? Here is [what a good set lives up to](skills/make/SETS.md).
+Each one is a small file in `~/.claude/busy-clawd`, and so is every costume he comes with: open one and change it, and he wears it your way. Send a file to a friend, and they have it too. Making one for others? Here is [what a good one lives up to](https://github.com/samyin999/busy-clawd-marketplace/blob/main/making/STANDARDS.md).
+
+### Get what others made
+
+The **[busy-clawd marketplace](https://samyin999.github.io/busy-clawd-marketplace/)** has animations and costumes from other people, all of them free. You can post yours there too.
 
 ## In the terminal
 
@@ -294,7 +298,6 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/proof.ts` | the drawing and the picture that Claude gets of it |
 | `hooks/stall.tsx` | what the window says about it |
 | `skills/make/SKILL.md` | how Claude makes one |
-| `skills/make/SETS.md` | what a good set lives up to: light and dark, held or worn, and the checklist |
 | `hooks/repertoire.ts` | lists of what he can do, their ticks, and whose turn it is |
 | `hooks/choices.ts` | what was ticked |
 | `hooks/playbill.tsx` | the Animations side of the window |

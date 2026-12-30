@@ -17,7 +17,7 @@ because Claude Code may ask the person each time you write there:
 What he comes with is in `{{folder}}/costumes-desktop/Basic` and `/Extra`. Read one or two of those that are like what is wanted before you make your own. If the person wants one of them changed, write that very file, and he wears it
 instead of his own. Otherwise leave those two folders alone, and use another.
 
-If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
+If other people are to wear it too, or it is a team, read the standards first, if you can get a page from the web: https://raw.githubusercontent.com/samyin999/busy-clawd-marketplace/main/making/STANDARDS.md. In short: it can be seen on a light and on a dark screen, `hand` is for what he could put down, what is a part of him belongs to the clothes, both his eyes always show, and each mini of a team differs in one detail.
 
 `<name>` is small letters, digits and `-`. The answer to your Write says what is wrong, or draws him in it. Fix what is wrong and write again.
 
