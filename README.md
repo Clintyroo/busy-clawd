@@ -1,7 +1,5 @@
 # busy-clawd
 
-<a href="https://samyin999.github.io/busy-clawd-marketplace/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/marketplace-light.gif"><img src="docs/marketplace-dark.gif" width="760" alt="The busy-clawd marketplace is open! Costumes and animations from other people, all free. Post yours too!"></picture></a>
-
 A small Clawd who stands on Claude Code's message box and acts out what Claude is doing, in the desktop app, in the terminal and in VS Code. Nothing else about Claude Code changes.
 
 ![Clawd thinks, edits code, writes a reply, works beside three helpers, sends one a paper plane and celebrates](docs/response.gif)
@@ -163,6 +161,8 @@ Just ask Claude, and a few seconds later it is in his wardrobe:
 > make busy-clawd an animation in which he flies a kite
 
 Each one is a small file in `~/.claude/busy-clawd`, which has a folder for each kind: `costumes-desktop`, `costumes-cli`, `animations-desktop` and `animations-cli`. Every costume he comes with is a file there too: open one and change it, and he wears it your way. Send a file to a friend, and they have it too. Making one for others? Here is [what a good one lives up to](https://github.com/samyin999/busy-clawd-marketplace/blob/main/making/STANDARDS.md).
+
+<a href="https://samyin999.github.io/busy-clawd-marketplace/"><picture><source media="(prefers-color-scheme: light)" srcset="docs/marketplace-light.gif"><img src="docs/marketplace-dark.gif" width="760" alt="The busy-clawd marketplace is open! Costumes and animations from other people, all free. Post yours too!"></picture></a>
 
 ## In the terminal: all animations redrawn
 
