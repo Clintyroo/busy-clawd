@@ -11,6 +11,8 @@ because Claude Code may ask the person each time you write there:
 - a costume: `{{folder}}/costumes/<name>.json`, or `{{folder}}/costumes/<pack>/<name>.json` for one that belongs in a pack: a folder that goes by its name in the wardrobe. Several that go together are a pack
 - an animation: `{{folder}}/animations/<name>.json`
 
+If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
+
 `<name>` is small letters, digits and `-`. The answer to your Write says what is wrong, or draws him in it. Fix what is wrong and write again.
 
 ## Him
