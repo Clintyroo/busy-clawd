@@ -64,7 +64,8 @@ export const makingWay = (parts: readonly Part[]): Part[] => {
   const worn = parts.filter(([, , , , color]) => isCap(color))
   if (worn.length === 0) return [...parts]
   const space = worn.map(([x, y, w, h]) => [x - ACROSS, y, x + w + ACROSS, y + h] as const)
-  const isPassing = ([, , w, h, color]: Part): boolean => Math.max(w, h) <= LONGEST && w * h <= LITTLE && color !== CLAY && color !== HAND
+  // His broom has the color of his hands, which are as wide as they are high.
+  const isPassing = ([, , w, h, color]: Part): boolean => Math.max(w, h) <= LONGEST && w * h <= LITTLE && color !== CLAY && (color !== HAND || w !== h)
 
   return [...parts.filter(([, , , , color]) => !isCap(color)).flatMap(part => (isPassing(part) ? space.reduce<Part[]>((left, one) => left.flatMap(piece => without(piece, one)), [part]) : [part])), ...worn]
 }

@@ -5,7 +5,7 @@ import { BLOCKS, cells } from './cells'
 import type { Run, Style } from './cells'
 import { IDLES } from './idles'
 import { test } from './patient'
-import { BLUE, CLAY, paint, PAPER } from './pixels'
+import { BLUE, CLAY, HAND, paint, PAPER } from './pixels'
 import { COMPUTERS, frame, HELPER_WIDTH } from './scenes'
 import type { Between, Helper, Part, Scene } from './scenes'
 import { SILLIES } from './thoughts'
@@ -117,7 +117,9 @@ test('the hat of a mini is the same in every frame too, on both sides of him, an
 
 test('each of them can be drawn as it is spelled, and whatever could not is told', () => {
   expect(Object.values(CAPS).flatMap(({ name, his, minis }) => [...faultsOf(24, his), ...faultsOf(12, minis ?? ['none'])].map(fault => [name, fault]))).toEqual([])
-  expect(faultsOf(24, ['..oo..', 'oooooo'])).toEqual([])
+  expect(faultsOf(24, ['..oooo..', 'oooooooo'])).toEqual([])
+  // Half a character further along there would be a notch in his head at both ends of it.
+  expect(faultsOf(24, ['oooooo']).join()).toContain('row 1 and the head, letters 0 and 1; row 1 and the head, letters 6 and 7')
   expect([
     faultsOf(24, ['oooo', 'oooo', 'oooo', 'oooo', 'oooo']),
     faultsOf(24, ['o'.repeat(18)]),
@@ -126,7 +128,7 @@ test('each of them can be drawn as it is spelled, and whatever could not is told
     faultsOf(24, ['rrwwvvoo', 'oorrwwrr', 'vvvvvvvv']).length,
     faultsOf(24, ['r.r.r.r.', 'wwwwwwww']),
   ]).toEqual([['It is 5 rows high, and 4 is the most.'], ['It is 18 dots wide, and 16 is the most.'], ['Its rows are not all as long.'], 0, [
-    'Too many colors in one character: row 1, letters 1 and 2; row 1, letters 3 and 4; row 1, letters 5 and 6; row 1, letters 7 and 8. Each has two at most, the head’s included, and only one if there is nothing in some of it.',
+    'Too many colors in one character: rows 1 and 2, letters 1 and 2; rows 1 and 2, letters 3 and 4; rows 1 and 2, letters 5 and 6; rows 1 and 2, letters 7 and 8. Each has two at most, the head’s included, and only one if there is nothing in some of it.',
   ]])
 })
 
@@ -151,7 +153,7 @@ test('nothing else gets into the space it has: a thought hangs beside it, and wh
         Object.assign(paint, { isCoarse: false, isCoarsest: false })
         const worn = parts.filter(([, , , , color]) => isCap(color))
         // A dot to either side of all of it stays free. His own arms, as high up as they go, are the only thing that is ever there.
-        const near = parts.filter(([x, y, w, h, color]) => !isCap(color) && color !== CLAY && worn.some(([left, top, wide, high]) => x < left + wide + 2 && x + w > left - 2 && y < top + high && y + h > top))
+        const near = parts.filter(([x, y, w, h, color]) => !isCap(color) && color !== CLAY && (color !== HAND || w !== h) && worn.some(([left, top, wide, high]) => x < left + wide + 2 && x + w > left - 2 && y < top + high && y + h > top))
         if (near.length > 0) wrong.add(`${style} ${id}, ${tall} high: ${what}`)
       }
       for (const t of every(64, 8)) {
