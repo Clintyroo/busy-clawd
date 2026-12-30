@@ -12,6 +12,7 @@ import { begin, betweenOf, dropOf, hear, idleOf, isMoving, move, setDials, tick,
 import type { Live } from './motion'
 import type { News } from './news'
 import { paced, test } from './patient'
+import { lineAt } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
 import { frame } from './scenes'
@@ -411,6 +412,8 @@ test('at another size all of him is just as much larger, a click finds him there
     const { width, height, props } = ((await ui.find({ type: 'Client' }))?.props ?? {}) as { width: number; height: number; props: { room: number } }
     seen.set(size, { boxes, room: props.room, columns: width, rows: height })
     expect([size, boxes.every(({ left, top, width: w, height: h }) => left >= 0 && top >= 0 && left + w <= width + 0.01 && top + h <= height + 0.01)]).toEqual([size, true])
+    // None of it is in front of the line above the message box, which is as large as ever and so ends further down in his drawing.
+    expect([size, Math.min(...boxes.map(({ top }) => top)) >= (lineAt(size / 100) * size) / 1200 - 0.01]).toEqual([size, true])
     // The middle of his front, which is 24 of his pixels wide.
     const of = (box: Box, w: number, h?: number): boolean => Math.abs(box.width - (w * 3 * size) / 1600) < 0.01 && (h === undefined || Math.abs(box.height - (h * size) / 1200) < 0.01)
     const body = boxes.findLast(box => box.backgroundColor === '#d97757' && of(box, 24)) ?? { left: 0, top: 0, width: 0, height: 0 }

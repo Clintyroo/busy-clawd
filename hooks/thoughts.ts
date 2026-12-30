@@ -20,26 +20,31 @@ const arc = (t: number, from: number, to: number): number => (t <= from || t >= 
 
 /** The highest row his thought may be in, by where he is now, see `paint`. A terminal has no line up there. */
 const ceiling = (): number => (paint.isCoarse ? 0 : paint.clear - paint.drop)
-/** How much closer to his head it can come at most. */
-const CLOSEST = 6
+/** How much closer to his head it can come at most as he comes, and from where on it is flatter still. */
+const [CLOSEST, FLATTEST] = [6, 9] as const
 /**
  * Where it hangs over a head whose top is at `y`. That is 20 higher up, but in the app the line above the message box may be there,
  * and at his desk it would be higher than his screen. Then it is so much `closer`, and a little flatter: a row less, `trim`, both at
  * its top and at its lower edge. That close it is in front of the tip of a tall hat. All that is in it goes by the `y` this answers.
- * With a `hump` it leaves room for that on top.
+ * With a `hump` it leaves room for that on top, if there is any. The larger he is, the less room there is up there, and then it comes
+ * closer and gets flatter than it ever is as he comes.
  */
 type Hangs = { y: number; closer: number; trim: number }
 const hangs = (y: number, hump = 0): Hangs => {
-  const closer = paint.isCoarse ? 0 : Math.max(0, Math.min(CLOSEST, Math.ceil(ceiling() + hump - (y - 20))))
-  const trim = closer > 1 ? 1 : 0
+  const needs = ceiling() - (y - 20)
+  const closer = paint.isCoarse ? 0 : Math.max(0, Math.min(Math.max(CLOSEST, Math.ceil(needs)), Math.ceil(needs + hump)))
+  const trim = closer >= FLATTEST ? 2 : closer > 1 ? 1 : 0
 
   return { y: y + closer - trim, closer, trim }
 }
 /** Its lower edge. */
 const lowEdge = ({ y, trim }: Hangs): number => y - 10 - trim
+type Trail = readonly [readonly [number, number], readonly [number, number]]
+/** Its two small ones where it is closer than it ever is as he comes, by how many rows there are for them between the two: soon only one, and then none. */
+const TIGHT: readonly Trail[] = [[[0, 0], [0, 0]], [[0, 0], [0, 0]], [[1.5, 1], [0, 0]], [[2.5, 1.5], [0, 0]], [[3.5, 1.5], [1.5, 1]], [[4.5, 2], [2, 1.5]]]
 /** Its two small ones, by how much closer it is: how high up each begins and how big it is, the larger one first. */
-const trailAt = (closer: number): readonly [readonly [number, number], readonly [number, number]] =>
-  closer === 0 ? [[8, 3], [4, 2]] : closer < 5 ? [[7, 3], [3, 2]] : closer === 5 ? [[6, 2], [3, 2]] : [[5, 2], [2.5, 1.5]]
+const trailAt = ({ closer, trim }: Hangs): Trail =>
+  closer === 0 ? [[8, 3], [4, 2]] : closer < 5 ? [[7, 3], [3, 2]] : closer === 5 ? [[6, 2], [3, 2]] : closer === 6 ? [[5, 2], [2.5, 1.5]] : pick(TIGHT as readonly [Trail, ...Trail[]], Math.max(0, 10 + 2 * trim - closer))
 /** Where his thought rises from: near the middle of his head, or beside a hat that is in the way there, and whatever he holds beside that. */
 const risesFrom = (x: number, low: number, high: number): number => {
   const { hat, held } = dressed
@@ -52,11 +57,11 @@ const risesFrom = (x: number, low: number, high: number): number => {
 }
 /** Its two small ones, on their way up from his head. `gone` is how far they have gone up into it, out of the way. */
 const trail = (x: number, y: number, size: number, color: string, gone = 0, hung = hangs(y)): void => {
-  const [[up, big], [near, small]] = trailAt(hung.closer)
+  const [[up, big], [near, small]] = trailAt(hung)
   const from = risesFrom(x, near - small, up - big)
   const at = (left: number, top: number, wide: number): void => {
     const [a, b] = [mix(left, x + 17, gone), mix(top, hung.y - 16, gone)]
-    if (Number.isInteger(wide)) r(a, b, wide, wide, color)
+    if (Number.isInteger(wide) && hung.closer <= CLOSEST) r(a, b, wide, wide, color)
     else put(half(a), half(b), wide, wide, color)
   }
   if (size > 0.3) at(from + 2, y - up, big)
@@ -266,7 +271,7 @@ const juggles: Silly = {
       const [a, b] = place(i)
       const [homeX, homeY] = home(i)
       const big = half(3 * there * staysFor(i, plain, into))
-      const [left, high] = [mix(homeX, a, into * there), mix(homeY, b, into * there)]
+      const [left, high] = [mix(homeX, a, into * there), Math.max(ceiling(), mix(homeY, b, into * there))]
       const low = lowEdge(hung) - Math.round(FLATTER * flat)
       if (paint.isCoarse) {
         // Drawn coarsely each fills half a character on the way, which has no room for more than two colors.

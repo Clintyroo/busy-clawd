@@ -20,6 +20,13 @@ export const HEIGHT = 48
  * there. As large as he comes, its letters stand 42 of his pixels above the message box, and the tail of a g comes down to 40.
  */
 export const CLEAR = 8
+/**
+ * The same for how large he is, where 1 is how he comes. That line stays where it is and as large as it is, so the larger he is, the
+ * further down in his own drawing it ends: at 16 when he is a quarter larger, and at 22 at one and a half. Smaller he is no higher.
+ */
+export const lineAt = (size: number): number => Math.max(CLEAR, Math.ceil(HEIGHT - (HEIGHT - CLEAR) / size))
+/** Where it is when he is as large as he gets. */
+const LOWEST = lineAt(1.5)
 
 export const CLAY = '#d97757'
 export const HAND = '#bf5f3e'
@@ -43,7 +50,9 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * The drawing under way. `origin` is where the art's own left edge is: Clawd's, or a helper's. `drop` is how far down
  * it has slipped behind the message box, which hides what is below its edge, and `under` how much of that is there all the time he
  * is at his desk: what stands on the message box itself goes up by it. `clear` is the highest row of all that his thought may be in,
- * by what is beside him. `isBlinking` shuts eyes that are open.
+ * by what is beside him, `line` the highest one under the line above the message box, by how large he is, see `lineAt`, and
+ * `tips` the highest one of his hat while his thought is in front of that, if there is so little room that its tip would come out over it.
+ * `isBlinking` shuts eyes that are open.
  * `window` is all that shows of it for now, if not everything. `into` is how much he is still in the middle of
  * passing the time: 1 while he is, falling to 0 as he puts it away. `around` is the same for the things he has around him for it, if
  * those have to be gone before he is done. `lean` is how far he leans toward his screen, off his
@@ -58,12 +67,13 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * hands are `isAside` behind a laptop: down at its sides, and not at the end of his arms. `isLetGo` is
  * there while he is drawn without what he holds.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; under: number; clear: number; isBlinking: boolean; window?: Window | undefined; into: number; around?: number | undefined; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; arms: readonly [left: readonly [number, number], right: readonly [number, number]]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number; sunk?: readonly [collar: number, down: number] | undefined; isAside?: boolean; isLetGo?: boolean } = {
+export const paint: { parts: Part[]; origin: number; drop: number; under: number; clear: number; line: number; tips?: number | undefined; isBlinking: boolean; window?: Window | undefined; into: number; around?: number | undefined; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; arms: readonly [left: readonly [number, number], right: readonly [number, number]]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number; sunk?: readonly [collar: number, down: number] | undefined; isAside?: boolean; isLetGo?: boolean } = {
   parts: [],
   origin: LEFT,
   drop: 0,
   under: 0,
   clear: CLEAR,
+  line: CLEAR,
   isBlinking: false,
   into: 1,
   lean: 0,
@@ -88,6 +98,8 @@ export const clicked: { him?: (left: number, y: number, gap: number) => boolean;
 /** On the move, art may stop halfway between two of his pixels: still a whole one on a sharp screen. */
 export const half = (n: number): number => Math.round(n * 2) / 2
 
+/** How much of that line is beside him as large as he is now: from 0, as he comes, to 1. A terminal has none of it. */
+export const largeness = (): number => (paint.isCoarse ? 0 : (paint.line - CLEAR) / (LOWEST - CLEAR))
 /** Draws a rectangle where the art now is, leaving off whatever the message box hides. */
 const lay = (x: number, y: number, width: number, h: number, color: string): void => {
   const left = x + half(paint.origin)

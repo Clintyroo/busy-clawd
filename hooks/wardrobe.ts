@@ -276,6 +276,7 @@ export const dress = (look: Look = NOTHING, cap = 0): void => {
       within(x - 12, y - HEIGHT, x + 36, y, () => hat.draw(x, y + Math.round(tall * gone)))
       within(x - 12, y, x + 36, y + Math.round(low * (1 - gone)), () => hat.draw(x, y))
     } else if (room < tall) squash(x, y, its, room)
+    else if (paint.tips !== undefined) within(-WIDTH, paint.tips - paint.drop, 2 * WIDTH, HEIGHT, () => hat.draw(x, y))
     else hat.draw(x, y)
   }
   if (top !== undefined) dressed.hat = { x: 0, y: 0, draw, ...top }

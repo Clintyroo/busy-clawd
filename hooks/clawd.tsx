@@ -14,7 +14,7 @@ import { withOwn } from './parcel'
 import './puppet'
 import { bestUp, perched, SETTLES, slide } from './perch'
 import type { Perch } from './perch'
-import { fitting, paint } from './pixels'
+import { CLEAR, fitting, lineAt, paint } from './pixels'
 import { deliver } from './post'
 import type { Chosen } from './repertoire'
 import { frame, HEIGHT, HELPER_WIDTH, JUMP, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -32,6 +32,8 @@ type Props = Doing & View & { most?: number; everyone?: Everyone; arrives?: numb
 const draw = (live: Live, { room, style }: View, isStill: boolean): Part[] => {
   paint.isCoarse = style !== undefined
   paint.isCoarsest = style === 'quarters'
+  // Only in the app has he more than one size.
+  paint.line = style === undefined ? lineAt(sizeOf(live.dials)) : CLEAR
   const shown = isStill && live.shown !== undefined ? { ...live.shown, t: live.shown.act === 'zeds' ? STILL_PAGE : stillPage(live.shown.act), ...(live.shown.red !== undefined && { red: STILL_RED }) } : live.shown
   const helpers = isStill ? live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: helper.cut === undefined ? JUMP : 3 }) })) : typing(live)
   greet(live, isStill)

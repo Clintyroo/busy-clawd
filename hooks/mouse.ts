@@ -1,4 +1,4 @@
-import { body, CLAY, dressed, ease, GOLD, GRAY, GREEN, HAND, hand, INK, keys, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, stub, times, within } from './pixels'
+import { body, CLAY, dressed, ease, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, INK, keys, legs, LINE, MINT, paint, PALE, PAPER, pick, put, r, stub, times, within } from './pixels'
 import type { Desk } from './nap'
 import type { Kind, Turn } from './repertoire'
 
@@ -156,8 +156,8 @@ const tiles = (x: number, y: number, w: number, h: number, t: number): void => {
 /** He pokes at one box after another, and the list moves up to the next. */
 const [POKES, MOVES_ON, NEXT_BOX] = [6, 9, 14] as const
 const ROW = 8
-/** How far down the screen the box is that he pokes at. */
-const boxAt = ([, y, , h]: Glass): number => y + (h === 26 ? 12 : 8)
+/** How far down the screen the box is that he pokes at: at the top of a low one, or the pointer would be behind the message box. */
+const boxAt = ([, y, , h]: Glass): number => y + (h === 26 ? 12 : h < 20 ? 2 : 8)
 const list = (x: number, y: number, w: number, h: number, t: number): void => {
   const gone = Math.floor(t / NEXT_BOX) + ease(t % NEXT_BOX, MOVES_ON, NEXT_BOX - 1)
   const isPoked = t % NEXT_BOX >= POKES
@@ -286,7 +286,7 @@ const mouseThere = ({ computer, glass, desk }: There, t: number): Lying => {
     else if (computer === 2) {
       // The keyboard is out of the way.
       r(0, 42, 27, 4, PALE)
-      r(0, 46, 27, 2, GRAY)
+      r(0, Math.min(46, HEIGHT - 1 - paint.under), 27, 2, GRAY)
       keys(3, 43, 6, 4)
       mat(30, 19)
       mouse(35 + mx, down)

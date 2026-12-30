@@ -10,7 +10,7 @@ import type { Known, Place, Plane, Reading, Show, Staged } from './mail'
 import { miniLegs, ownHat, worn } from './minis'
 import { flopped, napping, ON_BIG, ON_LAPTOP, ON_SMALL, onGiant, OVER_LID, STILL_PAGE, zeds } from './nap'
 import type { Bed, Desk } from './nap'
-import { BLUE, body, CLAY, CLEAR, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
+import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, largeness, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
 import type { Kind, Turn } from './repertoire'
 import { sillyAt, thought } from './thoughts'
@@ -345,10 +345,10 @@ const blank = (x: number, y: number, w: number, h: number, t: number): void => {
  * How he sits at a computer: typing, only scrolling, trying to get through, or still while he thinks. `beat` is how far
  * along his hands are, which waits while they are still. `aside` turns his eyes to his helpers, and `ex` to his screen.
  * With `isPressing` he presses one last key. For a message `ey` moves his eyes as well, `lift` is how high his left arm is,
- * and `low` how far below the keys each hand has gone, the left one first.
+ * and `low` how far below the keys each hand has gone, the left one first. On the big keys he `sits` so far down.
  */
 type Hands = 'type' | 'scroll' | 'try'
-type Pose = { t: number; beat: number; aside: boolean; isThinking?: boolean; isPressing?: boolean; ex?: number | undefined; ey?: number; look?: Eyes | undefined; lift?: number; low?: readonly [number, number]; hands: Hands | 'still'; screen: (x: number, y: number, w: number, h: number) => void }
+type Pose = { t: number; beat: number; aside: boolean; isThinking?: boolean; isPressing?: boolean; ex?: number | undefined; ey?: number; look?: Eyes | undefined; sits?: number; lift?: number; low?: readonly [number, number]; hands: Hands | 'still'; screen: (x: number, y: number, w: number, h: number) => void }
 
 /** Which stub is down: 0 the left, 1 the right, -1 neither. */
 const tapOf = ({ hands, beat, isPressing }: Pose): number => {
@@ -391,15 +391,29 @@ const watch = (left: number, y: number, pose: Pose): void => {
  * How much further down a screen is in the app whose `top` would be over the line above the message box there. The neck of a monitor
  * is so much shorter, and it still stands on the message box: `under` is how much lower than ever all the rest is.
  */
-const lowered = (top: number, under = paint.under): number => (paint.isCoarse ? 0 : Math.max(0, CLEAR - under - top))
+const lowered = (top: number, under = paint.under): number => (paint.isCoarse ? 0 : Math.max(0, paint.line - under - top))
+/**
+ * One of his screens with its frame: its `top`, how `tall` it is, and the `lowest` its lower edge may be over the message box, unless
+ * that goes along with him, as on a laptop.
+ */
+type Framed = { top: number; tall: number; lowest?: number }
+const [LAPTOP, GIANT, MONITOR, MIRRORED]: readonly [Framed, Framed, Framed, Framed] = [{ top: 12, tall: 30 }, { top: 6, tall: 34, lowest: 43 }, { top: 4, tall: 30, lowest: 43 }, { top: 2, tall: 30, lowest: 46 }]
+/** Where one of them is as it is drawn, and how tall. The larger he is, the less room there is under that line: once it can't go down any further, it is less tall. */
+const framed = ({ top, tall, lowest }: Framed, under = paint.under): readonly [top: number, tall: number] => {
+  const at = top + lowered(top, under)
+
+  return [at, Math.min(tall, (lowest === undefined ? top + tall : lowest - under) - at)]
+}
+/** The edge under his keys. However low he is, a row of it shows over the message box. */
+const edgeOf = (x: number, y: number, w: number, h: number): void => r(x, Math.min(y, HEIGHT - 1 - paint.under), w, h, GRAY)
 /** What a monitor stands on. */
 const foot = (x: number, w: number, h: number): void => r(x, 48 - h - paint.under, w, h, PALE)
 const monitor = (screen: Pose['screen']): void => {
-  const by = lowered(4)
+  const [top, tall] = framed(MONITOR)
   if (paint.isCoarse) r(60, 33, 8, 12, GRAY)
   else r(61, 33, 6, 12, GRAY)
-  r(46, 4 + by, 36, 30, GRAY)
-  screen(48, 6 + by, 32, 26)
+  r(46, top, 36, tall, GRAY)
+  screen(48, top + 2, 32, tall - 4)
   foot(53, 22, 4)
 }
 
@@ -423,10 +437,11 @@ type Draw = (pose: Pose, desk: Desk) => void
 /**
  * One of them. `head` is where the top of his head is there, for his thought to sit above, `front` how far down from that his
  * front shows, and `place` where everything is that a message has to do with. `desk` is all there is without him, `draw` puts
- * him at it, and `bed` is how he sleeps on it once he is out of usage, which may depend on the key he stood on. `top` is that of its
- * screen, and `sinks` how much lower he and all of it are in the app, see `sunkAt`.
+ * him at it, and `bed` is how he sleeps on it once he is out of usage, which may depend on the key he stood on. `sinks` is how much
+ * lower he and all of it are in the app, as he comes and as large as he gets, see `sunkAt`, and `bows` how far he bows his head there at
+ * most to have room for a thought, see `bowFor`. The rest is about its screen.
  */
-export type Computer = Turn & { sinks?: number; top: number; head: number; front: number; place: Place; desk: Desk; bed: (isRight: boolean) => Bed; draw: (pose: Pose) => void }
+export type Computer = Turn & Framed & { sinks?: readonly [number, number]; bows: number; head: number; front: number; place: Place; desk: Desk; bed: (isRight: boolean) => Bed; draw: (pose: Pose) => void }
 const computer = (about: Omit<Computer, 'draw'>, draw: Draw): Computer => ({ ...about, draw: pose => draw(pose, about.desk) })
 const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
   // Right up against it, one stub on the keys.
@@ -434,14 +449,17 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'laptop',
       name: 'Laptop',
-      top: 12,
+      ...LAPTOP,
+      sinks: [0, 2],
+      bows: 3,
       head: 27,
       front: 16,
       place: { glass: [48, 14, 32, 25], middle: 24, eyes: 31, stub: [8, 35], side: [37, 25], pass: [31, 35], hands: [undefined, [39, 35]] },
       desk: {
         behind: screen => {
-          r(46, 12, 36, 30, GRAY)
-          screen(48, 14, 32, 25)
+          const [top, tall] = framed(LAPTOP)
+          r(46, top, 36, tall, GRAY)
+          screen(48, top + 2, 32, tall - 5)
         },
         keys: () => {
           r(40, 41, 44, 4, PALE)
@@ -469,22 +487,24 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'giant',
       name: 'Giant keyboard',
-      sinks: 2,
-      top: 6,
+      ...GIANT,
+      sinks: [2, 5],
+      bows: 6,
       head: 20,
       front: 16,
       place: { glass: [46, 8, 34, 28], middle: 18, eyes: 24, stub: [2, 28], side: [33, 21], pass: [29, 29], hands: [undefined, undefined] },
       desk: {
         // The screen stands on a foot of its own, clear of the keyboard.
         behind: screen => {
-          r(44, 6, 38, 34, GRAY)
-          screen(46, 8, 34, 28)
-          r(60, 40, 6, 5, GRAY)
+          const [top, tall] = framed(GIANT)
+          r(44, top, 38, tall, GRAY)
+          screen(46, top + 2, 34, tall - 6)
+          r(60, top + tall, 6, 5, GRAY)
           foot(53, 20, 3)
         },
         keys: () => {
           r(2, 40, 39, 4, PALE)
-          r(2, 44, 39, 4, GRAY)
+          edgeOf(2, 44, 39, 4)
           keys(5, 41, 9, 4)
         },
       },
@@ -496,14 +516,17 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
       const isHopping = beat < lasts
       const u = isHopping ? (beat % 8) / 8 : 0
       const isLeft = isFromRight(beat) && (isHopping || pose.hands === 'still')
-      const height = u < 0.75 ? Math.round(Math.sin((u / 0.75) * Math.PI) * 5) : 0
+      // He hops no higher than up to the line above the message box, and for a thought there is little room for he sits down there.
+      const high = paint.isCoarse ? 5 : Math.min(5, 20 + paint.under - paint.line)
+      const height = u < 0.75 ? Math.round(Math.sin((u / 0.75) * Math.PI) * high) - (pose.sits ?? 0) : 0
       const across = 8 * Math.min(1, u / 0.75)
       const x = isLeft ? 14 - across : 6 + across
       const lift = height > 0 ? 2 : 0
       desk.behind(pose.screen)
       desk.keys()
       if (u >= 0.75) r((isLeft ? 6 : 14) + 2, 40, 20, 2, GOLD)
-      legs(x, 36 - height)
+      // Sat down, his legs are behind the keys.
+      within(-LEFT, -HEIGHT, WIDTH, 40, () => legs(x, 36 - height))
       stub(x - 4, 28 - height - lift - (pose.lift ?? 0))
       stub(x + 23, 28 - height - lift, true)
       body(x, 20 - height)
@@ -515,8 +538,9 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'big',
       name: 'Big keyboard',
-      sinks: 1,
-      top: 4,
+      ...MONITOR,
+      sinks: [1, 3],
+      bows: 5,
       head: 23,
       front: 16,
       place: { glass: [48, 6, 32, 26], middle: 24, eyes: 27, stub: [8, 32], side: [37, 20], pass: [35, 22], hands: [[8, 36], [36, 36]] },
@@ -524,7 +548,7 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
         behind: monitor,
         keys: () => {
           r(4, 42, 40, 4, PALE)
-          r(4, 46, 40, 2, GRAY)
+          edgeOf(4, 46, 40, 2)
           keys(7, 43, 9, 4)
         },
       },
@@ -549,7 +573,8 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'small',
       name: 'Small keyboard',
-      top: 4,
+      ...MONITOR,
+      bows: 3,
       head: 28,
       front: 16,
       place: { glass: [48, 6, 32, 26], middle: 22, eyes: 32, stub: [6, 36], side: [36, 21], pass: [34, 22], hands: [undefined, [36, 37]] },
@@ -580,20 +605,21 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'behind',
       name: 'Behind the laptop',
-      sinks: 3,
-      top: 2,
+      ...MIRRORED,
+      sinks: [3, 6],
+      bows: 4,
       head: 20,
       front: 12,
       place: { glass: [44, 6, 36, 24], middle: 22, eyes: 24, stub: [3, 28], side: [35, 18], pass: [31, 20], hands: [[2, 41], [38, 41]] },
       desk: {
         behind: screen => {
-          const by = lowered(2)
-          r(42, 2 + by, 40, 30, GRAY)
-          r(42, 2 + by, 40, 4, PALE)
-          r(44, 3 + by, 2, 2, RED)
-          r(47, 3 + by, 2, 2, GOLD)
-          r(50, 3 + by, 2, 2, GREEN)
-          screen(44, 6 + by, 36, 24)
+          const [top, tall] = framed(MIRRORED)
+          r(42, top, 40, tall, GRAY)
+          r(42, top, 40, 4, PALE)
+          r(44, top + 1, 2, 2, RED)
+          r(47, top + 1, 2, 2, GOLD)
+          r(50, top + 1, 2, 2, GREEN)
+          screen(44, top + 4, 36, tall - 6)
         },
         keys: () => {
           r(6, 32, 32, 14, PALE)
@@ -635,20 +661,36 @@ export const computerAt = (place: number): Computer => pick(COMPUTER_LIST, place
 /**
  * How much lower he is at one of them in the app, with all that is on it. There the line that says how long Claude has been at it
  * ends right over him, see `CLEAR`, and a high screen or a thought over a high seat would be in front of that. So what he sits at is a
- * little less high there. All of it is still to be seen: what stands on the message box goes up by as much, see `paint.under`. A
- * terminal keeps a row free there, and his drawing goes by whole characters in it.
+ * little less high there. All of it is still to be seen: what stands on the message box goes up by as much, see `paint.under`. The larger
+ * he is, the more of that line is beside him, and the lower he is. A terminal keeps a row free there, and his drawing goes by whole characters in it.
  */
-export const sunkAt = (place: number): number => (paint.isCoarse ? 0 : (computerAt(place).sinks ?? 0))
+export const sunkAt = (place: number): number => {
+  const [comes, most] = computerAt(place).sinks ?? [0, 0]
+
+  return paint.isCoarse ? 0 : comes + Math.round((most - comes) * largeness())
+}
 /** The top of the screen at one of them as it is drawn. */
 const screenAt = (at: number): number => computerAt(at).top + sunkAt(at) + lowered(computerAt(at).top, sunkAt(at))
 /** Where everything is at one of them as it is drawn, by how low he is there: in the app some screens are lower still, and his hands beside a laptop aren't. */
 export const placeAt = (at: number): Place => {
-  const { place, top, id } = computerAt(at)
+  const { place, id, ...screen } = computerAt(at)
   const { glass: [x, y, w, h], hands: [left, right] } = place
+  const [top, tall] = framed(screen, sunkAt(at))
   const beside = (one: typeof left): typeof left => one && [one[0], one[1] - sunkAt(at)]
+  // A letter is no higher than that line either, nor is the screen where one bulges through it.
+  const below = ([a, b]: readonly [number, number], room: number): readonly [number, number] => [a, Math.max(b, paint.line - sunkAt(at) + room)]
 
-  return { ...place, glass: [x, y + lowered(top, sunkAt(at)), w, h], hands: id === 'behind' ? [beside(left), beside(right)] : [left, right] }
+  return { ...place, glass: [x, y + top - screen.top, w, h + tall - screen.tall], side: below(place.side, 5), pass: below(place.pass, 2), hands: id === 'behind' ? [beside(left), beside(right)] : [left, right] }
 }
+/** How much room his thought takes over his head as he is largest: six rows of it, and its two small ones. */
+const HEADROOM = 10
+/**
+ * How far he bows his head for a thought to have room between that and the line above the message box, which as he comes it always
+ * has. `head` is where the top of it is, and `most` how far he can.
+ */
+const bowFor = (head: number, most: number): number => (largeness() === 0 ? 0 : Math.max(0, Math.min(most, paint.line + HEADROOM - head)))
+/** How far he can on his feet, how much of it he does by sitting down on the big keys, and how far down his head ever goes. */
+const [BOWS, SITS, DIPS] = [3, 3, 7] as const
 /** The one he is too small for. */
 export const HOPPER = COMPUTER_LIST.findIndex(({ id }) => id === 'giant')
 
@@ -784,6 +826,8 @@ export const CHEER: Kind<Cheer> = {
   turns: [{ id: 'hops', name: 'Hops twice', lasts: JUMP, still: 6, draw: hopsTwice }],
 }
 
+/** How high such a letter is, `u` on its way up: the larger he is, the lower it begins, and it is gone by the line above the message box. */
+const zAt = (u: number): number => (largeness() === 0 ? 20 - u * 0.42 : paint.line + 12 - (u * 12) / 46)
 /** A letter drifting up, which comes in a row at a time and goes the same way: all its rows but those before `first` and after `last`. */
 const letterZ = (x: number, y: number, isBig: boolean, first: number, last: number): void => {
   const rows = isBig ? ['####', '..#.', '.#..', '####'] : ['###', '.#.', '###']
@@ -994,7 +1038,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   paint.under = isAtComputer(scene) && !isUp ? sunkAt(computer) : 0
   paint.drop = down + paint.under
   // His thought is no higher than the screen beside him.
-  paint.clear = isAtComputer(scene) ? Math.max(CLEAR, screenAt(computer)) : CLEAR
+  paint.clear = isAtComputer(scene) ? Math.max(paint.line, screenAt(computer)) : paint.line
   dress(between.outfit, between.cap)
   const { note } = between
   const [notes, noteAt] = [attendsTo(note), isAtComputer(scene) ? Math.round(10 - (isUp ? 2 * up : 0)) : 8]
@@ -1035,7 +1079,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   }
   /** How far to the right he is of where he is at first. */
   const moved = (beat: number): number => movedAt({ computer, mouse: between.mouse, beat })
-  const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
+  const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head + bows, at, size)
   /** One from a file is all of him and what he has there. No more than `most` is left of what he has, from 1 to 0. In a terminal it goes just as he does. */
   const plays = (most = 1): void => {
     Object.assign(paint, { into: still, around: paint.isCoarse ? undefined : Math.min(still, most) })
@@ -1049,6 +1093,14 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   const { lid: hisLid, drops, clock: clockAt } = computerAt(computer).bed(isFromRight(hisBeat ?? 0))
   // Only as he sleeps there may be a clock beside him.
   const sitsWithout = (draw: () => void): void => lettingGo(letsGo, clockAt < 0 ? BESIDE_HIM : drops, draw, hisLid === undefined ? undefined : [4, 41 - paint.under])
+  /** How far his head is bowed for the thought over it, as far as that is there: on the big keys he sits down for some of it. */
+  const thinks = scene === 'think' || scene === 'ponder' ? aloft : (staged?.thought?.size ?? 0)
+  const bows = Math.round((isAtComputer(scene) ? bowFor(computerAt(computer).head + sunkAt(computer), computerAt(computer).bows) : bowFor(28, BOWS)) * thinks)
+  paint.tips = largeness() > 0 && thinks >= 1 ? paint.clear : undefined
+  const satDown = computer === HOPPER && between.mouse === undefined && isAtComputer(scene) ? Math.min(SITS, bows) : 0
+  const bowed = bows - satDown
+  /** So much further it goes for something else, never down into what is in front of him. */
+  const deeper = (dip: number): number => bowed + dip * (1 - bowed / DIPS)
   /** How he is meanwhile, on the way back from it to looking where he otherwise would. */
   const daft = (ex: number, ey: number): Required<Daft> => {
     const { dip = 0, lean = 0, turned = 0, arms = [0, 0], feet = [0, 0], offKeys = 0, ex: x = ex, ey: y = ey, look = 'open' } = silly?.pose(into) ?? {}
@@ -1080,8 +1132,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       draw: (atDesk, around) => {
         // Called away, whatever he puts away meanwhile goes down no further than his feet.
         if (isAtIt) within(-LEFT, -HEIGHT, WIDTH, HEIGHT, () => plays(around))
-        else stand('open', 3 * atDesk)
-        thought((24 - place.middle) * atDesk, 28, t, aloft * (1 - 2 * up))
+        else stand('open', 3 * atDesk, 0, Math.round(bows * Math.max(0, 1 - 2 * up)))
+        thought((24 - place.middle) * atDesk, 28 + (isAtIt ? 0 : Math.round(bows * Math.max(0, 1 - 2 * up))), t, aloft * (1 - 2 * up))
       },
       isBehind: isAtIt,
     })
@@ -1090,12 +1142,14 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     const stares = scene === 'shielded' ? facing(t, leaving) : undefined
     const { dip, lean, turned, arms, offKeys, ex, ey, look } = daft(0, 0)
     if (silly !== undefined) Object.assign(paint, { dip, lean, turned: Math.round(turned), raised: arms })
+    paint.dip = deeper(paint.dip)
     if (stares !== undefined) Object.assign(paint, { lean: stares.lean, shrug: stares.shrug })
     const isPressing = locked !== undefined && scene === 'lost' && isTryingKey(locked)
     sitsWithout(() => heeds(() => sits({
       t,
       beat,
       hands: 'still',
+      sits: satDown,
       // He sits turned a little toward his screen, so any further and an eye would be off his face.
       ...(silly !== undefined && { ex: Math.min(2, ex), ey, look, low: [14 * offKeys, 14 * offKeys] as const }),
       aside: isCalled,
@@ -1108,17 +1162,19 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...(staged && attending(staged)),
     })))
     Object.assign(paint, { dip: 0, turned: 0, raised: [0, 0], shrug: 0 })
-    if (silly !== undefined) silly.draw(into, { x: moved(beat), y: computerAt(computer).head, size: aloft, front: computerAt(computer).front, into: still, plain: t })
+    if (silly !== undefined) silly.draw(into, { x: moved(beat), y: computerAt(computer).head + bows, size: aloft, front: computerAt(computer).front - (computerAt(computer).front < 16 ? bowed : 0), into: still, plain: t })
     else if (scene === 'think') thoughtAt(beat, t, aloft)
   } else if (isScreenAct(scene)) {
     const tries = scene === 'stuck' ? trying(t, shown?.t ?? t, leaving) : undefined
     paint.lean += tries?.lean ?? 0
     paint.shrug = tries?.shrug ?? 0
+    paint.dip = bowed
     const isTyping = scene === 'mouse' && computer !== HOPPER && isTypingAt(shown?.way ?? 0, shown?.t ?? 0)
     sitsWithout(() => heeds(() => sits({
       t,
       beat: isTyping ? (shown?.t ?? 0) : (hisBeat ?? t),
       hands: isResting ? 'still' : isTyping ? 'type' : handsFor(scene),
+      sits: satDown,
       isPressing: off > 0 && off < 0.4,
       ex: tries?.ex,
       look: tries?.look,
@@ -1127,22 +1183,23 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       ...minding,
       ...(staged && attending(staged)),
     })))
-    paint.shrug = 0
+    paint.shrug = paint.dip = 0
   } else if (scene === 'ponder') {
     // On his feet with no computer yet, looking up at the thought and now and then away.
     const looks = t % 60 < 34 ? 2 : -1
     if (silly === undefined) {
-      him(between.phone !== undefined ? looksAt(between.phone.t) : minds === undefined ? { ex: looks, ey: -1 } : { ex: minds.ex, ey: minds.ey, look: minds.look, squash: minds.dip, left: minds.arms, right: minds.arms })
-      thought(0, 28, t, aloft)
+      const pose = between.phone !== undefined ? looksAt(between.phone.t) : minds === undefined ? { ex: looks, ey: -1 } : { ex: minds.ex, ey: minds.ey, look: minds.look, squash: minds.dip, left: minds.arms, right: minds.arms }
+      him({ ...pose, squash: bows + (minds === undefined || between.phone !== undefined ? 0 : minds.dip) })
+      thought(0, 28 + bows, t, aloft)
     } else if (silly.plays !== undefined) {
       // His thought is away meanwhile, and comes back as he puts it all away.
       plays()
       thought(0, 28, t, aloft * (1 - 2 * still))
     } else {
       const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
-      const pose = { squash: dip, lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }
+      const pose = { squash: deeper(dip), lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }
       lettingGo(free, BESIDE_HIM, () => (Math.round(turned) === 0 ? him(pose) : turning(turned, pose)))
-      silly.draw(into, { x: 0, y: 28, size: aloft, front: 16, into: still, plain: t })
+      silly.draw(into, { x: 0, y: 28 + bows, size: aloft, front: 16, into: still, plain: t })
     }
   } else if (scene === 'done') {
     ;(CHEER.turns[between.cheer ?? 0]?.draw ?? smiles)(t)
@@ -1161,7 +1218,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
       const u = (t + offset) % 60
       const rows = u < 18 ? 3 : 4
       // None of them was on its way before he fell asleep, and they are gone before he is up.
-      if (u < 46 && u <= t) letterZ(42 + u * 0.46, 20 - u * 0.42, u >= 18, rows - Math.min(46 - u, Math.ceil(rows * aloft)), u)
+      if (u < 46 && u <= t) letterZ(42 + u * 0.46, zAt(u), u >= 18, rows - Math.min(46 - u, Math.ceil(rows * aloft)), u)
     })
   } else if (scene === 'spent') goodnight(t, cap, cocoa, leaving, (rung ?? 0) > WAKES_AT)
   else if (scene === 'nap') {
@@ -1203,7 +1260,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     paint.origin = paint.drop = 0
     within(0, 0, his + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, plane.place ?? helpers.find(({ id }) => id === plane.to)?.place ?? 0, room)))
   }
-  Object.assign(paint, { under: 0, clear: CLEAR })
+  Object.assign(paint, { under: 0, clear: paint.line, tips: undefined })
 
   return paint.parts
 }
