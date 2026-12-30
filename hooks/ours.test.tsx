@@ -9,7 +9,7 @@ import type { News } from './news'
 import { OURS } from './ours'
 import { test } from './patient'
 import { CLAY } from './pixels'
-import { isOurs, teach } from './puppet'
+import { isOurs, KIND_OF, teach } from './puppet'
 import { SHELVES, viewOf } from './reels'
 import { isTicked, tick as flip } from './repertoire'
 import { frame } from './scenes'
@@ -17,7 +17,8 @@ import { isSillyTicked, SILLIES, SILLY, sillyAt, sillyFor } from './thoughts'
 
 // The animations that come with this copy of him, from the files in `animations/`, and the kind of file that is for thinking.
 
-const ALL = Object.entries(OURS).map(([name, one]) => ({ id: `ours:${name}`, ...one }))
+/** Each with its file as it is read: he reads it himself only when he first does it. */
+const ALL = Object.entries(OURS).map(([name, one]) => ({ id: `ours:${name}`, ...one, act: JSON.parse(one.text) as Act }))
 /** A file for thinking, as somebody would write it. */
 const WRITTEN = {
   name: 'Tosses a ball in thought',
@@ -46,6 +47,45 @@ const withOwn = (acts: Readonly<Record<string, Act>>, body: () => void): void =>
     teach({})
   }
 }
+
+// This one comes first: it is about the first time he does one of them, and every test file has him to itself from the start.
+test('the file of one is not read before he first does it, and then only that once', () => {
+  const which = IDLES.findIndex(({ id }) => id === 'ours:zigzagging')
+  const packed = OURS.zigzagging as { text: string }
+  const { text } = packed
+  const isDrawn = (): boolean => frame('idle', 0, 0, undefined, undefined, 0, { which, t: 0 }).length > 0
+  const fails = (): boolean => {
+    try {
+      IDLES[which]?.draw(0, 0)
+
+      return false
+    } catch {
+      return true
+    }
+  }
+  // Had he read it as he loaded, what is put in its place here would be nothing to him.
+  packed.text = 'no file at all'
+  try {
+    expect(fails()).toBe(true)
+    packed.text = text
+    expect(isDrawn()).toBe(true)
+    packed.text = 'no file at all'
+    expect(isDrawn()).toBe(true)
+  } finally {
+    packed.text = text
+  }
+})
+
+test('what is written beside each as it is packed is what he works out from its file: its name, when it is for and how long it is', () => {
+  for (const { id, name, when, words, lasts, still, act } of ALL) {
+    withOwn({ 'own:same': act }, () => {
+      const made = KIND_OF[when].turns.at(-1)
+      expect([id, name, when, words ?? [], lasts]).toEqual([id, act.name, act.when, act.words ?? [], made?.lasts])
+      // The moment the wardrobe shows is his own as well, but for the few in which he is hidden then: those have another one of theirs.
+      expect([id, still === made?.still || (still >= 0 && still < lasts)]).toEqual([id, true])
+    })
+  }
+})
 
 test('each animation that comes with him is one his own checker takes, and no two of all he can do have the same name', () => {
   expect(ALL.length >= 100).toBe(true)
@@ -145,7 +185,7 @@ test('what somebody made themselves comes after them and leaves them where they 
   const places = IDLES.map(({ id }) => id)
   const thoughts = SILLIES.map(({ id }) => id)
   const baking = sillyFor('ponder', 'Baking', {})
-  withOwn({ 'own:mine': OURS.baking?.act as Act, 'own:thinks': THINKS }, () => {
+  withOwn({ 'own:mine': ALL.find(({ id }) => id === 'ours:baking')?.act as Act, 'own:thinks': THINKS }, () => {
     expect(IDLES.map(({ id }) => id)).toEqual([...places, 'own:mine'])
     expect(SILLIES.map(({ id }) => id)).toEqual([...thoughts, 'own:thinks'])
     // The word still means the one that came with him, by the same number, and their own copy of it goes with no word.

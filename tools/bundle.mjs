@@ -5,7 +5,10 @@
 // Each file is checked exactly as his own checker checks one in ~/.claude/busy-clawd/animations. A file that is wrong stops it.
 // A file goes with the working word that is its name (sock-hopping.json: Sock-hopping), by tools/spinner-words.json.
 // The wardrobe shows each at one moment that stands still. He picks that moment by how much there is beside him, and in some he
-// is then hidden behind it. For those a `still` is written: the moment with most to see at which he is to be seen himself.
+// is then hidden behind it. For those another moment is written: the one with most to see at which he is to be seen himself.
+// Beside each file's text goes what his lists need of it at once: its name, when it is for, how long it is and that moment. He
+// works those out here, the way he does for a file somebody made, so that as he loads he has nothing to read or work out. A
+// file's text is only read, and its steps worked out, when he first does it.
 import { registerHooks } from 'node:module'
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { pathToFileURL, fileURLToPath } from 'node:url'
@@ -19,11 +22,15 @@ registerHooks({
     }
     return next(spec, ctx)
   },
+  // He is asked about each file without the ones that were packed before: what this writes never depends on what it wrote last time.
+  load(url, ctx, next) {
+    return url.endsWith('/hooks/ours.ts') ? { format: 'module', shortCircuit: true, source: 'export const OURS = {}\nexport const WORDS = []\n' } : next(url, ctx)
+  },
 })
 const root = fileURLToPath(new URL('..', import.meta.url))
 const load = name => import(pathToFileURL(`${root}hooks/${name}.ts`).href)
 const { actFrom } = await load('format')
-const [{ teach }, { IDLES }, { frame }, { CLAY }] = [await load('puppet'), await load('idles'), await load('scenes'), await load('pixels')]
+const [{ teach, KIND_OF }, { IDLES }, { frame }, { CLAY }] = [await load('puppet'), await load('idles'), await load('scenes'), await load('pixels')]
 /** What is seen of him and of all else at a moment, in the room an animation has, counted in half pixels. */
 const [WIDE, HIGH] = [76, 48]
 const seenAt = (which, t) => {
@@ -34,15 +41,19 @@ const seenAt = (which, t) => {
   const him = dots.filter(color => color === CLAY).length
   return { him, rest: dots.filter(color => color !== '').length - him }
 }
-/** The moment for one that hides him at the moment he would pick, or nothing if he is seen then. */
-const stillFor = act => {
-  teach({ 'own:still': act })
+/** The moment for one that hides him at the moment he would pick, or nothing if he is seen then. It is the last one he waits with just now. */
+const movedFor = (lasts, still) => {
   const which = IDLES.length - 1
-  const { lasts, still } = IDLES[which]
   const whole = seenAt(which, 0).him
-  const found = seenAt(which, still).him >= whole / 2 ? undefined : Array.from({ length: lasts * 2 }, (_, i) => i / 2).map(t => ({ t, ...seenAt(which, t) })).filter(({ him }) => him >= whole * 0.6).reduce((best, one) => (one.rest > best.rest ? one : best), { t: 0, rest: -1 }).t
+  return seenAt(which, still).him >= whole / 2 ? undefined : Array.from({ length: lasts * 2 }, (_, i) => i / 2).map(t => ({ t, ...seenAt(which, t) })).filter(({ him }) => him >= whole * 0.6).reduce((best, one) => (one.rest > best.rest ? one : best), { t: 0, rest: -1 }).t
+}
+/** How long one is and the moment the wardrobe shows of it, as he works them out for a file that somebody made, and the other moment if that one hides him. */
+const sizeOf = act => {
+  teach({ 'own:still': act })
+  const { lasts, still } = KIND_OF[act.when].turns.at(-1)
+  const moved = act.when === 'waiting' ? movedFor(lasts, still) : undefined
   teach({})
-  return found
+  return { lasts, still: moved ?? still, moved }
 }
 /** A word as a file is named for it: small letters without their accents, and a - for whatever else is between them. */
 const fileOf = word => word.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -55,11 +66,12 @@ for (const name of names) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) { wrong.push(`${name}: a file here is named in small letters, digits and -`); continue }
   const found = actFrom(readFileSync(`${root}animations/${name}.json`, 'utf8'))
   if ('wrong' in found) { wrong.push(`${name}: ${found.wrong}`); continue }
-  const [word, still] = [words.get(name), found.is.when === 'waiting' ? stillFor(found.is) : undefined]
-  if (still !== undefined) moved.push(`${name} at ${still}`)
-  // Each as a text that is read when the code loads: Claude Code takes a long text in much faster than as much written out as code.
+  const [word, { lasts, still, moved: other }] = [words.get(name), sizeOf(found.is)]
+  if (other !== undefined) moved.push(`${name} at ${other}`)
+  const { name: title, when, words: goesWith = [] } = found.is
+  // Each as a text, which Claude Code takes in much faster than as much written out as code, and which nothing reads as the code loads.
   const text = JSON.stringify(found.is).replace(/\\/g, '\\\\').replace(/'/g, "\\'")
-  rows.push(`  ${JSON.stringify(name)}: { ${word === undefined ? '' : `word: ${JSON.stringify(word)}, `}${still === undefined ? '' : `still: ${still}, `}act: JSON.parse('${text}') as Act },`)
+  rows.push(`  ${JSON.stringify(name)}: { ${word === undefined ? '' : `word: ${JSON.stringify(word)}, `}name: ${JSON.stringify(title)}, when: ${JSON.stringify(when)}, lasts: ${lasts}, still: ${still}, ${goesWith.length === 0 ? '' : `words: ${JSON.stringify(goesWith)}, `}text: '${text}' },`)
 }
 if (wrong.length > 0) {
   console.error(wrong.join('\n'))
@@ -69,8 +81,14 @@ const text = [
   '// Made by tools/bundle.mjs from the files in animations/. Not to be changed by hand: change the file there, and run that again.',
   "import type { Act } from './format'",
   '',
-  '/** The animations that come with this copy of him, by the name of their file. `word` is the working word that one goes with, if any, and `still` the moment the wardrobe shows of it, if not the one he would pick. */',
-  'export const OURS: Readonly<Record<string, { word?: string; still?: number; act: Act }>> = {',
+  '/**',
+  ' * One of them as it was packed. `word` is the working word that it goes with, if any. `name`, `when` and `words` are those of its',
+  ' * file, `lasts` is how long it is in tenths of a second, and `still` the moment the wardrobe shows of it: all as he would work them',
+  ' * out from the file, written here so that he need not as he loads. `text` is the file itself, read when he first does it.',
+  ' */',
+  "export type Packed = { word?: string; name: string; when: Act['when']; lasts: number; still: number; words?: readonly string[]; text: string }",
+  '/** The animations that come with this copy of him, by the name of their file. */',
+  'export const OURS: Readonly<Record<string, Packed>> = {',
   ...rows,
   '}',
   '',

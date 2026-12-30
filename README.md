@@ -209,6 +209,7 @@ Mods run code with your permissions, so here is the whole list:
 claude --plugin-dir .                 # try your copy
 claude plugin validate --strict .     # does he load, and is every type right
 claude plugin test .                  # all his tests, in a few minutes
+sh tools/loadtime.sh                  # what each part of him costs as he loads: his drawing has one second
 ```
 
 - **Your copy** goes before one you have installed, and has a wardrobe of its own.
@@ -273,6 +274,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/tailor.ts` | makes something to wear of a costume in a file |
 | `hooks/teams.ts` | puts a team in a file together |
 | `hooks/puppet.ts` | plays an animation in a file |
+| `animations/` | the animations that come with this copy, a file each. `node --no-warnings tools/bundle.mjs` makes `hooks/ours.ts` of them, where each waits as text until he first does it |
 | `hooks/parcel.ts` | how that gets to his drawing |
 | `hooks/proof.ts` | the drawing and the picture that Claude gets of it |
 | `hooks/stall.tsx` | what the window says about it |

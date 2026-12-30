@@ -1,6 +1,7 @@
 import { inkOf, pictureIn } from './costumes'
 import { HOME, isOurs, isOwn, ourId, POSE } from './format'
 import { OURS } from './ours'
+import type { Packed } from './ours'
 import type { Act, Spot, Step, Thing } from './format'
 import { him, IDLE } from './idles'
 import type { Pastime } from './idles'
@@ -159,28 +160,24 @@ const clearest = ({ things }: Act, legs: readonly Leg[]): number => {
 
 /** After a celebration he stands there and smiles, for as long as he does without one. */
 const SMILES = 23
+/** What his lists say of an animation, and how it is played: `player` works that out from a file, and for one of ours it was written down when it was packed. */
+type Told = Pick<Act, 'name' | 'words'>
+type Played = ReturnType<typeof player>
 /** The kinds there may be animations for, and how one of each is made. Another kind is one more word in `WHENS` and one more line here. */
 const KINDS = {
   waiting: {
     kind: IDLE,
-    make: (id: string, act: Act): Pastime => {
-      const { lasts, still, draw } = player(act)
-      return { id, name: act.name, lasts, still, draw }
-    },
+    make: (id: string, { name }: Told, { lasts, still, draw }: Played): Pastime => ({ id, name, lasts, still, draw }),
   },
   finished: {
     kind: CHEER,
-    make: (id: string, act: Act): Cheer => {
-      const { lasts, still, draw } = player(act)
-      return { id, name: act.name, lasts, still, draw: t => (t < lasts ? draw(t) : him({ look: t < SMILES ? 'happy' : 'open' })) }
-    },
+    make: (id: string, { name }: Told, { lasts, still, draw }: Played): Cheer => ({ id, name, lasts, still, draw: t => (t < lasts ? draw(t) : him({ look: t < SMILES ? 'happy' : 'open' })) }),
   },
   thinking: {
     kind: SILLY,
-    make: (id: string, act: Act): Silly => {
-      const { lasts, still, draw } = player(act)
-      const words = act.words === undefined || act.words.length === 0 ? undefined : new RegExp(`^(${act.words.map(word => word.replace(/[^\p{L}]/gu, '.')).join('|')})$`, 'iu')
-      return { id, name: act.name, lasts, still, pose: () => ({}), draw: () => undefined, plays: draw, ...(words !== undefined && { words }) }
+    make: (id: string, { name, words: goesWith }: Told, { lasts, still, draw }: Played): Silly => {
+      const words = goesWith === undefined || goesWith.length === 0 ? undefined : new RegExp(`^(${goesWith.map(word => word.replace(/[^\p{L}]/gu, '.')).join('|')})$`, 'iu')
+      return { id, name, lasts, still, pose: () => ({}), draw: () => undefined, plays: draw, ...(words !== undefined && { words }) }
     },
   },
 } as const
@@ -190,14 +187,24 @@ export const KIND_OF = { waiting: IDLE, finished: CHEER, thinking: SILLY } as co
 export const teach = (acts: Readonly<Record<string, Act>>, isKept = false): void => {
   const all = Object.entries(acts)
   const { waiting, finished, thinking } = KINDS
-  addOwn(thinking.kind, all.flatMap(([id, act]) => (act.when === 'thinking' ? [thinking.make(id, act)] : [])), isOwn, isKept)
-  addOwn(waiting.kind, all.flatMap(([id, act]) => (act.when === 'waiting' ? [waiting.make(id, act)] : [])), isOwn, isKept)
-  addOwn(finished.kind, all.flatMap(([id, act]) => (act.when === 'finished' ? [finished.make(id, act)] : [])), isOwn, isKept)
+  addOwn(thinking.kind, all.flatMap(([id, act]) => (act.when === 'thinking' ? [thinking.make(id, act, player(act))] : [])), isOwn, isKept)
+  addOwn(waiting.kind, all.flatMap(([id, act]) => (act.when === 'waiting' ? [waiting.make(id, act, player(act))] : [])), isOwn, isKept)
+  addOwn(finished.kind, all.flatMap(([id, act]) => (act.when === 'finished' ? [finished.make(id, act, player(act))] : [])), isOwn, isKept)
 }
 
 // ---- What comes with this copy of him ----
 
 export { isOurs } from './format'
+/**
+ * One of ours, played from what was written beside it when it was packed (`tools/bundle.mjs`): how long it is, and the moment the
+ * wardrobe shows. Its file is only read, and its steps are only worked out, when he first does it. There are well over a hundred,
+ * all of them are made as he starts, in his hooks and in his drawing, and his drawing has a second to load in.
+ */
+const later = (packed: Packed): Played => {
+  let made: Played | undefined
+
+  return { lasts: packed.lasts, still: packed.still, draw: t => (made ??= player(JSON.parse(packed.text) as Act)).draw(t) }
+}
 /**
  * Has him do the animations from `animations/` as his own. One for waiting he also does in thought, when the working word is the
  * one it is named for, and gets up from his desk for it: it is in the one list, where he waits, and is ticked there for both. They come after what he
@@ -205,12 +212,12 @@ export { isOurs } from './format'
  * place in the list.
  */
 const learnOurs = (): void => {
-  const all = Object.entries(OURS).map(([name, { word, still, act }]) => ({ id: ourId(name), word, still, act }))
+  const all = Object.entries(OURS).map(([name, one]) => ({ id: ourId(name), one }))
   const { waiting, finished, thinking } = KINDS
-  addOwn(thinking.kind, all.flatMap(({ id, act }) => (act.when === 'thinking' ? [thinking.make(id, act)] : [])), isOurs)
-  addOwn(waiting.kind, all.flatMap(({ id, still, act }) => (act.when === 'waiting' ? [{ ...waiting.make(id, act), ...(still !== undefined && { still }) }] : [])), isOurs)
-  addOwn(finished.kind, all.flatMap(({ id, act }) => (act.when === 'finished' ? [finished.make(id, act)] : [])), isOurs)
-  for (const { id, word, act } of all) if (act.when === 'waiting' && word !== undefined) alsoInThought(id, [word])
+  addOwn(thinking.kind, all.flatMap(({ id, one }) => (one.when === 'thinking' ? [thinking.make(id, one, later(one))] : [])), isOurs)
+  addOwn(waiting.kind, all.flatMap(({ id, one }) => (one.when === 'waiting' ? [waiting.make(id, one, later(one))] : [])), isOurs)
+  addOwn(finished.kind, all.flatMap(({ id, one }) => (one.when === 'finished' ? [finished.make(id, one, later(one))] : [])), isOurs)
+  for (const { id, one } of all) if (one.when === 'waiting' && one.word !== undefined) alsoInThought(id, [one.word])
   // One working word is something he always could do while he waits, so that one needs no file of ours.
   alsoInThought('moonwalk', ['Moonwalking'])
 }

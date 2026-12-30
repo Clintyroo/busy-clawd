@@ -1,0 +1,2 @@
+# The side copies that tools/solo.sh and tools/loadtime.sh make of a checkout.
+.solo*/

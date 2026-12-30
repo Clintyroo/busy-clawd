@@ -69,9 +69,11 @@ export const piecesIn = (rows: readonly string[]): readonly { x: number; y: numb
 }
 /** The same in other colors. Only what is spelled `w` has the edge, unless that is another color there. */
 export const pictureIn = (rows: readonly string[], ink: (letter: string) => string): Picture => {
-  const pieces = piecesIn(rows)
+  // It is only cut up once it is drawn: there are hundreds of them, nearly all for things he does not have on, and all are made as he loads.
+  let cut: ReturnType<typeof piecesIn> | undefined
 
   return (left, top) => {
+    const pieces = (cut ??= piecesIn(rows))
     const x = Math.round(left)
     const y = Math.round(top)
     pieces.forEach(one => one.letter === 'w' && ink('w') === PAPER && edge(x + one.x, y + one.y, one.w, one.h))
