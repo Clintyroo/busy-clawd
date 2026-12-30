@@ -1,32 +1,34 @@
 {
   "name": "Salts a steak with flair",
   "when": "waiting",
-  "colors": { "s": "#5b9bd8", "S": "#8d97a6", "1": "#b8453f", "2": "#f2c4ae", "3": "#dfe9f5", "4": "#9bb0cc" },
+  "colors": {"s": "#5b9bd8", "S": "#76839a", "3": "#dbe7f5", "m": "#b8353a", "f": "#eeb9a4", "b": "#f7e6c8", "w": "#ffffff", "4": "#8fabd0"},
   "things": {
-    "shaker": { "picture": ["ssssssss", "ssssssss", "ss3333ss", "ss3333ss", "ss3333ss", "ss3333ss", "SSSSSSSS", "SSSSSSSS", ".SSSSSS."] },
-    "crust": { "picture": ["..33...33.", "3333..3333", "3333333333"] },
-    "steak": { "picture": ["...1111111111...", ".11112211111111.", "1111111112211112", "1122111111111122", "2222222222222222", ".22222222222222."] },
-    "saltA": { "comes": "grows", "picture": ["44...", "44...", "...44", "...44"] },
-    "saltB": { "comes": "grows", "picture": ["...44", "...44", "44...", "44..."] }
+    "shaker": {"picture": [".sssssss.", ".sssssss.", ".s33333s.", ".s33333s.", ".swwwwws.", ".swwwwws.", "SSSSSSSSS", "SSSSSSSSS", ".SSSSSSS.", "...SSS..."]},
+    "steak": {"picture": ["...ffffffffffff.....", ".ffbbmmmmmmmmfffff..", "ffmbbmmmmmmmmmmmmff.", "fmmbbbbbbbmmmmmmmmff", "fmmbbbbbbbmmmmmmmmmf", "ffmbbmmmmmmmmmmmmmff", ".fffmmmmmmmmmmmffff.", "...fffffffffffff...."]},
+    "crust": {"comes": "grows", "picture": ["ww.........", "ww...ww....", ".....ww..ww", ".........ww", "...ww......", "...ww......"]},
+    "sa": {"comes": "grows", "picture": ["44.....", "44.....", ".....44", ".....44", "..44...", "..44..."]},
+    "sb": {"comes": "grows", "picture": [".....44", ".....44", ".44....", ".44....", "....44.", "....44."]}
   },
   "steps": [
-    { "takes": 8, "eyes": [3, 2], "move": { "steak": [28, 0] } },
-    { "takes": 6, "eyes": [3, 0], "move": { "shaker": [27, 8] } },
-    { "takes": 7, "arms": [0, 9], "eyes": [3, -2], "move": { "shaker": [27, 17] } },
-    { "takes": 5, "eyes": [1, 0] },
-    { "takes": 3, "look": "happy", "arms": [0, 7], "move": { "shaker": [27, 15], "saltA": [30, 11] } },
-    { "takes": 4, "pace": "even", "arms": [0, 9], "move": { "shaker": [27, 17], "saltA": [30, 5], "saltB": [30, 13] } },
-    { "takes": 3, "arms": [0, 7], "move": { "shaker": [27, 15], "saltA": "away", "saltB": [30, 9], "crust": [31, 4] } },
-    { "repeat": 2, "steps": [
-      { "takes": 4, "pace": "even", "arms": [0, 9], "move": { "shaker": [27, 17], "saltB": [30, 5], "saltA": [30, 13] } },
-      { "takes": 3, "arms": [0, 7], "move": { "shaker": [27, 15], "saltB": "away", "saltA": [30, 9] } },
-      { "takes": 4, "pace": "even", "arms": [0, 9], "move": { "shaker": [27, 17], "saltA": [30, 5], "saltB": [30, 13] } },
-      { "takes": 3, "arms": [0, 7], "move": { "shaker": [27, 15], "saltA": "away", "saltB": [30, 9] } }
-    ] },
-    { "takes": 4, "pace": "even", "move": { "saltB": [30, 5] } },
-    { "takes": 3, "move": { "saltB": "away" } },
-    { "takes": 7, "look": "open", "eyes": [3, 2], "arms": [0, 0], "move": { "shaker": [27, 8] } },
-    { "takes": 5, "eyes": [1, 0], "move": { "shaker": "away" } },
-    { "takes": 9, "look": "happy" }
+    {"takes": 7, "eyes": [3, 2], "move": {"steak": [28, 0]}},
+    {"takes": 6, "eyes": [3, 0], "move": {"shaker": [27, 8]}},
+    {"takes": 7, "arms": [0, 9], "lean": 2, "eyes": [3, -2], "move": {"shaker": [29, 17]}},
+    {"takes": 5, "eyes": [1, 0]},
+    {"takes": 3, "look": "happy", "arms": [0, 7], "move": {"shaker": [29, 15], "sa": [30, 10]}},
+    {"takes": 4, "pace": "even", "arms": [0, 9], "move": {"shaker": [29, 17], "sa": [30, 3], "sb": [30, 11]}},
+    {"takes": 3, "arms": [0, 7], "move": {"shaker": [29, 15], "sa": "away", "sb": [30, 8], "crust": [36, 1]}},
+    {"takes": 4, "pace": "even", "arms": [0, 9], "move": {"shaker": [29, 17], "sb": [30, 3], "sa": [30, 11]}},
+    {"takes": 3, "arms": [0, 7], "move": {"shaker": [29, 15], "sb": "away", "sa": [30, 8]}},
+    {"takes": 4, "pace": "even", "arms": [0, 9], "move": {"shaker": [29, 17], "sa": [30, 3], "sb": [30, 11]}},
+    {"takes": 3, "arms": [0, 7], "move": {"shaker": [29, 15], "sa": "away", "sb": [30, 8]}},
+    {"takes": 4, "pace": "even", "arms": [0, 9], "move": {"shaker": [29, 17], "sb": [30, 3], "sa": [30, 11]}},
+    {"takes": 3, "arms": [0, 7], "move": {"shaker": [29, 15], "sb": "away", "sa": [30, 8]}},
+    {"takes": 4, "pace": "even", "arms": [0, 9], "move": {"shaker": [29, 17], "sa": [30, 3], "sb": [30, 11]}},
+    {"takes": 3, "arms": [0, 7], "move": {"shaker": [29, 15], "sa": "away", "sb": [30, 8]}},
+    {"takes": 4, "pace": "even", "move": {"sb": [30, 3]}},
+    {"takes": 3, "move": {"sb": "away"}},
+    {"takes": 6, "look": "open", "lean": 0, "eyes": [3, 2], "arms": [0, 0], "move": {"shaker": [27, 8]}},
+    {"takes": 5, "eyes": [1, 0], "move": {"shaker": "away"}},
+    {"takes": 10, "look": "happy"}
   ]
 }
