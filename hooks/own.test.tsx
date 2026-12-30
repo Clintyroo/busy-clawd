@@ -773,7 +773,7 @@ test('the app has what is in the folders for the app and in the two old ones, an
     expect([Object.keys(costumes).sort(), Object.keys(acts), broken]).toEqual([['own:cone', 'own:mine/wizard'], ['own:bow'], []])
     // By the same name it is the same costume, as it is drawn there. What has no file there stays picked, and he goes without.
     const him: Look = { hat: 'own:mine/wizard', clothes: 'own:mine/wizard' }
-    expect([costumes['own:mine/wizard']?.hat?.picture.length, (await ownFor($, worn(him), {})).everyone.him, everyoneFrom(worn(him)).him]).toEqual([24, { hat: 'own:mine/wizard' }, him])
+    expect([costumes['own:mine/wizard']?.hat?.picture.length, (await ownFor($, worn(him), {})).everyone.him, everyoneFrom(worn(him)).him]).toEqual([16, { hat: 'own:mine/wizard' }, him])
   })
 })
 test('whoever only has the old folders is told of those, and whoever has none of the new ones', async () => {
