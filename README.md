@@ -36,7 +36,7 @@ claude plugin install busy-clawd --marketplace Clintyroo/busy-clawd
 3. Enter `Clintyroo/busy-clawd` and click **Sync**.
 4. Install **busy-clawd** from the list.
 
-On an older version of the app, **Add marketplace** is on the Plugins page itself, and the last step is **Add plugin**.
+These are the original's steps with this copy's name in them, and we haven't tried them on this copy yet. If you don't see **Manage plugins**, your app may be older: there, **Add marketplace** should be on the Plugins page itself, and the last step is **Add plugin**.
 
 That's it. If Claude was already open, restart it. You need [Git](https://git-scm.com) for this.
 
