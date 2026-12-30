@@ -10,7 +10,7 @@ import { STILL_PAGE, zeds } from './nap'
 import { test } from './patient'
 import { CLAY, drawnBy, GOLD, GRAY, HAND, HEIGHT, INK, LEFT, paint, PALE, PAPER, WIDTH } from './pixels'
 import { deliver } from './post'
-import { COMPUTERS, frame, HELPER_WIDTH, PER_COLUMN, PER_ROW } from './scenes'
+import { COMPUTERS, frame, HELPER_WIDTH, PER_COLUMN, PER_ROW, sunkAt } from './scenes'
 import type { Part, Scene } from './scenes'
 import { untilText } from './spent'
 import { everyoneFrom, NOBODY, THERE_IS } from './wardrobe'
@@ -93,9 +93,9 @@ const openEyes = (parts: readonly Part[]): number => parts.filter(([, , w, h, co
 // ---- Asleep ----
 
 /** Where he lies at each computer, and on the message box: the box he is, as the owner chose it. */
-const LIES: readonly (readonly [x: number, y: number, w: number, h: number])[] = [[17, 33, 27, 11], [5, 29, 27, 11], [14, 31, 28, 11], [17, 36, 27, 11], [11, 24, 27, 11]]
+const LIES: readonly (readonly [x: number, y: number, w: number, h: number])[] = [[17, 33, 27, 11], [5, 29, 27, 11], [14, 31, 28, 11], [17, 36, 27, 11], [11, 24, 27, 11]].map(([x = 0, y = 0, w = 0, h = 0], computer) => [x, y + sunkAt(computer), w, h] as const)
 /** The keys, or the lid, in front of him there: from where to where, and how far his arms may reach over it. */
-const KEYS: readonly (readonly [x: number, y: number, x2: number, y2: number, over: number])[] = [[40, 41, 84, 48, 0], [2, 40, 41, 48, 0], [4, 42, 44, 48, 1], [34, 44, 50, 48, 0], [6, 32, 38, 46, 6]]
+const KEYS: readonly (readonly [x: number, y: number, x2: number, y2: number, over: number])[] = [[40, 41, 84, 48, 0], [2, 40, 41, 48, 0], [4, 42, 44, 48, 1], [34, 44, 50, 48, 0], [6, 32, 38, 46, 6]].map(([x = 0, y = 0, x2 = 0, y2 = 0, over = 0], computer) => [x, y + sunkAt(computer), x2, Math.min(HEIGHT, y2 + sunkAt(computer)), over] as const)
 
 test('asleep he is the same box at each computer, and what he lies on is never behind him', () => {
   for (const computer of ALL) {
@@ -109,7 +109,7 @@ test('asleep he is the same box at each computer, and what he lies on is never b
       const [lower, higher] = [y + 6, y + 4]
       expect([computer, at(dots, x, lower), at(dots, x + w - 1, higher), at(dots, x - 1, lower) === CLAY, at(dots, x + w, higher) === CLAY]).toEqual([computer, CLAY, CLAY, false, false])
       breaths.add([1, 0].find(up => at(dots, x + w - 2, y - up) === CLAY) ?? -1)
-      expect([computer, himIn(dots, [left, top + over], [right, low]), himIn(dots, [x, y + h], [left, low])]).toEqual([computer, computer === 4 ? 13 : 0, computer === 0 ? 32 : computer === 3 ? 7 : 0])
+      expect([computer, himIn(dots, [left, top + over], [right, low]), himIn(dots, [x, y + h], [left, low])]).toEqual([computer, computer === 4 ? 13 : 0, computer === 0 ? 32 : 0])
       expect([shutEyes(parts), openEyes(parts)]).toEqual([2, 0])
     })
     expect([computer, [...breaths].sort(), live.scene, live.computer]).toEqual([computer, [0, 1], 'nap', computer])
@@ -119,9 +119,10 @@ test('asleep he is the same box at each computer, and what he lies on is never b
 test('on the giant keyboard he lies the other way round if it was the right key he stood on', () => {
   const lies = (beat: number): (string | undefined)[] => dotsOf(frame('nap', 62, 1, undefined, undefined, 0, undefined, false, { beat }))
   const [left, right] = [lies(0), lies(8)]
+  const under = sunkAt(1)
   // As far over the one end of it as over the other.
-  expect([at(left, 0, 38), at(left, -1, 38), at(left, 37, 38), at(right, 42, 38), at(right, 43, 38), at(right, 5, 38)]).toEqual([CLAY, undefined, undefined, CLAY, undefined, undefined])
-  expect([himIn(left, [2, 40], [41, 48]), himIn(right, [2, 40], [41, 48]), at(right, 11, 30), at(right, 37, 30)]).toEqual([0, 0, CLAY, CLAY])
+  expect([at(left, 0, 38 + under), at(left, -1, 38 + under), at(left, 37, 38 + under), at(right, 42, 38 + under), at(right, 43, 38 + under), at(right, 5, 38 + under)]).toEqual([CLAY, undefined, undefined, CLAY, undefined, undefined])
+  expect([himIn(left, [2, 40 + under], [41, 48]), himIn(right, [2, 40 + under], [41, 48]), at(right, 11, 30 + under), at(right, 37, 30 + under)]).toEqual([0, 0, CLAY, CLAY])
 })
 
 test('on the message box he is the same, lower and wider than he stands, with no computer', () => {

@@ -15,7 +15,7 @@ import { GREEN, MOST_HELPERS, MOST_PARTS, paint, PAPER } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
 import { tick as flip, tickOnly } from './repertoire'
-import { computerAt, COMPUTERS, frame, HELPER_WIDTH, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HELPER_WIDTH, sunkAt, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { manyFor, SWARM, swarmOf } from './swarm'
 
@@ -43,7 +43,7 @@ const play = (live: Live, frames: number, see: (parts: Part[], i: number) => voi
 const glassOf = (computer: number): readonly [number, number, number, number] => {
   const [x, y, w, h] = computerAt(computer).place.glass
 
-  return [x + 12, y, w, h]
+  return [x + 12, y + sunkAt(computer), w, h]
 }
 const isDot = ([, , w, h, color]: Part): boolean => DOTS.includes(color) && w <= 1 && h <= 1
 const near = (parts: readonly Part[]): Part[] => parts.filter(part => isDot(part) && part[4] === NEAR)
@@ -85,7 +85,7 @@ test('each of them flies on without a jump, also as the swarm takes it along', (
       if (i % 40 === 0 && done < 30) hear(live, at(++done, {}, way))
       const dots = parts.filter(isDot)
       // Whatever is close to us, and hasn't just come in over the edge, was close by a moment ago.
-      for (const [a, b] of near(parts).filter(([a, b]) => before.length > 0 && a >= 62 && a <= 90 && b >= 8 && b <= 29)) {
+      for (const [a, b] of near(parts).filter(([a, b]) => before.length > 0 && a >= 62 && a <= 90 && b >= 8 + sunkAt(2) && b <= 29 + sunkAt(2))) {
         const far = Math.min(...before.map(([c, d]) => Math.hypot(a - c, b - d)))
         if (done <= 10) worst = Math.max(worst, far)
         // From there on new ones grow in between the others.
@@ -121,10 +121,10 @@ test('there are more dots the more are done, but never more than can be drawn, w
 test('any number fits on every screen, the app’s and a terminal’s', () => {
   for (const isCoarse of [false, true]) {
     for (let computer = 0; computer < COMPUTERS; computer++) {
-      const [x, y, w, h] = glassOf(computer)
       const pictures = new Set<string>()
       for (const done of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 88, 100, 444, 1000, 4444]) {
         Object.assign(paint, { isCoarse, isCoarsest: isCoarse })
+        const [x, y, w, h] = glassOf(computer)
         const parts = frame('team', 0, computer, undefined, { helpers: [], room: 0, swarm: swarmOf(RIBBON, done) }, 0, undefined, false, { isResting: true })
         Object.assign(paint, { isCoarse: false, isCoarsest: false })
         const digits = parts.filter(([a, b, , , color]) => color === PAPER && a >= x && b >= y && a < x + w && b < y + h)

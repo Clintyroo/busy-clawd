@@ -8,7 +8,7 @@ import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { test } from './patient'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, restOf, WIDTH } from './scenes'
+import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, restOf, sunkAt, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
 
 const beside = (floatColumns: number) =>
@@ -171,7 +171,8 @@ test('his hands and his hopping never jump, at any computer', () => {
       // His body, and his hands from left to right.
       const at = (t: number): number[][] =>
         frame(act, t, computer)
-          .filter(([, , w, h, color]) => (color === CLAY && w === 24) || (color === HAND && w === 4 && h === 4))
+          // The message box may hide the lower part of a hand.
+          .filter(([, y, w, h, color]) => (color === CLAY && w === 24) || (color === HAND && w === 4 && h === Math.min(4, HEIGHT - y)))
           .map(([x, y, w, h]) => [w, x, y + (w === 24 ? h : 0)])
       let before = at(0)
       for (let t = 1; t <= 400; t++) {
@@ -478,7 +479,7 @@ test('he finishes what he is at before he moves on, soon enough, and nothing is 
 })
 
 test('the hopper lands before he stops to think, and hops on from the same key', () => {
-  const LANDED = 36
+  const LANDED = 36 + sunkAt(1)
   const body = (parts: readonly Part[]): [number, number] => {
     const [x = 0, y = 0, , h = 0] = parts.find(([, , w, , color]) => w === 24 && color === '#d97757') ?? []
     return [x - MOST_HELPERS * HELPER_WIDTH, y + h]

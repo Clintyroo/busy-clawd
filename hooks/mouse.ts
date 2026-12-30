@@ -218,12 +218,15 @@ export const seatFor = (way: number | undefined): number | undefined => (way ===
  */
 export type Seated = { computer: number; glass: Glass; behind: () => void; desk: Desk; low: readonly [number, number]; watch: (left: number, y: number) => void }
 const MAT = '#33443c'
+/** What it lies on, right on the message box. */
+const mat = (x: number, w: number): void => r(x, 46 - paint.under, w, 2, MAT)
 /** A mouse with his hand on it, `at` from its left, as far down as it is pressed. */
 const mouse = (x: number, down: number, low: number, at = 1): void => {
-  r(x, 42 + down, 9, 4 - down, PALE)
-  r(x - 1, 43 + down, 11, 3 - down, PALE)
-  r(x + 6, 42 + down, 1, 2, GRAY)
-  hand(x + at, 38 + down + low)
+  const top = 42 - paint.under
+  r(x, top + down, 9, 4 - down, PALE)
+  r(x - 1, top + 1 + down, 11, 3 - down, PALE)
+  r(x + 6, top + down, 1, 2, GRAY)
+  hand(x + at, top - 4 + down + low)
 }
 /** Whether the mouse is on his left there, as his other hand is on the keys. */
 export const isOnLeft = (way: number, computer: number): boolean => seatFor(way) === 1 && computer === 0
@@ -236,7 +239,7 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
   if (computer === 0) {
     // His other hand is on the keys, so the mouse is on this side.
     desk.keys()
-    r(-9, 46, 20, 2, MAT)
+    mat(-9, 20)
     legs(12, 44)
     stub(8, 37)
     stub(35, 35, true)
@@ -256,7 +259,7 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     r(x + 30, 44, 10, 2, PALE)
     r(x, 46, 40, 2, GRAY)
     // Its cable goes to the foot of the screen.
-    r(x + 40, 45, 53 - x - 40, 1, GRAY)
+    r(x + 40, 45 - paint.under, 53 - x - 40, 1, GRAY)
     legs(6 + mx, 36)
     stub(2 + mx, 28 - my)
     stub(29 + mx, 28 - my, true)
@@ -271,11 +274,11 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     r(0, 42, 27, 4, PALE)
     r(0, 46, 27, 2, GRAY)
     keys(3, 43, 6, 4)
-    r(30, 46, 19, 2, MAT)
+    mat(30, 19)
     hand(8, 36 + low[0])
     mouse(35 + mx, down, low[1])
   } else if (computer === 3) {
-    r(33, 46, 18, 2, MAT)
+    mat(33, 18)
     stub(6, 36)
     stub(33, 35 + my, true)
     body(10, 28, 18)
@@ -289,7 +292,7 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     Object.assign(paint, { lid: undefined, isAside: false })
     watch(15, 24)
     desk.keys()
-    r(36, 46, 20, 2, MAT)
+    mat(36, 20)
     dressed.hold?.(2, 41 + low[0])
     hand(2, 41 + low[0])
     mouse(38 + mx, down, low[1])

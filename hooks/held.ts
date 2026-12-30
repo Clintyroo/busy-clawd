@@ -12,7 +12,8 @@ export const FALLS = 4.5
 const LANDS = 0.62
 /** How far it has tipped over by then, and how high it hops. */
 const [TIPS, HOPS] = [1.25, 2] as const
-const FLOOR = 48
+/** The top of the message box, by what he stands on. */
+const floor = (): number => 48 - paint.under
 /** Where the end that was in his hand comes to lie as he stands on his feet. */
 export const BESIDE_HIM = 6
 
@@ -28,10 +29,10 @@ export const tipping = (pieces: readonly Part[], u: number, [x, y]: Point, at: n
   if (u >= LANDS) {
     const hop = HOPS * Math.sin(((u - LANDS) / (1 - LANDS)) * Math.PI)
     // A quarter turn: what was its top is at the left now, and what was at the left of it below.
-    return pieces.forEach(([left, top, w, h, color]) => put(end + top, FLOOR - Math.round(hop) + under - left - w, h, w, color))
+    return pieces.forEach(([left, top, w, h, color]) => put(end + top, floor() - Math.round(hop) + under - left - w, h, w, color))
   }
   const p = u / LANDS
-  const [across, down] = [x + (end - x) * p, y + (FLOOR - y) * p ** 2]
+  const [across, down] = [x + (end - x) * p, y + (floor() - y) * p ** 2]
   // Drawn coarsely there is nothing between standing and lying.
   const [sin, cos] = paint.isCoarse ? [0, 1] : [Math.sin(TIPS * p), Math.cos(TIPS * p)]
   const rows = pieces.flatMap(([left, top, w, h, color]) =>

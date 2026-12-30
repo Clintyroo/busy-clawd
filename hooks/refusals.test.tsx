@@ -10,7 +10,7 @@ import type { Live } from './motion'
 import { test } from './patient'
 import { CLAY, INK, LEFT, paint, PALE } from './pixels'
 import { deliver } from './post'
-import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, sunkAt, WIDTH } from './scenes'
 import type { Part } from './scenes'
 
 // Claude's safeguards stop a response: a shield comes down over his screen, and he sits there and looks at it until something new happens.
@@ -91,7 +91,7 @@ test('it comes down over his screen at every computer, as large as that, whateve
         const shield = shieldOf(parts)
         if (shield === undefined || live.swap !== undefined) return
         // On the glass, and in the middle of it.
-        expect([act, computer, shield.left >= LEFT + x, shield.left + shield.wide <= LEFT + x + w, shield.low <= y + h, shield.left + shield.wide / 2]).toEqual([act, computer, true, true, true, LEFT + x + w / 2])
+        expect([act, computer, shield.left >= LEFT + x, shield.left + shield.wide <= LEFT + x + w, shield.low <= y + h + sunkAt(computer), shield.left + shield.wide / 2]).toEqual([act, computer, true, true, true, LEFT + x + w / 2])
         lows.push(shield.low)
         if (isWhole(parts, computer)) whole ??= i
       })

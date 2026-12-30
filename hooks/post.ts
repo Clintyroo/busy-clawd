@@ -5,7 +5,7 @@ import type { Reading, Show } from './mail'
 import { besideHim, change, COVER, DUCK, FINISH, FRAMES_PER_TICK, isAtNote, isExpecting, isFinished, isSameSeat, isThrough, LINGER, moveHands, newMini, seatOf } from './motion'
 import type { Live, Mini } from './motion'
 import { pick } from './repertoire'
-import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct, isSitting } from './scenes'
+import { computerAt, handsRest, HOPPER, isFromRight, isScreenAct, isSitting, sunkAt } from './scenes'
 import { isNoticing } from './trying'
 
 /**
@@ -125,7 +125,7 @@ const throwOne = (live: Live, show: Show, to: number): void => {
   const helper = helperOf(live, to)
   live.post.waiting.shift()
   show.age = 0
-  live.planes.push({ to, t: 0, flies: fliesFor(helper?.place ?? 0), from: thrownFrom(computerAt(computer).place, computer === HOPPER && isFromRight(beat)), isDiving: helper?.awaits === true || (helper?.ducked ?? 0) > 0 })
+  live.planes.push({ to, t: 0, flies: fliesFor(helper?.place ?? 0), from: thrownFrom(computerAt(computer).place, computer === HOPPER && isFromRight(beat), sunkAt(computer)), isDiving: helper?.awaits === true || (helper?.ducked ?? 0) > 0 })
 }
 const callOne = (live: Live, room: number, show: Show, to: number): void => {
   live.post.waiting.shift()

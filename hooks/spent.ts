@@ -138,7 +138,7 @@ export const clock = ({ text, gone, up, rung }: Clock, x = 58): void => {
   const rings = isRinging(rung)
   const beat = Math.floor((rung ?? 0) * 1.5) % 2
   // It shakes by half a pixel, away from the edge it may stand at.
-  const [left, top] = [x + (rings ? beat / 2 : 0), 48 - high]
+  const [left, top] = [x + (rings ? beat / 2 : 0), 48 - paint.under - high]
   const long = Math.round(TIME_WIDE * gone)
   if (paint.isCoarse) {
     // Too small for a time there, but not for how long there is to go.

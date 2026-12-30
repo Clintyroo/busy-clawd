@@ -10,7 +10,7 @@ import { test } from './patient'
 import { CLAY, INK, INSET, LEFT } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
-import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, sunkAt, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import type { Tiny } from './tiny'
 
@@ -103,7 +103,8 @@ test('with two on every laptop there is still little enough to draw, and every a
 
 test('a workflow’s sixteen all have their bar at every computer, inside the screen and clear of each other', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
-    const [left = 0, top = 0, wide = 0, high = 0] = computerAt(computer).place.glass
+    const [left = 0, y = 0, wide = 0, high = 0] = computerAt(computer).place.glass
+    const top = y + sunkAt(computer)
     for (let many = 1; many <= 16; many++) {
       const helpers = Array.from({ length: many }, (_, id) => ({ id, age: 50, place: id, isHidden: true }))
       const bars = frame('team', 0, computer, undefined, { helpers, room: 0, most: 0 }).filter(([, , , , color]) => color === '#3a4742')

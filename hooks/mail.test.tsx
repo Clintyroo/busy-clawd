@@ -9,7 +9,7 @@ import type { Live } from './motion'
 import { test } from './patient'
 import { deliver } from './post'
 import { INSET } from './pixels'
-import { COMPUTER, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { COMPUTER, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, sunkAt, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
 const [CLAY, HAND, PAPER, WALL, INK] = ['#d97757', '#bf5f3e', '#f4f1ea', '#33443c', '#1f1e1d'] as const
@@ -91,8 +91,10 @@ test('the glass and his hands are where each computer has them', () => {
   COMPUTER.turns.forEach(({ place: { glass, hands } }, computer) => {
     const parts = frame('think', 0, computer, { act: 'reply', t: 8 }, undefined, 0, undefined, false, { isResting: true })
     const [x, y, w, h] = glass
-    expect([computer, parts.some(([a, b, c, d, color]) => a === x + 12 && b === y && c === w && d === h && color === PAPER)]).toEqual([computer, true])
-    const seen = parts.filter(([, , c, d, color]) => c === 4 && d === 4 && color === HAND).map(([a, b]) => [a - 12, b])
+    const under = sunkAt(computer)
+    expect([computer, parts.some(([a, b, c, d, color]) => a === x + 12 && b === y + under && c === w && d === h && color === PAPER)]).toEqual([computer, true])
+    // The message box may hide the lower part of a hand.
+    const seen = parts.filter(([, b, c, d, color]) => c === 4 && d === Math.min(4, HEIGHT - b) && color === HAND).map(([a, b]) => [a - 12, b - under])
     expect([computer, seen]).toEqual([computer, hands.flatMap(hand => (hand === undefined ? [] : [[...hand]]))])
   })
 })

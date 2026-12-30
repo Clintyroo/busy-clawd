@@ -81,7 +81,9 @@ test('there is always one of it and never two, also on its way down, and all of 
     for (let t = 0; t < 110; t += 1) {
       // Tipped over at a slant it can be a few dots more or fewer, and at the bar he is in front of it.
       const n = seen(moment(t, { accessory: 'torch' }))
-      if (n > whole * 1.5 || (n === 0 && name !== 'at the bar')) wrong.push([name, t, n, whole])
+      // Behind the laptop his hand is so low as he has it again that the handle is out of sight for a moment, but not the flame.
+      const isFlame = n === 0 && name === 'juggling at 4' && around(moment, t, 'torch')[3] > 0
+      if (n > whole * 1.5 || (n === 0 && name !== 'at the bar' && !isFlame)) wrong.push([name, t, n, whole])
     }
     for (const thing of HELD) for (let t = 18; t < 32; t += 1) if (moment(t, { accessory: thing }).some(([x, y, w, h]) => x < 0 || y < 0 || x + w > WIDTH || y + h > HEIGHT)) wrong.push([name, t, thing])
   }

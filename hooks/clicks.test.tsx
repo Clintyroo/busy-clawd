@@ -8,7 +8,7 @@ import { begin, betweenOf, dropOf, FINISH, FRAMES_PER_TICK, hear, idleOf, move, 
 import type { Live } from './motion'
 import { test } from './patient'
 import { INSET } from './pixels'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, sunkAt, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
 const BLUE = '#6aabf1'
@@ -520,7 +520,7 @@ for (const [what, act, computer, points] of SWEEPS) {
 
 test('on the big keyboard he lands before he looks up, stays down while he smiles, and takes off again from there', () => {
   const him = actor(calm(begin(doing('command', [], HOPS))))
-  const ground = 20
+  const ground = 20 + sunkAt(HOPS)
   const top = (parts: readonly Part[]): number => bodyOf(parts)?.[1] ?? 0
   while (top(him.now()) !== ground - 5) him.next()
   him.clickHim()

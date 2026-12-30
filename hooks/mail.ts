@@ -52,8 +52,8 @@ export const fliesFor = (place: number): number => 7.5 + place * 1.2
 export const landsAt = ({ flies }: Plane): number => LETS_GO + flies
 /** When it has become a page. */
 export const opensAt = (one: Plane): number => landsAt(one) + (one.isDiving ? 2 : 1.5)
-/** Where one is let go from that his left stub holds. */
-export const thrownFrom = ({ stub: [x, y] }: Place, isRight: boolean): readonly [number, number] => [x + (isRight ? 8 : 0) - 9, y - 5]
+/** Where one is let go from that his left stub holds, at a desk that is so much `lower`. */
+export const thrownFrom = ({ stub: [x, y] }: Place, isRight: boolean, lower = 0): readonly [number, number] => [x + (isRight ? 8 : 0) - 9, y - 5 + lower]
 /** Draws one, on its way to a helper that stands at `place`. */
 export const flying = (one: Plane, place: number, room: number): void => {
   const { t, from, isDiving, fallen = 0 } = one

@@ -414,9 +414,10 @@ type Draw = (pose: Pose, desk: Desk) => void
 /**
  * One of them. `head` is where the top of his head is there, for his thought to sit above, `front` how far down from that his
  * front shows, and `place` where everything is that a message has to do with. `desk` is all there is without him, `draw` puts
- * him at it, and `bed` is how he sleeps on it once he is out of usage, which may depend on the key he stood on.
+ * him at it, and `bed` is how he sleeps on it once he is out of usage, which may depend on the key he stood on. `sinks` is how
+ * much lower he and all of it are in the app, see `sunkAt`.
  */
-export type Computer = Turn & { head: number; front: number; place: Place; desk: Desk; bed: (isRight: boolean) => Bed; draw: (pose: Pose) => void }
+export type Computer = Turn & { sinks?: number; head: number; front: number; place: Place; desk: Desk; bed: (isRight: boolean) => Bed; draw: (pose: Pose) => void }
 const computer = (about: Omit<Computer, 'draw'>, draw: Draw): Computer => ({ ...about, draw: pose => draw(pose, about.desk) })
 const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
   // Right up against it, one stub on the keys.
@@ -458,6 +459,7 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'giant',
       name: 'Giant keyboard',
+      sinks: 5,
       head: 20,
       front: 16,
       place: { glass: [46, 8, 34, 28], middle: 18, eyes: 24, stub: [2, 28], side: [33, 21], pass: [29, 29], hands: [undefined, undefined] },
@@ -467,7 +469,7 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
           r(44, 6, 38, 34, GRAY)
           screen(46, 8, 34, 28)
           r(60, 40, 6, 5, GRAY)
-          r(53, 45, 20, 3, PALE)
+          r(53, 45 - paint.under, 20, 3, PALE)
         },
         keys: () => {
           r(2, 40, 39, 4, PALE)
@@ -502,6 +504,7 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'big',
       name: 'Big keyboard',
+      sinks: 2,
       head: 23,
       front: 16,
       place: { glass: [48, 6, 32, 26], middle: 24, eyes: 27, stub: [8, 32], side: [37, 20], pass: [35, 22], hands: [[8, 36], [36, 36]] },
@@ -534,6 +537,7 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'small',
       name: 'Small keyboard',
+      sinks: 1,
       head: 28,
       front: 16,
       place: { glass: [48, 6, 32, 26], middle: 22, eyes: 32, stub: [6, 36], side: [36, 21], pass: [34, 22], hands: [undefined, [36, 37]] },
@@ -564,6 +568,7 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
     {
       id: 'behind',
       name: 'Behind the laptop',
+      sinks: 5,
       head: 20,
       front: 12,
       place: { glass: [44, 6, 36, 24], middle: 22, eyes: 24, stub: [3, 28], side: [35, 18], pass: [31, 20], hands: [[2, 41], [38, 41]] },
@@ -611,6 +616,13 @@ const COMPUTER_LIST: readonly [Computer, ...Computer[]] = [
 export const COMPUTER: Kind<Computer> = { id: 'computer', title: 'At the computer', when: 'One for each answer, until it is done', turns: COMPUTER_LIST }
 export const COMPUTERS = COMPUTER_LIST.length
 export const computerAt = (place: number): Computer => pick(COMPUTER_LIST, place)
+/**
+ * How much lower he is at one of them in the app, with all that is on it. There the line that says how long Claude has been at it
+ * ends right over him, about 43 of his pixels up from the message box, and a high screen or a thought over a high seat would be in
+ * front of that. So the lowest few rows of his desk are behind the message box. A terminal keeps a row free there, and his drawing
+ * goes by whole characters in it.
+ */
+export const sunkAt = (place: number): number => (paint.isCoarse ? 0 : (computerAt(place).sinks ?? 0))
 /** The one he is too small for. */
 export const HOPPER = COMPUTER_LIST.findIndex(({ id }) => id === 'giant')
 
@@ -667,7 +679,8 @@ const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown
   const under = down * (1 - t / STANDS_UP) ** 2
   if (left === undefined) return shifted(0, under, () => stand('open'))
   const { head, place, desk } = computerAt(left.computer)
-  const sinks = (HEIGHT - down) * (t / STANDS_UP) ** 2
+  paint.under = sunkAt(left.computer)
+  const sinks = paint.under + (HEIGHT - paint.under - down) * (t / STANDS_UP) ** 2
   // At the last three he sits behind his keyboard.
   const isBehind = left.computer > HOPPER
   shifted(0, down + sinks, () => {
@@ -906,7 +919,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   helpers.filter(isBeside).forEach(helper => helperAt(his - (helper.place + 1) * HELPER_WIDTH, helper, knownBy(crew, helper.id), (crew.tiny ?? []).filter(({ of }) => of === helper.id)))
   paint.origin = his + LEFT
   if (between.trying !== undefined) beside(between.trying)
-  paint.drop = down
+  paint.under = isAtComputer(scene) ? sunkAt(computer) : 0
+  paint.drop = down + paint.under
   dress(between.outfit, between.cap)
   const { note } = between
   const [notes, noteAt] = [attendsTo(note), isAtComputer(scene) ? 10 : 8]
@@ -1099,6 +1113,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     paint.origin = paint.drop = 0
     within(0, 0, his + WIDTH, HEIGHT, () => planes.forEach(plane => flying(plane, plane.place ?? helpers.find(({ id }) => id === plane.to)?.place ?? 0, room)))
   }
+  paint.under = 0
 
   return paint.parts
 }
