@@ -148,7 +148,7 @@ claude plugin update busy-clawd
 
 **Right-click him, or type `/clawd`.**
 
-- **Cosmetics:** 23 teams, and about 150 hats, clothes and accessories to mix yourself, in the desktop app. They can change by the clock, or with the folder you are in.
+- **Cosmetics:** 23 teams, and about 150 hats, clothes and accessories to mix yourself, in the desktop app and VS Code. They can change by the clock, or with the folder you are in. In a terminal he has four hats of his own: Santa, wizard, top hat and crown.
 - **Animations:** tick the ones you like.
 - **Settings:** his size, how often he does things, how many minis he has and more.
 
