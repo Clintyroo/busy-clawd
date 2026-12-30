@@ -1,6 +1,6 @@
 # busy-clawd
 
-A small Clawd who stands on Claude Code's message box and acts out what Claude is doing, in the desktop app and in the terminal. Nothing else about Claude Code changes.
+A small Clawd who stands on Claude Code's message box and acts out what Claude is doing, in the desktop app, in the terminal and in VS Code. Nothing else about Claude Code changes.
 
 ![Clawd thinks, edits code, writes a reply, works beside three helpers, sends one a paper plane and celebrates](docs/response.gif)
 
@@ -10,7 +10,7 @@ A small Clawd who stands on Claude Code's message box and acts out what Claude i
 
 **Pick one of these:**
 
-**Command line:** type this into any terminal with Claude Code installed.
+**Command line:** type this into any terminal with Claude Code installed. It is for the terminal, the desktop app and VS Code.
 
 ```
 claude plugin install busy-clawd --marketplace samyin999/busy-clawd
@@ -173,7 +173,8 @@ Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and the
 
 ## Good to know
 
-- **Where he works:** the desktop app's Code tab and the terminal, with Claude Code 2.1.334 or newer. Not on claude.ai, in Cowork or on phones, and not in VS Code's chat panel yet.
+- **Where he works:** the desktop app's Code tab, the terminal and VS Code's chat panel, with Claude Code 2.1.334 or newer. Not on claude.ai, in Cowork or on phones.
+- **In VS Code** he has a row of his own above the message box, and can't be clicked. `/clawd off` sends him away from there, `/clawd on` has him back, and `/clawd` opens his wardrobe. He holds still if animations are off on your computer, but VS Code's own **Reduce Motion** setting doesn't reach him.
 - **He's gone while Claude asks you something,** because Claude Code takes his spot for that. He's back once you've answered.
 - **He doesn't move?** Animations are turned off on your computer. Set **Movement** to **Always** in his wardrobe.
 
@@ -196,7 +197,7 @@ Mods run code with your permissions, so here is the whole list:
 - that the conversation is being compacted, and whether that worked, or that another one takes its place, such as after `/clear`
 - how full your account's usage windows are and when they start over: after an error that says a limit was reached, and while he waits, when that time comes, after `/clear`, a reload or a message you stopped. Until then he follows your computer's clock, and whether it counts to 12 or 24
 - that the app lost his drawing, so that he can come back
-- what you picked in the wardrobe. He saves the names of those things, how large he is, how many minis there may be, where he stands in a terminal, whether he always moves, how often and for how long he does things, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
+- what you picked in the wardrobe. He saves the names of those things, how large he is, how many minis there may be, where he stands in a terminal, whether he always moves, how often and for how long he does things, what he is made of in a terminal, whether he is there in its fullscreen layout and comes to its classic one, whether he is there in VS Code, which animations you ticked or unticked, and which way he last turned up and last waited for usage, and looks up nothing else. While he is on the screen he looks that up again every two seconds, as you may have changed it in another session
 - which folder and which session this is, but only once you tick **Costumes by folder and session**: the folder's path (its repository's, if it is in one) and the session's id. He saves them with what you picked for them, on this computer only
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
@@ -205,6 +206,8 @@ Mods run code with your permissions, so here is the whole list:
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
 - in a terminal: whether `on`, `off`, `left`, `center` or `right` comes after `/clawd`
+- in VS Code: whether `on` or `off` comes after `/clawd`
+- when you type `/clawd` anywhere but in a terminal: whether this session is in VS Code
 - in a terminal's classic layout: how large the window is, and that `/exit`, `/quit` or `/tui` is about to run, so that he is off the screen first. If you turned him on there, also whether screen reader mode or a survey is on, and which other mods have something above the message box
 - only if you ticked it under **Experimental**, and not before:
   - for the pile: how many tokens the conversation has, and at how many Claude Code compacts it. That comes in a list of what takes up how much of it, of which he looks at nothing else
@@ -237,6 +240,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/head.ts` | where the mind is: takes in the news, tells him, sets the clock |
 | `hooks/lookups.ts` | what nobody says and he has to look up: his agents, usage, and how full the conversation is |
 | `hooks/spots.tsx` | where he stands, and what his drawing is given |
+| `hooks/takes.ts` | films him for VS Code, where he can't be drawn live |
 | `hooks/swarm.ts` | a large workflow on his screen: the number, and the dots round it |
 | `hooks/team.ts` | his agents: who is there, where each sits, how each ends |
 | `hooks/line.ts` | whether he gets through to Claude |
@@ -301,6 +305,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/movement.ts` | whether he moves even if animations are turned off |
 | `hooks/lookout.tsx` | noticing what was changed in another session |
 | `hooks/fullscreen.ts` | whether he is in a terminal's fullscreen layout |
+| `hooks/editor.ts` | the same for VS Code |
 | `hooks/style.ts` | what he is made of in a terminal |
 | `hooks/spent.ts`, `nap.ts`, `bar.ts`, `usage.ts` | out of usage: the three things he does, the clock, and waking up |
 | `hooks/clawd.tsx` | draws each frame and hears clicks |

@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, On } from 'claude-code'
+import type { EngineInterface, On, RenderSurface } from 'claude-code'
 
 import type { Everyone, Look, Scope, Shown } from '../types'
 import { cells, inked } from './cells'
@@ -368,11 +368,11 @@ const foundIn = (finds: Finds, packs: readonly Pack[], now: Everyone, who: numbe
 
 /** All that was found, wherever it is: tabs, things to wear, animations and settings. */
 type Everything = { tabs: (typeof TABS)[number][]; costumes: Found[]; folds: Playbill; moreFolds: number; groups: Settings['groups']; isNothing: boolean }
-async function findAll($: EngineInterface, finds: Finds, packs: readonly Pack[], now: Everyone, who: number, photoSize: number, goTo: (kind: string) => Promise<unknown>, isTerminal: boolean): Promise<Everything> {
+async function findAll($: EngineInterface, finds: Finds, packs: readonly Pack[], now: Everyone, who: number, photoSize: number, goTo: (kind: string) => Promise<unknown>, surface: RenderSurface): Promise<Everything> {
   const tabs = TABS.filter(([, title]) => finds(title))
   const costumes = foundIn(finds, packs, now, who, photoSize)
   const { folds, more: moreFolds } = amongFolds(await playbill($, SHELVES.map(({ kind }) => kind.id), goTo), finds, goTo, MOST_FOUND)
-  const groups = (await settingsNow($, isTerminal)).groups.flatMap(({ title, settings }) => {
+  const groups = (await settingsNow($, surface)).groups.flatMap(({ title, settings }) => {
     const its = settings.filter(one => finds(one.title, title, one.hint, 'setting', ...('choices' in one ? one.choices.map(({ name }) => name) : [])))
 
     return its.length === 0 ? [] : [{ title, settings: its }]
@@ -476,8 +476,8 @@ export function hangWardrobe(on: On): void {
     const none = tab === 'favourites' ? 'None yet. Dress them up and press ☆ Save this look.' : `There are no ${titleFor(tab).toLowerCase()} in this pack.`
     const turnOver = (kind: string) => update($, shown, ({ open = [], ...before }) => ({ ...before, open: open.includes(kind) ? open.filter(one => one !== kind) : [...open, kind] }))
     const folds = side === 'animations' ? await playbill($, view.open ?? [], turnOver) : undefined
-    const settings = side === 'settings' ? await settingsNow($, e.surface === 'terminal') : undefined
-    const found = finds === undefined ? undefined : await findAll($, finds, packs, now, who, isNarrow ? 4 / 3 : 2, kind => goTo({ side: 'animations', open: [kind] })(), e.surface === 'terminal')
+    const settings = side === 'settings' ? await settingsNow($, e.surface) : undefined
+    const found = finds === undefined ? undefined : await findAll($, finds, packs, now, who, isNarrow ? 4 / 3 : 2, kind => goTo({ side: 'animations', open: [kind] })(), e.surface)
     const nothing = `Nothing is called “${typed.trim()}”.`
     const canHold = await hasPictures($)
 

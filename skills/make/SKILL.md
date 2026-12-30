@@ -19,6 +19,8 @@ instead of his own. Otherwise leave those two folders alone, and use another.
 
 If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
 
+If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
+
 `<name>` is small letters, digits and `-`. The answer to your Write says what is wrong, or draws him in it. Fix what is wrong and write again.
 
 ## Him
