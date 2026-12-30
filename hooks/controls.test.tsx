@@ -60,7 +60,7 @@ for (const which of WINDOWS) {
     const keys = await keysOf(ui)
     const steps = (...ids: string[]): string[] => ids.flatMap(id => [`less-${id}`, `more-${id}`])
     const size = which === 'terminal' ? [] : steps('size')
-    const own = which === 'terminal' ? { looks: ['style-auto', 'style-blocks', 'style-quarters'], place: ['stand-right', 'stand-center', 'stand-left', 'fullscreen-on', 'fullscreen-off', 'classic-off', 'classic-on'] } : { looks: [], place: ['stand-right', 'stand-center', 'stand-left'] }
+    const own = which === 'terminal' ? { looks: ['style-auto', 'style-blocks', 'style-quarters'], place: ['stand-right', 'stand-center', 'stand-left', 'fullscreen-on', 'fullscreen-off', 'classic-off', 'classic-on'] } : { looks: [], place: [] }
     expect(keys).toEqual(['side-cosmetics', 'side-animations', 'side-settings', ...size, ...steps('company'), 'movement-system', 'movement-always', ...own.looks, ...steps(...IDS), ...own.place, 'back-to-normal'])
     const texts = await said(ui)
     const headings = [...HEADINGS, ...(which === 'terminal' ? ['Where he is'] : [])]

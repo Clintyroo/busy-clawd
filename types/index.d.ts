@@ -154,7 +154,7 @@ export type Classic = 'off' | 'on'
 /** Whether he is there in a terminal's fullscreen layout. */
 export type Fullscreen = 'on' | 'off'
 export type Visit = 'gone' | 'here' | 'leaving'
-/** Where along the message box he stands. */
+/** Where along the message box he stands in a terminal. */
 export type Stand = 'right' | 'center' | 'left'
 /** What he is to be made of in a terminal, or `auto` for whatever goes with that. */
 export type Material = 'auto' | 'blocks' | 'quarters'

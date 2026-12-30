@@ -51,8 +51,9 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
       </Box>
     )
   }
-  const side = await standNow($)
-  if (isTerminal && isInBand(side, e.viewport)) return undefined
+  // Only a terminal asks where. In the app the center is where its button to the latest message comes up.
+  const side = isTerminal ? await standNow($) : 'right'
+  if (isInBand(side, e.viewport)) return undefined
   const { floatColumns, floatRows, maxColumns } = e.props
   const dials = await dialsNow($)
   const size = sizeOf(dials)
@@ -60,12 +61,7 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   const fits = isTerminal ? roomInTerminal(floatColumns) : roomFor(messageBox, size)
   const rows = isTerminal ? rowsFor(floatRows) : (HEIGHT * size) / PER_ROW
   if (fits === undefined || rows === undefined) return undefined
-  const { right, room, isOnRight } = spotOf(
-    side,
-    isTerminal
-      ? { columns: floatColumns, his: columnsFor(0), mini: HELPER_WIDTH / ACROSS, room: fits, least: FROM_RIGHT }
-      : { columns: messageBox, his: (WIDTH * size) / PER_COLUMN, mini: (HELPER_WIDTH * size) / PER_COLUMN, room: fits, least: FROM_RIGHT, words: WORDS },
-  )
+  const { right, room, isOnRight } = spotOf(side, { columns: floatColumns, his: columnsFor(0), mini: HELPER_WIDTH / ACROSS, room: fits, least: FROM_RIGHT })
   const doing = await doingNow($)
   const [worn, movement] = await Promise.all([wornNow($), movementNow($)])
   const most = await companyNow($)
@@ -75,7 +71,7 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   await seeWhatHeDoes($)
   const columns = isTerminal ? columnsFor(room) : ((WIDTH + room * HELPER_WIDTH) * size) / PER_COLUMN
 
-  // He stands on the message box's top edge at every window size, near its right end unless another place was picked.
+  // He stands on the message box's top edge at every window size, near its right end unless another place was picked in a terminal.
   return (
     <Box width={0} height={0}>
       <Box position="absolute" anchor="above" right={right} bottom={isTerminal ? -LOWER : 0} width={columns} height={rows}>

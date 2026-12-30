@@ -50,21 +50,21 @@ test('whatever nonsense is kept or typed, he stays at the right end', () => {
   expect(['left', ' Center ', 'RIGHT', '', 'on', 'left a bit'].map(standTyped)).toEqual(['left', 'center', 'right', undefined, undefined, undefined])
 })
 
-test('at every width he and his minis are within the message box and clear of its words, and left is never right of center', () => {
-  for (const words of [0, 30])
-    for (let columns = 24; columns < 300; columns++) {
-      const at = (side: 'left' | 'center' | 'right'): Spot => spotOf(side, { columns, his: 24, mini: 9.5, room: 5, least: 0, words })
-      const [left, center, right] = [at('left'), at('center'), at('right')]
-      expect([columns, right]).toEqual([columns, { right: 0, room: 5 }])
-      expect([columns, left.right + Math.ceil(left.room * 9.5) >= center.right, center.right >= right.right, left.isOnRight, center.isOnRight]).toEqual([columns, true, true, true, undefined])
-      if (columns >= 24 + words) for (const one of [left, center]) expect([columns, one.right + 24 + one.room * 9.5 <= columns - words]).toEqual([columns, true])
-    }
+test('at every width he and his minis are within the message box, and left is never right of center', () => {
+  for (let columns = 24; columns < 300; columns++) {
+    const at = (side: 'left' | 'center' | 'right'): Spot => spotOf(side, { columns, his: 24, mini: 9.5, room: 5, least: 0 })
+    const [left, center, right] = [at('left'), at('center'), at('right')]
+    expect([columns, right]).toEqual([columns, { right: 0, room: 5 }])
+    expect([columns, left.right + Math.ceil(left.room * 9.5) >= center.right, center.right >= right.right, left.isOnRight, center.isOnRight]).toEqual([columns, true, true, true, undefined])
+    for (const one of [left, center]) expect([columns, one.right + 24 + one.room * 9.5 <= columns]).toEqual([columns, true])
+  }
 })
 
 for (const [surface, columns, spots] of [
   ['terminal', 40, { right: [3, 1], center: [8, 0], left: [6, 1] }],
   ['terminal', 27, { right: [3, 0], center: [3, 0], left: [3, 0] }],
-  ['desktop', 150, { right: [3, 5], center: [53, 3], left: [39, 5] }],
+  // Whatever a terminal was told: in the app he would be in front of its button to the latest message.
+  ['desktop', 150, { right: [3, 5], center: [3, 5], left: [3, 5] }],
   ['desktop', 60, { right: [3, 0], center: [3, 0], left: [3, 0] }],
 ] as const)
   test(`kept from before, he is there from the first drawing (${surface}, ${columns} columns)`, async ($, on) => {
@@ -79,17 +79,11 @@ for (const [surface, columns, spots] of [
     }
   })
 
-test('in the app a larger or smaller him stays clear of the words as well', async ($, on) => {
-  for (const size of [0.75, 1.5]) {
-    const { right, room, isOnRight } = spotOf('left', { columns: 123, his: 18 * size, mini: 7.125 * size, room: 5, least: 3, words: 30 })
-    const end = right + (18 + room * 7.125) * size
-    expect([end <= 93, end > 91, room, isOnRight]).toEqual([true, true, 5, true])
-  }
-  engine(on, new Map([['stand', 'center']]))
+test('in the app he is not asked, and what is typed opens his wardrobe as anything else does', async ($, on) => {
+  const kept = engine(on)
   await start($, 'desktop')
-  const ui = await $.ui.mount(place('desktop', 150))
-  expect(await spot(ui)).toEqual([53, 3])
-  await ui.unmount()
+  expect(Object.values(STANDS)).not.toContain(await type($, 'left'))
+  expect(kept.has('stand')).toBe(false)
 })
 
 test('picked in his wardrobe or typed, he moves at once, and it is kept', async ($, on) => {
