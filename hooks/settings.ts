@@ -11,6 +11,7 @@ import { FULLSCREEN, fullscreenNow, keepFullscreen, lookAtFullscreen } from './f
 import { startSession } from './keeper'
 import { keepMovement, lookAtMovement, MOVEMENT, movementNow } from './movement'
 import { lookAtOwn } from './own'
+import { keepStand, lookAtStand, standNow, PLACES } from './stand'
 import { keepMaterial, lookAtMaterial, materialNow, MATERIALS } from './style'
 import { terminal } from './terminal'
 
@@ -96,7 +97,7 @@ function settings($: EngineInterface): readonly AnySetting[] {
       id: 'company',
       group: 'looks',
       title: 'Minis beside him',
-      ...(!terminal.isClassic && { aside: '(one fits here)' }),
+      ...(!terminal.isClassic && { aside: '(one fits on the right)' }),
       options: COMPANY.toReversed(),
       comes: COMPANY[0][0],
       steps: ['Fewer minis beside him', 'More minis beside him'],
@@ -130,6 +131,17 @@ function settings($: EngineInterface): readonly AnySetting[] {
       look: () => (terminal.isHere ? lookAtMaterial($) : Promise.resolve()),
     }),
     ...DIAL_IDS.filter(id => id !== 'size').map(dial),
+    settingOf({
+      id: 'stand',
+      group: 'place',
+      title: 'Where he stands',
+      hint: 'On the left, minis are to his right.',
+      options: PLACES,
+      comes: PLACES[0][0],
+      now: () => standNow($),
+      keep: which => keepStand($, which),
+      look: () => lookAtStand($),
+    }),
     settingOf({
       id: 'fullscreen',
       group: 'place',
