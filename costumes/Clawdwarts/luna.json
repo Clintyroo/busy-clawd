@@ -11,14 +11,14 @@
   "hat": {
     "down": 14,
     "picture": [
-      "........sssssszzssssss........",
-      ".....ssssssssszzsssssssss.....",
-      "...ssssssssssszzsssssssssss...",
+      "......sssssssszzssssssss......",
+      "......sssssssszzssssssss......",
       "..ssssssssssssssssssssssssss..",
-      ".sssszzsssssssssssssssszzssss.",
-      ".ssszzsssssssssssssssssszzsss.",
-      "ssszz....................zzsss",
-      "ssszz....................zzsss",
+      "..ssssssssssssssssssssssssss..",
+      "ssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssss",
+      "sssss....................sssss",
+      "sssss....................sssss",
       "sssss....................sssss",
       "sssss....................sssss",
       "sssss....................sssss",
@@ -26,17 +26,15 @@
       "sjjjs....................sjjjs",
       "sjjjs....................sjjjs",
       "sjjjs....................sjjjs",
-      "ssjss....................ssjss",
-      "sszz......................zzss",
-      ".szz......................zzs."
+      "sssss....................sssss",
+      "sssss....................sssss",
+      "sssss....................sssss"
     ],
     "back": [
-      "........ssssssssssssss........",
-      ".....ssssssssssssssssssss.....",
-      "...ssssssssssssssssssssssss...",
+      "......ssssssssssssssssss......",
+      "......ssssssssssssssssss......",
       "..ssssssssssssssssssssssssss..",
-      ".sssszzsssssssssssssssszzssss.",
-      ".ssszzsssszzsssssszzsssszzsss.",
+      "..ssssssssssssssssssssssssss..",
       "ssszzsssszzsssssssszzsssszzsss",
       "ssszzsssszzsssssssszzsssszzsss",
       "ssszzsssszzsssssssszzsssszzsss",
@@ -48,7 +46,9 @@
       "ssszzsssszzsssssssszzsssszzsss",
       "ssszzsssszzsssssssszzsssszzsss",
       "ssszzsssszzsssssssszzsssszzsss",
-      ".sszz.ssszz.ssssss.zzsss.zzss."
+      "ssszzsssszzsssssssszzsssszzsss",
+      "ssszzsssszzsssssssszzsssszzsss",
+      "ssszzsssszzsssssssszzsssszzsss"
     ]
   },
   "clothes": {
@@ -73,13 +73,12 @@
   "accessory": {
     "on": "eyes",
     "picture": [
-      "ww..................ww",
-      "wwwwwwww......wwwwwwww",
-      "wccccccww....wwffffffw",
-      "wcccccccwwwwwwfffffffw",
-      "wcccccccwwwwwwfffffffw",
-      "wccccccww....wwffffffw",
-      ".wwwwwww......wwwwwww."
+      "wwwwwwwwwwwwwwwwwwwwww",
+      "wcccccccw....wfffffffw",
+      "wcccccccw....wfffffffw",
+      "wcccccccw....wfffffffw",
+      "wcccccccw....wfffffffw",
+      "wwwwwwwww....wwwwwwwww"
     ]
   }
 }

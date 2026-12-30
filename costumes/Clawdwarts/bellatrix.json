@@ -7,33 +7,33 @@
   "hat": {
     "down": 11,
     "picture": [
-      "........sss....ssssss....sss........",
-      ".....sssssss.ssssssssss.sssssss.....",
-      "...ssssszzsssssssszzssssssszzssss...",
-      "..ssssssssssszzssssssssszzssssssss..",
-      ".sszzssssssssssssszzssssssssssszzss.",
-      "ssssssszzssssssssssssssssszzssssssss",
-      "ssszzsssssssssssssssssssssssssszzsss",
-      "ssssssssszzsssssssssssssszzsssssssss",
-      "sszzssssssssssssssssssssssssssszzsss",
+      "....ssssss....ssssssss....ssssss....",
+      "....ssssss....ssssssss....ssssss....",
+      "..ssssssssssssssssssssssssssssssss..",
+      "..sssszzssssssssszzsssssssszzsssss..",
+      "..sssszzssssssssszzsssssssszzsssss..",
+      "ssssssssssssssssssssssssssssssssssss",
+      "ssssssssssssssssssssssssssssssssssss",
+      "sszzsssssssszzsssssssszzsssssssszzss",
+      "sszzsssssssszzsssssssszzsssssssszzss",
       "ssssssss....................ssssssss",
-      "szzsssss....................ssssszzs",
-      "ssssszzs....................szzsssss",
       "ssssssss....................ssssssss",
-      ".sszzsss....................ssszzss.",
-      ".sssssss....................sssssss.",
-      "..ssszzs....................szzsss..",
-      "...sss.s....................s.sss..."
+      "sszzssss....................sssszzss",
+      "sszzssss....................sssszzss",
+      "ssssssss....................ssssssss",
+      "ssssssss....................ssssssss",
+      "..ssssss....................ssssss..",
+      "..ssss........................ssss.."
     ]
   },
   "clothes": {
     "sleeves": "k",
     "picture": [
-      "kkkkkkkzzzzzzzzzzkkkkkkk",
-      "kkkkkkkkzpzzzzpzkkkkkkkk",
-      "kkkkkkkkzzpzzpzzkkkkkkkk",
+      "kkkkkkkkzzzzzzzzkkkkkkkk",
       "kkkkkkkkzzzppzzzkkkkkkkk",
-      "kkkkkkkkzzpzzpzzkkkkkkkk",
+      "kkkkkkkkzzzzzzzzkkkkkkkk",
+      "kkkkkkkkzzzppzzzkkkkkkkk",
+      "kkkkkkkkzzzzzzzzkkkkkkkk",
       "kkkkkkkkkkkkkkkkkkkkkkkk"
     ]
   },

@@ -15,20 +15,20 @@
       8
     ],
     "picture": [
-      "..........ssssjjjjjsss..........",
-      ".......sssssjjsjjssjjssss.......",
-      ".....sssssjjsssjjssssjjssss.....",
-      "....sssssjjsssjjssssssjjssss....",
-      "....ssssjjssssjjsssssssjjsss....",
-      "....ssssjjssssjjsssssssjjsss....",
-      "....sssjjsssssjjssssssssjjss....",
-      ".ss.ssssssssssjjssssssssssss.ss.",
-      "ssssssqqqqqssssssssqqqqqssssssss",
-      "sssssqqqqqqqssssssqqqqqqqsssssss",
-      "sssssqqqqqqqssssssqqqqqqqsssssss",
-      ".ssssqqqqqqqssssssqqqqqqqssssss.",
-      "....sqqqqqqqssssssqqqqqqqsss....",
-      "....ssqqqqqssssssssqqqqqssss....",
+      "..........ssssssssssss..........",
+      ".......ssssssssssssssssss.......",
+      ".....ssssjjssssjjssssjjssss.....",
+      ".....ssssjjssssjjssssjjssss.....",
+      "....sssssjjssssjjssssjjsssss....",
+      "....sssssjjssssjjssssjjsssss....",
+      "....ssssssssssssssssssssssss....",
+      ".ss.ssssssssssssssssssssssss.ss.",
+      "sssssqqqqqqqssssssssqqqqqqqsssss",
+      "sssssqqqqqqqssssssssqqqqqqqsssss",
+      "sssssqqqqqqqssssssssqqqqqqqsssss",
+      "sssssqqqqqqqssssssssqqqqqqqsssss",
+      "....sqqqqqqqssssssssqqqqqqqs....",
+      "....sqqqqqqqssssssssqqqqqqqs....",
       "....ssssssssssssssssssssssss....",
       "....sssssssszzzzzzzzssssssss...."
     ]
@@ -41,7 +41,7 @@
       "ssszzzzzssssssssszzzzsss",
       "ssssssssssssssssssssssss",
       "TTTTTTTTTTTTTTTTTTTTTTTT",
-      "ssTTTTTssTTTTTTssTTTTsss"
+      "TTTTTTTTTTTTTTTTTTTTTTTT"
     ],
     "back": [
       "ssssssssssszzsssssssssss",
@@ -49,24 +49,22 @@
       "ssssssssssszzsssssssssss",
       "ssssssssssszzsssssssssss",
       "TTTTTTTTTTTTTTTTTTTTTTTT",
-      "ssTTTTTssTTTTTTssTTTTsss"
+      "TTTTTTTTTTTTTTTTTTTTTTTT"
     ]
   },
   "accessory": {
     "on": "hand",
     "down": 1,
     "picture": [
-      "...bb...",
       "..bbbb..",
-      ".bbbbbb.",
+      "..bbbb..",
       ".bkkbbb.",
-      ".bkkbbf.",
+      ".bkkbbb.",
       ".bbbbff.",
       ".bbbbff.",
       ".bbbbff.",
       ".bbbbff.",
-      "..bbbf..",
-      "...bb...",
+      "..bbbb..",
       "..bbbb..",
       ".bb..bb.",
       ".bb..bb."

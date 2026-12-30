@@ -15,27 +15,27 @@
       8
     ],
     "picture": [
-      ".........jjjjjjjjjj.........",
-      "......jjjssssssssssjjj......",
-      "....jjssssssssssssssssjj....",
+      "........jjjjjjjjjjjj........",
+      "....jjjjssssssssssssjjjj....",
       "..jjssssssssssssssssssssjj..",
-      ".jjssssssssssssssssssssssjj.",
-      "jjssssssFFFFFFFFFFFFssssssjj",
+      "..jjssssssssssssssssssssjj..",
+      "jjssssssssssssssssssssssssjj",
       "jjsssFFFFFFFFFFFFFFFFFFsssjj",
       "jjsssFFFFFFFFFFFFFFFFFFsssjj",
       "jjsssFFFFFFFFFFFFFFFFFFsssjj",
       "jjsssFFFFFFFFFFFFFFFFFFsssjj",
       "jjsssFFFFFFFFFFFFFFFFFFsssjj",
       "jjsssFFFFFFFFFFFFFFFFFFsssjj",
-      "jjsssssFFFFFFFFFFFFFFsssssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
       "jjssssssssssssssssssssssssjj"
     ],
     "back": [
-      ".........jjjjjjjjjj.........",
-      "......jjjssssssssssjjj......",
-      "....jjssssssssssssssssjj....",
+      "........jjjjjjjjjjjj........",
+      "....jjjjssssssssssssjjjj....",
       "..jjssssssssssssssssssssjj..",
-      ".jjssssssssssssssssssssssjj.",
+      "..jjssssssssssssssssssssjj..",
+      "jjssssssssssssssssssssssssjj",
       "jjssssssssssssssssssssssssjj",
       "jjssssssssssssssssssssssssjj",
       "jjssssssssssssssssssssssssjj",
@@ -54,31 +54,29 @@
       ".jjssssssssssssssssssssssssjj.",
       "jjssssssssssssssssssssssssssjj",
       "jjssssssssssssssssssssssssssjj",
-      "jj.jssssjsssjssssjsssjssssj.jj",
-      "j..jjssjjjssjjssjjssjjjssjj..j"
+      "jjssss..ssssss..ssssss..ssssjj",
+      "jjssss..ssssss..ssssss..ssssjj"
     ],
     "back": [
       ".jjssssssssssssssssssssssssjj.",
       ".jjssssssssssssssssssssssssjj.",
       "jjssssssssssssssssssssssssssjj",
       "jjssssssssssssssssssssssssssjj",
-      "jj.jssssjsssjssssjsssjssssj.jj",
-      "j..jjssjjjssjjssjjssjjjssjj..j"
+      "jjssss..ssssss..ssssss..ssssjj",
+      "jjssss..ssssss..ssssss..ssssjj"
     ]
   },
   "accessory": {
     "on": "hand",
     "down": 2,
     "picture": [
-      "...j..",
       "..jj..",
-      "..j9j.",
-      ".jj9j.",
-      ".j99jj",
-      ".j999j",
-      ".j999j",
-      ".jj9jj",
-      "..jjj."
+      "..jj..",
+      ".j99j.",
+      ".j99j.",
+      ".j99j.",
+      ".j99j.",
+      "..jj.."
     ]
   }
 }

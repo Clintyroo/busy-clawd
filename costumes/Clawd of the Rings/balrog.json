@@ -8,16 +8,16 @@
   "hat": {
     "down": 11,
     "picture": [
-      "...HH............aa............HH...",
-      "..HHH...........aaa............HHH..",
-      ".HHH.......a....aaaa...aa.......HHH.",
-      "HHH........aa..aaaaa..aaa........HHH",
-      "HHH.......aaa..aaYaaa.aaa........HHH",
-      "HHHH......aaaaaaYYaaaaaaaa......HHHH",
-      "HHHHH....aaaYaaYYYYaaaYaaaa....HHHHH",
-      ".HHHHHHH.aaYYYaYYYYYaYYYaaa.HHHHHHH.",
-      "..HHHHHHaaYYYYYYYYYYYYYYYYaaHHHHHH..",
-      "....HHHHDDDDDYYDDDDDDYYDDDDDHHHH....",
+      "HH..............aaaa..............HH",
+      "HH..............aaaa..............HH",
+      "HH........aa....aaaa....aa........HH",
+      "HH........aa....aaaa....aa........HH",
+      "HHHH......aaaaaaaYYaaaaaaa......HHHH",
+      "HHHH......aaaaaaaYYaaaaaaa......HHHH",
+      "HHHH.....aaaYYaaYYYYaaYYaaa.....HHHH",
+      ".HHHHHH..aaaYYaaYYYYaaYYaaa..HHHHHH.",
+      "...HHHHHaaYYYYYYYYYYYYYYYYaaHHHHH...",
+      ".....DDDDDDDDDDDDDDDDDDDDDDDDDD.....",
       ".....DDDDDDDDDDDDDDDDDDDDDDDDDD.....",
       ".....DDDDDDDDDDDDDDDDDDDDDDDDDD.....",
       ".....DDDDDDDDDDDDDDDDDDDDDDDDDD.....",
@@ -35,38 +35,38 @@
     "sleeves": "D",
     "picture": [
       "DDDDDDDDDDDYYDDDDDDDDDDD",
-      "DaaDDDDDDDaYYaDDDDDDDaaD",
-      "DDaaaDDDaaaYYaaaDDDaaaDD",
-      "DDDDaaaaaDDaaDDaaaaaDDDD",
-      "DDDDDDaaDDDaaaDDaaDDDDDD",
-      "DDDDDaaDDDDDaaDDDaaDDDDD"
+      "DDDDDDDDDDDYYDDDDDDDDDDD",
+      "DDDDaaaDDDDYYDDDDaaaDDDD",
+      "DDDDaaaDDDDaaDDDDaaaDDDD",
+      "DDDDDDDDDDDaaDDDDDDDDDDD",
+      "DDDDDDDDDDDaaDDDDDDDDDDD"
     ],
     "back": [
       "DDDDDDDDDDDYYDDDDDDDDDDD",
-      "DaaDDDDDDDaYYaDDDDDDDaaD",
-      "DDaaaDDDaaaYYaaaDDDaaaDD",
-      "DDDDaaaaaDDaaDDaaaaaDDDD",
-      "DDDDDDaaDDDaaaDDaaDDDDDD",
-      "DDDDDaaDDDDDaaDDDaaDDDDD"
+      "DDDDDDDDDDDYYDDDDDDDDDDD",
+      "DDDDaaaDDDDYYDDDDaaaDDDD",
+      "DDDDaaaDDDDaaDDDDaaaDDDD",
+      "DDDDDDDDDDDaaDDDDDDDDDDD",
+      "DDDDDDDDDDDaaDDDDDDDDDDD"
     ]
   },
   "accessory": {
     "on": "back",
     "down": -3,
     "picture": [
-      "aa.......",
       "aaa......",
-      "SSaaa....",
-      "SSSSaaa..",
+      "aaa......",
+      "SSSaaa...",
+      "SSSaaa...",
       "SSSSSSaaa",
-      "SSSSSSSSa",
+      "SSSSSSaaa",
       "SSSSSSSSS",
       "SSSSSSSSS",
       "SSSSSSSSS",
       "SSSSSSSSS",
-      "SS.SSSSSS",
-      "S...SS.SS",
-      "S...S...S"
+      "SS.SS.SSS",
+      "SS.SS.SSS",
+      "SS.SS.SSS"
     ]
   }
 }
