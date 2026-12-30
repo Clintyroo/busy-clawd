@@ -53,14 +53,16 @@
     { "takes": 5, "walk": 12, "lean": 0, "dip": 1, "feet": [0, 0, 0, 0], "move": { "shut": [-11, 0] } },
     { "takes": 6, "dip": 0, "move": { "sock": [-6, 1] } },
     { "takes": 3, "eyes": [-3, 0], "move": { "open": [-11, 0] } },
-    { "takes": 8, "eyes": [0, -3], "move": { "sock": [20, 20, 16], "shut": "away" } },
+    { "takes": 2, "move": { "shut": "away" } },
+    { "takes": 8, "eyes": [0, -3], "move": { "sock": [20, 20, 16] } },
     { "takes": 3, "dip": 2, "move": { "sock": [20, 18] } },
     { "takes": 4, "dip": 0, "move": { "sock": [20, 20] } },
     { "takes": 6, "eyes": [-3, 1] },
     { "takes": 4, "eyes": [0, 0] },
-    { "takes": 10, "look": "happy" },
-    { "takes": 6, "look": "open", "move": { "sock": "away", "open": "away" } },
-    { "takes": 5, "walk": 6, "feet": [0, 2, 0, 2] },
+    { "takes": 8, "look": "happy" },
+    { "takes": 7, "look": "open", "eyes": [-3, 0], "move": { "sock": [-6, 1, 12] } },
+    { "takes": 4, "eyes": [0, 0], "move": { "sock": "away" } },
+    { "takes": 6, "walk": 6, "feet": [0, 2, 0, 2], "move": { "open": "away" } },
     { "takes": 5, "walk": 0, "feet": [0, 0, 0, 0] }
   ]
 }
