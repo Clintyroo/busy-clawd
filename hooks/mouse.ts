@@ -220,14 +220,13 @@ export type Seated = { computer: number; glass: Glass; behind: () => void; desk:
 const MAT = '#33443c'
 /** What it lies on, right on the message box. */
 const mat = (x: number, w: number): void => r(x, 46 - paint.under, w, 2, MAT)
-/** A mouse, as far down as it is pressed, and his hand on it, `at` from its left. */
+/** A mouse, as far down as it is pressed. */
 const mouse = (x: number, down: number): void => {
   const top = 42 - paint.under
   r(x, top + down, 9, 4 - down, PALE)
   r(x - 1, top + 1 + down, 11, 3 - down, PALE)
   r(x + 6, top + down, 1, 2, GRAY)
 }
-const holdsIt = (x: number, down: number, low: number, at = 1): void => hand(x + at, 38 - paint.under + down + low)
 /** Whether the mouse is on his left there, as his other hand is on the keys. */
 export const isOnLeft = (way: number, computer: number): boolean => seatFor(way) === 1 && computer === 0
 /** What lies there without him: some of it behind him, and the rest in front of him. */
@@ -238,7 +237,29 @@ const handAt = (glass: Glass, t: number): readonly [mx: number, my: number, down
 
   return [Math.round(((px - glass[0]) / glass[2] - 0.4) * 5), Math.max(0, Math.round(((py - glass[1]) / glass[3] - 0.4) * 2)), Math.round(clickAt(t))]
 }
-const mouseThere = ({ computer, glass, desk }: Pick<Seated, 'computer' | 'glass' | 'desk'>, t: number): Lying => {
+/** Which hand of his is on the mouse or the pointer, the right one in the picture or the left: where that is, and where the arm it is on. */
+export type Grip = { isRight: boolean; arm: Spot; hand: Spot }
+type There = Pick<Seated, 'computer' | 'glass' | 'desk'>
+/** How he has the mouse. On the large one he rides, and has no hand on it. */
+const mouseGrip = ({ computer, glass }: There, t: number): Grip | undefined => {
+  const [mx, my, down] = handAt(glass, t)
+  const y = 38 - paint.under + down
+  if (computer === 0) return { isRight: false, arm: [8, 37], hand: [clamp(mx, -1, 1) + 5, y] }
+  if (computer === 1) return undefined
+  if (computer === 2) return { isRight: true, arm: [35, 34 + my], hand: [36 + mx, y] }
+  if (computer === 3) return { isRight: true, arm: [33, 35 + my], hand: [37 + mx, y] }
+
+  // That arm is behind his laptop, as far down as his hand beside it.
+  return { isRight: true, arm: [33, y], hand: [39 + mx, y] }
+}
+/** Has that hand there, or as far down from there as it has gone for something else. */
+const holds = (grip: Grip | undefined, low: Seated['low']): void => {
+  if (grip !== undefined) hand(grip.hand[0], grip.hand[1] + low[grip.isRight ? 1 : 0])
+}
+const reaches = (grip: Grip | undefined): void => {
+  if (grip !== undefined) stub(...grip.arm, grip.isRight)
+}
+const mouseThere = ({ computer, glass, desk }: There, t: number): Lying => {
   const [mx, , down] = handAt(glass, t)
   const back = (): void => {
     if (computer === 0) {
@@ -281,18 +302,19 @@ const mouseThere = ({ computer, glass, desk }: Pick<Seated, 'computer' | 'glass'
 }
 const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: number): void => {
   const [mx, my, down] = handAt(glass, t)
+  const grip = mouseGrip({ computer, glass, desk }, t)
   const { back, front } = mouseThere({ computer, glass, desk }, t)
   behind()
   back()
   if (computer === 0) {
     legs(12, 44)
-    stub(8, 37)
+    reaches(grip)
     stub(35, 35, true)
     body(12, 27, 17)
     hand(39, 35 + low[1])
     watch(19, 31)
     front()
-    holdsIt(clamp(mx, -1, 1), down, low[0], 5)
+    holds(grip, low)
   } else if (computer === 1) {
     legs(6 + mx, 36)
     stub(2 + mx, 28 - my)
@@ -301,21 +323,21 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     watch(13 + mx, 24 + down)
   } else if (computer === 2) {
     stub(8, 32)
-    stub(35, 34 + my, true)
+    reaches(grip)
     body(12, 23, 20)
     watch(19, 27)
     front()
     hand(8, 36 + low[0])
-    holdsIt(35 + mx, down, low[1])
+    holds(grip, low)
   } else if (computer === 3) {
     stub(6, 36)
-    stub(33, 35 + my, true)
+    reaches(grip)
     body(10, 28, 18)
     r(12, 46, 5, 2, HAND)
     r(27, 46, 5, 2, HAND)
     watch(17, 32)
     front()
-    holdsIt(36 + mx, down, low[1])
+    holds(grip, low)
   } else {
     Object.assign(paint, { lid: 32, isAside: true })
     body(10, 20, 14)
@@ -324,7 +346,7 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     front()
     dressed.hold?.(2, 41 - paint.under + low[0])
     hand(2, 41 - paint.under + low[0])
-    holdsIt(38 + mx, down, low[1])
+    holds(grip, low)
   }
 }
 /** The top of him, how tall he is there, and how far his keyboard or his laptop is moved along so that he is right up against his screen. */
@@ -333,7 +355,17 @@ const AT_SCREEN = [[27, 17, 0], [20, 16, 0], [23, 20, 4], [28, 18, 0], [20, 14, 
 export const movedTo = (way: number | undefined, computer: number, glass: Glass): number => (seatFor(way) === 2 ? glass[0] - 27 - ([12, 6, 12, 10, 10][computer] ?? 12) : 0)
 /** Where the tip of the pointer is: at the box. */
 const tipAt = (glass: Glass, t: number): Spot => [glass[0] + 3, boxAt(glass) + 6 - Math.round(pokeAt(t))]
-const pointerThere = ({ computer, glass, desk }: Pick<Seated, 'computer' | 'glass' | 'desk'>, t: number, down = 0): Lying => {
+/** How he has the pointer: by its lower corner. */
+const pointerGrip = ({ computer, glass }: There, t: number): Grip => {
+  const [y, h] = AT_SCREEN[computer] ?? AT_SCREEN[0]
+  const [tipX, tipY] = tipAt(glass, t)
+  // As far down as his arm goes: his screen may be lower than he is, see `placeAt`.
+  const grip = Math.min(11, y + h - 3 - boxAt(glass) - 6)
+  const holds = Math.min(tipY + grip, 44)
+
+  return { isRight: true, arm: [tipX - 7, Math.min(holds, y + h - 5)], hand: [tipX - 3, holds] }
+}
+const pointerThere = ({ computer, glass, desk }: There, t: number, down = 0): Lying => {
   const [, , along] = AT_SCREEN[computer] ?? AT_SCREEN[0]
   const [tipX, tipY] = tipAt(glass, t)
   const keyboard = (): void => {
@@ -353,21 +385,18 @@ const pointerThere = ({ computer, glass, desk }: Pick<Seated, 'computer' | 'glas
 }
 const withPointer = ({ computer, glass, behind, desk, low, watch }: Seated, t: number): void => {
   const [y, h] = AT_SCREEN[computer] ?? AT_SCREEN[0]
-  // By the lower corner of the pointer.
-  const [tipX, tipY] = tipAt(glass, t)
+  const [tipX] = tipAt(glass, t)
   const x = tipX - 30
   // For something else it all goes down out of sight.
   const down = 3 * low[1]
-  // He has it as far down as his arm goes: his screen may be lower than he is, see `placeAt`.
-  const grip = Math.min(11, y + h - 3 - boxAt(glass) - 6)
-  const holds = Math.min(tipY + grip, 44)
+  const grip = pointerGrip({ computer, glass, desk }, t)
   const { back, front } = pointerThere({ computer, glass, desk }, t, down)
   behind()
   back()
   if (computer === 0) legs(x, 44)
   if (computer === 1) legs(x, 36)
   stub(x - 4, y + 9)
-  stub(x + 23, Math.min(holds, y + h - 5), true)
+  reaches(grip)
   if (computer === 4) Object.assign(paint, { lid: 32, isAside: true })
   body(x, y, h)
   if (computer === 4) Object.assign(paint, { lid: undefined, isAside: false })
@@ -376,9 +405,11 @@ const withPointer = ({ computer, glass, behind, desk, low, watch }: Seated, t: n
   front()
   if (computer === 4) dressed.hold?.(5, 41 - paint.under + low[0])
   if (computer === 2 || computer === 4) hand(computer === 2 ? x - 4 : 5, (computer === 2 ? 36 : 41 - paint.under) + low[0])
-  hand(tipX - 3, holds + down)
+  holds(grip, [0, down])
 }
 /** Him at it, `t` into what is on his screen. */
 export const atMouse = (way: number, seated: Seated, t: number): void => (seatFor(way) === 2 ? withPointer : withMouse)(seated, t)
 /** What he leaves there as he gets up, and finds there again: the keyboard as it is then, and the mouse or the pointer. It goes down and comes up with his desk. */
-export const withoutHim = (way: number, there: Pick<Seated, 'computer' | 'glass' | 'desk'>, t: number): Lying => (seatFor(way) === 2 ? pointerThere : mouseThere)(there, t)
+export const withoutHim = (way: number, there: There, t: number): Lying => (seatFor(way) === 2 ? pointerThere : mouseThere)(there, t)
+/** Where his hand goes to for that as he sits down, and where it leaves from as he gets up. */
+export const gripAt = (way: number, there: There, t: number): Grip | undefined => (seatFor(way) === 2 ? pointerGrip : mouseGrip)(there, t)

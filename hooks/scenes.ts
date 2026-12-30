@@ -27,7 +27,8 @@ import { dress, sew } from './wardrobe'
 import { attendsTo, holdNote, standsWith, stick } from './note'
 import type { Note } from './note'
 import { looksAt, phone } from './phone'
-import { atMouse, isTypingAt, mouseRest, mouseScreen, movedTo, withoutHim } from './mouse'
+import { atMouse, gripAt, isTypingAt, mouseRest, mouseScreen, movedTo, withoutHim } from './mouse'
+import type { Grip } from './mouse'
 
 export { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
 export type { Part } from './pixels'
@@ -694,12 +695,34 @@ const shifted = (x: number, y: number, draw: () => void): void => {
   draw()
   Object.assign(paint, { origin, drop })
 }
+/** How far down his arms are from the top of his head as he stands. */
+const ARMS = 8
+/**
+ * Draws him with his hand `by` of the way to the mouse or the pointer, from 0 to 1. It comes out from behind the end of that arm, which goes
+ * down to where he has it as he sits there. `head` is the top of his head there.
+ */
+const reaching = ({ isRight, arm, hand: at }: Grip, head: number, by: number, draw: () => void): void => {
+  const { raised, parts: { length } } = paint
+  const up = (head + ARMS - arm[1]) * by
+  paint.raised = isRight ? [raised[0], raised[1] + up] : [raised[0] + up, raised[1]]
+  draw()
+  paint.raised = raised
+  // Only now it is known where that arm is.
+  const he = paint.parts.splice(length)
+  const [x, y] = paint.arms[isRight ? 1 : 0]
+  hand(x + (at[0] - arm[0]) * by, y + (at[1] - arm[1]) * by)
+  paint.parts.push(...he)
+}
+/**
+ * How he is on the way if he gets up for something silly: `draw` is him, still so much at his desk, from 1 to 0, and with so much left of
+ * what he has around him. With any of that he `isBehind` the desk as it comes up, or it would sink in front of his screen.
+ */
+type OnHisWay = { draw: (atDesk: number, around: number) => void; isBehind: boolean }
 /**
  * He never goes out of sight for it: only his desk goes down behind the message box, quicker and quicker, and he comes off it and
- * onto his feet. From high up he goes down with it until he is on the ground. `draw` is him on the way, still so much at his desk, from 1 to 0.
- * With things of his own around him he `isBehind` the desk as it comes up, or they would sink in front of his screen.
+ * onto his feet. From high up he goes down with it until he is on the ground.
  */
-const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen'], draw = (atDesk: number): void => stand('open', 3 * atDesk), isBehind = false): void => {
+const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen'], silly?: OnHisWay): void => {
   const togo = 1 - ease(t, 0, STANDS_UP)
   // Out of sight he may have been already, so that goes quickest at first.
   const under = down * (1 - t / STANDS_UP) ** 2
@@ -711,8 +734,21 @@ const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown
   const sinks = paint.under + (HEIGHT - paint.under - down) * (t / STANDS_UP) ** 2
   // At the last three he sits behind his keyboard. The mouse or the pointer goes with the rest.
   const alone = { back: () => (left.computer > HOPPER ? undefined : desk.keys()), front: () => (left.computer > HOPPER ? desk.keys() : undefined) }
-  const { back, front } = left.mouse === undefined ? alone : withoutHim(left.mouse, { computer: left.computer, glass: place.glass, desk }, left.shown === undefined ? 0 : restOf(left.shown))
-  const he = (): void => shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => draw(togo))
+  const there = { computer: left.computer, glass: place.glass, desk }
+  const at = left.shown === undefined ? 0 : restOf(left.shown)
+  const { back, front } = left.mouse === undefined ? alone : withoutHim(left.mouse, there, at)
+  // How far down the lower edge of his screen is: 1 with all of it out of sight, 0 as that edge gets to the message box, and below 0 once
+  // there is something to be seen under it. By then all he had around him is gone, and from there on he reaches for the mouse, though
+  // not in a terminal.
+  const [, y, , tall] = place.glass
+  const lowAt = (sunk: number): number => (y + tall + down + sunk - HEIGHT) / (y + tall)
+  const low = lowAt(sinks)
+  const by = low < 0 ? low / lowAt(paint.under) : 0
+  const grip = silly === undefined || left.mouse === undefined || by === 0 || paint.isCoarse ? undefined : gripAt(left.mouse, there, at)
+  const draw = (): void => (silly === undefined ? stand('open', 3 * togo) : silly.draw(togo, Math.max(0, low)))
+  const he = (): void => shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => (grip === undefined ? draw() : reaching(grip, head, by, draw)))
+  // Whoever reaches for something on the desk is in front of it.
+  const isBehind = silly?.isBehind === true && grip === undefined
   if (isBehind) he()
   shifted(0, down + sinks, () => {
     desk.behind(screen(left.shown))
@@ -1000,11 +1036,11 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   /** How far to the right he is of where he is at first. */
   const moved = (beat: number): number => movedAt({ computer, mouse: between.mouse, beat })
   const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
-  /** One from a file is all of him and what he has there. */
-  const plays = (): void => {
-    paint.into = still
+  /** One from a file is all of him and what he has there. No more than `most` is left of what he has, from 1 to 0. In a terminal it goes just as he does. */
+  const plays = (most = 1): void => {
+    Object.assign(paint, { into: still, around: paint.isCoarse ? undefined : Math.min(still, most) })
     silly?.plays?.(into)
-    paint.into = 1
+    Object.assign(paint, { into: 1, around: undefined })
   }
   /** How far he has let go of what he holds, if that takes both his hands. */
   const free = (silly?.takesBoth?.(into) ?? 0) * still
@@ -1040,12 +1076,15 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     /** Whether he is in the middle of it, or puts it away because he was called. */
     const isAtIt = into > 0 && into < (silly?.lasts ?? 0)
     // He gets up as he does when someone says no, and sits down the same way backwards. His thought is away while he is up.
-    standsUp({ down: 0, desk: { computer, mouse: between.mouse, beat: hisBeat ?? 0, shown } }, up * STANDS_UP, left => covering((x, y, w, h) => resting(x, y, w, h, left)), atDesk => {
-      // Called away, whatever he puts away meanwhile goes down no further than his feet.
-      if (isAtIt) within(-LEFT, -HEIGHT, WIDTH, HEIGHT, plays)
-      else stand('open', 3 * atDesk)
-      thought((24 - place.middle) * atDesk, 28, t, aloft * (1 - 2 * up))
-    }, isAtIt)
+    standsUp({ down: 0, desk: { computer, mouse: between.mouse, beat: hisBeat ?? 0, shown } }, up * STANDS_UP, left => covering((x, y, w, h) => resting(x, y, w, h, left)), {
+      draw: (atDesk, around) => {
+        // Called away, whatever he puts away meanwhile goes down no further than his feet.
+        if (isAtIt) within(-LEFT, -HEIGHT, WIDTH, HEIGHT, () => plays(around))
+        else stand('open', 3 * atDesk)
+        thought((24 - place.middle) * atDesk, 28, t, aloft * (1 - 2 * up))
+      },
+      isBehind: isAtIt,
+    })
   } else if (isSitting(scene)) {
     const beat = hisBeat ?? 0
     const stares = scene === 'shielded' ? facing(t, leaving) : undefined
