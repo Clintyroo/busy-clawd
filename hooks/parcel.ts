@@ -1,5 +1,7 @@
 import type { ClientModule, ClientSurface, JsonValue, RenderElement } from 'claude-code'
 
+// What came with this copy of him hangs there as this loads, in his hooks and in his drawing alike, so none of that is ever handed over.
+import './brought'
 import type { Act, Costume } from './format'
 import { teach } from './puppet'
 import { hangUp } from './tailor'

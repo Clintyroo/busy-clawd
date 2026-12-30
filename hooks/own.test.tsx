@@ -11,6 +11,7 @@ import { plain, readJson, Wrong } from './json'
 import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { handOver, hearOwn, lookAtOwn, ownFolder, ownFor, ownHere } from './own'
+import { broughtBeside } from './packs'
 import { test } from './patient'
 import { GREEN, HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
 import type { Part } from './pixels'
@@ -531,6 +532,8 @@ test('a team in a file is a card under Teams, and it can be put on and is what a
   await ui.unmount()
 })
 
+/** What the packs are called that came with him, which stand between his two and somebody's own. */
+const BROUGHT = broughtBeside([]).map(({ name }) => name)
 const TWO_PACKS = (): Files =>
   new Map([
     [`${FOLDER}/costumes/Space Things/robot.json`, file({ name: 'Robot', hat: HAT, clothes: SUIT })],
@@ -555,7 +558,7 @@ test('a folder among the costumes is a pack by the name of the folder, and only 
       for (const key of keys) await ui.press({ key })
     }
     await press('tab-crews', 'pack-basic')
-    expect([surface, await names('pack')]).toEqual([surface, ['Basic', 'Extra', 'Space Things', 'garden']])
+    expect([surface, await names('pack')]).toEqual([surface, ['Basic', 'Extra', ...BROUGHT, 'Space Things', 'garden']])
     expect((await names('crew')).includes('The fleet')).toBe(false)
     const teams = await names('crew')
     await press('pack-own:space things')
@@ -568,7 +571,7 @@ test('a folder among the costumes is a pack by the name of the folder, and only 
     expect(kept.get('outfit')).toEqual({ him: robot, minis: [alien, robot, third, alien, robot] })
     // The pack stays, whatever else is looked at. Everyone in its teams is there as a set too, and nobody twice.
     await press('who-2')
-    expect([await names('set'), await names('pack')]).toEqual([['Robot', 'The fleet 1', 'The fleet 2'], ['Basic', 'Extra', 'Space Things', 'garden']])
+    expect([await names('set'), await names('pack')]).toEqual([['Robot', 'The fleet 1', 'The fleet 2'], ['Basic', 'Extra', ...BROUGHT, 'Space Things', 'garden']])
     await press('tab-hat')
     expect(await names('hat')).toEqual(['Alien', 'Robot'])
     await press('pack-own:garden')
@@ -589,7 +592,7 @@ test('a folder among the costumes is a pack by the name of the folder, and only 
   await $.turn.start({ text: 'x', turnId: 't1' } as never).catch(() => undefined)
   await clock.advance(100)
   const packs = (await ui.findAll({ type: 'Button' })).filter(({ key }) => key?.startsWith('pack-')).map(({ props }) => props.label)
-  expect(packs).toEqual(['Basic, showing', 'Extra', 'Space Things'])
+  expect(packs).toEqual(['Basic, showing', 'Extra', ...BROUGHT, 'Space Things'])
   await ui.unmount()
 })
 

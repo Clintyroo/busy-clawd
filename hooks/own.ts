@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look } from '../types'
-import { actFrom, hintsForAct, isOwn, isTeam, MOST_TEXT, ownId, packOf, wearableFrom } from './format'
+import { TEAMS } from './brought'
+import { actFrom, hintsForAct, isOurs, isOwn, isTeam, MOST_TEXT, ownId, packOf, wearableFrom } from './format'
 import type { Act, Costume, Found, Team } from './format'
 import { plain } from './json'
 import { isAsking, stampOf } from './parcel'
@@ -20,6 +21,9 @@ import { WARDROBE } from './wardrobe'
  * Costumes and animations that people made themselves, each a file in a folder of theirs. A folder among the costumes is a pack,
  * which goes by the folder's name. Here they are found and read, and hung in his wardrobe and added to what he can do. `format.ts` says what may be in one, and `parcel.ts` how it gets to his drawing.
  */
+
+// The teams that came with this copy of him stand there from the start. Only the hooks know any teams: his drawing is told what each of them has on.
+gather(TEAMS, isOurs)
 
 // ---- Where they are ----
 

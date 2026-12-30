@@ -15,8 +15,16 @@ const OWN = 'own:'
 export const ownId = (file: string, pack = ''): string => OWN + [pack, file.replace(/\.json$/i, '')].flatMap(name => (name === '' ? [] : [name.normalize('NFC').trim().toLowerCase()])).join('/')
 /** It stays picked while it isn't there, so it is known by its name alone. */
 export const isOwn = (id: string): boolean => /^own:(?:[\p{L}\p{N} _-]{1,60}\/)?[\p{L}\p{N} _-]{1,60}$/u.test(id)
-/** The pack that something hangs in: `''` for a file that is in no folder of its own, and `null` for what he comes with. */
-export const packOf = (id: string): string | null => (!isOwn(id) ? null : id.includes('/') ? id.slice(OWN.length, id.indexOf('/')) : '')
+/** What came with this copy of him as a file goes by the name of that file, after this. Nobody's own can have such an id. */
+const OUR = 'ours:'
+export const ourId = (file: string, pack = ''): string => OUR + ownId(file, pack).slice(OWN.length)
+export const isOurs = (id: string): boolean => id.startsWith(OUR)
+/** Whether it was made of a file, somebody's own or one that came with him. All the parts of a costume have the one id then. */
+export const isFromFile = (id: string): boolean => isOwn(id) || isOurs(id)
+/** The folder that the file was in, or `''` if it was in none. */
+export const packIn = (id: string): string => (id.includes('/') ? id.slice(id.indexOf(':') + 1, id.indexOf('/')) : '')
+/** The pack of somebody's own that something hangs in: `''` for a file that is in no folder of its own, and `null` for what he comes with. */
+export const packOf = (id: string): string | null => (isOwn(id) ? packIn(id) : null)
 
 /** Rows of letters, one for each of his pixels, with `.` for none. */
 export type Rows = readonly string[]
