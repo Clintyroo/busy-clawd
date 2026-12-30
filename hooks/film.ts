@@ -256,7 +256,7 @@ export const heldOf = (parts: readonly Part[], calm: readonly Part[], view: View
 
 /** The most characters there may be to one. The app takes 131,072, and none of his own needs all of these. */
 export const MOST = 80_000
-/** One that is too long loses every other picture, and takes just as long. */
+/** One that is too long loses every other picture, and takes just as long. But for a `take`: whoever films that shows less of it instead, or he would move in jerks. */
 const thinned = ({ moments, rests, pace = PACE, ...others }: Reel): Reel => ({ ...others, moments: moments.filter((_, i) => i % 2 === 0), rests: rests / 2, pace: pace / 2 })
 const round = (n: number): number => Math.round(n * 1000) / 1000
 
@@ -291,5 +291,5 @@ export const filmOf = (draw: (moment: number) => readonly Part[], reel: Reel, vi
   const film = (rule: string): string => svgOf(view, `<style>@keyframes ${name}{${stops}}g{animation:${name} ${round(lasts / pace)}s step-end ${take === undefined ? 'infinite' : 'both'}}${rule}</style>${low}<g>${high}</g>`)
   const plays = film(`@media(prefers-reduced-motion:reduce){g{animation:none;${at(order.at(-1))}}}`)
 
-  return plays.length > MOST && moments.length > 2 ? filmOf(draw, thinned(reel), view) : { plays, always: film('') }
+  return plays.length > MOST && moments.length > 2 && take === undefined ? filmOf(draw, thinned(reel), view) : { plays, always: film('') }
 }

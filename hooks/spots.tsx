@@ -20,7 +20,7 @@ import { movementNow } from './movement'
 import { ownFor } from './own'
 import { LOWER, rowsFor } from './perch'
 import { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
-import { filmFor } from './takes'
+import { filmAhead, filmFor } from './takes'
 import { standNow, spotOf } from './stand'
 import { FROM_RIGHT, isInBand, roomInClassic, roomInTerminal, styleHere, terminal } from './terminal'
 
@@ -141,6 +141,8 @@ export async function inEditor($: EngineInterface, e: RenderInput<'AbovePrompt',
   const size = sizeOf(told.dials ?? {}) * EDITOR_SCALE
   const room = fitIn(e.props.bodyColumns * EDITOR_COLUMN - WIDTH * size, HELPER_WIDTH * size)
   const { source, due } = filmFor({ ...told, room }, await $.clock.now(), way)
+  // The next one is made in the middle of this one, when there is time for it.
+  waitFor($, 'films him ahead', due / 2, filmAhead)
   waitFor($, 'films him again', due, () => void update($, reel, takes => takes + 1).catch(() => undefined))
 
   return (

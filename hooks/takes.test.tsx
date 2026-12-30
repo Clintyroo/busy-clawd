@@ -1,10 +1,11 @@
 import type { On } from 'claude-code'
 import { expect, mock } from 'claude-code/testing'
 
-import type { Act, Doing } from '../types'
+import type { Act, Doing, Everyone } from '../types'
+import { CREWS } from './crews'
 import { test } from './patient'
 import { PAPER } from './pixels'
-import { filmFor } from './takes'
+import { filmAhead, filmFor } from './takes'
 
 // VS Code's chat panel, where he is filmed: that a film shows what he does, goes on where the last one ended and stays small, and that he can be sent away.
 
@@ -90,6 +91,35 @@ test('a clock that is set back does not leave him in the same take', () => {
   const { source, due } = filmFor({ ...REPLY, room: 0 }, at)
   const next = filmFor({ ...REPLY, room: 0 }, at - 3_600_000)
   expect([next.source === source, next.due < 60_000, due < 60_000]).toEqual([false, true, true])
+})
+
+test('with all his helpers dressed up a film gets shorter, and never has fewer pictures a second', () => {
+  const { him, minis } = CREWS.builders ?? { him: {}, minis: [] }
+  const cast = { ...IDLE, act: 'team' as const, helpers: [0, 1, 2, 3, 4], born: 5, room: 5, everyone: { him, minis: [...minis] } as Everyone }
+  filmFor({ ...cast, act: 'idle', helpers: [], born: 0 }, later())
+  for (let at = now + 1000, i = 0; i < 12; i++) {
+    const { source, due } = filmFor(cast, at)
+    expect([i, source.length < LIMIT, (1000 * stopsOf(source).length) / due > 7]).toEqual([i, true, true])
+    at += due
+  }
+})
+
+test('the next film is made ahead, and only shown if he is told nothing else until then', () => {
+  const at = later()
+  const { source, due } = filmFor({ ...REPLY, room: 0 }, at)
+  filmAhead()
+  expect(filmFor({ ...REPLY, room: 0 }, at + due - 1).source).toBe(source)
+  const second = filmFor({ ...REPLY, room: 0 }, at + due)
+  expect([second.source === source, second.source.includes(PAPER)]).toEqual([false, true])
+  filmAhead()
+  let on = at + due + 50
+  let told = filmFor({ ...IDLE, room: 0 }, on)
+  for (let i = 0; i < 20; i++) {
+    filmAhead()
+    on += told.due
+    told = filmFor({ ...IDLE, room: 0 }, on)
+  }
+  expect(told.source.includes(PAPER)).toBe(false)
 })
 
 test('asked for less motion he holds still, unless it was picked that he always moves', () => {
