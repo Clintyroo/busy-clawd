@@ -8,14 +8,24 @@ A small Clawd who stands on Claude Code's message box and acts out what Claude i
 
 ## Install
 
-**Pick one of these two:**
+**Pick one of these:**
 
-**Desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd` and choose **Add plugin**.
-
-**Command line,** for the terminal and the desktop app:
+**Command line:** type this into any terminal with Claude Code installed.
 
 ```
 claude plugin install busy-clawd --marketplace samyin999/busy-clawd
+```
+
+**Desktop app:**
+1. Click **+** next to the message box, then **Plugins**, then **Manage plugins**.
+2. Click **Add** at the top right, then **Add marketplace**.
+3. Enter `samyin999/busy-clawd` and click **Sync**.
+4. Install **busy-clawd** from the list.
+
+**Or ask Claude:** just paste this link into Claude Code and ask it to install it!
+
+```
+https://github.com/samyin999/busy-clawd
 ```
 
 That's it. If Claude was already open, restart it. You need [Git](https://git-scm.com) for this.
