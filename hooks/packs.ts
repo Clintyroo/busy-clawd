@@ -35,7 +35,7 @@ export const packOfThing = (slot: Slot, id: string): string => hisOr(id, basicTh
 // ---- As files ----
 
 /** What a thing or a team of his is called as a file, in the folder that goes by the name of its pack. */
-const slugOf = (name: string): string =>
+export const slugOf = (name: string): string =>
   name
     .normalize('NFKD')
     .replace(/[\p{M}'’]/gu, '')

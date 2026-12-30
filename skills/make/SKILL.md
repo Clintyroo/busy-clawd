@@ -14,8 +14,8 @@ because Claude Code may ask the person each time you write there:
 `-desktop` is for the Claude app and for VS Code's chat panel, and `-cli` is for a terminal, and he never shows in one what was made for the other. This is `{{here}}`, so make it for that unless the person says otherwise. For a terminal read
 **In a terminal** below first: a file is spelled differently there. For both, make two files with the same name.
 
-What he comes with is in `{{folder}}/costumes-desktop/Basic` and `/Extra`. Read one or two of those that are like what is wanted before you make your own. If the person wants one of them changed, write that very file, and he wears it
-instead of his own. Otherwise leave those two folders alone, and use another.
+What he comes with is in `{{folder}}/costumes-desktop/Basic` and `/Extra`, and for a terminal in `{{folder}}/costumes-cli/Basic`. Read one or two of those that are like what is wanted before you make your own. If the person wants one of them changed, write that very file, and he wears it
+instead of his own. Otherwise leave those folders alone, and use another.
 
 If other people are to wear it too, or it is a team, read the standards first, if you can get a page from the web: https://raw.githubusercontent.com/samyin999/busy-clawd-marketplace/main/making/STANDARDS.md. In short: it can be seen on a light and on a dark screen, `hand` is for what he could put down, what is a part of him belongs to the clothes, both his eyes always show, and each mini of a team differs in one detail.
 

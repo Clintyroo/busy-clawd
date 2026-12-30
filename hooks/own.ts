@@ -15,7 +15,7 @@ import type { Chosen } from './repertoire'
 import { hangUp, hintsFor } from './tailor'
 import { gather, namesFor } from './teams'
 import type { Crew } from './crews'
-import { asChanged, compare, hisPack, isUntouched, laidOut, layOut } from './shelf'
+import { asChanged, compare, hisPack, isUntouched, laidOut, layOut, pathFor } from './shelf'
 import type { Laid } from './shelf'
 import { terminal } from './terminal'
 import { WARDROBE } from './wardrobe'
@@ -78,10 +78,10 @@ type File = { name: string; as: string; size: number; isLink: boolean }
 /** One of the two folders, or a pack in the first of them, with the files in it. */
 type Shelf = { kind: KindOfFile; pack: string; at: string; files: readonly File[] }
 /** Whether a file in a pack of his is still as it was put there. */
-const isHis = (laid: Laid, pack: string, { name, as }: File): boolean => {
+const isHis = (laid: Laid, surface: Surface, pack: string, { name, as }: File): boolean => {
   const his = hisPack(pack)
 
-  return his !== undefined && isUntouched(laid, `${his}/${name}`, as)
+  return his !== undefined && isUntouched(laid, pathFor(surface, his, name), as)
 }
 const byName = ({ name: one }: { name: string }, { name: other }: { name: string }): number => (one < other ? -1 : 1)
 const isFolder = ({ name, kind, isLink }: Listed): boolean => !name.startsWith('.') && (kind === 'dir' || (isLink && !/\.json$/i.test(name)))
@@ -210,23 +210,22 @@ const putUp = ({ folder, at, packs, costumes, teams: spelled, acts, broken, file
 let there: There = { folder: '', surface: 'desktop', at: own.at, packs: [], costumes: {}, teams: {}, acts: {}, broken: [], fileOf: {} }
 async function look($: EngineInterface): Promise<void> {
   const [folder, surface] = [await ownFolder($), surfaceHere()]
-  const [found, laid] = [await shelvesIn($, folder, surface), surface === 'desktop' ? await laidOut($) : { files: {}, coming: {} }]
+  const [found, laid] = [await shelvesIn($, folder, surface), await laidOut($)]
   const now = stampOf(JSON.stringify([folder, surface, found, laid]))
   if (now === last) return
-  const files = new Map<string, boolean>(found.shelves.flatMap(({ kind, pack, files }) => (kind === 'costumes' && hisPack(pack) !== undefined ? files.map(file => [`${hisPack(pack)}/${file.name.replace(/\.json$/i, '')}`, isHis(laid, pack, file)] as const) : [])))
-  const all = { ...found, shelves: found.shelves.map(shelf => ({ ...shelf, files: shelf.files.filter(file => !isHis(laid, shelf.pack, file)) })).filter(({ files }) => files.length > 0) }
+  const files = new Map<string, boolean>(found.shelves.flatMap(({ kind, pack, files }) => (kind === 'costumes' && hisPack(pack) !== undefined ? files.map(file => [`${hisPack(pack)}/${file.name.replace(/\.json$/i, '')}`, isHis(laid, surface, pack, file)] as const) : [])))
+  const all = { ...found, shelves: found.shelves.map(shelf => ({ ...shelf, files: shelf.files.filter(file => !isHis(laid, surface, shelf.pack, file)) })).filter(({ files }) => files.length > 0) }
   const next: Kept = new Map()
   there = await readAll($, folder, surface, all, made, next)
   made = next
   // All at once, or he would be without a hat until the changed one has been read.
-  compare(laid, files)
+  compare(laid, files, surface)
   own = putUp(there)
   last = now
 }
 
-/** Puts his own costumes into the folder, where somebody has the app, and looks at them. In a terminal he has others. */
+/** Puts all that he comes with into the folder, for the app and for a terminal, whichever of them this is, and looks at it. */
 export async function layOutHis($: EngineInterface): Promise<void> {
-  if (surfaceHere() !== 'desktop') return
   await layOut($, await ownFolder($))
   await lookAtOwn($)
 }

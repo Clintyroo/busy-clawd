@@ -294,7 +294,7 @@ const teamsIn = (pack: string): [id: string, Crew][] =>
     .filter(([id]) => packOfTeam(id) === pack && isAsItWas('team', id))
     .map(([id, { him, minis: [a, b, c, d, e], ...crew }]) => [id, { ...crew, him: asChanged(him), minis: [asChanged(a), asChanged(b), asChanged(c), asChanged(d), asChanged(e)] }])
 const thingsIn = (slot: Slot, pack: string): [id: string, { readonly name: string }][] =>
-  pack === HERE.id ? (slot === 'hat' ? Object.entries(CAPS) : []) : Object.entries(RACKS[slot]).filter(([id]) => packOfThing(slot, id) === pack && isAsItWas(slot, id))
+  pack === HERE.id ? (slot === 'hat' ? Object.entries(CAPS).filter(([id]) => isAsItWas('hat', id)) : []) : Object.entries(RACKS[slot]).filter(([id]) => packOfThing(slot, id) === pack && isAsItWas(slot, id))
 const titleFor = (tab: Shown['tab']): string => TABS.find(([id]) => id === tab)?.[1] ?? ''
 const shown = atom({ plugin: 'busy-clawd', key: 'window' } as const, { tab: 'crews', who: 0 } as Shown)
 

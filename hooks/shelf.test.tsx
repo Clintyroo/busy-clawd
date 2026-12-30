@@ -108,20 +108,108 @@ test('an update changes only what nobody has touched, and takes away what he has
   await layOutHis($)
   expect([did().sort(), files.get(mine('Basic/top-hat'))?.text.includes('Mine now'), asChanged(TOP), asChanged(PIRATE)]).toEqual([['+Basic/pirate-hat.json', '+Extra/cone.json', '-Extra/wizards-hat.json'], true, { hat: 'own:basic/top-hat' }, PIRATE])
 })
-test('in a terminal none of them are put anywhere, and a folder that can not be written to changes nothing', async () => {
-  const files = comesWith()
-  const { $, did } = disk(files)
-  try {
-    terminal.isHere = true
-    await layOutHis($)
-    expect(did()).toEqual([])
-  } finally {
-    terminal.isHere = false
-  }
+test('a folder that can not be written to changes nothing', async () => {
+  const { $ } = disk(comesWith())
   Object.assign($.fs, { copy: async () => Promise.reject(new Error('EACCES')) })
   await layOutHis($)
   // He still has all of his, as none of it was ever there.
   expect(asChanged(TOP)).toBe(TOP)
+})
+
+const FOUR = ['costumes-desktop', 'costumes-cli', 'animations-desktop', 'animations-cli']
+const CAP = ['..rrrrrrrr..', 'rrrrrrrrrrrr']
+/** With what there is for a terminal, and the text in each of the four folders. */
+const comesWithAll = (): Files => {
+  const files = comesWith()
+  for (const name of ['santa-hat', 'wizards-hat', 'top-hat', 'crown']) files.set(`${ROOT}/costumes-cli/Basic/${name}.json`, { text: JSON.stringify({ name, hat: { picture: CAP } }), at: 1_000_000 })
+  for (const folder of FOUR) files.set(`${ROOT}/${folder}/how to.txt`, { text: `What goes into ${folder}`, at: 1_000_000 })
+
+  return files
+}
+const theirs = (files: Files): string[] => [...files.keys()].filter(path => path.startsWith(HOME)).map(path => path.slice(HOME.length + 1)).sort()
+const inTerminal = async (what: () => Promise<void>): Promise<void> => {
+  try {
+    terminal.isHere = true
+    await what()
+  } finally {
+    terminal.isHere = false
+  }
+}
+/** As it is for everybody else. */
+const goBack = async (): Promise<void> => lookAtOwn(disk(new Map()).$)
+
+test('all four folders are there from the first session on, wherever that is, with a text in each and his hats for a terminal in theirs', async () => {
+  const all = [...FOUR.map(folder => `${folder}/how to.txt`), ...['crown', 'santa-hat', 'top-hat', 'wizards-hat'].map(name => `costumes-cli/Basic/${name}.json`), ...['gentleclawds', 'pirate-hat', 'top-hat'].map(name => `costumes-desktop/Basic/${name}.json`), 'costumes-desktop/Extra/wizards-hat.json'].sort()
+  const [app, cli] = [comesWithAll(), comesWithAll()]
+  const inApp = disk(app)
+  await layOutHis(inApp.$)
+  inApp.did()
+  await layOutHis(inApp.$)
+  expect([theirs(app), inApp.did(), ownHere().broken, Object.keys(ownHere().costumes)]).toEqual([all, [], [], []])
+  await inTerminal(async () => {
+    const { $ } = disk(cli)
+    await layOutHis($)
+    // As he comes there, too: nobody has made anything of their own.
+    expect([theirs(cli), ownHere().broken, ownHere().packs, Object.keys(ownHere().costumes), isAsItWas('hat', 'santa')]).toEqual([all, [], [], [], true])
+  })
+  await goBack()
+})
+test('every hat he has in a terminal has a file there, by its name', () => {
+  expect([...hisFiles('cli')]).toEqual([['Basic/santa-hat', ['hat', 'santa']], ['Basic/wizards-hat', ['hat', 'wizard']], ['Basic/top-hat', ['hat', 'top']], ['Basic/crown', ['hat', 'crown']]])
+})
+test('a text that somebody throws away stays away, and a folder that is thrown away is there again', async () => {
+  const files = comesWithAll()
+  const { $ } = disk(files)
+  await layOutHis($)
+  files.delete(`${HOME}/costumes-desktop/how to.txt`)
+  files.delete(`${HOME}/animations-cli/how to.txt`)
+  files.set(`${HOME}/animations-desktop/how to.txt`, { text: 'My own notes', at: 9_000_000 })
+  await layOutHis($)
+  expect([files.has(`${HOME}/costumes-desktop/how to.txt`), files.has(`${HOME}/animations-cli/how to.txt`), files.get(`${HOME}/animations-desktop/how to.txt`)?.text]).toEqual([false, true, 'My own notes'])
+})
+test('in a terminal a hat that somebody changes is worn instead, and one thrown away is gone, but not in the app', async () => {
+  const files = comesWithAll()
+  const { $ } = disk(files)
+  await layOutHis($)
+  files.set(`${HOME}/costumes-cli/Basic/top-hat.json`, { text: JSON.stringify({ name: 'Taller hat', hat: { picture: [...CAP, ...CAP] } }), at: 9_000_000 })
+  files.delete(`${HOME}/costumes-cli/Basic/crown.json`)
+  await layOutHis($)
+  expect([isAsItWas('hat', 'top'), isAsItWas('hat', 'crown'), files.has(`${HOME}/costumes-cli/Basic/crown.json`)]).toEqual([true, true, false])
+  await inTerminal(async () => {
+    await layOutHis($)
+    expect([Object.keys(ownHere().costumes), ownHere().packs, asChanged(TOP), asChanged({ hat: 'crown' }), asChanged({ hat: 'santa' })]).toEqual([['own:basic/top-hat'], [], { hat: 'own:basic/top-hat' }, {}, { hat: 'santa' }])
+  })
+  await goBack()
+})
+test('whoever comes from before there were four gets the rest, and nothing of theirs is touched', async () => {
+  const [before, files] = [comesWith(), comesWithAll()]
+  const { $ } = disk(files)
+  // What the version before put there, and kept in the store.
+  await layOutHis(Object.assign($, { fs: { ...$.fs, list: async (path: string) => disk(new Map([...before, ...[...files].filter(([at]) => at.startsWith(HOME))])).$.fs.list(path), exists: async (path: string) => (at(path).startsWith(ROOT) ? disk(before).$.fs.exists(path) : disk(files).$.fs.exists(path)) } }))
+  expect(theirs(files).some(path => path.startsWith('costumes-cli'))).toBe(false)
+  files.delete(mine('Basic/pirate-hat'))
+  files.set(mine('Basic/top-hat'), { text: JSON.stringify({ name: 'Mine now', hat: { picture: HAT } }), at: 9_000_000 })
+  const { list, exists } = disk(files).$.fs
+  Object.assign($.fs, { list, exists })
+  await layOutHis($)
+  expect([theirs(files).filter(path => path.startsWith('costumes-cli/Basic')).length, FOUR.every(folder => files.has(`${HOME}/${folder}/how to.txt`)), files.has(mine('Basic/pirate-hat')), files.get(mine('Basic/top-hat'))?.text.includes('Mine now')]).toEqual([4, true, false, true])
+  await goBack()
+})
+test('while the folder of the mod itself is not all there, as in an update, nothing is forgotten or taken away', async () => {
+  const files = comesWithAll()
+  const { $ } = disk(files)
+  await layOutHis($)
+  files.delete(mine('Basic/pirate-hat'))
+  const all = theirs(files)
+  const [put, away] = [new Map(files), [...files.keys()].filter(path => path.startsWith(ROOT))]
+  away.forEach(path => files.delete(path))
+  await layOutHis($)
+  expect(theirs(files)).toEqual(all)
+  away.forEach(path => files.set(path, put.get(path) ?? { text: '', at: 0 }))
+  await layOutHis($)
+  // It still knows that this one was thrown away.
+  expect([theirs(files), isAsItWas('hat', 'pirate')]).toEqual([all, false])
+  await goBack()
 })
 test('one that never arrived was not thrown away, and comes the next time', async () => {
   const files = comesWith()

@@ -1,8 +1,10 @@
 import type { EngineInterface } from 'claude-code'
 import type { Look } from '../types'
+import { CAPS } from './caps'
 import { CREWS } from './crews'
 import { isOwn, ownId } from './format'
-import { fileFor, HIS, packOfTeam, packOfThing } from './packs'
+import type { Surface } from './format'
+import { fileFor, HIS, packOfTeam, packOfThing, slugOf } from './packs'
 import { WARDROBE } from './wardrobe'
 
 /**
@@ -10,13 +12,24 @@ import { WARDROBE } from './wardrobe'
  * change one. As long as nobody has touched a file he wears what is in his own wardrobe, which is drawn finer than a file can say. Once
  * somebody changes one he wears that instead, everywhere, and one that is thrown away is gone from his wardrobe. If the whole folder of
  * a pack is thrown away, all of it is there again the next time.
+ *
+ * There are four folders, for costumes and for animations, in the app and in a terminal, and all of them are there from the start, or nobody
+ * would know of the others. His animations are no files, so in those two there is only the text that is in all four, which says what goes in there.
  */
 type Slot = keyof Look
 const SLOTS = ['hat', 'clothes', 'accessory'] as const
-/** In his own folder and in somebody's. */
-const FOLDER = 'costumes-desktop'
+const FOLDERS = ['costumes-desktop', 'costumes-cli', 'animations-desktop', 'animations-cli'] as const
+const [COSTUME, TEXT] = [/\.json$/i, /\.txt$/i]
+/** What a file is kept as in the store. Those for the app were there first, so they are only `<pack>/<file>`. */
+export const pathFor = (surface: Surface, pack: string, file: string): string => `${surface === 'cli' ? `${FOLDERS[1]}/` : ''}${pack}/${file}`
+/** Where all of it is, in his own folder and in somebody's. In a terminal there are too few for more than one pack. */
+const SHELVES: readonly { at: string; as: string; only: RegExp }[] = [
+  ...HIS.map(({ name }) => ({ at: `${FOLDERS[0]}/${name}`, as: pathFor('desktop', name, ''), only: COSTUME })),
+  ...HIS.slice(0, 1).map(({ name }) => ({ at: `${FOLDERS[1]}/${name}`, as: pathFor('cli', name, ''), only: COSTUME })),
+  ...FOLDERS.map(at => ({ at, as: `${at}/`, only: TEXT })),
+]
 /**
- * Which files were put there, by `<pack>/<file>`, and what they were like then. Those that are only on their way are kept apart: if they never
+ * Which files were put there, by what `pathFor` says, and what they were like then. Those that are only on their way are kept apart: if they never
  * arrive, as the disk is full or Claude Code is closed, nobody has thrown them away.
  */
 type Files = Readonly<Record<string, string>>
@@ -32,11 +45,11 @@ const isSame = (one: string | undefined, other: string): boolean => {
 }
 /** The pack of his that a folder is for, however it is spelled. */
 export const hisPack = (folder: string): string | undefined => HIS.find(({ id }) => id === folder.toLowerCase())?.name
-async function filesIn($: EngineInterface, at: string): Promise<ReadonlyMap<string, string> | undefined> {
+async function filesIn($: EngineInterface, at: string, only: RegExp): Promise<ReadonlyMap<string, string> | undefined> {
   if (!(await $.fs.exists(at))) return undefined
   const all = await $.fs.list(at)
 
-  return new Map(all.filter(({ name, kind }) => kind === 'file' && /\.json$/i.test(name)).map(one => [one.name, stampOf(one)]))
+  return new Map(all.filter(({ name, kind }) => kind === 'file' && only.test(name)).map(one => [one.name, stampOf(one)]))
 }
 /** What was put there last, by any session. */
 export async function laidOut($: EngineInterface): Promise<Laid> {
@@ -50,12 +63,16 @@ export async function layOut($: EngineInterface, folder: string): Promise<void> 
   const now: Record<string, string> = {}
   const copies: (readonly [path: string, from: string, to: string])[] = []
   const drops: string[] = []
-  for (const { name: pack } of HIS) {
-    const [from, to] = [`${$.plugin.root}/${FOLDER}/${pack}`, `${folder}/${FOLDER}/${pack}`]
-    const [his, theirs] = await Promise.all([filesIn($, from), filesIn($, to)])
-    if (his === undefined || his.size === 0) return
+  for (const { at, as, only } of SHELVES) {
+    const [from, to] = [`${$.plugin.root}/${at}`, `${folder}/${at}`]
+    const [his, theirs] = await Promise.all([filesIn($, from, only), filesIn($, to, only)])
+    if (his === undefined || his.size === 0) {
+      // Something is wrong with the mod's own folder, such as an update that isn't done. All stays as it was put there last.
+      Object.entries(was).forEach(([path, stamp]) => path.startsWith(as) && !path.slice(as.length).includes('/') && (now[path] = stamp))
+      continue
+    }
     for (const [file, stamp] of his) {
-      const path = `${pack}/${file}`
+      const path = `${as}${file}`
       const [there, known] = [theirs?.get(file), was[path]]
       now[path] = stamp
       if (there === undefined ? theirs !== undefined && known !== undefined : isSame(stamp, there)) continue
@@ -63,7 +80,7 @@ export async function layOut($: EngineInterface, folder: string): Promise<void> 
       if (there !== undefined && !isSame(known, there)) continue
       copies.push([path, `${from}/${file}`, `${to}/${file}`])
     }
-    theirs?.forEach((stamp, file) => !his.has(file) && isSame(was[`${pack}/${file}`], stamp) && drops.push(`${to}/${file}`))
+    theirs?.forEach((stamp, file) => !his.has(file) && isSame(was[`${as}${file}`], stamp) && drops.push(`${to}/${file}`))
   }
   // First what they are like, so that nobody takes one that was just put there for somebody's own.
   if (copies.length > 0) await $.store.set(COMING, now)
@@ -86,23 +103,26 @@ export async function layOut($: EngineInterface, folder: string): Promise<void> 
 
 /** By `<slot>/<id>` or `team/<id>`: the id of what somebody made of it, or nothing if it was thrown away. */
 let changed: ReadonlyMap<string, string | undefined> = new Map()
-let paths: ReadonlyMap<string, readonly [slot: Slot | 'team', id: string]> | undefined
+type Named = ReadonlyMap<string, readonly [slot: Slot | 'team', id: string]>
+const paths: Partial<Record<Surface, Named>> = {}
 const packName = (pack: string): string => HIS.find(({ id }) => id === pack)?.name ?? ''
-/** All that is his, by the file it is in, without `.json`. */
-export const hisFiles = (): ReadonlyMap<string, readonly [slot: Slot | 'team', id: string]> =>
-  (paths ??= new Map<string, readonly [slot: Slot | 'team', id: string]>([
+const hisCaps = (): Named => new Map(Object.entries(CAPS).filter(([id]) => !isOwn(id)).map(([id, { name }]) => [`${packName('basic')}/${slugOf(name)}`, ['hat', id]] as const))
+const hisOthers = (): Named =>
+  new Map<string, readonly [slot: Slot | 'team', id: string]>([
     ...SLOTS.flatMap(slot => Object.keys(WARDROBE[slot]).filter(id => !isOwn(id)).map(id => [`${packName(packOfThing(slot, id))}/${fileFor(slot, id)}`, [slot, id]] as const)),
     ...Object.keys(CREWS).filter(id => !isOwn(id)).map(id => [`${packName(packOfTeam(id))}/${fileFor('team', id)}`, ['team', id]] as const),
-  ]))
+  ])
+/** All that is his in one place, by the file it is in, without `.json`. */
+export const hisFiles = (surface: Surface = 'desktop'): Named => (paths[surface] ??= surface === 'cli' ? hisCaps() : hisOthers())
 /** Whether a file is as it was put there. */
 export const isUntouched = ({ files, coming }: Laid, path: string, stamp: string): boolean => isSame(files[path], stamp) || isSame(coming[path], stamp)
 /** `there` has the files that are in the folder, by their paths without `.json`, and whether each is as it was put there. If a whole pack is away it only hasn't come back yet. */
-export const compare = ({ files }: Laid, there: ReadonlyMap<string, boolean>): void => {
+export const compare = ({ files }: Laid, there: ReadonlyMap<string, boolean>, surface: Surface): void => {
   const packs = new Set([...there.keys()].map(path => path.split('/')[0]))
   changed = new Map(
-    [...hisFiles()].flatMap(([path, [slot, id]]): [string, string | undefined][] => {
+    [...hisFiles(surface)].flatMap(([path, [slot, id]]): [string, string | undefined][] => {
       const [pack = '', file = ''] = path.split('/')
-      if (files[`${path}.json`] === undefined || !packs.has(pack)) return []
+      if (files[pathFor(surface, pack, `${file}.json`)] === undefined || !packs.has(pack)) return []
 
       return !there.has(path) ? [[`${slot}/${id}`, undefined]] : there.get(path) === false ? [[`${slot}/${id}`, ownId(file, pack)]] : []
     }),
