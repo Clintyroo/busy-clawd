@@ -18,6 +18,7 @@ import { miniLegs, ownHat, worn } from './minis'
 import { lookAtOwn, ownNow } from './own'
 import { folderOf, HIS, ownPack, packOfTeam, packOfThing } from './packs'
 import type { Pack } from './packs'
+import { asChanged, isAsItWas } from './shelf'
 import { SHELVES } from './reels'
 import { frame } from './scenes'
 import { BESIDE, drawScopes, editedFrom, listScopes, PANEL, scopesOf } from './scopes'
@@ -272,8 +273,11 @@ const TABS = [
 /** On these there are whole teams, so all six of them are being dressed, and on the others only the one who is selected. */
 const forAll = (tab: Shown['tab']): boolean => tab === 'favourites' || tab === 'crews' || tab === 'schedule'
 /** The teams in this pack, and what hangs in it. */
-const teamsIn = (pack: string): [id: string, Crew][] => Object.entries(CREWS).filter(([id]) => packOfTeam(id) === pack)
-const thingsIn = (slot: Slot, pack: string): [id: string, { readonly name: string }][] => Object.entries(RACKS[slot]).filter(([id]) => packOfThing(slot, id) === pack)
+const teamsIn = (pack: string): [id: string, Crew][] =>
+  Object.entries(CREWS)
+    .filter(([id]) => packOfTeam(id) === pack && isAsItWas('team', id))
+    .map(([id, { him, minis: [a, b, c, d, e], ...crew }]) => [id, { ...crew, him: asChanged(him), minis: [asChanged(a), asChanged(b), asChanged(c), asChanged(d), asChanged(e)] }])
+const thingsIn = (slot: Slot, pack: string): [id: string, { readonly name: string }][] => Object.entries(RACKS[slot]).filter(([id]) => packOfThing(slot, id) === pack && isAsItWas(slot, id))
 const titleFor = (tab: Shown['tab']): string => TABS.find(([id]) => id === tab)?.[1] ?? ''
 const shown = atom({ plugin: 'busy-clawd', key: 'window' } as const, { tab: 'crews', who: 0 } as Shown)
 

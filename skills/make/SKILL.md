@@ -8,8 +8,14 @@ description: Make a costume or an animation for busy-clawd, the small Clawd on t
 Each is one JSON file, and only data. Make it up yourself; ask only if you can't tell what is wanted. Write it with the Write tool, whole and in one go,
 because Claude Code may ask the person each time you write there:
 
-- a costume: `{{folder}}/costumes/<name>.json`, or `{{folder}}/costumes/<pack>/<name>.json` for one that belongs in a pack: a folder that goes by its name in the wardrobe. Several that go together are a pack
-- an animation: `{{folder}}/animations/<name>.json`
+- a costume: `{{folder}}/costumes-{{here}}/<name>.json`, or `{{folder}}/costumes-{{here}}/<pack>/<name>.json` for one that belongs in a pack: a folder that goes by its name in the wardrobe. Several that go together are a pack
+- an animation: `{{folder}}/animations-{{here}}/<name>.json`
+
+`-desktop` is for the Claude app and `-cli` is for a terminal, and he never shows in one what was made for the other. This is `{{here}}`, so make it for that unless the person says otherwise. For a terminal read
+**In a terminal** below first: a file is spelled differently there. For both, make two files with the same name.
+
+What he comes with is in `{{folder}}/costumes-desktop/Basic` and `/Extra`. Read one or two of those that are like what is wanted before you make your own. If the person wants one of them changed, write that very file, and he wears it
+instead of his own. Otherwise leave those two folders alone, and use another.
 
 If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
 
@@ -121,9 +127,34 @@ Each is the name of a costume file in the same pack (or `other-pack/name`), or o
 What makes it good: one small idea, told slowly. A little wind-up, quick in the middle, a moment to look at it. His eyes go first, and then the rest of him. 5 to 9 seconds, and calm: this
 is there all day. Whatever he holds moves in the same step as his arm. Nothing goes through him or hangs in the air.
 
+## In a terminal
+
+He is drawn out of characters there, each two dots across and two down, with two colors at most, and one if something behind it shows. So there are only **hats**, and only a few large shapes work.
+
+```json
+{
+  "name": "Wizard’s hat",
+  "hat": {
+    "picture": [
+      "........vv......",
+      "......vvvv......",
+      "......vvoovv....",
+      "....vvvvvvvv....",
+      "....oooooooo....",
+      "vvvvvvvvvvvvvvvv"
+    ]
+  }
+}
+```
+
+- A letter is one dot. His head is 12 dots wide and four high, and his eyes are in the second row of it. A picture has an even width, up to 18, and up to 6 rows above his head. `down` is 1 if its last row comes down over the top of his head.
+- Draw in pairs: two letters across of the same color, and rows in twos from the bottom, so that no character gets a third color. The answer to your Write says which ones do.
+- He stays Clawd in it: nothing that covers him or turns him into something else.
+- An animation is written as above, and only the pictures of its things are in dots, up to 20 wide and 9 high. Its places and moves are the same as in the app.
+
 ## Then
 
 1. Look at the drawing in the answer: is it clear what it is? Are his eyes free? Is it in the middle? The picture it names shows it as it is on the screen; look at it if you may.
 2. Better it once if it needs that, not five times.
 3. Tell the person where it is: right-click Clawd, or type `/clawd`. A costume is under Hats, Clothes or Accessories, and all of it at once under Sets, in the pack it is in. A team is under Teams. An animation is under
-   Animations; “Only this one” beside it has him do it soon. To give it to a friend, send them the file: it goes into the same folder there.
+   Animations; “Only this one” beside it has him do it soon. To give it to a friend, send them the file: it goes into the folder of the same name there.

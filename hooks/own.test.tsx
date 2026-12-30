@@ -650,6 +650,7 @@ const folderOnly = (files: Files): { $: EngineInterface; is: { broken: boolean }
   const $ = {
     env: { get: async (name: string) => (name === 'CLAUDE_CONFIG_DIR' ? 'C:/Users/me/settings' : undefined) },
     clock: { after: () => ({ cancel: () => undefined }) },
+    store: { get: async () => undefined },
     state: {
       get: async ({ key }: { key: string }) => ({ value: held.get(key), version: held.has(key) ? 1 : 0 }),
       set: async ({ key }: { key: string }, value: unknown) => (held.set(key, value), { isSet: true, version: 1 }),
@@ -807,4 +808,13 @@ test('Claude may write for the other place as well, and all that is here stays a
     files.set(`${THERE}/costumes-cli/odd.json`, file({ name: 'Odd', hat: { picture: ['rrr'] } }))
     expect([await write('costumes-cli/odd'), await write('costumes-vscode/odd')]).toEqual(['busy-clawd can’t use this file yet. hat is 3 wide. That has to be an even number, or it isn’t in the middle of his head', 'nobody looks'])
   })
+})
+test('Claude is told the folder for where it is', async () => {
+  const { $ } = folderOnly(FOUR(THERE))
+  type Hook = ($: EngineInterface, e: object, next: (e: object) => unknown) => Promise<{ text: string }>
+  const hooks = new Map<string, Hook>()
+  hearOwn(((event: string, _: object, hook: Hook) => void hooks.set(event, hook)) as unknown as On)
+  const told = async () => (await hooks.get('skill.prompt')?.($, {}, () => ({ text: 'In `{{folder}}/costumes-{{here}}/<name>.json`, as this is `{{here}}`. See `{{folder}}/costumes-desktop/Basic`.' })))?.text
+  await inTerminal(false, async () => expect(await told()).toBe(`In \`${THERE}\\costumes-desktop\\<name>.json\`, as this is \`desktop\`. See \`${THERE}\\costumes-desktop\\Basic\`.`))
+  await inTerminal(true, async () => expect(await told()).toBe(`In \`${THERE}\\costumes-cli\\<name>.json\`, as this is \`cli\`. See \`${THERE}\\costumes-desktop\\Basic\`.`))
 })

@@ -4,6 +4,14 @@ For a costume or a team that other people will wear, whether it is a file to sha
 
 A **set** is an outfit: a hat, clothes and an accessory, or two of those. A **team** is Clawd and his five minis dressed at once.
 
+## The app and the terminal
+
+What is for the app and what is for a terminal are in folders of their own, `costumes-desktop` and `costumes-cli`, and neither is ever shown in the other place.
+
+- **Never turn one into the other.** What looks good in the app is a smudge in a terminal, whose dots are eight times as large. Draw it again for there, or leave it out: most sets are for the app alone, and that is fine.
+- In a terminal there are **only hats**, he always stays himself, and a hat has to be known by its outline in a dozen dots.
+- The rest of this page is about the app. For a terminal, look at the hat on light and on dark, at each computer, with his arms up and on a mini.
+
 ## Known at a glance
 
 He is about 50 pixels wide on the screen, and a mini is half that.
@@ -70,6 +78,7 @@ Put it on and look at all of these. In `/clawd` you can pick his computers one a
 ## Building it into Clawd
 
 1. The parts go into `HATS`, `CLOTHES` and `ACCESSORIES` in `hooks/costumes.ts`. An id stays for good, because people's choices are kept by it.
+   Each also has a file in `costumes-desktop/Basic` or `/Extra`, under its name in small letters with `-` between the words. Those are put into everybody's folder, where they can be looked at and changed. It is written like any other costume, and has to look the same as far as a file can.
 2. A team goes into `CREWS` in `hooks/crews.ts`, with `also` for words that people might search for. It is in the Extra pack by itself. What is in Basic is chosen in `hooks/packs.ts`.
 3. Run the tests:
 

@@ -14,6 +14,8 @@ import type { Chosen } from './repertoire'
 import { hangUp, hintsFor } from './tailor'
 import { gather, namesFor } from './teams'
 import type { Crew } from './crews'
+import { asChanged, compare, hisPack, isUntouched, laidOut, layOut } from './shelf'
+import type { Laid } from './shelf'
 import { terminal } from './terminal'
 import { WARDROBE } from './wardrobe'
 
@@ -74,6 +76,12 @@ type Listed = { name: string; kind: string; size: number; mtimeMs: number; isLin
 type File = { name: string; as: string; size: number; isLink: boolean }
 /** One of the two folders, or a pack in the first of them, with the files in it. */
 type Shelf = { kind: KindOfFile; pack: string; at: string; files: readonly File[] }
+/** Whether a file in a pack of his is still as it was put there. */
+const isHis = (laid: Laid, pack: string, { name, as }: File): boolean => {
+  const his = hisPack(pack)
+
+  return his !== undefined && isUntouched(laid, `${his}/${name}`, as)
+}
 const byName = ({ name: one }: { name: string }, { name: other }: { name: string }): number => (one < other ? -1 : 1)
 const isFolder = ({ name, kind, isLink }: Listed): boolean => !name.startsWith('.') && (kind === 'dir' || (isLink && !/\.json$/i.test(name)))
 /** What there is in a folder, or why that can't be said. One that isn't there is empty. */
@@ -150,7 +158,7 @@ async function readAll($: EngineInterface, folder: string, surface: Surface, { s
       broken.push({ kind, file: called(pack), says: WELL_NAMED })
       continue
     }
-    if (kind === 'costumes') {
+    if (kind === 'costumes' && hisPack(pack) === undefined) {
       const id = packOf(ownId('x', pack)) ?? ''
       if (!packs.has(id)) packs.set(id, { id, name: pack === '' ? LOOSE : pack, at })
     }
@@ -201,14 +209,24 @@ const putUp = ({ folder, at, packs, costumes, teams: spelled, acts, broken, file
 let there: There = { folder: '', surface: 'desktop', at: own.at, packs: [], costumes: {}, teams: {}, acts: {}, broken: [], fileOf: {} }
 async function look($: EngineInterface): Promise<void> {
   const [folder, surface] = [await ownFolder($), surfaceHere()]
-  const all = await shelvesIn($, folder, surface)
-  const now = stampOf(JSON.stringify([folder, surface, all]))
+  const [found, laid] = [await shelvesIn($, folder, surface), surface === 'desktop' ? await laidOut($) : { files: {}, coming: {} }]
+  const now = stampOf(JSON.stringify([folder, surface, found, laid]))
   if (now === last) return
+  const files = new Map<string, boolean>(found.shelves.flatMap(({ kind, pack, files }) => (kind === 'costumes' && hisPack(pack) !== undefined ? files.map(file => [`${hisPack(pack)}/${file.name.replace(/\.json$/i, '')}`, isHis(laid, pack, file)] as const) : [])))
+  compare(laid, files)
+  const all = { ...found, shelves: found.shelves.map(shelf => ({ ...shelf, files: shelf.files.filter(file => !isHis(laid, shelf.pack, file)) })).filter(({ files }) => files.length > 0) }
   const next: Kept = new Map()
   there = await readAll($, folder, surface, all, made, next)
   made = next
   own = putUp(there)
   last = now
+}
+
+/** Puts his own costumes into the folder, where somebody has the app, and looks at them. In a terminal he has others. */
+export async function layOutHis($: EngineInterface): Promise<void> {
+  if (surfaceHere() !== 'desktop') return
+  await layOut($, await ownFolder($))
+  await lookAtOwn($)
 }
 
 /** How long his first picture waits for the folder, in milliseconds. */
@@ -257,8 +275,9 @@ const pack = ({ him, minis }: Everyone, chosen: Chosen): string | undefined => {
 export async function ownFor($: EngineInterface, everyone: Everyone, chosen: Chosen): Promise<{ everyone: Everyone; own?: string }> {
   await ownNow($)
   const { him, minis } = everyone
-  const [a, b, c, d, e] = minis.map(withoutMissing)
-  const there: Everyone = [him, ...minis].every(look => withoutMissing(look) === look) ? everyone : { him: withoutMissing(him), minis: [a ?? {}, b ?? {}, c ?? {}, d ?? {}, e ?? {}] }
+  const worn = (look: Look): Look => withoutMissing(asChanged(look))
+  const [a, b, c, d, e] = minis.map(worn)
+  const there: Everyone = [him, ...minis].every(look => worn(look) === look) ? everyone : { him: worn(him), minis: [a ?? {}, b ?? {}, c ?? {}, d ?? {}, e ?? {}] }
   const stamp = pack(there, chosen)
 
   return { everyone: there, ...(stamp !== undefined && { own: stamp }) }
@@ -322,13 +341,13 @@ async function lookOver($: EngineInterface, path: string): Promise<string | unde
 
   return [...its.says, where, saved].filter(Boolean).join('\n')
 }
-/** Hears it when Claude reads how to make one, and when it writes a file of this kind, and no other. It only adds where the folder is, and how that file looks, to what Claude is told. */
+/** Hears it when Claude reads how to make one, and when it writes a file of this kind, and no other. It only adds where the folder is, whether this is the app or a terminal, and how that file looks, to what Claude is told. */
 export const hearOwn = (on: On): void => {
   on('skill.prompt', { skill: SKILL }, async ($, e, next) => {
     const done = await next(e)
     const folder = await ownFolder($).catch(() => '~/.claude/busy-clawd')
 
-    return { ...done, text: done.text.replace(/\{\{folder\}\}([\w/]*)/g, (_, rest: string) => tidy(folder + rest)) }
+    return { ...done, text: done.text.replaceAll('{{here}}', surfaceHere()).replace(/\{\{folder\}\}([\w/-]*)/g, (_, rest: string) => tidy(folder + rest)) }
   })
 
   on('tool.call', { tool: ['Write', 'Edit'], file_path: IS_ONE }, async ($, e, next) => {

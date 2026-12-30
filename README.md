@@ -179,7 +179,7 @@ Each one is a small file in `~/.claude/busy-clawd`. Send it to a friend, and the
 
 ## Privacy
 
-He sees **what kind** of thing Claude is doing, never what you or Claude write. The only files he opens are the costumes and animations you made yourself. He uses no network and has no dependencies. Between sessions he only keeps what you chose in his wardrobe, and what he did last, so that he doesn't repeat himself.
+He sees **what kind** of thing Claude is doing, never what you or Claude write. The only files he opens are the costumes and animations in his own folder, where he also puts the ones he comes with. He uses no network and has no dependencies. Between sessions he only keeps what you chose in his wardrobe, and what he did last, so that he doesn't repeat himself.
 
 <details>
 <summary><b>Exactly what he uses</b></summary>
@@ -200,7 +200,7 @@ Mods run code with your permissions, so here is the whole list:
 - which folder and which session this is, but only once you tick **Costumes by folder and session**: the folder's path (its repository's, if it is in one) and the session's id. He saves them with what you picked for them, on this computer only
 - what you scheduled there: the names of those things, their times, and what you skipped or changed by hand since. Only then does he follow your computer's clock. Until you pick something he also looks at the date, for his Santa hat
 - the ids of commands, monitors and workflows running in the background, how long a monitor may go on at most, and whether each one finished, failed or was stopped. When something there ends or has news, Claude Code writes itself a note, and only the id and the status at the top of it are looked at
-- the costumes and animations you made yourself: which files are in their two folders, and what is in them. He looks at the list again with every message, every two seconds while he is on the screen, and when you open the wardrobe, and only opens a file again if it has changed. To find the folder he looks at where your home folder and Claude Code's settings are (`CLAUDE_CONFIG_DIR`, `USERPROFILE` and `HOME`). Such a file can only draw: it holds letters, colors and numbers, never code
+- the costumes and animations in `~/.claude/busy-clawd`: which files are in its folders for the app, or for a terminal if you are in one, and what is in those that you made or changed. When a session starts in the app he puts the costumes he comes with in `costumes-desktop`, and after an update he changes only the ones you haven't touched. He looks at the list again with every message, every two seconds while he is on the screen, and when you open the wardrobe, and only opens a file again if it has changed. To find the folder he looks at where your home folder and Claude Code's settings are (`CLAUDE_CONFIG_DIR`, `USERPROFILE` and `HOME`). Such a file can only draw: it holds letters, colors and numbers, never code
 - when Claude writes or changes one of those files, and no other: he tells Claude what is wrong with it or how it looks, and puts a picture of it in `pictures` beside them. **Copy path** in the wardrobe makes the folder, with a short text on how to make one
 - how many loops and reminders are waiting when a response ends, and which of them come again. What they say comes along with that, and is never looked at
 - in a terminal: the working word beside Claude Code's spinner, such as `Noodling`, the name your terminal gives itself (`TERM`, `TERM_PROGRAM` and `VTE_VERSION`), whether colors are turned off there (`NO_COLOR` and `FORCE_COLOR`), where there is something above the message box, but never what it says, and, when you type `/clawd`, whether screen reader mode is on
@@ -263,6 +263,7 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/costumes.ts` | the hats, clothes and accessories themselves |
 | `hooks/crews.ts` | who wears what in each team |
 | `hooks/packs.ts` | which pack each of those is in: Basic, Extra, or a folder of your own |
+| `hooks/shelf.ts` | puts what is in `costumes-desktop` into your folder, and notices what you change or throw away there |
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/tiny.ts` | the tiny ones: agents of an agent |
 | `hooks/keeper.ts` | the one way that anything picked is kept: here, in other sessions, and until the store can take it |

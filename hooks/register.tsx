@@ -11,7 +11,7 @@ import { fullscreenNow, keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
 import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
-import { handOver, hearOwn } from './own'
+import { handOver, hearOwn, layOutHis } from './own'
 import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
@@ -147,6 +147,7 @@ export const register: Register = on => {
     await addCommand($).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
     void lookAtLastArrival($).catch(() => undefined)
+    void layOutHis($).catch(() => undefined)
     void lookAtLast($).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
     await pickUp($)
