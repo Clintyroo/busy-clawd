@@ -182,10 +182,17 @@ test('he gets his mouse out of sight, keeps it while he thinks in between, and p
   expect([live.shown?.way, live.mouse]).toEqual([POINTER, POINTER])
 })
 
+/**
+ * Him as he thinks at his desk with the mouse or the pointer, or before and after something silly, so much on his feet. Any that he gets
+ * up for will do. With `into` he is so much in the middle of one with an oven beside him, and called away.
+ */
+const thinks = (way: number, computer: number, t: number, up?: number, into?: number): Part[] => {
+  const which = -1 - IDLES.findIndex(({ id }) => id === (into === undefined ? 'moonwalk' : 'ours:baking'))
+
+  return frame('think', 50, computer, { act: 'mouse', t, way }, undefined, 0, undefined, false, { beat: 0, aloft: 0, mouse: way, ...(up !== undefined && { silly: { which, t: into === undefined ? 0 : 30, into: into ?? 1, up } }) })
+}
+
 test('as he gets up from his mouse or the pointer it stays where it was, and goes down and comes up with his desk', () => {
-  // Any that he gets up for will do. This is him as he thinks at his desk, or before and after it, so much on his feet.
-  const which = -1 - IDLES.findIndex(({ id }) => id === 'moonwalk')
-  const thinks = (way: number, computer: number, t: number, up?: number): Part[] => frame('think', 50, computer, { act: 'mouse', t, way }, undefined, 0, undefined, false, { beat: 0, aloft: 0, mouse: way, ...(up !== undefined && { silly: { which, t: 0, into: 1, up } }) })
   // What is his is his colour, and so are his eyes. The rest of it is the desk with all there is on it.
   const things = (parts: readonly Part[]): Part[] => parts.filter(([, , , , color]) => color === PALE || color === GRAY || color === PAPER)
   for (const way of [IN_HAND, POINTER]) {
@@ -205,6 +212,41 @@ test('as he gets up from his mouse or the pointer it stays where it was, and goe
         expect([way, computer, t, down >= 2 && down <= 9, without]).toEqual([way, computer, t, true, []])
         // On his feet nothing of it is left.
         expect([way, computer, t, things(thinks(way, computer, t, 1))]).toEqual([way, computer, t, []])
+      }
+    }
+  }
+})
+
+test('as he sits down again his hand comes out from behind his arm and gets to the mouse or the pointer little by little, and as he gets up it goes back that way', () => {
+  const hands = (parts: readonly Part[]): Part[] => parts.filter(([, , , , color]) => color === HAND)
+  /** How much of his hand is to be seen, in his pixels. */
+  const seen = (parts: readonly Part[]): number => {
+    const all = new Map<string, string>()
+    for (const [x, y, w, h, color] of parts) for (let i = Math.round(x); i < Math.round(x + w); i++) for (let j = Math.round(y); j < Math.round(y + h); j++) all.set(`${i} ${j}`, color)
+    return [...all.values()].filter(color => color === HAND).length
+  }
+  for (const way of [IN_HAND, POINTER]) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      for (let t = 0; t < 60; t += 7) {
+        // Where it is as he sits there: that hand comes last. On the large mouse he rides, and has no hand on it.
+        const isRiding = way === IN_HAND && computer === 1
+        const [x = 0, y = 0] = hands(thinks(way, computer, t)).at(-1) ?? []
+        for (const isCalled of [false, true]) {
+          // A hundredth of the way at a time, from halfway down to just off his seat.
+          const down = Array.from({ length: 50 }, (_, i) => (50 - i) / 100).map(up => thinks(way, computer, t, up, isCalled ? up ** 2 : undefined))
+          const all = down.map(hands)
+          const what = [way, computer, t, isCalled]
+          if (isRiding) {
+            expect([...what, all.flat()]).toEqual([...what, []])
+            continue
+          }
+          const its = all.flatMap(([one]) => (one === undefined ? [] : [one]))
+          const steps = its.slice(1).map(([a, b], i) => Math.max(Math.abs(a - (its[i]?.[0] ?? 0)), Math.abs(b - (its[i]?.[1] ?? 0))))
+          const [a = 0, b = 0] = its.at(-1) ?? []
+          // Once it is there it stays, only this one, and at first it is behind his arm. From there it never jumps, and it ends where he has it.
+          expect([...what, all.every(some => some.length <= 1), all.findLastIndex(some => some.length === 0) + 1 + its.length, seen(down[all.findIndex(some => some.length > 0)] ?? []) <= 4]).toEqual([...what, true, 50, true])
+          expect([...what, its.length >= 25, Math.max(...steps) <= 2, Math.abs(a - x) <= 0.5 && Math.abs(b - y) <= 0.5, seen(down.at(-1) ?? []) >= 8]).toEqual([...what, true, true, true, true])
+        }
       }
     }
   }

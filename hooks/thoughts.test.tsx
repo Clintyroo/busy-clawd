@@ -354,14 +354,14 @@ test('called to work from up there he is at it as soon as from any other, wherev
   }
 })
 
-test('called to work in the middle of it, what he has beside him goes away behind his computer as that comes up', () => {
+test('called to work in the middle of it, what he has beside him goes away behind his computer as that comes up, and none of it is left under his screen', () => {
   for (const id of ['ours:baking', 'ours:frolicking', 'ours:pouncing']) {
     for (let computer = 0; computer < COMPUTERS; computer++) {
       const now = { silly: waitsAs(id), computer }
       const live = riser(now)
       while ((live.silly?.t ?? 1e9) < 30) step(live)
       hear(live, at({ ...now, act: 'reply' }))
-      let both = 0
+      let [both, under] = [0, 0]
       while (live.silly !== undefined) {
         const parts = step(live)
         // The frame of his screen, or of the window beside his laptop: nothing else is as wide.
@@ -370,8 +370,16 @@ test('called to work in the middle of it, what he has beside him goes away behin
         if (screen < 0 || live.silly?.away === undefined) continue
         both += 1
         expect([id, computer, live.silly.away, he < screen]).toEqual([id, computer, live.silly.away, true])
+        // Once there is something to be seen under it, that is what there is with him only standing there.
+        const [side, top, , tall] = parts[screen] ?? [0, 0, 0, 0]
+        if (top + tall >= HEIGHT) continue
+        under += 1
+        const now = betweenOf(live)
+        const bare = gridOf(frame(live.scene, timeOf(live), computer, live.shown, { helpers: [], room: 0 }, 0, undefined, false, { ...now, ...(now.silly && { silly: { ...now.silly, t: sillyAt(now.silly.which)?.lasts ?? 0 } }) }))
+        const others = gridOf(parts).filter((ink, i) => i % WIDTH >= side && i >= Math.round(top + tall) * WIDTH && ink !== bare[i])
+        expect([id, computer, live.silly.away, others.length]).toEqual([id, computer, live.silly.away, 0])
       }
-      expect([id, computer, both >= 4]).toEqual([id, computer, true])
+      expect([id, computer, both >= 4, under >= 3]).toEqual([id, computer, true, true])
     }
   }
 })
