@@ -1,4 +1,5 @@
 import type { Everyone, Look } from '../types'
+import { inCapitals } from './caps'
 import { boxesOf, cells, marginFor, NIGHT } from './cells'
 import { inkOf } from './costumes'
 import type { Act, Surface } from './format'
@@ -46,6 +47,8 @@ export const lettersOf = (look: Look, colors: Readonly<Record<string, string>>, 
   const LETTERS = 'xiwWroOYhtTadAgGmqbunNvVcCkKplyLefR'
   const known = new Map<string, string>([...LETTERS].reverse().map(letter => [inkOf(letter) ?? '', letter]))
   Object.entries(colors).forEach(([letter, color]) => known.set(color, letter))
+  // What is worn in a terminal is drawn in capitals.
+  if (surface === 'cli') [...known].forEach(([color, letter]) => known.set(inCapitals(color), letter))
   known.set(CLAY, 'x').set(INK, 'i').set(NIGHT, 'i')
   const spell = (dots: readonly (readonly string[])[]): string[] => dots.map(row => row.map(color => (color === '.' ? '.' : (known.get(color) ?? '?'))).join(''))
   const cutOff = (rows: string[]): string[] => rows.slice(rows.findIndex(row => /[^.]/.test(row)))

@@ -1,3 +1,4 @@
+import { pictured } from './caps'
 import { ownHat } from './minis'
 import type { Worn } from './minis'
 import { CLAY, ease, edge, GRAY, hand, HAND, HEIGHT, HELPER_WIDTH, INK, INSET, LEFT, LINE, paint, PALE, PAPER, put, r, times, WIDTH, within } from './pixels'
@@ -654,8 +655,7 @@ export type Known = { color: string; worn: Worn | undefined }
 /** Someone's picture on a screen. */
 const portrait = (x: number, floor: number, { color, worn }: Known, isShut: boolean): void => {
   r(x - 6, floor - 8, 12, 8, CLAY)
-  if (worn === undefined) ownHat(x - 6, floor - 8, color)
-  worn?.body(x - 6, floor - 8, floor)
+  pictured(() => (worn === undefined ? ownHat(x - 6, floor - 8, color) : worn.body(x - 6, floor - 8, floor)))
   worn?.face(x - 4, floor - 6)
   ;[x - 4, x + 3].forEach(q => r(q, floor - (isShut ? 5 : 6), 1, isShut ? 1 : 2, INK))
 }

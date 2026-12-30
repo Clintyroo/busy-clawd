@@ -1,5 +1,5 @@
 import { BESIDE_HIM, FALLS, lettingGo } from './held'
-import { BLUE, body, CLAY, dressed, ease, edge, eyes, GOLD, GRAY, GREEN, HAND, hand, INK, legs, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
+import { BLUE, body, CLAY, dressed, ease, edge, eyes, GOLD, GRAY, GREEN, HAND, hand, INK, legs, LINE, paint, PALE, PAPER, pick, put, r, RED, STEP, stub, times, within } from './pixels'
 import type { Look } from './pixels'
 import type { Kind, Turn } from './repertoire'
 
@@ -80,7 +80,28 @@ const thing = (draw: () => void, away = 24): void => {
   draw()
   paint.drop = drop
 }
+/** Where a mug is beside him, and how far it goes from there to his mouth. */
+export const [HELD, SIPS_BY] = [38, 14] as const
+const COCOA = '#6b4431'
+/** The same in a terminal. Its steam would only look like smoke there, so it has none, and is large enough to have something in it. */
+const bigMug = (x: number, y: number): void => {
+  const sip = (HELD - x) / SIPS_BY
+  // He drinks from it with both his eyes to be seen, one to either side of it. By then it is tipped towards him.
+  const [left, top] = [STEP * Math.round((40 - 20 * sip) / STEP), STEP * (Math.round(y / STEP) - 1)]
+  if (sip > 0.2) return r(left, top, 8, 2 * STEP, PALE)
+  r(left, top, 8, STEP, COCOA)
+  r(left, top + STEP, 8, 2 * STEP, PALE)
+  r(left + 8, top + STEP, 2, STEP, GRAY)
+}
+/** How high a hat is there for something to land on it. In a terminal that has a character of its own, over all of the hat. */
+const landsOn = (from: number, to: number): number => {
+  const tall = dressed.hat?.over(from, to) ?? 0
+
+  return dressed.cap === undefined || tall === 0 ? tall : tall + STEP
+}
+/** Something hot, with his hand on it. */
 export const mug = (x: number, y: number, t: number): void => {
+  if (paint.isCoarse) return bigMug(x, y)
   times(2, i => {
     const u = (t + i * 8) % 16
     // No steam before there is a mug to see.
@@ -92,6 +113,7 @@ export const mug = (x: number, y: number, t: number): void => {
   r(x, y, 5, 5, PAPER)
   r(x, y + 2, 5, 1, RED)
   r(x + 5, y + 1, 1, 3, PAPER)
+  hand(x + 5, y + 1)
 }
 /** Only its head, as it comes and goes. */
 const note = (x: number, y: number, isWhole: boolean): void => {
@@ -347,11 +369,10 @@ export const IDLES: readonly Pastime[] = [
       const has = during(t, 0, 78, 5)
       const sip = during(t, 18, 34, 6) + during(t, 50, 64, 6)
       him({ look: sip > 0.7 ? 'shut' : 'open', right: sip - has })
-      const x = 38 - sip * 14
+      const x = HELD - sip * SIPS_BY
       const y = 48 - has * 13 - sip
       thing(() => {
         mug(x, y, t)
-        hand(x + 5, y + 1)
       })
     },
   },
@@ -390,7 +411,7 @@ export const IDLES: readonly Pastime[] = [
       const go = ease(t, 66, 98)
       // It comes in over the top, rests on his head or his hat, and goes out over the top again.
       const flutter = 2 * (1 - during(t, 30, 70))
-      const tall = dressed.hat?.over(9, 14) ?? 0
+      const tall = landsOn(9, 14)
       const x = 66 - come * 43 - go * 26 + wave(t, 13) * flutter
       const y = -7 + come * (31 - tall) - go * (33 - tall) + wave(t, 9) * flutter
       const isResting = come >= 1 && go <= 0 && paint.into === 1
@@ -534,7 +555,7 @@ export const IDLES: readonly Pastime[] = [
       const slip = Math.max(ease(t, 58, 72), 1 - paint.into)
       const isDown = fall >= 1
       // On a hat it lies higher, and slips off on the other side, where there may be less of it.
-      const tall = dressed.hat?.over(11, 15) ?? 0
+      const tall = landsOn(11, 15)
       const side = dressed.hat === undefined ? 1 : -1
       him({ ey: isIn(t, 1, 34) ? -2 : 0, ex: t < 34 ? Math.round(wave(t, 18) * 2) : isIn(t, 58, 80) ? 3 * side : 0, lean: isIn(t, 52, 60) ? wave(t, 4) : 0, look: isIn(t, 37, 40) ? 'shut' : 'open' })
       const x = 23 + slip * (side > 0 ? 18 : -20) + (isDown ? 0 : wave(t, 18) * 6 * (1 - slip))

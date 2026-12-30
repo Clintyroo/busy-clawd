@@ -1,3 +1,4 @@
+import { faultsOf } from './caps'
 import { inkOf, piecesIn } from './costumes'
 import { readJson, Wrong, plain } from './json'
 import type { Json } from './json'
@@ -39,7 +40,10 @@ export type OwnClothes = { picture: Rows; back?: Rows; up: number; sleeves?: str
 /** Where an accessory goes. `down` moves it from there. */
 export const PLACES = ['eyes', 'nose', 'neck', 'hand', 'back'] as const
 export type OwnAccessory = { on: (typeof PLACES)[number]; picture: Rows; down: number }
-export type Costume = { name: string; colors: Colors; hat?: OwnHat; clothes?: OwnClothes; accessory?: OwnAccessory }
+/** What there is to wear in a terminal, in its own dots: on him, and on a mini if it is for them too. */
+export type OwnCap = { his: Rows; mini?: Rows }
+/** One for a terminal has a `cap` and nothing else, and one for the app has no such thing. */
+export type Costume = { name: string; colors: Colors; hat?: OwnHat; clothes?: OwnClothes; accessory?: OwnAccessory; cap?: OwnCap }
 /** Someone in a team: the name of a costume file, or of a single thing for each slot, his own or somebody's. */
 export type Member = string | { readonly [slot in 'hat' | 'clothes' | 'accessory']?: string }
 /** Him and his minis, dressed at once. With fewer than five of them they take turns. */
@@ -194,15 +198,14 @@ const hatOf = (value: Json, colors: Colors): OwnHat => {
 
   return { picture, down, ...given(fields, 'back', back => backOf('hat: back', back, colors, picture)), ...given(fields, 'eyes', eyes => eyesOf('hat: eyes', eyes)) }
 }
-/** Dots of a hat for a terminal: how wide it may be, and how high it may stand on his head. */
-const [CLI_WIDE, CLI_HIGH] = [16, 4] as const
-/** One for a terminal. It lies on top of his head, and has as many dots to either side of him, or it would fall between two of them. */
-const cliHatOf = (value: Json, colors: Colors): OwnHat => {
-  const fields = fieldsOf('hat', value, ['picture'])
-  const picture = rowsOf('hat', fields.picture ?? null, colors, [2, CLI_WIDE], CLI_HIGH)
-  if ((picture[0]?.length ?? 0) % 2 === 1) no('hat', `is ${picture[0]?.length} wide. That has to be an even number, or it isn’t in the middle of his head`)
+/** In dots, how wide what is worn in a terminal may be, and how many rows of it there is room for over a head: his, and that of a mini, which is half as wide. */
+const CAP = { hat: [16, 4], mini: [6, 3] } as const
+const capOf = (where: keyof typeof CAP, value: Json, colors: Colors): Rows => {
+  const [wide, high] = CAP[where]
+  const picture = rowsOf(where, fieldsOf(where, value, ['picture']).picture ?? null, colors, [2, wide], high)
+  if ((picture[0]?.length ?? 0) % 2 === 1) no(where, `is ${picture[0]?.length} wide. That has to be an even number, or it isn’t in the middle of the head`)
 
-  return { picture: inPixels(picture, 'cli'), down: 0 }
+  return picture
 }
 const clothesOf = (value: Json, colors: Colors): OwnClothes => {
   const fields = fieldsOf('clothes', value, ['picture', 'back', 'up', 'sleeves', 'eyes'])
@@ -227,14 +230,15 @@ const accessoryOf = (value: Json, colors: Colors): OwnAccessory => {
 
   return { on, picture: rowsOf('accessory', fields.picture ?? null, colors, [1, wide], high), down: whole('accessory: down', fields.down ?? 0, [-8, 8]) }
 }
-/** In a terminal he wears a hat and nothing else: his clothes would share their characters with his legs, and there are only two colors to each of those. */
+/** In a terminal everyone wears one thing at most, and that on their head: his clothes would share their characters with his legs, and there are only two colors to each of those. */
 const cliCostumeOf = (all: Json): Costume => {
   const { clothes, accessory } = Object(all) as Fields
   if (clothes !== undefined || accessory !== undefined) no('', `in a terminal there are only hats, and no ${clothes === undefined ? 'accessories' : 'clothes'}. For the app and VS Code this file goes into costumes-desktop`)
-  const fields = fieldsOf('', all, ['name', 'colors', 'hat'])
+  const fields = fieldsOf('', all, ['name', 'colors', 'hat', 'mini'])
   const [name, colors] = [nameOf(fields.name), colorsOf(fields.colors)]
+  if (fields.hat === undefined) return no('', 'there is nothing to wear in it: it needs a hat')
 
-  return fields.hat === undefined ? no('', 'there is nothing to wear in it: it needs a hat') : { name, colors, hat: cliHatOf(fields.hat, colors) }
+  return { name, colors, cap: { his: capOf('hat', fields.hat, colors), ...given(fields, 'mini', mini => capOf('mini', mini, colors)) } }
 }
 const costumeOf = (all: Json): Costume => {
   const fields = fieldsOf('', all, ['name', 'colors', 'hat', 'clothes', 'accessory'])
@@ -375,28 +379,9 @@ export const hintsForAct = ({ things, steps }: Act): string[] => {
 
   return [...new Set(fast)].slice(0, 3).concat(unused.map(name => `“${name}” is never there: a step has to "move" it somewhere.`))
 }
-/** The characters of a terminal that a hat has too many colors in, as he stands there: each is two dots by two, with two colors at most, or only one if there is nothing behind some of it. */
-export const hintsForCli = ({ colors, hat }: Costume): string[] => {
-  if (hat === undefined) return []
-  const [across, down] = DOT.cli
-  const [rows, low] = [hat.picture.filter((_, i) => i % down === 0).map(row => [...row].filter((_, i) => i % across === 0)), hat.down / down]
-  const wide = rows[0]?.length ?? 0
-  const [left, him] = [(WIDE / across - wide) / 2, WIDE / across]
-  /** The color at a dot, counted from the left of his head, and from the top of it. */
-  const at = (x: number, y: number): string | undefined => {
-    const letter = rows[y + rows.length - low]?.[x - left] ?? '.'
+/** What would not come out as it is spelled in a terminal, wherever a character begins there. */
+export const hintsForCli = ({ colors, cap }: Costume): string[] => {
+  const colorOf = (letter: string): string => inkOf(letter, colors) ?? letter
 
-    return letter !== '.' ? inkOf(letter, colors) : y >= 0 && x >= 0 && x < him ? 'him' : undefined
-  }
-  const crowded: string[] = []
-  // The top of his head is halfway down a character.
-  for (let y = 1; y > -CLI_HIGH - 1; y -= 2) {
-    for (let x = 2 * Math.floor(left / 2); x < left + wide; x += 2) {
-      const its = [at(x, y - 2), at(x + 1, y - 2), at(x, y - 1), at(x + 1, y - 1)]
-      const many = new Set(its.filter(one => one !== undefined)).size
-      if (many > (its.includes(undefined) ? 1 : 2)) crowded.push(`rows ${y - 2 + rows.length - low + 1} and ${y - 1 + rows.length - low + 1}, letters ${x - left + 1} and ${x - left + 2}`)
-    }
-  }
-
-  return crowded.length === 0 ? [] : [`Too many colors in one character: ${crowded.slice(0, 4).join('; ')}${crowded.length > 4 ? ` and ${crowded.length - 4} more` : ''}. Each has two at most, his own included, and only one if there is a dot in it.`]
+  return cap === undefined ? [] : [...faultsOf(WIDE, cap.his, colorOf), ...(cap.mini === undefined ? ['Only Clawd can wear it: it has no "mini", which is what one of his minis would have on.'] : faultsOf(WIDE / 2, cap.mini, colorOf).map(fault => `On a mini: ${fault}`))]
 }

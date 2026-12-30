@@ -1,3 +1,4 @@
+import { isCap } from './caps'
 import { CLAY, HEIGHT, HELPER_WIDTH, INK, PALE, WIDTH } from './pixels'
 import type { Part } from './pixels'
 
@@ -154,8 +155,21 @@ const openBlock = (dots: readonly Dot[], hasEye: boolean): Run => {
 
   return { text: BLOCKS[mask] ?? ' ', color }
 }
+/**
+ * A character with some of what he wears in it, which always comes out just as it is spelled. Whatever else is in there gives way: it
+ * is all one color behind that, or left out if there isn't anything behind some of it, such as beside the edge of his head.
+ */
+const wornBlock = (dots: readonly Dot[]): Run => {
+  const [color = '', other] = [...new Set(dots.filter(isCap))]
+  const mask = maskOf(dots, one => one === color)
+  if (other !== undefined) return { text: BLOCKS[mask] ?? ' ', color, backgroundColor: other }
+  const behind = dots.includes(undefined) ? undefined : (dots.find(one => one === CLAY) ?? nearest(dots.filter((one): one is string => one !== undefined && one !== color)))
+
+  return { text: BLOCKS[mask] ?? ' ', color, ...(behind !== undefined && { backgroundColor: behind }) }
+}
 /** One character, which has two colors at most. An open eye in it is always one of them, whatever he has on his face. */
 const blockOf = (dots: readonly Dot[], hasEye: boolean): Run => {
+  if (dots.some(isCap)) return wornBlock(dots)
   if (dots.includes(undefined)) return openBlock(dots, hasEye)
   const filled = dots as string[]
   const around = hasEye ? nearest(filled.filter(color => color !== INK)) : undefined

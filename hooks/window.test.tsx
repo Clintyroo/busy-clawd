@@ -213,7 +213,7 @@ test('where there are whole looks all six are selected, and a click on one of th
 
 test('what he comes with is in two packs: the basic teams with all they wear, and everything else', async ($, on) => {
   engine(on)
-  for (const surface of ['desktop', 'terminal'] as const) {
+  for (const surface of ['desktop', 'vscode'] as const) {
     const ui = (await $.ui.mount(window(surface))) as Ui & { unmount: () => Promise<void> }
     const keysOf = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(({ key = '' }) => key.slice(kind.length + 1))
     const names = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(one => labelOf(one).replace(/, showing$| \(on\)$/, ''))
@@ -244,7 +244,7 @@ test('what he comes with is in two packs: the basic teams with all they wear, an
 
 test('one field finds costumes from every pack, animations and settings, and what was found does what it does elsewhere', async ($, on) => {
   engine(on)
-  for (const surface of ['desktop', 'terminal'] as const) {
+  for (const surface of ['desktop', 'vscode'] as const) {
     const ui = (await $.ui.mount(window(surface))) as Mounted<'desktop', 'Pane'>
     const names = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(one => labelOf(one).replace(/, (showing|on now)$| \(on\)$/, ''))
     const says = async (text: string): Promise<boolean> => JSON.stringify([await ui.findAll({ type: 'Text' }), await ui.findAll({ type: 'Button' })]).includes(text)
@@ -469,7 +469,7 @@ test('whatever has an edge says how much room there is inside it on every side, 
 
 test('every tab can be drawn on every surface, with keys and names of their own, and is small enough to send', async ($, on) => {
   engine(on)
-  for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
+  for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
     const ui: Ui & { drawn: () => Promise<unknown>; unmount: () => Promise<void> } = await $.ui.mount(window(surface))
     await go(ui, 'tab-crews', `crew-${first[0]}`, 'star', `crew-${second[0]}`, 'star')
     for (const tab of TABS) {

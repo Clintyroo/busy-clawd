@@ -14,6 +14,7 @@ import { editorNow } from './editor'
 import { arrives } from './entrance'
 import { nameOf, stageNow } from './falls'
 import { fullscreenNow } from './fullscreen'
+import { wornInTerminal } from './hatstand'
 import { doingNow } from './head'
 import { seeWhatHeDoes } from './lookups'
 import { movementNow } from './movement'
@@ -29,10 +30,10 @@ import { FROM_RIGHT, isInBand, roomInClassic, roomInTerminal, styleHere, termina
  * room there is and what his drawing is given. `clawd.tsx` draws him.
  */
 
-/** What he does and all that was picked for him, for any drawing of him. Whatever is as it comes is left out. */
-async function toldNow($: EngineInterface): Promise<Told> {
+/** What he does and all that was picked for him, for any drawing of him. In VS Code he wears what he wears in the app. Whatever is as it comes is left out. */
+async function toldNow($: EngineInterface, isTerminal = false): Promise<Told> {
   const doing = await doingNow($)
-  const [worn, movement, most, chosen, dials] = await Promise.all([wornNow($), movementNow($), companyNow($), chosenNow($), dialsNow($)])
+  const [worn, movement, most, chosen, dials] = await Promise.all([isTerminal ? wornInTerminal($) : wornNow($), movementNow($), companyNow($), chosenNow($), dialsNow($)])
 
   return { ...doing, most, ...(await ownFor($, worn, chosen)), ...(movement === 'always' && { moves: true }), ...(Object.keys(chosen).length > 0 && { chosen }), ...(Object.keys(dials).length > 0 && { dials }) }
 }
@@ -77,7 +78,7 @@ export async function besidePrompt($: EngineInterface, e: RenderInput<'BesidePro
   const rows = isTerminal ? rowsFor(floatRows) : (HEIGHT * size) / PER_ROW
   if (fits === undefined || rows === undefined) return undefined
   const { right, room, isOnRight } = spotOf(side, { columns: floatColumns, his: columnsFor(0), mini: HELPER_WIDTH / ACROSS, room: fits, least: FROM_RIGHT })
-  const told = await toldNow($)
+  const told = await toldNow($, isTerminal)
   const way = await arrives($, told.chosen ?? {})
   await seeWhatHeDoes($)
   const columns = isTerminal ? columnsFor(room) : ((WIDTH + room * HELPER_WIDTH) * size) / PER_COLUMN
@@ -110,7 +111,7 @@ export async function abovePrompt($: EngineInterface, e: RenderInput<'AbovePromp
   const fits = roomInClassic(e.props.bodyColumns, isClassic ? e.props.maxRows : (e.viewport?.rows ?? 0))
   if (fits === undefined || e.props.maxRows < ROWS) return undefined
   const { Box, Client } = $.ui.resolve(e)
-  const told = await toldNow($)
+  const told = await toldNow($, true)
   const { right, room, isOnRight } = spotOf(side, { columns: e.props.bodyColumns, his: columnsFor(0), mini: HELPER_WIDTH / ACROSS, room: fits, least: 0 })
   const columns = columnsFor(room)
 

@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Everyone, Look } from '../types'
+import { CAPS } from './caps'
 import { actFrom, hintsForAct, hintsForCli, isOwn, isTeam, MOST_TEXT, ownId, packOf, wearableFrom } from './format'
 import type { Act, Costume, Found, Surface, Team } from './format'
 import { plain } from './json'
@@ -250,9 +251,10 @@ export async function ownNow($: EngineInterface): Promise<Own> {
 /** The most that is handed over, in characters. The app takes 100,000 with everything else. */
 const MOST_HANDED = 60_000
 const SLOTS = ['hat', 'clothes', 'accessory'] as const
+const rackHere = (slot: keyof Look): object => (surfaceHere() === 'cli' ? (slot === 'hat' ? CAPS : {}) : WARDROBE[slot])
 /** Only what hangs there. What somebody picked stays picked, but there is nothing to draw while its file is away. */
 const withoutMissing = (look: Look): Look =>
-  SLOTS.every(slot => look[slot] === undefined || Object.hasOwn(WARDROBE[slot], look[slot])) ? look : Object.fromEntries(Object.entries(look).filter(([slot, id]) => Object.hasOwn(WARDROBE[slot as keyof Look], id)))
+  SLOTS.every(slot => look[slot] === undefined || Object.hasOwn(rackHere(slot), look[slot])) ? look : Object.fromEntries(Object.entries(look).filter(([slot, id]) => Object.hasOwn(rackHere(slot as keyof Look), id)))
 
 /** What was last to be handed over, for a drawing that asks. */
 let packed: { own: string; parcel: Parcel } | undefined
@@ -297,7 +299,7 @@ const FINE = 'busy-clawd has it, and nothing is wrong with it.'
 const describe = ({ costumes, teams, acts }: Own, kind: KindOfFile, surface: Surface, id: string, about: readonly Broken[]): { says: readonly string[]; bytes: string; shows: string } | undefined => {
   const [costume, team, act] = [costumes[id], teams[id], acts[id]]
   if (kind === 'costumes' && costume !== undefined) {
-    const look: Look = Object.fromEntries(SLOTS.filter(slot => costume[slot] !== undefined).map(slot => [slot, id]))
+    const look: Look = surface === 'cli' ? { hat: id } : Object.fromEntries(SLOTS.filter(slot => costume[slot] !== undefined).map(slot => [slot, id]))
     const letters = surface === 'cli' ? 'This is him in it, a letter for each dot of the terminal' : 'This is him in it, a letter for each of his pixels'
 
     return {

@@ -154,7 +154,13 @@ test('with minis to his right he is as he is alone, and they are as they are to 
       expect(parts.filter(([x]) => x >= WIDTH).length > 30).toBe(true)
       expect(parts.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= WIDTH + 3 * HELPER_WIDTH && y + h <= HEIGHT)).toBe(true)
       for (const place of [0, 1, 2]) {
-        const of = (all: Part[], from: number): string => JSON.stringify(all.filter(([x]) => x >= from && x < from + HELPER_WIDTH).map(([x, ...rest]) => [x - from, ...rest]))
+        const of = (all: Part[], from: number): string => {
+          const its = all.filter(([x]) => x >= from && x < from + HELPER_WIDTH)
+          // In a terminal each begins where a character does, which may be a dot further on.
+          const left = isCoarse ? Math.min(...its.map(([x]) => x)) : from
+
+          return JSON.stringify(its.map(([x, ...rest]) => [x - left, ...rest]))
+        }
         expect([computer, place, of(parts, WIDTH + place * HELPER_WIDTH)]).toEqual([computer, place, of(crew(3, false, computer), (2 - place) * HELPER_WIDTH)])
       }
     }

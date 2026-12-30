@@ -3,10 +3,10 @@ import type { JobKind } from './aside'
 import { DOWN } from './cells'
 import { nightcapOn } from './costumes'
 import { BESIDE_HIM, lettingGo } from './held'
-import { during, him, isIn, mug } from './idles'
+import { during, HELD, him, isIn, mug, SIPS_BY } from './idles'
 import { miniLegs, ownHat } from './minis'
 import type { Worn } from './minis'
-import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, half, hand, INK, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
+import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, half, HAND, INK, inSteps, LINE, miniEyes, OFF_BY, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
@@ -175,8 +175,10 @@ export const goesOff = (x: number, y: number, w: number, h: number, u: number): 
  * the one from his wardrobe on already he needs no other.
  */
 export const nightcap = (y: number, on: number): void => {
-  if (on <= 0 || dressed.hasNightcap === true) return
-  nightcapOn(12, y - Math.round(34 * (1 - ease(on, 0, 1))))
+  // In a terminal what he wears has to come off first.
+  const from = dressed.isTakenOff === true ? OFF_BY : 0
+  if (on <= from || dressed.hasNightcap === true) return
+  nightcapOn(12, y - Math.round(34 * (1 - ease(on, from, 1))))
   dressed.over?.()
 }
 /** One quiet round: a sip of cocoa, and later he nods off for a moment and catches himself. */
@@ -207,9 +209,8 @@ export const goodnight = (t: number, comes: number, cocoa: number, leaving: numb
   }
   nightcap(y, cap)
   if (has <= 0) return
-  const [a, b] = [38 - sip * 14, 48 - has * 13 - sip + nod]
+  const [a, b] = [HELD - sip * SIPS_BY, 48 - has * 13 - sip + nod]
   mug(a, b, t)
-  hand(a + 5, b + 1)
 }
 
 /** Whether he is in the middle of a movement there that is worth drawing between one tenth of a second and the next. */
@@ -226,10 +227,11 @@ export const NOTICED = [5, 20] as const
  * twice, shrugs and shuts the lid. Only one that failed gets the cross and the smoke, since nothing went wrong otherwise.
  */
 export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: boolean, worn?: Worn): void => {
-  const nudge = isIn(u, 5.5, 7) || isIn(u, 8.5, 10) ? 1 : 0
+  const nudge = !paint.isCoarse && (isIn(u, 5.5, 7) || isIn(u, 8.5, 10)) ? 1 : 0
   const shrug = during(u, 11.5, 18, 2)
   const isReaching = isIn(u, 4, 11)
-  const top = 37 + Math.round(u < 1.5 ? -1 : -shrug)
+  const raised = 37 + Math.round(u < 1.5 ? -1 : -shrug)
+  const top = paint.isCoarse ? inSteps(raised) : raised
   const lid = Math.round(13 - 12 * ease(u, 17.5, 21))
   if (paint.isCoarse) {
     // The frame is as red as the cross, or there would be nothing left of it where that is.
