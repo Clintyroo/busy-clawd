@@ -1,6 +1,6 @@
 {
   "name": "busy-clawd",
-  "version": "2.7.2-ours.1",
+  "version": "2.7.2-ours.2",
   "description": "A small Clawd on the message box who acts out what Claude is doing, in the desktop app and in the terminal. Changes nothing else about how Claude Code looks. A changed copy of samyin999's busy-clawd with 132 more animations and three costume packs.",
   "author": { "name": "samyin999, with changes by Clintyroo", "url": "https://github.com/Clintyroo/busy-clawd" },
   "homepage": "https://github.com/Clintyroo/busy-clawd",

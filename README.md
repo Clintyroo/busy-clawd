@@ -24,13 +24,19 @@ This copy and the original go by the same name, so install one or the other. If 
 
 **Pick one of these two:**
 
-**Desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `Clintyroo/busy-clawd` and choose **Add plugin**.
-
 **Command line,** for the terminal and the desktop app:
 
 ```
 claude plugin install busy-clawd --marketplace Clintyroo/busy-clawd
 ```
+
+**Desktop app:**
+1. Click **+** next to the message box, then **Plugins**, then **Manage plugins**.
+2. Click **Add** at the top right, then **Add marketplace**.
+3. Enter `Clintyroo/busy-clawd` and click **Sync**.
+4. Install **busy-clawd** from the list.
+
+On an older version of the app, **Add marketplace** is on the Plugins page itself, and the last step is **Add plugin**.
 
 That's it. If Claude was already open, restart it. You need [Git](https://git-scm.com) for this.
 
