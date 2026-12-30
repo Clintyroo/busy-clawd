@@ -109,7 +109,8 @@ test('asleep he is the same box at each computer, and what he lies on is never b
       const [lower, higher] = [y + 6, y + 4]
       expect([computer, at(dots, x, lower), at(dots, x + w - 1, higher), at(dots, x - 1, lower) === CLAY, at(dots, x + w, higher) === CLAY]).toEqual([computer, CLAY, CLAY, false, false])
       breaths.add([1, 0].find(up => at(dots, x + w - 2, y - up) === CLAY) ?? -1)
-      expect([computer, himIn(dots, [left, top + over], [right, low]), himIn(dots, [x, y + h], [left, low])]).toEqual([computer, computer === 4 ? 13 : 0, computer === 0 ? 32 : 0])
+      // The spark on the lid has his color, and that much of it is further down than his arms go.
+      expect([computer, himIn(dots, [left, top + over], [right, low]), himIn(dots, [x, y + h], [left, low])]).toEqual([computer, computer === 4 ? 9 : 0, computer === 0 ? 32 : computer === 3 ? 7 : 0])
       expect([shutEyes(parts), openEyes(parts)]).toEqual([2, 0])
     })
     expect([computer, [...breaths].sort(), live.scene, live.computer]).toEqual([computer, [0, 1], 'nap', computer])

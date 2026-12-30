@@ -63,7 +63,7 @@ const HOPPER = 1
 /** The parts of the signal that are lit: only the dot, or that and up to three arcs. */
 const DOT = 16
 /** The window he has at one of the computers has a red button, higher up. */
-const hasCross = (parts: readonly Part[]): boolean => count(parts.filter(([, y]) => y > 8), RED) === 20
+const hasCross = (parts: readonly Part[]): boolean => count(parts.filter(([, y]) => y > 11), RED) === 20
 const hasCap = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color]) => w === 26 && h === 3 && color === '#f4f1ea')
 /** The little terminal's screen, and nothing else, is 19 by 15. */
 const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')

@@ -255,8 +255,8 @@ export const ON_SMALL: Bed = {
 }
 /** Here the lid is between him and us, so he hangs over it. */
 const LID = 32
-/** His left hand, beside it. */
-const BESIDE = [2, 41] as const
+/** His left hand, beside it. That is on the message box as well, see `paint.under`. */
+const beside = (): readonly [number, number] => [2, 41 - paint.under]
 export const OVER_LID: Bed = {
   up: [10, 20, 24, 14],
   down: lies(11, 35, 27),
@@ -269,13 +269,14 @@ export const OVER_LID: Bed = {
   behind: p => {
     // His hands go down behind the lid.
     const gone = 6 * Math.max(0, Math.min(1, (p - 0.25) / (FLOPS - 0.25)))
-    hand(2 + gone, 41)
-    hand(38 - gone, 41)
+    const [left, y] = beside()
+    hand(left + gone, y)
+    hand(38 - gone, y)
   },
   over: (p, [x, , w]) => {
     if (p <= 0.25) {
-      dressed.hold?.(...BESIDE)
-      hand(...BESIDE)
+      dressed.hold?.(...beside())
+      hand(...beside())
     }
     if (p < FLOPS) return
     const long = Math.round(6 * Math.min(1, p))
@@ -361,7 +362,8 @@ const sleeps = ({ up, down, face: [across, gap], line, floor = line, side = 0, l
   paint.wider = 0
   around.front()
   over?.(p, [x, y, w, h])
-  if (letGo > 0) dressed.falls?.(Math.min(1, letGo), drops, lid === undefined ? undefined : [BESIDE[0] + 2, BESIDE[1]])
+  const [left, low] = beside()
+  if (letGo > 0) dressed.falls?.(Math.min(1, letGo), drops, lid === undefined ? undefined : [left + 2, low])
 }
 
 /** A computer without him: what is behind him, with whatever is on its screen, and the keys or the lid that he sits at, or sleeps on. */

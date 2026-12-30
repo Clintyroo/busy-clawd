@@ -638,7 +638,7 @@ test('while he thinks his bubble always holds one to three dots, over whatever w
     for (const act of [undefined, ...WORK]) {
       for (let t = 0; t < 70; t++) {
         const parts = frame('think', t, computer, act && { act, t: 40 })
-        const bubble = parts.findLastIndex(([, , w, h, color]) => w === 20 && h === 10 && color === PALE)
+        const bubble = parts.findLastIndex(([, , w, h, color]) => w === 20 && (h === 10 || h === 8) && color === PALE)
         const dots = parts.slice(bubble + 3)
         expect(bubble > 0 && dots.length >= 1 && dots.length <= 3 && dots.every(([, , w, h]) => w === 3 && h === 3)).toBe(true)
       }

@@ -15,7 +15,7 @@ import { GREEN, MOST_HELPERS, MOST_PARTS, paint, PAPER } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
 import { tick as flip, tickOnly } from './repertoire'
-import { computerAt, COMPUTERS, frame, HELPER_WIDTH, sunkAt, WIDTH } from './scenes'
+import { COMPUTERS, frame, HELPER_WIDTH, placeAt, sunkAt, WIDTH } from './scenes'
 import type { Part } from './scenes'
 import { manyFor, SWARM, swarmOf } from './swarm'
 
@@ -41,7 +41,7 @@ const play = (live: Live, frames: number, see: (parts: Part[], i: number) => voi
 }
 /** What is on the glass of his screen, and nothing that sticks out of it. */
 const glassOf = (computer: number): readonly [number, number, number, number] => {
-  const [x, y, w, h] = computerAt(computer).place.glass
+  const [x, y, w, h] = placeAt(computer).glass
 
   return [x + 12, y + sunkAt(computer), w, h]
 }
@@ -81,11 +81,13 @@ test('each of them flies on without a jump, also as the swarm takes it along', (
     let before: Part[] = []
     let worst = 0
     let appeared = 0
+    // All of the glass but its edge.
+    const [, top, , tall] = glassOf(2)
     play(live, 1500, (parts, i) => {
       if (i % 40 === 0 && done < 30) hear(live, at(++done, {}, way))
       const dots = parts.filter(isDot)
       // Whatever is close to us, and hasn't just come in over the edge, was close by a moment ago.
-      for (const [a, b] of near(parts).filter(([a, b]) => before.length > 0 && a >= 62 && a <= 90 && b >= 8 + sunkAt(2) && b <= 29 + sunkAt(2))) {
+      for (const [a, b] of near(parts).filter(([a, b]) => before.length > 0 && a >= 62 && a <= 90 && b >= top + 2 && b <= top + tall - 3)) {
         const far = Math.min(...before.map(([c, d]) => Math.hypot(a - c, b - d)))
         if (done <= 10) worst = Math.max(worst, far)
         // From there on new ones grow in between the others.

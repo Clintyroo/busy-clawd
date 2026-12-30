@@ -257,7 +257,7 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     r(x + 30, 40 + down, 7, 2 - down, PALE)
     r(x + 30, 41 + down, 9, 3 - down, PALE)
     r(x + 30, 44, 10, 2, PALE)
-    r(x, 46, 40, 2, GRAY)
+    r(x, 46 - paint.under, 40, 2, GRAY)
     // Its cable goes to the foot of the screen.
     r(x + 40, 45 - paint.under, 53 - x - 40, 1, GRAY)
     legs(6 + mx, 36)
@@ -293,8 +293,8 @@ const withMouse = ({ computer, glass, behind, desk, low, watch }: Seated, t: num
     watch(15, 24)
     desk.keys()
     mat(36, 20)
-    dressed.hold?.(2, 41 + low[0])
-    hand(2, 41 + low[0])
+    dressed.hold?.(2, 41 - paint.under + low[0])
+    hand(2, 41 - paint.under + low[0])
     mouse(38 + mx, down, low[1])
   }
 }
@@ -309,7 +309,9 @@ const withPointer = ({ computer, glass, behind, desk, low, watch }: Seated, t: n
   const x = tipX - 30
   // For something else it all goes down out of sight.
   const down = 3 * low[1]
-  const holds = Math.min(tipY + 11, 44)
+  // He has it as far down as his arm goes: his screen may be lower than he is, see `placeAt`.
+  const grip = Math.min(11, y + h - 3 - boxAt(glass) - 6)
+  const holds = Math.min(tipY + grip, 44)
   const keyboard = (): void => {
     const { origin } = paint
     paint.origin += along
@@ -328,8 +330,8 @@ const withPointer = ({ computer, glass, behind, desk, low, watch }: Seated, t: n
   if (computer === 3) [2, 17].forEach(q => r(x + q, 46, 5, 2, HAND))
   watch(x + 7, y + 4)
   if (computer === 2 || computer === 4) keyboard()
-  if (computer === 4) dressed.hold?.(5, 41 + low[0])
-  if (computer === 2 || computer === 4) hand(computer === 2 ? x - 4 : 5, (computer === 2 ? 36 : 41) + low[0])
+  if (computer === 4) dressed.hold?.(5, 41 - paint.under + low[0])
+  if (computer === 2 || computer === 4) hand(computer === 2 ? x - 4 : 5, (computer === 2 ? 36 : 41 - paint.under) + low[0])
   picture(tipX, tipY + down, HUGE)
   hand(tipX - 3, holds + down)
 }
