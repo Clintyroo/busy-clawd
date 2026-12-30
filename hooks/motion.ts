@@ -16,7 +16,7 @@ import { LANDS, PHONE_LASTS } from './phone'
 import { seatFor } from './mouse'
 import { pickPlace, tickedOf } from './repertoire'
 import type { Chosen, Kind } from './repertoire'
-import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isAtComputer, isScreenAct, isSitting, JUMP, MOST_HELPERS, restOf, STANDS_UP } from './scenes'
+import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isAtComputer, isScreenAct, isSitting, JUMP, MOST_HELPERS, placeAt, restOf, STANDS_UP } from './scenes'
 import type { Between, Helper, Idle, Rising, Scene, Shown } from './scenes'
 import { isTwelve, QUIET, untilText } from './spent'
 import { isEnding, swarmOn } from './swarm'
@@ -866,7 +866,7 @@ const keepTime = (live: Live, isStill: boolean): void => {
   const isUp = isOn && !isInHisWay && hasAlarm(live) && (live.clock > 0 || live.since >= clockComes(live))
   if (live.swap === undefined || isDressing(live)) live.clock = Math.max(0, Math.min(CLOCK_UP, live.clock + (isUp ? 1 : -CLOCK_GOES)))
   // As it begins to ring he only goes on until there is something on his page for him to look at.
-  const isAtKey = live.rung === undefined || (live.rung < CLEARS && live.shown?.act === 'zeds' && !isWritten(live.shown.t, computerAt(live.computer).place.glass))
+  const isAtKey = live.rung === undefined || (live.rung < CLEARS && live.shown?.act === 'zeds' && !isWritten(live.shown.t, placeAt(live.computer).glass))
   if (live.scene === 'nap' && live.swap === undefined && live.finishing === undefined && isAtKey && live.shown?.act === 'zeds' && (live.shown.t < 0 || live.since >= -BEFORE_KEY)) {
     // He may be at it for days, so that is counted in whole pictures, or it would be a little off in the end.
     live.shown.t = Math.round(live.shown.t * FRAMES_PER_TICK + 1) / FRAMES_PER_TICK

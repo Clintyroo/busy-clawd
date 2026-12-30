@@ -146,13 +146,13 @@ export const [OPENS, STAYS_OPEN] = [1000, 9] as const
 export const STILL_LOCK = 50
 /** Whether anything moves about it. For most of the time that he sits there nothing does. */
 export const isLockMoving = (t: number): boolean => t < SHRUGS[1] + 1 || (t >= OPENS && t < OPENS + STAYS_OPEN)
-/** Its body is 16 by 12. Its bow is seven high, and comes out on one side once it is open. */
-const lock = (left: number, top: number, up: number, isOpen: boolean): void => {
-  put(left + 3, top - 7 - up, 10, 2, PALE)
-  put(left + 2, top - 6 - up, 3, 7 + up, PALE)
-  put(left + 11, top - 6 - up, 3, isOpen ? 4 : 7, PALE)
-  put(left, top, 16, 12, isOpen ? MINT : GOLD)
-  put(left + 7, top + 3, 2, 6, INK)
+/** Its body is 16 by 12. Its bow is seven high, and comes out on one side once it is open. On a low screen both are lower. */
+const lock = (left: number, top: number, up: number, isOpen: boolean, tall = 12, bow = 7): void => {
+  put(left + 3, top - bow - up, 10, 2, PALE)
+  put(left + 2, top + 1 - bow - up, 3, bow + up, PALE)
+  put(left + 11, top + 1 - bow - up, 3, isOpen ? bow - 3 : bow, PALE)
+  put(left, top, 16, tall, isOpen ? MINT : GOLD)
+  put(left + 7, top + Math.ceil(tall / 4), 2, Math.floor(tall / 2), INK)
 }
 const coarseLock = (left: number, top: number, isOpen: boolean): void => {
   r(left + 2, top - 8, 12, 4, PALE)
@@ -168,7 +168,10 @@ export const padlock = (x: number, y: number, w: number, h: number, t: number): 
   const rattles = isIn(t, ...TRIES) ? ([0, 1, 0, -1][Math.floor(t * 1.5) % 4] ?? 0) : 0
   // It springs open a touch too far.
   const u = Math.min(1, (t - OPENS) / 3)
-  lock(x + Math.round(w / 2) - 8 + rattles, y + Math.round(h / 2) - 2, isOpen ? Math.round(3 * (1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2)) : 0, isOpen)
+  const [left, up] = [x + Math.round(w / 2) - 8 + rattles, isOpen ? Math.round(3 * (1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2)) : 0]
+  if (h > 22) return lock(left, y + Math.round(h / 2) - 2, up, isOpen)
+  const bow = h < 20 ? 5 : 7
+  lock(left, y + 2 + bow, Math.min(2, up), isOpen, h - bow - 4, bow)
 }
 /** He tries a key, it stays shut, and he shrugs. He is glad once it opens. */
 export const isTryingKey = (t: number): boolean => isIn(t, TRIES[0] - 1, TRIES[0] + 2)

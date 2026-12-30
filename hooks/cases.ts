@@ -6,7 +6,7 @@ import { BESIDE_HIM, lettingGo } from './held'
 import { during, him, isIn, mug } from './idles'
 import { miniLegs, ownHat } from './minis'
 import type { Worn } from './minis'
-import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, half, hand, INK, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
+import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, half, hand, INK, largeness, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
@@ -31,8 +31,9 @@ const TICK = ['.......##', '......##.', '##...##..', '.##.##...', '..###....', '
 
 // ---- He can't get through ----
 
-/** The rows of a signal, by part: its dot, then its three arcs. */
-const FAN: readonly (readonly (readonly [number, number, number])[])[] = ([[0, 2.4], [5, 7.4], [9.6, 12], [14.2, 16.6]] as const).map(([near, far]) => {
+type Fan = readonly (readonly (readonly [number, number, number])[])[]
+/** The rows of a signal, by part, each from `near` to `far` from its middle: its dot, then its three arcs. */
+const fanOf = (parts: readonly (readonly [near: number, far: number])[]): Fan => parts.map(([near, far]) => {
   const runs: [number, number, number][] = []
   for (let y = -17; y <= 2; y++) {
     let from: number | undefined
@@ -49,6 +50,9 @@ const FAN: readonly (readonly (readonly [number, number, number])[])[] = ([[0, 2
   }
   return runs
 })
+const FAN = fanOf([[0, 2.4], [5, 7.4], [9.6, 12], [14.2, 16.6]])
+/** The same for a low screen, once there is one. */
+let small: Fan | undefined
 /** One try, in tenths of a second: he presses a key, the signal climbs, and it goes out again. */
 export const TRY = 35
 const GOES_OUT = 18
@@ -64,9 +68,11 @@ const levelAt = (t: number): number => {
 /** A signal that climbs and never gets there, with a small cross beside it until it does. */
 export const signal = (x: number, y: number, w: number, h: number, t: number): void => {
   r(x, y, w, h, INK)
-  const [cx, cy] = [x + w / 2, y + Math.round(h / 2) + 7]
-  FAN.forEach((runs, i) => runs.forEach(([a, b, c]) => r(cx + a, cy + b, c, 1, i < levelAt(t) ? BLUE : DIM)))
-  if (t < THROUGH) [[0, 0], [4, 0], [2, 2], [0, 4], [4, 4]].forEach(([a = 0, b = 0]) => r(cx + 7 + a, cy - 3 + b, 2, 2, RED))
+  const isLow = h < 20
+  if (isLow) small ??= fanOf([[0, 1.9], [3.6, 5.4], [7, 8.8], [10.4, 12.2]])
+  const [cx, cy] = [x + w / 2, isLow ? y + Math.round(h / 2) + 5 : y + Math.round(h / 2) + 7]
+  ;(isLow && small !== undefined ? small : FAN).forEach((runs, i) => runs.forEach(([a, b, c]) => r(cx + a, cy + b, c, 1, i < levelAt(t) ? BLUE : DIM)))
+  if (t < THROUGH) [[0, 0], [4, 0], [2, 2], [0, 4], [4, 4]].forEach(([a = 0, b = 0]) => r(cx + 7 + a, cy - (isLow ? 4 : 3) + b, 2, 2, RED))
 }
 /** Where it can stop: gone out after a try, or all of it lit. */
 export const signalRest = (t: number): number => (t >= THROUGH ? THROUGH + FULL : Math.max(t, t - (t % TRY) + GOES_OUT))
@@ -450,7 +456,8 @@ const SCREEN = { left: 6, top: 2, wide: 36, tall: 15 } as const
 /** How far down hides it, how deep he sits in it, and how high: at 0 it has sprung back, and at 1 it is flat. */
 const LAPTOP_HEIGHT = 26
 const HOLLOW = 1.5
-const seatOn = (flat: number): number => mix(24, 37, flat)
+/** The larger he is, the flatter it is all along: over it there is only so much room for him, up to the line above the message box. */
+const seatOn = (flat: number): number => mix(mix(24, 37, largeness()), mix(37, 41, largeness()), flat)
 /** As soft as a sponge, pressed down by `flat`, with a hollow `dent` deep where he sits, and `drop` of it still out of sight. */
 const softLaptop = (flat: number, dent: number, drop: number, page: () => void): void => {
   const most = Math.max(0, Math.min(1, flat))
@@ -470,7 +477,7 @@ const softLaptop = (flat: number, dent: number, drop: number, page: () => void):
     const a = Math.abs(toX(x) - 24)
     return a < 13 ? 0 : a < 15 ? 0.3 : a < 17 ? 0.7 : 1
   }
-  const edge = mix(2, 1.5, most)
+  const edge = mix(2, mix(1.5, 1, largeness()), most)
   const toY = (y: number, top: number): number => through(y, [0, 2, 17, 19], [top, top + edge, low - edge, low])
   bend(() => {
     r(LID.left, LID.top, LID.wide, LID.tall, GRAY)
@@ -481,8 +488,11 @@ const softLaptop = (flat: number, dent: number, drop: number, page: () => void):
   bend(page, cuts, toX, (y, x) => toY(y, Math.max(seat, seatOn(0) + drop) - give * riseAt(x)))
 }
 /** Him on something whose top is at `top`: `sit` from 0, on his feet, to 3, sat down with his toes over the edge. */
-const perched = (top: number, sit: number, air: number, look: Look, ex: number, ey: number, arms: number, give: number): void => {
+const perched = (top: number, sit: number, air: number, look: Look, ex: number, ey: number, arms: number, gives: number): void => {
   const { drop } = paint
+  // Where there is too little room over him he keeps his head down, up to the line above the message box.
+  const tall = sit < 1 ? 20 : 20 - Math.round(sit)
+  const give = largeness() === 0 ? gives : Math.max(gives, Math.ceil(paint.line - (top - air - tall)))
   paint.drop = drop + top - 48 - air
   if (sit < 1) him({ look, ex, ey, left: arms, right: arms, squash: give })
   else {
@@ -549,7 +559,7 @@ export const compacting = (press: Press, line: BatchLine, isCalled: boolean): vo
   const { p, up, sat, isLast = false, isGlad = false, isLeaving = false } = press
   const isOn = up >= 1 && !isLeaving
   const u = (p - 1.5) / 7
-  const arc = isOn && u > 0 && u < 1 ? 22 * u * (1 - u) : 0
+  const arc = isOn && u > 0 && u < 1 ? mix(22, 19, largeness()) * u * (1 - u) : 0
   const air = Math.max(0, arc - 3)
   const free = Math.min(1, air / 2)
   // It gives a little under him as it comes up, and again as he sits down.
@@ -564,5 +574,7 @@ export const compacting = (press: Press, line: BatchLine, isCalled: boolean): vo
   const [ex, ey] = isCalled ? [-3, 0] : !isLeaving && !isOn ? [0, 3] : isLeaving || isLast ? [0, 0] : [isIn(p, 25, 30.5) ? -3 : 0, isIn(p, 18, RESTS) ? 2 : 0]
   const arms = arc > 2 || (!isLeaving && isIn(up, 0.3, 1)) ? 2 : 0
   const give = isBreath || (isOn && sat >= 1 && p < 1.5 && p > 0) ? 1 : 0
-  perched(Math.min(48, seatOn(flat) + drop), 3 * ease(sat, 0, 1) - Math.min(3, arc), air, isSmiling ? 'happy' : isOn && isIn(p, 7.5, upFrom + 1) ? 'shut' : 'open', ex, ey, arms, give)
+  // With so little room he hops as he sits.
+  const straightens = largeness() === 0 ? Math.min(3, arc) : 0
+  perched(Math.min(48, seatOn(flat) + drop), 3 * ease(sat, 0, 1) - straightens, air, isSmiling ? 'happy' : isOn && isIn(p, 7.5, upFrom + 1) ? 'shut' : 'open', ex, ey, arms, give)
 }
