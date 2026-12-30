@@ -6,16 +6,30 @@ A small Clawd who stands on Claude Code's message box and acts out what Claude i
 
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
+## About this copy
+
+This is a changed copy of [samyin999's busy-clawd](https://github.com/samyin999/busy-clawd). He made Clawd and nearly everything in here, so the idea, the drawing and the code are his. Thanks for making him and for sharing the code!
+
+Claude and I added a few things for our own use:
+
+- **132 more animations.** One for each of 132 working words Claude Code shows while it works, such as Baking and Burrowing. With one of those words up, he gets up from his desk now and then and acts it out.
+- **Three costume packs:** Clawdgeons and Dragons, Clawd of the Rings and Clawdwarts, with 44 costumes and 8 teams between them.
+- **A few fixes.** The long lists in his wardrobe scroll without jumping back to the top, and his screen and thought cloud sit a little lower, so he covers less of the line above the message box.
+
+The original has moved on since we copied it at version 2.7.1. From what I can see, it has since added VS Code support among other things, and this copy doesn't have those changes. If you want the newest Clawd, install the original.
+
+This copy and the original go by the same name, so install one or the other. If you already have the original, take it out first with `claude plugin uninstall busy-clawd` and then `claude plugin marketplace remove busy-clawd`.
+
 ## Install
 
 **Pick one of these two:**
 
-**Desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `samyin999/busy-clawd` and choose **Add plugin**.
+**Desktop app:** click **+** next to the message box, then **Plugins**, then **Add marketplace**. Enter `Clintyroo/busy-clawd` and choose **Add plugin**.
 
 **Command line,** for the terminal and the desktop app:
 
 ```
-claude plugin install busy-clawd --marketplace samyin999/busy-clawd
+claude plugin install busy-clawd --marketplace Clintyroo/busy-clawd
 ```
 
 That's it. If Claude was already open, restart it. You need [Git](https://git-scm.com) for this.
@@ -128,7 +142,7 @@ claude plugin update busy-clawd
 
 </details>
 
-**[Click here](https://samyin999.github.io/busy-clawd/)** for a wiki of all his animations.
+**[Click here](https://samyin999.github.io/busy-clawd/)** for the original's wiki of his animations. The 132 word animations this copy adds are not in it.
 
 ## The wardrobe
 
