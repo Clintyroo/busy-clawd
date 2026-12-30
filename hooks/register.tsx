@@ -1,12 +1,13 @@
 import type { EngineInterface, On, Register } from 'claude-code'
 
+import type { Stand } from '../types'
 import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
 import type { JobKind } from './aside'
 import { isTried } from './choices'
 import { classicNow, goFirst, keepClassic } from './classic'
 import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
-import { keepFullscreen } from './fullscreen'
+import { fullscreenNow, keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
 import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
@@ -14,7 +15,8 @@ import { handOver, hearOwn } from './own'
 import { carryOn } from './places'
 import { lookAtFirst, lookAtPicked } from './settings'
 import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
-import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, SENT_AWAY, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
+import { keepStand, standTyped } from './stand'
+import { COMES, HERE_AGAIN, NO_PLACE, NOWHERE, READ_OUT, SENT_AWAY, STANDS, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
 import { lookAtLast } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
 
@@ -85,6 +87,15 @@ async function answerInFullscreen($: EngineInterface, typed: string): Promise<st
   await keepFullscreen($, word)
 
   return word === 'on' ? HERE_AGAIN : SENT_AWAY
+}
+
+/** What `/clawd left`, `/clawd center` and `/clawd right` answer. Where he isn't to be seen just now, it also says how to have him back. */
+async function answerStand($: EngineInterface, which: Stand, isFullscreen: boolean): Promise<string> {
+  if (await isReadOut($)) return READ_OUT
+  await keepStand($, which)
+  const away = isFullscreen ? ((await fullscreenNow($)) === 'off' ? SENT_AWAY : undefined) : (await classicNow($)) === 'on' ? undefined : NO_PLACE
+
+  return away === undefined ? STANDS[which] : `${STANDS[which]} ${away}`
 }
 
 /** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
@@ -355,6 +366,9 @@ export const register: Register = on => {
   // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
   on('command.run', { command: 'clawd' }, async ($, e, next) => {
     if (!hasCommand) return next(e)
+    // In the app he stays at the right end: anywhere else he would be in front of its button that goes to the latest message.
+    const stand = terminal.isHere ? standTyped(e.args) : undefined
+    if (stand !== undefined) return { text: await answerStand($, stand, e.presentation.isFullscreen), isTextDisplayOnly: true }
     const text = !terminal.isHere ? undefined : e.presentation.isFullscreen ? await answerInFullscreen($, e.args) : await answerInClassic($, e.args)
     if (text !== undefined) return { text, isTextDisplayOnly: true }
     const isOpen = await openWardrobe($).catch(() => false)
