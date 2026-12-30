@@ -4,8 +4,9 @@ import type { FoundElement, Mounted } from 'claude-code/testing'
 
 import type { Everyone, Look } from '../types'
 import { CREWS } from './crews'
+import { isOurs } from './format'
 import { test } from './patient'
-import { packOfTeam, packOfThing } from './packs'
+import { broughtBeside, packOfTeam, packOfThing } from './packs'
 import { RACKS } from './window'
 
 const window = <S extends 'desktop' | 'terminal' | 'vscode' | 'mobile'>(surface: S, bodyColumns = 67, placement: 'dock' | 'widget' = 'dock') =>
@@ -211,25 +212,25 @@ test('where there are whole looks all six are selected, and a click on one of th
   await ui.unmount()
 })
 
-test('what he comes with is in two packs: the basic teams with all they wear, and everything else', async ($, on) => {
+test('what he always had is in two packs, the basic teams with all they wear and everything else, and what came with him as files is in packs of its own', async ($, on) => {
   engine(on)
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = (await $.ui.mount(window(surface))) as Ui & { unmount: () => Promise<void> }
     const keysOf = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(({ key = '' }) => key.slice(kind.length + 1))
     const names = async (kind: string): Promise<string[]> => (await buttons(ui, kind)).map(one => labelOf(one).replace(/, showing$| \(on\)$/, ''))
     await go(ui, 'tab-crews', 'pack-basic')
-    expect(await names('pack')).toEqual(['Basic', 'Extra'])
+    expect(await names('pack')).toEqual(['Basic', 'Extra', ...broughtBeside([]).map(({ name }) => name)])
     expect(await names('crew')).toEqual(['Gentleclawds', 'Clawd the Builder', 'Serious Business', 'Dr Clawd', 'Let Him Cook', 'Shiver Me Tokens', 'God Save the Clawd'])
     const teams = await keysOf('crew')
     await go(ui, 'pack-extra')
-    expect([...teams, ...(await keysOf('crew'))].sort()).toEqual(Object.keys(CREWS).sort())
+    expect([...teams, ...(await keysOf('crew'))].sort()).toEqual(Object.keys(CREWS).filter(id => !isOurs(id)).sort())
     for (const slot of SLOTS) {
       await go(ui, `tab-${slot}`, 'pack-basic')
       const basic = await keysOf(slot)
       await go(ui, 'pack-extra')
       const extra = await keysOf(slot)
       // Each hangs in one of the two, and nobody in a basic team wears anything from the other one.
-      expect([slot, [...basic, ...extra].sort()]).toEqual([slot, Object.keys(RACKS[slot]).sort()])
+      expect([slot, [...basic, ...extra].sort()]).toEqual([slot, Object.keys(RACKS[slot]).filter(id => !isOurs(id)).sort()])
       expect(basic.length > 5 && extra.length > 5).toBe(true)
       expect(new Set(teams.flatMap(id => PEOPLE.flatMap(who => lookOf(crew([id, CREWS[id] ?? first[1]]), who)[slot] ?? [])))).toEqual(new Set(basic))
     }

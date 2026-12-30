@@ -136,7 +136,7 @@ claude plugin update busy-clawd
 
 **Right-click him, or type `/clawd`.**
 
-- **Cosmetics:** 23 teams, and about 150 hats, clothes and accessories to mix yourself. They can change by the clock, or with the folder you are in.
+- **Cosmetics:** 25 teams, 13 costumes for a dungeon crawl, and about 150 hats, clothes and accessories to mix yourself. They can change by the clock, or with the folder you are in.
 - **Animations:** tick the ones you like.
 - **Settings:** his size, how often he does things, how many minis he has and more.
 
@@ -249,7 +249,9 @@ claude plugin test .                  # all his tests, in a few minutes
 | `hooks/wardrobe.ts` | everything there is to wear, and how it goes on him |
 | `hooks/costumes.ts` | the hats, clothes and accessories themselves |
 | `hooks/crews.ts` | who wears what in each team |
-| `hooks/packs.ts` | which pack each of those is in: Basic, Extra, or a folder of your own |
+| `hooks/packs.ts` | which pack each of those is in: Basic, Extra, one from `costumes/`, or a folder of your own |
+| `costumes/` | packs that come with him, a folder each. `node --no-warnings tools/packs.mjs` makes `hooks/ourpacks.ts` of them |
+| `hooks/brought.ts` | hangs those in his wardrobe |
 | `hooks/minis.ts` | how it all looks on a mini |
 | `hooks/tiny.ts` | the tiny ones: agents of an agent |
 | `hooks/keeper.ts` | the one way that anything picked is kept: here, in other sessions, and until the store can take it |

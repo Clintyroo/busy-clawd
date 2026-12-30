@@ -251,14 +251,18 @@ export const hintsFor = (costume: Costume): string[] => {
 type Racks = readonly Record<string, unknown>[]
 /** A costume in as many of the racks as it has parts. A mini looks for its things in the lists of `costumes.ts`. */
 const RACKS: { hat: Racks; clothes: Racks; accessory: Racks } = { hat: [HATS, WARDROBE.hat], clothes: [CLOTHES, WARDROBE.clothes], accessory: [ACCESSORIES, WARDROBE.accessory] }
-/** Has just these of one's own hang there, by their ids. Whatever hung there before and is gone is as if there was nothing in that slot. */
-export const hangUp = (costumes: Readonly<Record<string, Costume>>): void => {
-  Object.values(RACKS).flat().forEach(rack => Object.keys(rack).filter(isOwn).forEach(id => delete rack[id]))
+/** Has just these of one's own hang there, by their ids, or of whatever else `isMade` says. Whatever of that hung there before and is gone is as if there was nothing in that slot. */
+export const hangUp = (costumes: Readonly<Record<string, Costume>>, isMade = isOwn): void => {
+  Object.values(RACKS).flat().forEach(rack => Object.keys(rack).filter(isMade).forEach(id => delete rack[id]))
   for (const [id, { name, colors, hat, clothes, accessory }] of Object.entries(costumes)) {
-    const put = (racks: Racks, thing: unknown): void => racks.forEach(rack => (rack[id] = thing))
-    if (hat !== undefined) put(RACKS.hat, hatFrom(name, colors, hat))
-    if (clothes !== undefined) put(RACKS.clothes, clothesFrom(name, colors, clothes))
-    if (accessory !== undefined) put(RACKS.accessory, accessoryFrom(name, colors, accessory))
+    // Each is only made once somebody looks at it: whole packs hang there as he loads, for which his drawing has a second at most, and most of them are never worn.
+    const put = (racks: Racks, make: () => object): void => {
+      let made: object | undefined
+      racks.forEach(rack => Object.defineProperty(rack, id, { configurable: true, enumerable: true, get: () => (made ??= make()) }))
+    }
+    if (hat !== undefined) put(RACKS.hat, () => hatFrom(name, colors, hat))
+    if (clothes !== undefined) put(RACKS.clothes, () => clothesFrom(name, colors, clothes))
+    if (accessory !== undefined) put(RACKS.accessory, () => accessoryFrom(name, colors, accessory))
   }
   refit()
 }

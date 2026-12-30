@@ -8,6 +8,7 @@ import { favouritesNow, forgetLook, isSameEveryone, pickedNow, saveLook, SEASONA
 import { drawSettings, listSettings } from './controls'
 import { CREWS } from './crews'
 import type { Crew } from './crews'
+import { isFromFile } from './format'
 import { dressPlace, standingNow } from './places'
 import { drawLines, drawPlanner, listLines, listPlanner, planner, stayAt } from './planner'
 import { amongFolds, drawPlaybill, listPlaybill, marked, playbill } from './playbill'
@@ -16,7 +17,7 @@ import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, 
 import type { Part } from './pixels'
 import { miniLegs, ownHat, worn } from './minis'
 import { lookAtOwn, ownNow } from './own'
-import { folderOf, HIS, ownPack, packOfTeam, packOfThing } from './packs'
+import { broughtBeside, folderOf, HIS, ownPack, packOfTeam, packOfThing } from './packs'
 import type { Pack } from './packs'
 import { SHELVES } from './reels'
 import { frame } from './scenes'
@@ -126,7 +127,7 @@ const partsOf = (look: Look): { slot: Slot; id: string; name: string }[] =>
   SLOTS.flatMap((slot, i) => {
     const id = look[slot] ?? ''
     // One costume in more than one slot is still one.
-    if (isOwn(id) && SLOTS.slice(0, i).some(other => look[other] === id)) return []
+    if (isFromFile(id) && SLOTS.slice(0, i).some(other => look[other] === id)) return []
     const thing = Object.hasOwn(RACKS[slot], id) ? RACKS[slot][id] : undefined
 
     return thing !== undefined ? [{ slot, id, name: thing.name }] : isOwn(id) ? [{ slot, id, name: gone(id) }] : []
@@ -332,7 +333,7 @@ const nameOf = (everyone: Everyone): string =>
     : (teamOf(everyone)?.name ?? (namesOf(everyone.him).slice(0, 2).join(', ') || 'Just the minis'))
 /** Every different look in the crews of a pack for him or for a mini, and each costume of its own. A crew whose minis aren't all alike has its number on each. */
 const setsFor = (who: number, pack: string): { key: string; name: string; also?: string | undefined; look: Look }[] => {
-  const isHis = folderOf(pack) === null
+  const isHis = HIS.some(({ id }) => id === pack)
   const seen = new Set<string>()
   const isNew = (look: Look): boolean => !seen.has(idOf(look)) && seen.add(idOf(look)) !== undefined
   // A costume is in every slot that it has something for.
@@ -484,7 +485,7 @@ export function hangWardrobe(on: On): void {
     const side = finds === undefined ? sideOf(view) : undefined
     const isForAll = finds === undefined && forAll(tab)
     const mine = await ownNow($)
-    const packs: readonly Pack[] = [...HIS, ...mine.packs.map(({ id, name }) => ({ id: ownPack(id), name }))]
+    const packs: readonly Pack[] = [...HIS, ...broughtBeside(mine.packs), ...mine.packs.map(({ id, name }) => ({ id: ownPack(id), name }))]
     const pack = packs.find(({ id }) => id === view.pack)?.id ?? 'basic'
     const show = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next }))
     const goTo = (next: Partial<Shown>) => () => update($, shown, before => ({ ...before, ...next, ...(typed !== '' && cleared(before)) }))

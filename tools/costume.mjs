@@ -1,5 +1,6 @@
 // Checks costume and team files with the mod's own checker and draws each one, without the app.
 //   node tools/costume.mjs <pack folder with .json files> <folder for pictures> [name ...]
+//   node tools/costume.mjs --packed <folder for pictures> [name ...]      the same for all that is packed in hooks/ourpacks.ts
 // The folder's name is the pack's name. For each costume it prints what the checker says, him in it as letters, and
 // writes <name>.png: from the front, from behind, at his computer and on a mini, on dark and on light.
 // For a team file it writes all six of them.
@@ -20,15 +21,16 @@ registerHooks({
 })
 const hooks = fileURLToPath(new URL('../hooks', import.meta.url))
 const [from, out, ...only] = process.argv.slice(2)
-if (!from || !out) { console.log('usage: node tools/costume.mjs <pack folder> <pictures folder> [name ...]'); process.exit(2) }
+if (!from || !out) { console.log('usage: node tools/costume.mjs <pack folder, or --packed> <pictures folder> [name ...]'); process.exit(2) }
 mkdirSync(out, { recursive: true })
 const load = name => import(pathToFileURL(`${hooks}/${name}.ts`).href)
-const { wearableFrom, isTeam, ownId, MOST_TEXT } = await load('format')
+const { wearableFrom, isOurs, isOwn, isTeam, ourId, ownId, MOST_TEXT } = await load('format')
 const { hangUp, hintsFor } = await load('tailor')
 const { gather, namesFor } = await load('teams')
 const { sheetOf, sheetOfTeam, lettersOf } = await load('proof')
-const pack = basename(resolve(from))
-const files = readdirSync(from).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))
+const isPacked = from === '--packed'
+const pack = isPacked ? '' : basename(resolve(from))
+const files = isPacked ? [] : readdirSync(from).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))
 const [costumes, teams] = [{}, {}]
 let bad = 0
 const wrong = (name, says) => { bad++; console.log(`${name}: WRONG  ${says}`) }
@@ -39,8 +41,14 @@ for (const name of files) {
   if ('wrong' in found) wrong(name, found.wrong)
   else (isTeam(found.is) ? teams : costumes)[ownId(`${name}.json`, pack)] = found.is
 }
-hangUp(costumes)
-const made = gather(teams)
+if (isPacked) {
+  for (const [folder, its] of Object.entries((await load('ourpacks')).OUR_PACKS)) {
+    for (const [name, one] of Object.entries(its.costumes)) costumes[ourId(name, folder)] = one
+    for (const [name, one] of Object.entries(its.teams)) teams[ourId(name, folder)] = one
+  }
+}
+hangUp(costumes, isPacked ? isOurs : isOwn)
+const made = gather(teams, isPacked ? isOurs : isOwn)
 const nameOf = id => id.slice(id.lastIndexOf('/') + 1).replace(/^own:/, '')
 const wanted = name => only.length === 0 || only.includes(name)
 for (const [id, costume] of Object.entries(costumes)) {

@@ -1,5 +1,5 @@
 import { inkOf, pictureIn } from './costumes'
-import { HOME, isOwn, POSE } from './format'
+import { HOME, isOurs, isOwn, ourId, POSE } from './format'
 import { OURS } from './ours'
 import type { Act, Spot, Step, Thing } from './format'
 import { him, IDLE } from './idles'
@@ -197,9 +197,7 @@ export const teach = (acts: Readonly<Record<string, Act>>, isKept = false): void
 
 // ---- What comes with this copy of him ----
 
-/** How the animations that come with this copy are known: by the name of their file, after this. Nobody's own file can have such an id. */
-const OUR = 'ours:'
-export const isOurs = (id: string): boolean => id.startsWith(OUR)
+export { isOurs } from './format'
 /**
  * Has him do the animations from `animations/` as his own. One for waiting he also does in thought, when the working word is the
  * one it is named for, and gets up from his desk for it: it is in the one list, where he waits, and is ticked there for both. They come after what he
@@ -207,7 +205,7 @@ export const isOurs = (id: string): boolean => id.startsWith(OUR)
  * place in the list.
  */
 const learnOurs = (): void => {
-  const all = Object.entries(OURS).map(([name, { word, still, act }]) => ({ id: OUR + name, word, still, act }))
+  const all = Object.entries(OURS).map(([name, { word, still, act }]) => ({ id: ourId(name), word, still, act }))
   const { waiting, finished, thinking } = KINDS
   addOwn(thinking.kind, all.flatMap(({ id, act }) => (act.when === 'thinking' ? [thinking.make(id, act)] : [])), isOurs)
   addOwn(waiting.kind, all.flatMap(({ id, still, act }) => (act.when === 'waiting' ? [{ ...waiting.make(id, act), ...(still !== undefined && { still }) }] : [])), isOurs)
