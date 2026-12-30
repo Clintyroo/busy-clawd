@@ -271,8 +271,12 @@ export const SHELVES: readonly Shelf[] = [
   {
     kind: ARRIVE,
     draw: (which, t) => alone(undefined, false, { arriving: { which, t } }),
-    // There is a moment with nobody there before he comes.
-    reel: which => ({ moments: [0, 0, 0, 0, ...through(0, (timed(ARRIVE, which).lasts ?? 0) + 1, 2)], rests: 6, still: clearest(timed(ARRIVE, which)), pace: QUICK }),
+    // There is a moment with nobody there before he comes. What is over in no time is followed by more of a rest: a round takes two seconds at least, or nobody could follow.
+    reel: which => {
+      const moments = [0, 0, 0, 0, ...through(0, (timed(ARRIVE, which).lasts ?? 0) + 1, 2)]
+
+      return { moments, rests: Math.max(6, 2 * QUICK + 1 - moments.length), still: clearest(timed(ARRIVE, which)), pace: QUICK }
+    },
     view: [9, 0, 54, 48],
     sizes: [2, 4 / 3],
     row: { id: 'lift', view: [LEFT, 2, 48, 46], size: SMALL },
