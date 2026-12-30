@@ -48,6 +48,8 @@ export type News =
   | { is: 'compacted'; id: number; isDone?: boolean }
   /** The working word that Claude Code shows. */
   | { is: 'word'; word: string }
+  /** His drawing has begun with a silly thing, by its number. Only there is it known whether a think lasted that long, and somebody was looking. */
+  | { is: 'did'; which: number }
 
   // ---- Getting through ----
   /** A request failed and is tried again; nothing has arrived for so long that he can't get through; something may have arrived, and it has. */

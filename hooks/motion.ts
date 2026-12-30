@@ -247,6 +247,8 @@ export type Live = {
   /** The silly thing he does as he thinks, how long he has been at it, below 0 while he gets up from his desk for it, for how many frames he has been putting it away, and how long until the next. */
   silly?: { which: number; t: number; away?: number }
   untilSilly: number
+  /** The one he has just begun with, until `clawd.tsx` has told his hooks: they choose what he does, and which of them he has done. */
+  did?: number
   untilIdle: number
   /** Whether that is the first since he was up, how long he has waited for it, and from when on he counts how long he has been up, before he falls asleep. */
   isFirst: boolean
@@ -667,6 +669,8 @@ const beSilly = (live: Live, isWatched: boolean): void => {
   if (silly !== undefined) {
     if (silly.away !== undefined) return
     silly.t += 1
+    // As soon as there is something to see of it, and not only at its end: he may be called away before that, or nobody draws him any more.
+    if (silly.t === 1) live.did = silly.which
     if (silly.t < (sillyAt(silly.which)?.lasts ?? 0)) return
     // He sits down again as he does when he is called away in the middle of it.
     if (isUpFor(live, silly.which)) return void (silly.away = 0)

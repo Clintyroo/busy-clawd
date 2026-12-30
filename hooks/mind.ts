@@ -8,13 +8,14 @@ import { DIALS, setTo, sillyChance, tenthsOf } from './dials'
 import { DUCK, FRAME_MS, LINGER } from './motion'
 import { MOUSE } from './mouse'
 import type { News } from './news'
+import { WORDS } from './ours'
 import { isTicked, pickPlace } from './repertoire'
 import type { Chosen } from './repertoire'
 import { COMPUTER, computerAt, isScreenAct } from './scenes'
 import { hearsEnd, hearsStart, helpersOf, isNewSwarm, joinsSwarm, NOBODY, places, reads, recounts, sends, startsAgents, startsOver, stopsLingering, stopsSending, swarmAgain, swarmOf, tinyOf } from './team'
 import type { Team } from './team'
 import { SWARM } from './swarm'
-import { maybeSilly, sillyFor } from './thoughts'
+import { goesWith, maybeSilly, sillyFor } from './thoughts'
 import { pagesFor } from './trials'
 
 /**
@@ -78,8 +79,11 @@ export type Mind = {
   /** What he did last, and which silly thing he is to do in this think, if any and if it lasts. */
   last: Act
   silly?: number
-  /** The working word Claude Code shows in a terminal just now, such as `Juggling`. The desktop app has none. */
+  /** The working word Claude Code shows in a terminal just now, such as `Juggling`. The desktop app has none, and there it is one that `register.tsx` puts on its line. */
   word?: string
+  /** The words of this response that he has done the silly thing for, as he does each of those once, and whether he is still in the think he did the last of them in. */
+  did: readonly string[]
+  isStillAtIt?: boolean
   /** Short things that happen once and play over whatever he does, each numbered by its kind so that none plays twice. */
   moments: readonly Moment[]
   /** Which copy of him this is. Loaded afresh there is a new one, while the last is still in the middle of what it went round. */
@@ -128,6 +132,7 @@ export const AT_FIRST: Mind = {
   before: 0,
   isAtMouse: false,
   last: 'idle',
+  did: [],
   moments: [],
   copy: 0,
   pile: 0,
@@ -163,6 +168,14 @@ const goesOff = (mind: Mind): Mind => {
 }
 
 const thinking = ({ isAtDesk }: Mind): Act => (isAtDesk ? 'think' : 'ponder')
+/** Whether he has done what goes with the working word already, in this response. */
+const isWordDone = ({ word, did }: Mind): boolean => word !== undefined && did.includes(word)
+/** Whether the app's line is to have another word: he is done with this one, and the think he did it in is over, so that it doesn't change while he is at it. */
+export const wantsWord = (mind: Mind): boolean => isWordDone(mind) && mind.isStillAtIt !== true
+/** What it may have then: none of those he has done in this response, and only one that goes with something he can do, or it would keep that for good. */
+export const wordsLeft = ({ did }: Mind, chosen: Chosen): readonly string[] => WORDS.filter(word => !did.includes(word) && goesWith(word, chosen) !== undefined)
+/** Which silly thing it is from now on, in a think that is a silly one. */
+const anotherSilly = (mind: Mind, { chosen, random }: Given): number | undefined => (mind.silly === undefined ? undefined : sillyFor(mind.last, mind.word, chosen, random, isWordDone(mind)))
 /** What is left for him when something ends: a tool of his own first, then what he is writing, and only then his agents. */
 const whatIsLeft = (mind: Mind): Act => {
   const acts = mind.tools.map(({ act }) => act)
@@ -238,8 +251,8 @@ const settles = (mind: Mind, given: Given): Mind => {
   if (act === 'spent' && now.isAtDesk) now = { ...now, isAtDesk: false, line: { ...now.line, ...(now.line.spent && { spent: { ...now.line.spent, isAtDesk: true } }) } }
   if (isWork && act !== 'team' && act !== 'stuck' && act !== now.task) now = { ...now, task: act }
   if (act === 'mouse') now = takesMouse(now, given)
-  // Now and then a think is a silly one. In a terminal its working word says which, if it goes with one, and otherwise it is any of them.
-  if (act !== now.last) now = { ...now, last: act, silly: act === 'think' || act === 'ponder' ? maybeSilly(sillyChance(given.dials ?? {}), act, now.word, given.chosen, given.random) : undefined }
+  // Now and then a think is a silly one. The working word says which, if it goes with one that he hasn't done for it yet, and otherwise it is any of them.
+  if (act !== now.last) now = { ...now, last: act, isStillAtIt: undefined, silly: act === 'think' || act === 'ponder' ? maybeSilly(sillyChance(given.dials ?? {}), act, now.word, given.chosen, given.random, isWordDone(now)) : undefined }
 
   return now
 }
@@ -317,6 +330,7 @@ const beginsResponse = (mind: Mind, at: number | undefined, given: Given): Mind 
     compactions: [],
     next: BY_MESSAGE,
     isUnasked: next.isByItself,
+    did: [],
     isOwed: next.isByItself && (mind.isOwed || (mayCelebrateYet(mind) && isWithin(GETS_UP))),
     wasToldNo: false,
     team: { ...mind.team, ended: undefined },
@@ -439,8 +453,20 @@ const takesIn = (mind: Mind, news: News, given: Given): Mind => {
       return { ...mind, compactions: mind.compactions.filter(id => id !== news.id), isCompacted: news.isDone ?? mind.isCompacted, pile: news.isDone === true ? 0 : mind.pile }
     // Each response has a word of its own, which may only be known once he has begun to think. He does nothing silly for a
     // while then, so there is time to change it.
-    case 'word':
-      return news.word === mind.word ? mind : { ...mind, word: news.word, silly: mind.silly === undefined ? undefined : sillyFor(mind.last, news.word, given.chosen, given.random) }
+    case 'word': {
+      const now = { ...mind, word: news.word }
+
+      return news.word === mind.word ? mind : { ...now, silly: anotherSilly(now, given) }
+    }
+    // However far he gets with it, he doesn't do that one again for the same word. One that only came up by chance doesn't count.
+    case 'did': {
+      const { word } = mind
+      if (word === undefined || !mind.isInTurn || isWordDone(mind) || goesWith(word, given.chosen) !== news.which) return mind
+      const now = { ...mind, did: [...mind.did, word], isStillAtIt: true }
+
+      // Once he has been through all there are, he begins again.
+      return { ...now, silly: anotherSilly(now, given), ...(wordsLeft(now, given.chosen).length === 0 && { did: [word] }) }
+    }
 
     // ---- Getting through ----
     case 'triesAgain':

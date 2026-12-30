@@ -456,20 +456,27 @@ export const isSillyTicked = (which: number, chosen: Chosen): boolean => {
   return one !== undefined ? isTicked(SILLY, one, chosen) : waits !== undefined && isTicked(IDLE, waits, chosen)
 }
 
+/** The one that goes with a working word, by its number, if it is ticked and he can do it. */
+export const goesWith = (word: string, chosen: Chosen = {}, can: (one: Silly) => boolean = () => true): number | undefined => {
+  const named = SILLIES.findIndex(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
+  if (named >= 0) return named
+  const waits = IDLES.findIndex(one => one.isGone !== true && WORDED.get(one.id)?.test(word) === true && isTicked(IDLE, one, chosen))
+
+  return waits >= 0 ? -1 - waits : undefined
+}
 /**
  * Which of those that are ticked to do for a working word, by its number: the one that goes with it, if he can do that where he
- * is, or else any that he can. Without a word, as in the desktop app, it is any as well. But he only gets up from his desk for
- * one that goes with the word.
+ * is, or else any that he can. Without a word it is any as well, and so it is once he `isDone` with the one that goes with it: he
+ * does that once in a response, and then rather another. But he only gets up from his desk for one that goes with the word.
  */
-export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random): number | undefined => {
+export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random, isDone = false): number | undefined => {
   const can = (one: Silly): boolean => act === 'think' || one.isAtDesk !== true
   const staysThere = (one: Silly): boolean => act !== 'think' || one.plays === undefined
-  const named = SILLIES.find(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
-  const waits = named === undefined ? IDLES.findIndex(one => one.isGone !== true && WORDED.get(one.id)?.test(word) === true && isTicked(IDLE, one, chosen)) : -1
-  if (waits >= 0) return -1 - waits
-  const one = named ?? choose(SILLY, chosen, undefined, one => can(one) && staysThere(one), random)
+  const its = goesWith(word, chosen, can)
+  if (its !== undefined && !isDone) return its
+  const one = choose(SILLY, chosen, SILLIES[its ?? -1]?.id, one => can(one) && staysThere(one), random)
 
   return one && SILLIES.indexOf(one)
 }
 /** Which one it is to be for the think he has just begun, if any. How `likely` that is, from 0 to 1, is said in `dials.ts`. */
-export const maybeSilly = (likely: number, act: Act, word?: string, chosen?: Chosen, random = Math.random): number | undefined => (random() < likely ? sillyFor(act, word, chosen, random) : undefined)
+export const maybeSilly = (likely: number, act: Act, word?: string, chosen?: Chosen, random = Math.random, isDone = false): number | undefined => (random() < likely ? sillyFor(act, word, chosen, random, isDone) : undefined)

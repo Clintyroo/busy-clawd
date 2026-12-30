@@ -64,6 +64,7 @@ const TELLS: Readonly<Record<News['is'], 'told' | 'quiet' | 'anew' | 'again'>> =
   compacts: 'told',
   compacted: 'told',
   word: 'told',
+  did: 'told',
   takesLong: 'quiet',
   // ---- Getting through ----
   triesAgain: 'quiet',

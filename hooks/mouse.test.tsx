@@ -3,6 +3,7 @@ import { expect } from 'claude-code/testing'
 import type { Doing } from '../types'
 import { actForTool } from './acts'
 import { cells } from './cells'
+import { IDLES } from './idles'
 import { actOf, AT_FIRST, doingOf, hear as takeIn } from './mind'
 import type { Given, Mind } from './mind'
 import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, seatOf, stillOf, stillTimeOf, tick, timeOf } from './motion'
@@ -11,8 +12,10 @@ import { isLetter, opens } from './mail'
 import { MOUSE, mouseRest, movedTo, seatFor } from './mouse'
 import type { News } from './news'
 import { test } from './patient'
-import { CLAY, HAND, INK, paint } from './pixels'
+import { CLAY, GRAY, HAND, INK, paint, PALE, PAPER } from './pixels'
 import { deliver } from './post'
+// For what he gets up from his desk for.
+import './puppet'
 import { tickOnly } from './repertoire'
 import { computerAt, COMPUTERS, frame, HEIGHT, WIDTH } from './scenes'
 import type { Part } from './scenes'
@@ -177,6 +180,34 @@ test('he gets his mouse out of sight, keeps it while he thinks in between, and p
   hear(live, at({ mouse: POINTER }))
   play(live, 90)
   expect([live.shown?.way, live.mouse]).toEqual([POINTER, POINTER])
+})
+
+test('as he gets up from his mouse or the pointer it stays where it was, and goes down and comes up with his desk', () => {
+  // Any that he gets up for will do. This is him as he thinks at his desk, or before and after it, so much on his feet.
+  const which = -1 - IDLES.findIndex(({ id }) => id === 'moonwalk')
+  const thinks = (way: number, computer: number, t: number, up?: number): Part[] => frame('think', 50, computer, { act: 'mouse', t, way }, undefined, 0, undefined, false, { beat: 0, aloft: 0, mouse: way, ...(up !== undefined && { silly: { which, t: 0, into: 1, up } }) })
+  // What is his is his colour, and so are his eyes. The rest of it is the desk with all there is on it.
+  const things = (parts: readonly Part[]): Part[] => parts.filter(([, , , , color]) => color === PALE || color === GRAY || color === PAPER)
+  for (const way of [IN_HAND, POINTER]) {
+    for (let computer = 0; computer < COMPUTERS; computer++) {
+      for (let t = 0; t < 60; t += 7) {
+        const there = things(thinks(way, computer, t))
+        // How far his screen has gone down, and whatever has not gone down just as far.
+        const [side, top, wide] = there.find(([, , w]) => w >= 30) ?? [0, 0, 0]
+        const lacks = (up: number): { down: number; without: Part[] } => {
+          const parts = things(thinks(way, computer, t, up))
+          const down = (parts.find(([x, , w]) => x === side && w === wide)?.[1] ?? HEIGHT) - top
+          return { down, without: there.filter(([x, y, w, , color]) => y + down < HEIGHT - 1 && !parts.some(([a, b, c, , other]) => color === other && a === x && c === w && Math.abs(b - y - down) <= 1)) }
+        }
+        // Just off his seat everything is still in its place, and a third of the way up it is all a little lower.
+        expect([way, computer, t, there.length > 5, lacks(0.001)]).toEqual([way, computer, t, true, { down: 0, without: [] }])
+        const { down, without } = lacks(0.35)
+        expect([way, computer, t, down >= 2 && down <= 9, without]).toEqual([way, computer, t, true, []])
+        // On his feet nothing of it is left.
+        expect([way, computer, t, things(thinks(way, computer, t, 1))]).toEqual([way, computer, t, []])
+      }
+    }
+  }
 })
 
 /** What becomes of a message: whether it was there, was put away before its end or dropped on its way, how long it was read, and for how many frames he then sat there without the mouse. */

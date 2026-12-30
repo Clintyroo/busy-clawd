@@ -27,7 +27,7 @@ import { dress, sew } from './wardrobe'
 import { attendsTo, holdNote, standsWith, stick } from './note'
 import type { Note } from './note'
 import { looksAt, phone } from './phone'
-import { atMouse, isTypingAt, mouseRest, mouseScreen, movedTo } from './mouse'
+import { atMouse, isTypingAt, mouseRest, mouseScreen, movedTo, withoutHim } from './mouse'
 
 export { HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './pixels'
 export type { Part } from './pixels'
@@ -672,8 +672,9 @@ const shifted = (x: number, y: number, draw: () => void): void => {
 /**
  * He never goes out of sight for it: only his desk goes down behind the message box, quicker and quicker, and he comes off it and
  * onto his feet. From high up he goes down with it until he is on the ground. `draw` is him on the way, still so much at his desk, from 1 to 0.
+ * With things of his own around him he `isBehind` the desk as it comes up, or they would sink in front of his screen.
  */
-const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen'], draw = (atDesk: number): void => stand('open', 3 * atDesk)): void => {
+const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown | undefined) => Pose['screen'], draw = (atDesk: number): void => stand('open', 3 * atDesk), isBehind = false): void => {
   const togo = 1 - ease(t, 0, STANDS_UP)
   // Out of sight he may have been already, so that goes quickest at first.
   const under = down * (1 - t / STANDS_UP) ** 2
@@ -681,14 +682,17 @@ const standsUp = ({ down, desk: left }: Rising, t: number, screen: (shown: Shown
   const { head, place, desk } = computerAt(left.computer)
   paint.under = sunkAt(left.computer)
   const sinks = paint.under + (HEIGHT - paint.under - down) * (t / STANDS_UP) ** 2
-  // At the last three he sits behind his keyboard.
-  const isBehind = left.computer > HOPPER
+  // At the last three he sits behind his keyboard. The mouse or the pointer goes with the rest.
+  const alone = { back: () => (left.computer > HOPPER ? undefined : desk.keys()), front: () => (left.computer > HOPPER ? desk.keys() : undefined) }
+  const { back, front } = left.mouse === undefined ? alone : withoutHim(left.mouse, { computer: left.computer, glass: place.glass, desk }, left.shown === undefined ? 0 : restOf(left.shown))
+  const he = (): void => shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => draw(togo))
+  if (isBehind) he()
   shifted(0, down + sinks, () => {
     desk.behind(screen(left.shown))
-    if (!isBehind) desk.keys()
+    back()
   })
-  shifted((place.middle - 24 + movedAt(left)) * togo, Math.min(0, head - 28 + sinks) + under, () => draw(togo))
-  if (isBehind) shifted(0, down + sinks, desk.keys)
+  if (!isBehind) he()
+  shifted(0, down + sinks, front)
 }
 
 // ---- How he celebrates ----
@@ -1003,13 +1007,15 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   }
   if (notes !== undefined && !isAtComputer(scene)) standsWith(notes)
   else if (isUp) {
+    /** Whether he is in the middle of it, or puts it away because he was called. */
+    const isAtIt = into > 0 && into < (silly?.lasts ?? 0)
     // He gets up as he does when someone says no, and sits down the same way backwards. His thought is away while he is up.
     standsUp({ down: 0, desk: { computer, mouse: between.mouse, beat: hisBeat ?? 0, shown } }, up * STANDS_UP, left => covering((x, y, w, h) => resting(x, y, w, h, left)), atDesk => {
       // Called away, whatever he puts away meanwhile goes down no further than his feet.
-      if (into > 0 && into < (silly?.lasts ?? 0)) within(-LEFT, -HEIGHT, WIDTH, HEIGHT, plays)
+      if (isAtIt) within(-LEFT, -HEIGHT, WIDTH, HEIGHT, plays)
       else stand('open', 3 * atDesk)
       thought((24 - place.middle) * atDesk, 28, t, aloft * (1 - 2 * up))
-    })
+    }, isAtIt)
   } else if (isSitting(scene)) {
     const beat = hisBeat ?? 0
     const stares = scene === 'shielded' ? facing(t, leaving) : undefined

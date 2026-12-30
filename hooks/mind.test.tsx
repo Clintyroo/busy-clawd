@@ -1,11 +1,15 @@
 import { expect } from 'claude-code/testing'
 
 import type { Act } from '../types'
-import { actOf, AT_FIRST, doingOf, hear, isTimeAsked, waitsOf } from './mind'
+import { actOf, AT_FIRST, doingOf, hear, isTimeAsked, waitsOf, wantsWord, wordsLeft } from './mind'
 import type { Given, Mind } from './mind'
 import type { News } from './news'
+import { WORDS } from './ours'
 import { test } from './patient'
+// For what he does with a working word, as his hooks have it.
+import './puppet'
 import type { Listed } from './team'
+import { goesWith, SILLIES, sillyFor } from './thoughts'
 
 // What he makes of whatever happens, by itself: nothing here is drawn, and there is no engine and no clock.
 
@@ -298,6 +302,75 @@ const frozen = <T,>(value: T): T => {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) Object.values(Object.freeze(value)).forEach(frozen)
   return value
 }
+/** Every think is a silly one, and any one that would do is the first. */
+const SILLY: Given = { chosen: {}, dials: { silly: 1 }, random: () => 0 }
+const sillily = (mind: Mind, ...all: (News | News['is'])[]): Mind => all.reduce((now, news) => hear(now, typeof news === 'string' ? ({ is: news } as News) : news, SILLY), mind)
+const word = (word: string): News => ({ is: 'word', word })
+const did = (which: number | undefined): News => ({ is: 'did', which: which ?? 0 })
+/** One think is over, with a look at a file, and the next begins. */
+const READS = [tool('r', 'read'), over('r')] as const
+
+test('he does what goes with the working word once in a response, and then any of the others, as without a word', () => {
+  // One of ours, for which he gets up, and one of the six he has at his desk.
+  for (const one of ['Baking', 'Juggling']) {
+    const its = goesWith(one)
+    const begun = sillily(AT_FIRST, asked(), begins(), word(one), ...READS)
+    expect([one, doingOf(begun).act, doingOf(begun).silly]).toEqual([one, 'think', its])
+    // Until he has begun with it he is to do it in every think, however many were too short for that.
+    const waits = sillily(begun, ...READS, ...READS)
+    expect([one, waits.did, doingOf(waits).silly, wantsWord(waits)]).toEqual([one, [], its, false])
+    // Another one that only came up by chance is none of the word's.
+    expect(sillily(begun, did(5))).toBe(begun)
+    let mind = sillily(waits, did(its))
+    for (let i = 0; i < 6; i++) {
+      const { silly = -1 } = doingOf(mind)
+      expect([one, i, silly >= 0, silly !== its, sillyFor('think', one, {}, SILLY.random, true)]).toEqual([one, i, true, true, silly])
+      mind = sillily(mind, ...READS)
+    }
+    // Told again by another drawing of him, nothing is different.
+    expect(sillily(mind, did(its))).toBe(mind)
+    // The next response has it again.
+    expect([one, doingOf(sillily(mind, ends(), asked(), begins(), ...READS)).silly]).toEqual([one, its])
+  }
+})
+
+test('the app may change a word once he has done what goes with it, but not while he is at it', () => {
+  const [its, next] = [goesWith('Baking'), goesWith('Brewing')]
+  const begun = sillily(AT_FIRST, asked(), begins(), word('Baking'), ...READS)
+  const isAtIt = sillily(begun, did(its))
+  expect([wantsWord(begun), wantsWord(isAtIt), wantsWord(sillily(isAtIt, tool('r', 'read')))]).toEqual([false, false, true])
+  const left = wordsLeft(isAtIt, {})
+  expect([left.includes('Baking'), left.includes('Thinking'), left.includes('Working'), left.length]).toEqual([false, false, false, WORDS.length - 3])
+  // With the new word he has something to do again, and does that once as well.
+  const again = sillily(isAtIt, ...READS, word('Brewing'))
+  expect([doingOf(again).silly, wantsWord(again)]).toEqual([next, false])
+  const done = sillily(again, did(next), ...READS)
+  expect([doingOf(done).silly === next, doingOf(done).silly === its, wantsWord(done), done.did]).toEqual([false, false, true, ['Baking', 'Brewing']])
+  // A word that nothing goes with is never done, and stays.
+  expect(wantsWord(sillily(AT_FIRST, asked(), begins(), word('Thinking'), ...READS, did(3), ...READS))).toBe(false)
+  // Nor is one whose animation is not ticked, and it is not given as a new one.
+  const id = 'ours:baking'
+  expect(wordsLeft(AT_FIRST, { [`idle/${id}`]: false }).includes('Baking')).toBe(false)
+})
+
+test('once he has been through every word there is in one response he begins again', () => {
+  let mind = sillily(AT_FIRST, asked(), begins())
+  const all = wordsLeft(mind, {})
+  for (const [i, one] of all.entries()) {
+    expect([one, wordsLeft(mind, {}).includes(one)]).toEqual([one, true])
+    mind = sillily(mind, word(one), ...READS, did(goesWith(one)), ...READS)
+    expect([one, wantsWord(mind), wordsLeft(mind, {}).length]).toEqual([one, true, i === all.length - 1 ? all.length - 1 : all.length - 1 - i])
+  }
+  // The last one is not the next one too.
+  expect(wordsLeft(mind, {}).includes(all.at(-1) ?? '')).toBe(false)
+  // With only one ticked he keeps its word, as there is no other.
+  const only = { 'silly/*': false, 'idle/*': false, 'idle/ours:baking': true }
+  const given = { ...SILLY, chosen: only }
+  const one = [asked(), begins(), word('Baking'), ...READS, did(goesWith('Baking')), ...READS].reduce((now, news) => hear(now, news, given), AT_FIRST)
+  expect([goesWith('Baking', only) !== undefined, wantsWord(one), wordsLeft(one, only), doingOf(one).silly]).toEqual([true, true, [], undefined])
+  expect(SILLIES.length >= 6).toBe(true)
+})
+
 /** Anything at all, in any order, also what never happens. */
 const anything = (random: () => number, mind: Mind, at: number): News => {
   const one = <T,>(all: readonly T[]): T => all[Math.floor(random() * all.length)] as T
@@ -332,7 +405,8 @@ const anything = (random: () => number, mind: Mind, at: number): News => {
     () => ({ is: 'listed', all: random() < 0.5 ? [] : [{ id, kind: one(['command', 'watch']) }] }),
     () => ({ is: 'over', id, how: one(['completed', 'failed', 'stopped']) }),
     () => ({ is: 'started', ids: [id] }),
-    () => ({ is: 'word', word: one(['Juggling', 'Thinking', '']) }),
+    () => ({ is: 'word', word: one(['Juggling', 'Baking', 'Thinking', '']) }),
+    () => ({ is: 'did', which: one([mind.silly ?? 0, goesWith('Baking') ?? 0, 3]) }),
     () => ({ is: 'planned', once: Math.floor(random() * 3), often: Math.floor(random() * 2) }),
     () => ({ is: 'fills', full: random() * 1.2 }),
     () => ({ is: one(['page', 'mishap']) }),
@@ -377,6 +451,8 @@ test('whatever happens, in any order, this always holds', () => {
       holds(!['ponder', 'think'].includes(doing.act) || now.isInTurn, 'he thinks about nothing')
       holds(doing.act !== 'stuck' || now.line.isStuck, 'he is stuck with nothing')
       holds(doing.act !== 'shielded' || (now.line.shield === 'down' && now.isAtDesk), 'there is a shield for no reason, or he is not at his desk')
+      holds(new Set(now.did).size === now.did.length && now.did.every(word => goesWith(word, given.chosen) !== undefined), 'he did something for a word twice, or for one that nothing goes with')
+      holds(doing.silly === undefined || ['ponder', 'think'].includes(doing.act), 'he is silly at work')
       holds(doing.isQuick !== true || (doing.act === 'done' && 'cheer' in dials), 'he makes light of an answer for no reason')
       holds((doing.mail ?? []).every(({ id }, i, all) => i === 0 || id === (all[i - 1]?.id ?? 0) + 1) && (doing.mail?.length ?? 0) <= 8, 'a message is lost')
       holds(waits(now).length <= 2 + now.team.lingering.length + 1 + now.aside.running.length + Number('cheer' in dials), 'he waits for something that is over')

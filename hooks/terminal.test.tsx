@@ -10,7 +10,7 @@ import { paced, test } from './patient'
 // For what he does with a working word, as his hooks have it.
 import './puppet'
 import { CLAY } from './pixels'
-import { SILLIES, sillyFor } from './thoughts'
+import { goesWith, SILLIES, sillyFor } from './thoughts'
 
 // The whole of him in a terminal: where he stands, what he is made of, what he hears, and his wardrobe.
 
@@ -547,7 +547,7 @@ test('the working word there says which silly thing he does, whether it is known
   expect(await think(nothing, nothing)).toBe(sillyFor('think', 'Percolating'))
 })
 
-test('in the app a line with no words gets one a terminal has, the same for a whole response, and he is told it', async ($, on) => {
+test('in the app a line with no words gets one a terminal has, the same until he has done what goes with it, and he is told it', async ($, on) => {
   const seen = engine(on)
   const lines: string[] = []
   on('ui.render', { component: 'Spinner' }, ($, e) => {
@@ -583,6 +583,103 @@ test('in the app a line with no words gets one a terminal has, the same for a wh
   // In a terminal the word is Claude Code's own.
   await (await $.ui.mount(spinner('Working'))).unmount()
   expect(lines.at(-1)).toBe('Working')
+})
+
+/**
+ * Long responses with him drawn while he thinks, in the app or in a terminal, and every think a silly one. `begins` one gives back the
+ * word on the line. `thinks` has him think at his desk for so many tenths of a second, after a command, and gives back the word then
+ * and at the end of it, which silly thing he was to do, and whether he was told that he is done with that.
+ */
+const responds = async ($: Engine, on: On, where: 'terminal' | 'desktop', own = 'Working') => {
+  const { clock } = engine(on, GHOSTTY, true, { dials: { silly: 1 } })
+  const told: Doing[] = []
+  on('state.get', { key: 'crew' }, () => ({ value: { value: told.at(-1), version: told.length } }))
+  on('state.set', { key: 'crew' }, (_, e) => {
+    told.push(e.value as Doing)
+    return { value: { isSet: true, version: told.length } }
+  })
+  on('tool.call', () => ({ result: {} }))
+  const lines: string[] = []
+  on('ui.render', { component: 'Spinner' }, ($, e) => {
+    lines.push(e.props.word)
+    const { Text } = $.ui.resolve(e)
+    return <Text>{e.props.word}</Text>
+  })
+  const show = async (word: string): Promise<string> => {
+    await (await $.ui.mount(spinner(word, where))).unmount()
+    await clock.advance(5)
+    return lines.at(-1) ?? ''
+  }
+  await $.session.start({ cwd: '/', surface: where, isInteractive: true })
+  const him = where === 'terminal' ? beside() : ({ ...beside(), props: { ...beside().props, floatRows: 14, floatColumns: 150 }, surface: 'desktop' } as const)
+  const first = await $.ui.mount(him)
+  await clock.advance(4000)
+  await first.unmount()
+  let turns = 0
+
+  return {
+    begins: async (): Promise<string> => {
+      await $.turn.start({ text: 'Hello', turnId: `t${++turns}` })
+      return show(own)
+    },
+    ends: async (): Promise<void> => void (await $.turn.complete({ turnId: `t${turns}`, answer: 'x', durationMs: 1, isAborted: false, reason: 'answer' })),
+    thinks: async (tenths: number): Promise<{ word: string; silly: number | undefined; isDone: boolean; after: string }> => {
+      // The app's line says what the step is, and then it has nothing more to say.
+      await $.tool.call({ tool: 'Bash', command: 'ls' })
+      await show(where === 'desktop' ? 'Running a command' : own)
+      const word = await show(own)
+      const silly = told.at(-1)?.silly
+      const from = told.length
+      const ui = paced(await $.ui.mount(him))
+      await wait(ui, tenths)
+      const after = await show(own)
+      await ui.unmount()
+      // From then on he has another one to do.
+      return { word, silly, isDone: told.slice(from).some(one => one.silly !== silly), after }
+    },
+  }
+}
+
+test('in a terminal he does what goes with the word once in a long response, and the word stays', async ($, on) => {
+  const its = goesWith('Baking')
+  const { begins, thinks, ends } = await responds($, on, 'terminal', 'Baking')
+  expect(await begins()).toBe('Baking')
+  // Too short for it, so he still has it to do.
+  for (let i = 0; i < 2; i++) expect(await thinks(15)).toEqual({ word: 'Baking', silly: its, isDone: false, after: 'Baking' })
+  expect(await thinks(120)).toEqual({ word: 'Baking', silly: its, isDone: true, after: 'Baking' })
+  // Then it is one of the author's six, or whatever the dial says.
+  for (let i = 0; i < 3; i++) {
+    const { word, silly = -1, isDone, after } = await thinks(120)
+    expect([i, word, silly >= 0, isDone, after]).toEqual([i, 'Baking', true, false, 'Baking'])
+  }
+  await ends()
+  // The next response has it to do again.
+  await begins()
+  expect(await thinks(15)).toEqual({ word: 'Baking', silly: its, isDone: false, after: 'Baking' })
+})
+
+test('in the app the line gets another word once he has done what goes with the first, and he does what goes with that once', async ($, on) => {
+  const { begins, thinks, ends } = await responds($, on, 'desktop')
+  let word = await begins()
+  // A word that nothing goes with stays, so this needs another.
+  while (goesWith(word) === undefined) {
+    await ends()
+    word = await begins()
+  }
+  const had: string[] = []
+  for (let i = 0; i < 3; i++) {
+    const its = goesWith(word)
+    expect([i, word, WORDS.includes(word), had.includes(word), its !== undefined]).toEqual([i, word, true, false, true])
+    // Too short for it, so the word stays, and he still has it to do.
+    expect([i, await thinks(15)]).toEqual([i, { word, silly: its, isDone: false, after: word }])
+    // It doesn't change under him while he is at it.
+    expect([i, await thinks(120)]).toEqual([i, { word, silly: its, isDone: true, after: word }])
+    had.push(word)
+    const next = await thinks(15)
+    expect([i, had, next.word, had.includes(next.word), next.silly === goesWith(next.word)]).toEqual([i, had, next.word, false, true])
+    word = next.word
+  }
+  await ends()
 })
 
 test('in the schedule the keys stay where they are of use, though what was pressed may be gone', async ($, on) => {
