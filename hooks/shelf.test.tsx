@@ -136,3 +136,17 @@ test('one that never arrived was not thrown away, and comes the next time', asyn
   await layOutHis($)
   expect([did().length, isAsItWas('hat', 'top'), Object.keys(ownHere().costumes)]).toEqual([3, true, []])
 })
+test('while a changed one is being read he still has his own on', async () => {
+  const files = comesWith()
+  const { $ } = disk(files)
+  await layOutHis($)
+  files.set(mine('Basic/top-hat'), { text: JSON.stringify({ name: 'Taller hat', hat: { picture: HAT } }), at: 9_000_000 })
+  let answer = (_: string): void => undefined
+  Object.assign($.fs, { read: async () => new Promise<string>(done => (answer = done)) })
+  const looking = lookAtOwn($)
+  for (let i = 0; i < 50; i++) await Promise.resolve()
+  expect(asChanged(TOP)).toBe(TOP)
+  answer(files.get(mine('Basic/top-hat'))?.text ?? '')
+  await looking
+  expect([asChanged(TOP), Object.keys(ownHere().costumes)]).toEqual([{ hat: 'own:basic/top-hat' }, ['own:basic/top-hat']])
+})

@@ -213,11 +213,12 @@ async function look($: EngineInterface): Promise<void> {
   const now = stampOf(JSON.stringify([folder, surface, found, laid]))
   if (now === last) return
   const files = new Map<string, boolean>(found.shelves.flatMap(({ kind, pack, files }) => (kind === 'costumes' && hisPack(pack) !== undefined ? files.map(file => [`${hisPack(pack)}/${file.name.replace(/\.json$/i, '')}`, isHis(laid, pack, file)] as const) : [])))
-  compare(laid, files)
   const all = { ...found, shelves: found.shelves.map(shelf => ({ ...shelf, files: shelf.files.filter(file => !isHis(laid, shelf.pack, file)) })).filter(({ files }) => files.length > 0) }
   const next: Kept = new Map()
   there = await readAll($, folder, surface, all, made, next)
   made = next
+  // All at once, or he would be without a hat until the changed one has been read.
+  compare(laid, files)
   own = putUp(there)
   last = now
 }
