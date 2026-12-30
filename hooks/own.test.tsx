@@ -711,20 +711,21 @@ test('only what is worn or ticked is handed over, a folder that can not be read 
 // ---- For the app and for a terminal ----
 
 const cliHat = (hat: object, more: object = {}): { is: Costume | Team } | { wrong: string } => wearableFrom(JSON.stringify({ name: 'It', hat, ...more }), 'cli')
-const WIZARD = { picture: ['........vv......', '......vvvv......', '......vvyyvv....', '....vvvvvvvv....', '....yyyyyyyy....', 'vvvvvvvvvvvvvvvv'] }
+const WIZARD = { picture: ['........vv......', '......vvvv......', '....yyyyyyyy....', 'vvvvvvvvvvvvvvvv'] }
 test('a hat for a terminal is spelled in its dots, stands high, and fits its characters', () => {
   const hat = got(cliHat(WIZARD)) as Costume
   // A dot is two of his pixels wide and four high.
-  expect([hat.hat?.picture.length, hat.hat?.picture[0]?.length, hat.hat?.down, hintsForCli(hat)]).toEqual([24, 32, 0, []])
+  expect([hat.hat?.picture.length, hat.hat?.picture[0]?.length, hat.hat?.down, hintsForCli(hat)]).toEqual([16, 32, 0, []])
   for (const picture of [['.......rrrrrrr', '.......WWWWWWW'], ['..oo.oo.oo..', '..oooooooo..'], ['....kkkkkkkk....', '....rrrrrrrr....', 'kkkkkkkkkkkkkkkk']]) expect(hintsForCli(got(cliHat({ picture })) as Costume)).toEqual([])
   const crowded = hintsForCli(got(cliHat({ picture: ['rgrgrgrgrgrg'] })) as Costume).join()
   expect([crowded.includes('Too many colors'), crowded.includes('rows 1 and 2, letters 1 and 2')]).toEqual([true, true])
 })
 test('it says what is wrong with one, and what goes into the other folder', () => {
   expect(wrongIn(cliHat({ picture: ['rrr'] }))).toContain('has to be an even number')
-  expect(wrongIn(cliHat({ picture: Array<string>(7).fill('rr') }))).toContain('has 7 rows, and 6 is the most')
-  expect(wrongIn(cliHat({ picture: ['r'.repeat(20)] }))).toContain('is 20 wide')
-  expect(wrongIn(cliHat({ picture: ['rr'] }, { clothes: SUIT }))).toContain('in a terminal there are only hats, and no clothes. For the app this file goes into costumes-desktop')
+  expect(wrongIn(cliHat({ picture: Array<string>(5).fill('rr') }))).toContain('has 5 rows, and 4 is the most')
+  expect(wrongIn(cliHat({ picture: ['rr'], down: 1 }))).toContain('down')
+  expect(wrongIn(cliHat({ picture: ['r'.repeat(18)] }))).toContain('is 18 wide')
+  expect(wrongIn(cliHat({ picture: ['rr'] }, { clothes: SUIT }))).toContain('in a terminal there are only hats, and no clothes. For the app and VS Code this file goes into costumes-desktop')
   expect(wrongIn(cliHat({ picture: ['rr'] }, { accessory: HELD }))).toContain('no accessories')
   expect(wrongIn(wearableFrom('{ "name": "It" }', 'cli'))).toContain('it needs a hat')
   const kite = (picture: string[], surface: 'desktop' | 'cli') => actFrom(JSON.stringify({ name: 'It', when: 'waiting', things: { kite: { picture } }, steps: [{ takes: 9, move: { kite: [20, 4] } }] }), surface)
@@ -802,7 +803,7 @@ test('Claude may write for the other place as well, and all that is here stays a
   await inTerminal(false, async () => {
     const [here, there, act] = [await write('costumes-desktop/Mine/wizard'), await write('costumes-cli/Mine/wizard'), await write('animations-cli/bow')]
     expect([here.includes('nothing is wrong'), here.includes('It is for')]).toEqual([true, false])
-    expect([there.includes('nothing is wrong'), there.includes('It is for a terminal, and this is the app'), there.includes('....vvvvvvvv....') || there.includes('vvvvvvvv'), act.includes('It is for a terminal')]).toEqual([true, true, true, true])
+    expect([there.includes('nothing is wrong'), there.includes('It is for a terminal, and this isn’t one'), there.includes('....vvvvvvvv....') || there.includes('vvvvvvvv'), act.includes('It is for a terminal')]).toEqual([true, true, true, true])
     expect(pictures).toEqual(['pictures\\desktop\\Mine\\wizard.png', 'pictures\\cli\\Mine\\wizard.png', 'pictures\\cli\\bow.png'])
     expect([WARDROBE.clothes['own:mine/wizard']?.name, Object.hasOwn(WARDROBE.hat, 'own:cone'), IDLES.some(({ id }) => id === 'own:nod'), IDLES.some(({ id }) => id === 'own:bow')]).toEqual(['Wizard', false, true, false])
     files.set(`${THERE}/costumes-cli/odd.json`, file({ name: 'Odd', hat: { picture: ['rrr'] } }))

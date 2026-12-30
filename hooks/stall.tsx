@@ -25,7 +25,7 @@ const MOST_SHOWN = 4
 
 /** What there is in a new folder, so that it isn't an empty one, and says what it is for. Nothing but `.json` is ever read. */
 const HOW: Readonly<Record<KindOfFile, string>> = {
-  costumes: `Put costumes for the desktop app in this folder. Those for a terminal go in costumes-cli. Each is one file that ends in .json, and he has it within a few seconds.
+  costumes: `Put costumes for the desktop app and VS Code in this folder. Those for a terminal go in costumes-cli. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code: "make busy-clawd a costume of a beekeeper". To give one to a friend, send the file.
 A folder in here is a pack, and goes by the folder's name in the wardrobe. A friend's pack goes in here just as it is.
@@ -46,7 +46,7 @@ By hand: a letter for each of his pixels, a dot for none. Save this as party.jso
   }
 }
 `,
-  animations: `Put animations for the desktop app in this folder. Those for a terminal go in animations-cli. Each is one file that ends in .json, and he has it within a few seconds.
+  animations: `Put animations for the desktop app and VS Code in this folder. Those for a terminal go in animations-cli. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code: "make busy-clawd an animation in which he flies a kite". To give one to a friend, send the file.
 By hand: each step says how he is at its end, and "takes" how long he has for it, in tenths of a second. Save this as nod.json:
@@ -62,7 +62,7 @@ By hand: each step says how he is at its end, and "takes" how long he has for it
 }
 /** And in one for a terminal. */
 const HOW_CLI: Readonly<Record<KindOfFile, string>> = {
-  costumes: `Put hats for a terminal in this folder. Costumes for the desktop app go in costumes-desktop. Each is one file that ends in .json, and he has it within a few seconds.
+  costumes: `Put hats for a terminal in this folder. Costumes for the desktop app and VS Code go in costumes-desktop. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code in a terminal: "make busy-clawd a pirate hat". To give one to a friend, send the file.
 A folder in here is a pack, and goes by the folder's name in the wardrobe. A file with the same name in both folders is the same costume, drawn for each.
@@ -79,7 +79,7 @@ By hand: a letter for each dot of the terminal, a dot for none. His head is 12 d
   }
 }
 `,
-  animations: `Put animations for a terminal in this folder. Those for the desktop app go in animations-desktop. Each is one file that ends in .json, and he has it within a few seconds.
+  animations: `Put animations for a terminal in this folder. Those for the desktop app and VS Code go in animations-desktop. Each is one file that ends in .json, and he has it within a few seconds.
 
 The easiest way is to ask Claude Code in a terminal: "make busy-clawd an animation in which he waves". To give one to a friend, send the file.
 By hand: each step says how he is at its end, and "takes" how long he has for it, in tenths of a second. Save this as wave.json:

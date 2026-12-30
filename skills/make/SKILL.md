@@ -11,13 +11,11 @@ because Claude Code may ask the person each time you write there:
 - a costume: `{{folder}}/costumes-{{here}}/<name>.json`, or `{{folder}}/costumes-{{here}}/<pack>/<name>.json` for one that belongs in a pack: a folder that goes by its name in the wardrobe. Several that go together are a pack
 - an animation: `{{folder}}/animations-{{here}}/<name>.json`
 
-`-desktop` is for the Claude app and `-cli` is for a terminal, and he never shows in one what was made for the other. This is `{{here}}`, so make it for that unless the person says otherwise. For a terminal read
+`-desktop` is for the Claude app and for VS Code's chat panel, and `-cli` is for a terminal, and he never shows in one what was made for the other. This is `{{here}}`, so make it for that unless the person says otherwise. For a terminal read
 **In a terminal** below first: a file is spelled differently there. For both, make two files with the same name.
 
 What he comes with is in `{{folder}}/costumes-desktop/Basic` and `/Extra`. Read one or two of those that are like what is wanted before you make your own. If the person wants one of them changed, write that very file, and he wears it
 instead of his own. Otherwise leave those two folders alone, and use another.
-
-If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
 
 If other people are to wear it too, or it is a team, read `SETS.md` beside this file first: light and dark screens, what is held and what is worn, and what to look at before it is done.
 
@@ -140,8 +138,6 @@ He is drawn out of characters there, each two dots across and two down, with two
     "picture": [
       "........vv......",
       "......vvvv......",
-      "......vvoovv....",
-      "....vvvvvvvv....",
       "....oooooooo....",
       "vvvvvvvvvvvvvvvv"
     ]
@@ -149,7 +145,7 @@ He is drawn out of characters there, each two dots across and two down, with two
 }
 ```
 
-- A letter is one dot. His head is 12 dots wide and four high, and his eyes are in the second row of it. A picture has an even width, up to 18, and up to 6 rows above his head. `down` is 1 if its last row comes down over the top of his head.
+- A letter is one dot. His head is 12 dots wide and four high, and his eyes are in the second row of it. A picture has an even width, up to 16, and up to 4 rows. The last of them lies right on top of his head.
 - Draw in pairs: two letters across of the same color, and rows in twos from the bottom, so that no character gets a third color. The answer to your Write says which ones do.
 - He stays Clawd in it: nothing that covers him or turns him into something else.
 - An animation is written as above, and only the pictures of its things are in dots, up to 20 wide and 9 high. Its places and moves are the same as in the app.

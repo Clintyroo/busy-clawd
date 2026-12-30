@@ -19,7 +19,7 @@ export const isOwn = (id: string): boolean => /^own:(?:[\p{L}\p{N} _-]{1,60}\/)?
 export const packOf = (id: string): string | null => (!isOwn(id) ? null : id.includes('/') ? id.slice(OWN.length, id.indexOf('/')) : '')
 
 /**
- * Where he is drawn: in the app, and in a terminal, whose dots are eight times as large. Something is only ever for one of them, and
+ * Where he is drawn: in the app and VS Code's chat panel, and in a terminal, whose dots are eight times as large. Something is only ever for one of them, and
  * the folder that its file is in says for which. Another place is one more word here, with the size of a dot there.
  */
 export const SURFACES = ['desktop', 'cli'] as const
@@ -194,16 +194,15 @@ const hatOf = (value: Json, colors: Colors): OwnHat => {
 
   return { picture, down, ...given(fields, 'back', back => backOf('hat: back', back, colors, picture)), ...given(fields, 'eyes', eyes => eyesOf('hat: eyes', eyes)) }
 }
-/** Dots of a hat for a terminal: how wide it may be, how high it may stand on his head, and how many rows may come down over that. Any lower are his eyes. */
-const [CLI_WIDE, CLI_HIGH, CLI_DOWN] = [18, 6, 1] as const
-/** One for a terminal. It has as many dots to either side of him, or it would fall between two of them. */
+/** Dots of a hat for a terminal: how wide it may be, and how high it may stand on his head. */
+const [CLI_WIDE, CLI_HIGH] = [16, 4] as const
+/** One for a terminal. It lies on top of his head, and has as many dots to either side of him, or it would fall between two of them. */
 const cliHatOf = (value: Json, colors: Colors): OwnHat => {
-  const fields = fieldsOf('hat', value, ['picture', 'down'])
-  const down = whole('hat: down', fields.down ?? 0, [0, CLI_DOWN])
-  const picture = rowsOf('hat', fields.picture ?? null, colors, [2, CLI_WIDE], CLI_HIGH + down)
+  const fields = fieldsOf('hat', value, ['picture'])
+  const picture = rowsOf('hat', fields.picture ?? null, colors, [2, CLI_WIDE], CLI_HIGH)
   if ((picture[0]?.length ?? 0) % 2 === 1) no('hat', `is ${picture[0]?.length} wide. That has to be an even number, or it isn’t in the middle of his head`)
 
-  return { picture: inPixels(picture, 'cli'), down: down * DOT.cli[1] }
+  return { picture: inPixels(picture, 'cli'), down: 0 }
 }
 const clothesOf = (value: Json, colors: Colors): OwnClothes => {
   const fields = fieldsOf('clothes', value, ['picture', 'back', 'up', 'sleeves', 'eyes'])
@@ -231,7 +230,7 @@ const accessoryOf = (value: Json, colors: Colors): OwnAccessory => {
 /** In a terminal he wears a hat and nothing else: his clothes would share their characters with his legs, and there are only two colors to each of those. */
 const cliCostumeOf = (all: Json): Costume => {
   const { clothes, accessory } = Object(all) as Fields
-  if (clothes !== undefined || accessory !== undefined) no('', `in a terminal there are only hats, and no ${clothes === undefined ? 'accessories' : 'clothes'}. For the app this file goes into costumes-desktop`)
+  if (clothes !== undefined || accessory !== undefined) no('', `in a terminal there are only hats, and no ${clothes === undefined ? 'accessories' : 'clothes'}. For the app and VS Code this file goes into costumes-desktop`)
   const fields = fieldsOf('', all, ['name', 'colors', 'hat'])
   const [name, colors] = [nameOf(fields.name), colorsOf(fields.colors)]
 

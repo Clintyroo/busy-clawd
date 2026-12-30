@@ -6,10 +6,10 @@ A **set** is an outfit: a hat, clothes and an accessory, or two of those. A **te
 
 ## The app and the terminal
 
-What is for the app and what is for a terminal are in folders of their own, `costumes-desktop` and `costumes-cli`, and neither is ever shown in the other place.
+What is for the app and VS Code's chat panel, and what is for a terminal, are in folders of their own, `costumes-desktop` and `costumes-cli`, and neither is ever shown in the other place.
 
 - **Never turn one into the other.** What looks good in the app is a smudge in a terminal, whose dots are eight times as large. Draw it again for there, or leave it out: most sets are for the app alone, and that is fine.
-- In a terminal there are **only hats**, he always stays himself, and a hat has to be known by its outline in a dozen dots.
+- For a terminal you can make **only hats**: he always stays himself, and a hat has to be known by its outline in a dozen dots.
 - The rest of this page is about the app. For a terminal, look at the hat on light and on dark, at each computer, with his arms up and on a mini.
 
 ## Known at a glance

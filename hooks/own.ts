@@ -20,7 +20,7 @@ import { terminal } from './terminal'
 import { WARDROBE } from './wardrobe'
 
 /**
- * Costumes and animations that people made themselves, each a file in a folder of theirs. There are folders for the app and folders
+ * Costumes and animations that people made themselves, each a file in a folder of theirs. There are folders for the app and VS Code, and folders
  * for a terminal, and neither has anything to do with the other. One among the costumes is a pack, which goes by the folder's name. Here they are found and read, and hung in his wardrobe and added to what he can do. `format.ts` says what may be in one, and `parcel.ts` how it gets to his drawing.
  */
 
@@ -338,7 +338,7 @@ async function lookOver($: EngineInterface, path: string): Promise<string | unde
   if (its === undefined) return undefined
   const picture = tidy(`${folder}/pictures/${surface}/${pack}/${file.replace(/\.json$/i, '')}.png`)
   const saved = await $.fs.write(picture, { base64: its.bytes }).then(() => `A picture of it is in ${picture}: ${its.shows}.`, () => '')
-  const where = isHere ? '' : surface === 'cli' ? 'It is for a terminal, and this is the app, so he doesn’t have it here.' : 'It is for the app, and this is a terminal, so he doesn’t have it here.'
+  const where = isHere ? '' : surface === 'cli' ? 'It is for a terminal, and this isn’t one, so he doesn’t have it here.' : 'It is for the app and VS Code, and this is a terminal, so he doesn’t have it here.'
 
   return [...its.says, where, saved].filter(Boolean).join('\n')
 }

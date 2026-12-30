@@ -6,6 +6,7 @@ import { layOutHis, lookAtOwn, ownFor, ownHere } from './own'
 import { HIS, packOfTeam, packOfThing } from './packs'
 import { test } from './patient'
 import { asChanged, hisFiles, isAsItWas } from './shelf'
+import { filmFor } from './takes'
 import { terminal } from './terminal'
 import { NOBODY, WARDROBE } from './wardrobe'
 
@@ -149,4 +150,19 @@ test('while a changed one is being read he still has his own on', async () => {
   answer(files.get(mine('Basic/top-hat'))?.text ?? '')
   await looking
   expect([asChanged(TOP), Object.keys(ownHere().costumes)]).toEqual([{ hat: 'own:basic/top-hat' }, ['own:basic/top-hat']])
+})
+test('in VS Code he is filmed in what somebody made of one of his, in the same folder as for the app', async () => {
+  const files = comesWith()
+  const { $ } = disk(files)
+  await layOutHis($)
+  const film = async (now: number): Promise<string> => {
+    const { everyone, own } = await ownFor($, { ...NOBODY, him: TOP }, {})
+    return filmFor({ act: 'idle', computer: 0, helpers: [], task: 'reply', most: 5, everyone, room: 0, ...(own !== undefined && { own }) } as unknown as Parameters<typeof filmFor>[0], now).source
+  }
+  const GREEN = '#12ab34'
+  const before = await film(1_000_000)
+  files.set(mine('Basic/top-hat'), { text: JSON.stringify({ name: 'Green hat', colors: { 1: GREEN }, hat: { picture: ['1'.repeat(24)] } }), at: 9_000_000 })
+  await lookAtOwn($)
+  // It is another film right away, though he does nothing new.
+  expect([before.includes(GREEN), (await film(1_000_100)).includes(GREEN)]).toEqual([false, true])
 })
