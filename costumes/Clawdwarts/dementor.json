@@ -1,0 +1,84 @@
+{
+  "name": "Dementor",
+  "colors": {
+    "9": "#eaf6ff",
+    "s": "#3a4658",
+    "j": "#9fc4dd",
+    "F": "#5d6c84"
+  },
+  "hat": {
+    "down": 11,
+    "eyes": [
+      3,
+      20,
+      3,
+      8
+    ],
+    "picture": [
+      ".........jjjjjjjjjj.........",
+      "......jjjssssssssssjjj......",
+      "....jjssssssssssssssssjj....",
+      "..jjssssssssssssssssssssjj..",
+      ".jjssssssssssssssssssssssjj.",
+      "jjssssssFFFFFFFFFFFFssssssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssFFFFFFFFFFFFFFFFFFsssjj",
+      "jjsssssFFFFFFFFFFFFFFsssssjj",
+      "jjssssssssssssssssssssssssjj"
+    ],
+    "back": [
+      ".........jjjjjjjjjj.........",
+      "......jjjssssssssssjjj......",
+      "....jjssssssssssssssssjj....",
+      "..jjssssssssssssssssssssjj..",
+      ".jjssssssssssssssssssssssjj.",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssjj"
+    ]
+  },
+  "clothes": {
+    "sleeves": "s",
+    "picture": [
+      ".jjssssssssssssssssssssssssjj.",
+      ".jjssssssssssssssssssssssssjj.",
+      "jjssssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssssjj",
+      "jj.jssssjsssjssssjsssjssssj.jj",
+      "j..jjssjjjssjjssjjssjjjssjj..j"
+    ],
+    "back": [
+      ".jjssssssssssssssssssssssssjj.",
+      ".jjssssssssssssssssssssssssjj.",
+      "jjssssssssssssssssssssssssssjj",
+      "jjssssssssssssssssssssssssssjj",
+      "jj.jssssjsssjssssjsssjssssj.jj",
+      "j..jjssjjjssjjssjjssjjjssjj..j"
+    ]
+  },
+  "accessory": {
+    "on": "hand",
+    "down": 2,
+    "picture": [
+      "...j..",
+      "..jj..",
+      "..j9j.",
+      ".jj9j.",
+      ".j99jj",
+      ".j999j",
+      ".j999j",
+      ".jj9jj",
+      "..jjj."
+    ]
+  }
+}

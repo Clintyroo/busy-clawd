@@ -136,7 +136,7 @@ claude plugin update busy-clawd
 
 **Right-click him, or type `/clawd`.**
 
-- **Cosmetics:** 25 teams, 13 costumes for a dungeon crawl, and about 150 hats, clothes and accessories to mix yourself. They can change by the clock, or with the folder you are in.
+- **Cosmetics:** 31 teams, 44 costumes in three packs (a dungeon crawl, a ring's fellowship and its enemies, a school of wizards), and about 150 hats, clothes and accessories to mix yourself. They can change by the clock, or with the folder you are in.
 - **Animations:** tick the ones you like.
 - **Settings:** his size, how often he does things, how many minis he has and more.
 

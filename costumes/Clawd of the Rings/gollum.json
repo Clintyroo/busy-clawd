@@ -1,0 +1,75 @@
+{
+  "name": "Gollum",
+  "colors": {
+    "s": "#b1bd9e",
+    "z": "#83946f",
+    "j": "#55523f",
+    "q": "#eef2c8"
+  },
+  "hat": {
+    "down": 11,
+    "eyes": [
+      2,
+      21,
+      3,
+      8
+    ],
+    "picture": [
+      "..........ssssjjjjjsss..........",
+      ".......sssssjjsjjssjjssss.......",
+      ".....sssssjjsssjjssssjjssss.....",
+      "....sssssjjsssjjssssssjjssss....",
+      "....ssssjjssssjjsssssssjjsss....",
+      "....ssssjjssssjjsssssssjjsss....",
+      "....sssjjsssssjjssssssssjjss....",
+      ".ss.ssssssssssjjssssssssssss.ss.",
+      "ssssssqqqqqssssssssqqqqqssssssss",
+      "sssssqqqqqqqssssssqqqqqqqsssssss",
+      "sssssqqqqqqqssssssqqqqqqqsssssss",
+      ".ssssqqqqqqqssssssqqqqqqqssssss.",
+      "....sqqqqqqqssssssqqqqqqqsss....",
+      "....ssqqqqqssssssssqqqqqssss....",
+      "....ssssssssssssssssssssssss....",
+      "....sssssssszzzzzzzzssssssss...."
+    ]
+  },
+  "clothes": {
+    "sleeves": "s",
+    "picture": [
+      "ssssssssssssssssssssssss",
+      "ssssssssssssssssssssssss",
+      "ssszzzzzssssssssszzzzsss",
+      "ssssssssssssssssssssssss",
+      "TTTTTTTTTTTTTTTTTTTTTTTT",
+      "ssTTTTTssTTTTTTssTTTTsss"
+    ],
+    "back": [
+      "ssssssssssszzsssssssssss",
+      "ssssssssssszzsssssssssss",
+      "ssssssssssszzsssssssssss",
+      "ssssssssssszzsssssssssss",
+      "TTTTTTTTTTTTTTTTTTTTTTTT",
+      "ssTTTTTssTTTTTTssTTTTsss"
+    ]
+  },
+  "accessory": {
+    "on": "hand",
+    "down": 1,
+    "picture": [
+      "...bb...",
+      "..bbbb..",
+      ".bbbbbb.",
+      ".bkkbbb.",
+      ".bkkbbf.",
+      ".bbbbff.",
+      ".bbbbff.",
+      ".bbbbff.",
+      ".bbbbff.",
+      "..bbbf..",
+      "...bb...",
+      "..bbbb..",
+      ".bb..bb.",
+      ".bb..bb."
+    ]
+  }
+}

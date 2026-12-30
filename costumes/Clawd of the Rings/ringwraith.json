@@ -1,0 +1,109 @@
+{
+  "name": "Ringwraith",
+  "colors": {
+    "s": "#393443",
+    "P": "#8f86ab",
+    "j": "#625b75",
+    "q": "#c3ccd6",
+    "z": "#8391a3"
+  },
+  "hat": {
+    "down": 13,
+    "eyes": [
+      3,
+      20,
+      3,
+      8
+    ],
+    "picture": [
+      ".............PP.............",
+      "............PPPP............",
+      "...........PPssPP...........",
+      "..........PPssssPP..........",
+      ".........PPssssssPP.........",
+      ".......PPPssssssssPPP.......",
+      ".....PPPssssssssssssPPP.....",
+      "...PPPssssssssssssssssPPP...",
+      "..PPssssssssPPPPssssssssPP..",
+      ".PPsssssssPPPjjPPPsssssssPP.",
+      "PPsssssssPPjjjjjjPPsssssssPP",
+      "PPsssssPPPjjjjjjjjPPPsssssPP",
+      "PPssssPPjjjjjjjjjjjjPPssssPP",
+      "PPsssPPjjjjjjjjjjjjjjPPsssPP",
+      "PPssPPjjjjjjjjjjjjjjjjPPssPP",
+      "PPssPjjjjjjjjjjjjjjjjjjPssPP",
+      "PPssPjjjjjjjjjjjjjjjjjjPssPP",
+      "PPssPjjjjjjjjjjjjjjjjjjPssPP",
+      "PPssPjjjjjjjjjjjjjjjjjjPssPP",
+      "PPssPPjjjjjjjjjjjjjjjjPPssPP",
+      "PPsssPPjjjjjjjjjjjjjjPPsssPP",
+      "PPssssPPssssssssssssPPssssPP",
+      "PPssssssssssssssssssssssssPP"
+    ],
+    "back": [
+      ".............PP.............",
+      "............PPPP............",
+      "...........PPssPP...........",
+      "..........PPssssPP..........",
+      ".........PPssssssPP.........",
+      ".......PPPssssssssPPP.......",
+      ".....PPPssssssssssssPPP.....",
+      "...PPPssssssssssssssssPPP...",
+      "..PPssssssssssssssssssssPP..",
+      ".PPssssssssssssssssssssssPP.",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP",
+      "PPssssssssssssssssssssssssPP"
+    ]
+  },
+  "clothes": {
+    "sleeves": "s",
+    "picture": [
+      ".PPssssssssssssssssssssssssPP.",
+      ".PPssssssssssssssssssssssssPP.",
+      "PPssssssssssssssssssssssssssPP",
+      "PPssssssPssssssssssssPssssssPP",
+      "PP.PssssPsssPssssPsssPssssP.PP",
+      "P..PPssPPPssPPssPPssPPPssPP..P"
+    ],
+    "back": [
+      ".PPssssssssssssssssssssssssPP.",
+      ".PPssssssssssssssssssssssssPP.",
+      "PPssssssssssssssssssssssssssPP",
+      "PPssssssPssssssssssssPssssssPP",
+      "PP.PssssPsssPssssPsssPssssP.PP",
+      "P..PPssPPPssPPssPPssPPPssPP..P"
+    ]
+  },
+  "accessory": {
+    "on": "hand",
+    "picture": [
+      "...qz...",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "..qqzz..",
+      "PPPPPPPP",
+      "PPPPPPPP",
+      "...PP...",
+      "...PP...",
+      "...PP..."
+    ]
+  }
+}

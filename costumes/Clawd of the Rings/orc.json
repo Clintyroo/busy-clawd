@@ -1,0 +1,86 @@
+{
+  "name": "Orc",
+  "colors": {
+    "s": "#6a5f57",
+    "z": "#94502c",
+    "j": "#76823a",
+    "q": "#5a642b"
+  },
+  "hat": {
+    "down": 11,
+    "eyes": [
+      2,
+      21,
+      3,
+      8
+    ],
+    "picture": [
+      "...............sssss............",
+      "...........ssssssssssss.........",
+      "........sssssssssszzzzsss.......",
+      "......ssssssssssszzzzzzsss......",
+      ".....ssssssssssssszzzzsssss.....",
+      "....ssssssssssssssssssssssss....",
+      "....zzzzzzzzzzzzzzzzzzzzzzzz....",
+      "....ssssssssssssssssssssssss....",
+      "jj..sssss..ssssssssss..sssss..jj",
+      "jjjjsss.....ssssssss.....sssjjjj",
+      ".jjjsss......ssssss......sssjjj.",
+      "..jjss........ssss........ssjj..",
+      "....ss.........ss.........ss....",
+      "....sss..................sss....",
+      "....ssjjwwjjjjjjjjjjjjwwjjss....",
+      "....ssjjwwjjjjjjjjjjjjwwjjss...."
+    ],
+    "back": [
+      "...............sssss............",
+      "...........ssssssssssss.........",
+      "........sssssssssssssssss.......",
+      "......ssssssssssssssssssss......",
+      ".....ssssssssssssssssssssss.....",
+      "....ssssssssssssssssssssssss....",
+      "....zzzzzzzzzzzzzzzzzzzzzzzz....",
+      "....ssssssssssssssssssssssss....",
+      "jj..ssssssssssssssssssssssss..jj",
+      "jjjjssssssssssssssssssssssssjjjj",
+      ".jjjssssssssssssssssssssssssjjj.",
+      "..jjssssssssssssssssssssssssjj..",
+      "....sssjjsssssjjsssssjjsssss....",
+      "....ssjjjjsssjjjjsssjjjjssss....",
+      "....jjjjjjjjjjjjjjjjjjjjjjjj....",
+      "....jjjjjjjjjjjjjjjjjjjjjjjj...."
+    ]
+  },
+  "clothes": {
+    "sleeves": "q",
+    "picture": [
+      "sssssssjjjjjjjjjjjzzzzzz",
+      "sssssssjjjjjjjjjjjzzzzzz",
+      "ssssssszzzzzjjjjjjzzzzzz",
+      "jjjjjjjzzzzzssssssssjjjj",
+      "dddddddddddddddddddddddd",
+      "qqqqssssqqqqqqzzzzqqqqqq"
+    ]
+  },
+  "accessory": {
+    "on": "hand",
+    "down": 1,
+    "picture": [
+      "ll......",
+      "llll....",
+      ".llll...",
+      "lllll...",
+      "..llll..",
+      ".lllll..",
+      "..llll..",
+      "..llll..",
+      ".lllll..",
+      "..llll..",
+      "..lll...",
+      ".dddddd.",
+      ".dddddd.",
+      "...TT...",
+      "...TT..."
+    ]
+  }
+}

@@ -21,6 +21,9 @@ import { timetableFrom } from './schedule'
 
 const PACK = 'clawdgeons and dragons'
 const NAME = 'Clawdgeons and Dragons'
+/** All of them as his wardrobe lists them, and the ones beside that one. */
+const NAMES = Object.values(OUR_PACKS).map(({ name }) => name)
+const OTHERS = Object.entries(OUR_PACKS).filter(([folder]) => folder !== PACK)
 const SLOTS = ['hat', 'clothes', 'accessory'] as const
 const COSTUMES = Object.entries(OUR_PACKS).flatMap(([folder, { costumes }]) => Object.entries(costumes).map(([file, one]) => [ourId(file, folder), one] as const))
 const whole = (id: string): Look => Object.fromEntries(SLOTS.filter(slot => Object.hasOwn(WARDROBE[slot], id)).map(slot => [slot, id]))
@@ -39,9 +42,20 @@ test('each costume that comes with him hangs there as his own checker takes it, 
 
 test('they go by the names they always had, or whoever has one on or scheduled would lose it', () => {
   // More may come, but none of these may go, or be called anything else.
-  const ids = ['barbarian', 'bard', 'cleric', 'druid', 'dungeon-master', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'].map(name => `ours:${PACK}/${name}`)
+  const all = (packs: Readonly<Record<string, readonly string[]>>): string[] => Object.entries(packs).flatMap(([pack, names]) => names.map(name => `ours:${pack}/${name}`))
+  const ids = all({
+    [PACK]: ['barbarian', 'bard', 'cleric', 'druid', 'dungeon-master', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'],
+    'clawd of the rings': ['aragorn', 'balrog', 'boromir', 'frodo', 'gandalf', 'gimli', 'gollum', 'legolas', 'merry', 'orc', 'pippin', 'ringwraith', 'sam', 'saruman', 'sauron'],
+    clawdwarts: ['bellatrix', 'dementor', 'dobby', 'draco', 'dumbledore', 'hagrid', 'harry', 'hermione', 'luna', 'mcgonagall', 'neville', 'ron', 'seeker', 'snape', 'sorting-hat', 'voldemort'],
+  })
+  const crews = all({
+    [PACK]: ['roll-for-clawditiative', 'the-clawdventuring-party'],
+    'clawd of the rings': ['one-claw-to-rule-them-all', 'second-breakfast', 'the-fellowship-of-the-claw'],
+    clawdwarts: ['dumbledores-clawmy', 'he-who-must-not-be-clawed', 'the-staff-room'],
+  })
   expect(ids.filter(id => Object.keys(whole(id)).length === 0)).toEqual([])
-  expect(['roll-for-clawditiative', 'the-clawdventuring-party'].filter(name => CREWS[`ours:${PACK}/${name}`] === undefined)).toEqual([])
+  expect(crews.filter(id => CREWS[id] === undefined)).toEqual([])
+  expect([ids.length, crews.length]).toEqual([COSTUMES.length, Object.keys(TEAMS).length])
   const [wizard, bard] = [whole(`ours:${PACK}/wizard`), whole(`ours:${PACK}/bard`)]
   const kept: Everyone = { him: wizard, minis: [bard, {}, wizard, {}, {}] }
   expect(everyoneFrom(JSON.parse(JSON.stringify(kept)))).toEqual(kept)
@@ -133,7 +147,7 @@ test('whoever has no files at all finds the pack beside Basic and Extra on every
   for (const surface of ['desktop', 'terminal'] as const) {
     const { ui, names, says, press } = await opened($, surface)
     await press('tab-crews', `pack-ours:${PACK}`)
-    expect([surface, await names('pack'), await names('crew')]).toEqual([surface, ['Basic', 'Extra', NAME], teams])
+    expect([surface, await names('pack'), await names('crew')]).toEqual([surface, ['Basic', 'Extra', ...NAMES], teams])
     const said = await says()
     expect([said.includes('This pack is in'), said.includes('Yours are in'), said.includes('(yours)')]).toEqual([false, false, false])
     await press('who-0')
@@ -183,7 +197,7 @@ test('a folder of somebody’s own by the same name is shown instead, however it
   await clock.advance(100)
   const { ui, names, keys, says, press } = await opened($)
   await press('tab-crews')
-  expect([await names('pack'), await keys('pack')]).toEqual([['Basic', 'Extra', 'CLAWDGEONS and Dragons'], ['basic', 'extra', `own:${PACK}`]])
+  expect([await names('pack'), await keys('pack')]).toEqual([['Basic', 'Extra', ...OTHERS.map(([, { name }]) => name), 'CLAWDGEONS and Dragons'], ['basic', 'extra', ...OTHERS.map(([folder]) => `ours:${folder}`), `own:${PACK}`]])
   await press(`pack-own:${PACK}`)
   expect([await names('crew'), (await says()).includes(`This pack is in ${theirs}`)]).toEqual([['My party'], true])
   await press('who-0')
@@ -191,7 +205,8 @@ test('a folder of somebody’s own by the same name is shown instead, however it
   // He still has on what he had, by its name, though it is on no card.
   expect((await says()).includes('Clawd: Wizard') || (await says()).includes('Wizard, being dressed')).toBe(true)
   await press('tab-schedule', 'plan-add')
-  expect((await keys('look')).filter(id => isOurs(id) || isOwn(id))).toEqual([`own:${PACK}/the-clawdventuring-party`])
+  // Their team is there in place of ours of that pack, and the teams of the other packs as ever.
+  expect((await keys('look')).filter(id => isOurs(id) || isOwn(id))).toEqual([`own:${PACK}/the-clawdventuring-party`, ...OTHERS.flatMap(([folder, { teams }]) => Object.keys(teams).map(file => ourId(file, folder)))])
   await press('plan-cancel')
   await ui.unmount()
   const him = await $.ui.mount(beside)
@@ -204,7 +219,7 @@ test('a folder of somebody’s own by the same name is shown instead, however it
   await clock.advance(100)
   const again = await opened($)
   await again.press('tab-crews')
-  expect(await again.names('pack')).toEqual(['Basic', 'Extra', NAME])
+  expect(await again.names('pack')).toEqual(['Basic', 'Extra', ...NAMES])
   expect(kept.get('outfit')).toEqual({ ...NOBODY, him: wizard })
   await again.ui.unmount()
 })
