@@ -326,8 +326,10 @@ test('his eyes are always in front of the glass of a welding mask', () => {
 
 test('a bird, a teddy and whatever he holds always stand on his arm, or in his hand beside his laptop', none('floats'))
 
-test('nothing is drawn over a hat while he thinks or passes the time, and nothing of it is missing', () => {
+test('nothing is drawn over a hat while he thinks or passes the time but his thought over the tip of it at his desk, and nothing of it is missing', () => {
   const wrong = new Set<string>()
+  /** The cloud and its dots, which leave the six rows right over his head free. */
+  const isThought = ([, y, w, h, color]: Part, head: number): boolean => y + h <= head - 6 && ((color === PALE && (w === 24 || w === 20)) || (color === INK && w === 3 && h === 3))
   const stories = [...STORIES.filter(([name]) => name.startsWith('think')), ['ponder', { from: { act: 'ponder' }, frames: 60 }] as [string, Story], ...PASTIMES]
   // On his way home from a trip he whistles right beside a ribbon, so that has every hat on, also with somewhere to go.
   const TRIP = 'Trips over nothing'
@@ -346,7 +348,7 @@ test('nothing is drawn over a hat while he thinks or passes the time, and nothin
         const at = parts.findLastIndex((_, i) => its.every((piece, n) => isSame(piece, parts[i + n])))
         // What he holds or gives off is in front of him, as his book is of the lower edge of a welding mask. His eyes and his mouth are on the glass of that.
         const isInFront = IN_FRONT.includes(name) || (hat === 'welder' && name === 'Reads a little book')
-        const after = isInFront ? [] : parts.slice(at + its.length).filter(([, , , , color]) => hat !== 'welder' || color !== INK)
+        const after = isInFront ? [] : parts.slice(at + its.length).filter(part => (hat !== 'welder' || part[4] !== INK) && !(name.startsWith('think at') && isThought(part, top)))
         if (at < 0 || after.some(part => its.some(piece => overlaps(part, piece, 0.5)))) wrong.add(`${hat}: ${name}`)
       }
     })

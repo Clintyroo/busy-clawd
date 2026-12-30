@@ -18,23 +18,50 @@ const arc = (t: number, from: number, to: number): number => (t <= from || t >= 
 
 // ---- The plain one ----
 
+/** The highest row his thought may be in, by where he is now, see `paint`. A terminal has no line up there. */
+const ceiling = (): number => (paint.isCoarse ? 0 : paint.clear - paint.drop)
+/** How much closer to his head it can come at most. */
+const CLOSEST = 6
+/**
+ * Where it hangs over a head whose top is at `y`. That is 20 higher up, but in the app the line above the message box may be there,
+ * and at his desk it would be higher than his screen. Then it is so much `closer`, and a little flatter: a row less, `trim`, both at
+ * its top and at its lower edge. That close it is in front of the tip of a tall hat. All that is in it goes by the `y` this answers.
+ * With a `hump` it leaves room for that on top.
+ */
+type Hangs = { y: number; closer: number; trim: number }
+const hangs = (y: number, hump = 0): Hangs => {
+  const closer = paint.isCoarse ? 0 : Math.max(0, Math.min(CLOSEST, Math.ceil(ceiling() + hump - (y - 20))))
+  const trim = closer > 1 ? 1 : 0
+
+  return { y: y + closer - trim, closer, trim }
+}
+/** Its lower edge. */
+const lowEdge = ({ y, trim }: Hangs): number => y - 10 - trim
+/** Its two small ones, by how much closer it is: how high up each begins and how big it is, the larger one first. */
+const trailAt = (closer: number): readonly [readonly [number, number], readonly [number, number]] =>
+  closer === 0 ? [[8, 3], [4, 2]] : closer < 5 ? [[7, 3], [3, 2]] : closer === 5 ? [[6, 2], [3, 2]] : [[5, 2], [2.5, 1.5]]
 /** Where his thought rises from: near the middle of his head, or beside a hat that is in the way there, and whatever he holds beside that. */
-const risesFrom = (x: number): number => {
+const risesFrom = (x: number, low: number, high: number): number => {
   const { hat, held } = dressed
   const [left] = paint.head
   const over = (from: number, to: number): number => Math.max(hat?.over(from - hat.x, to - hat.x) ?? 0, held?.(from - left, to - left) ?? 0)
   let at = x + 22
-  while (over(at - 1, at + 3) > 2 || over(at + 1, at + 6) > 5) at -= 1
+  while (over(at - 1, at + 3) > low || over(at + 1, at + 6) > high) at -= 1
 
   return at
 }
 /** Its two small ones, on their way up from his head. `gone` is how far they have gone up into it, out of the way. */
-const trail = (x: number, y: number, size: number, color: string, gone = 0): void => {
-  const from = risesFrom(x)
-  const at = (left: number, top: number, big: number): void => r(mix(left, x + 17, gone), mix(top, y - 16, gone), big, big, color)
-  if (size > 0.3) at(from + 2, y - 8, 3)
+const trail = (x: number, y: number, size: number, color: string, gone = 0, hung = hangs(y)): void => {
+  const [[up, big], [near, small]] = trailAt(hung.closer)
+  const from = risesFrom(x, near - small, up - big)
+  const at = (left: number, top: number, wide: number): void => {
+    const [a, b] = [mix(left, x + 17, gone), mix(top, hung.y - 16, gone)]
+    if (Number.isInteger(wide)) r(a, b, wide, wide, color)
+    else put(half(a), half(b), wide, wide, color)
+  }
+  if (size > 0.3) at(from + 2, y - up, big)
   // The smallest one would touch his head, drawn coarsely.
-  if (size > 0 && !paint.isCoarse) at(from, y - 4, 2)
+  if (size > 0 && !paint.isCoarse) at(from, y - near, small)
 }
 const DOTS = [1, 2, 3, 2] as const
 /** How many dots there are in it by now. */
@@ -50,20 +77,19 @@ const FLATTER = 2
  * his head or goes back. Its `dots` come and go one by one, unless there is something else in it. To make room for something
  * under it, its two small ones may have `gone` up into it, and it may be a little `flat`, both from 0 to 1.
  */
-const bubble = (x: number, y: number, size: number, dots: () => void, color: string = PALE, gone = 0, flat = 0): void => {
-  const top = y - 20
+const bubble = (x: number, y: number, size: number, dots: (y: number) => void, color: string = PALE, gone = 0, flat = 0, hung = hangs(y)): void => {
   if (size > 0.45) {
     const across = Math.round(12 * ease(size, 0, 1)) * 2
-    const tall = Math.round(10 * ease(size, 0, 1))
+    const tall = Math.round((10 - 2 * hung.trim) * ease(size, 0, 1))
     const less = Math.round(FLATTER * flat)
     const left = x + 6 + Math.round((24 - across) * 0.6)
-    r(left, top + 11 - tall, across, tall - 2 - less, color)
-    r(left + 2, top + 10 - tall, across - 4, tall - less, color)
+    r(left, lowEdge(hung) + 1 - tall, across, tall - 2 - less, color)
+    r(left + 2, lowEdge(hung) - tall, across - 4, tall - less, color)
   }
-  trail(x, y, size, color, gone)
-  if (size >= 1) dots()
+  trail(x, y, size, color, gone, hung)
+  if (size >= 1) dots(hung.y)
 }
-export const thought = (x: number, y: number, t: number, size: number): void => bubble(x, y, size, () => loop(x, y, t))
+export const thought = (x: number, y: number, t: number, size: number): void => bubble(x, y, size, y => loop(x, y, t))
 
 /** How much there is of one of those as he is called away: whichever his plain thought doesn't have just then has gone by the end. */
 const staysFor = (i: number, plain: number, into: number): number => (i < dotsAt(plain) ? 1 : Math.min(1, 2 * into))
@@ -115,7 +141,7 @@ const bonks: Silly = {
     if (into < 0.5) return thought(x, y, plain, size)
     const many = BONKS.filter(at => t >= at).length
     const hop = BONKS.reduce((sum, at) => sum + arc(t, at, at + 4), 0)
-    bubble(x, y, size, () => times(Math.max(1, many), i => r(x + 11 + i * 5, y - 16 - (i === many - 1 ? hop * 2 : 0), 3, 3, INK)))
+    bubble(x, y, size, y => times(Math.max(1, many), i => r(x + 11 + i * 5, y - 16 - (i === many - 1 ? hop * 2 : 0), 3, 3, INK)))
   },
 }
 
@@ -138,7 +164,7 @@ const spins: Silly = {
   draw: (t, { x, y, size, into, plain }) => {
     if (into < 0.5) return thought(x, y, plain, size)
     const gone = turnedBy(t) * 18
-    bubble(x, y, size, () => within(x + 8, y - 20, x + 28, y - 10, () => times(4, i => r(x + 5 + ((i * 6 + gone + 6) % 24), y - 16, 3, 3, INK))))
+    bubble(x, y, size, y => within(x + 8, y - 20, x + 28, y - 10, () => times(4, i => r(x + 5 + ((i * 6 + gone + 6) % 24), y - 16, 3, 3, INK))))
   },
 }
 
@@ -209,8 +235,9 @@ const juggles: Silly = {
     const flat = (ease(t, FIRST - 1, FIRST + 3) - ease(t, throwAt(THROWS) - 3, throwAt(THROWS) + 1)) * into
     bubble(x, y, size, () => undefined, PALE, busy, flat)
     const there = ease(size, 0, 1)
+    const hung = hangs(y)
     // Its place in the bubble, also while that goes back into his head.
-    const home = (i: number): readonly [number, number] => [x + 18 + 2.4 * (1 - there) + (i - 1) * 5 * there - 2, y - 11 - 5 * there]
+    const home = (i: number): readonly [number, number] => [x + 18 + 2.4 * (1 - there) + (i - 1) * 5 * there - 2, hung.y - 11 - 5 * there]
     const tall = paint.isCoarse ? 4 : 3
     /** Where one is in a hand: right on top of it if that is raised so far, and clear of his side. */
     const over = (hand: 0 | 1, up: number): number => Math.round(arms[hand][1] + raised(hand, t) * into) - up - tall
@@ -240,7 +267,7 @@ const juggles: Silly = {
       const [homeX, homeY] = home(i)
       const big = half(3 * there * staysFor(i, plain, into))
       const [left, high] = [mix(homeX, a, into * there), mix(homeY, b, into * there)]
-      const low = y - 10 - Math.round(FLATTER * flat)
+      const low = lowEdge(hung) - Math.round(FLATTER * flat)
       if (paint.isCoarse) {
         // Drawn coarsely each fills half a character on the way, which has no room for more than two colors.
         const [column, row] = [4 * Math.round(left / 4), 4 * Math.round(high / 4)]
@@ -278,7 +305,11 @@ const tangles: Silly = {
     thought(x, y, plain, size)
     if (out === 0) return
     const [side, top] = paint.head
-    const [thread, thick] = paint.isCoarse ? [THICK_THREAD, 2] : [THREAD, 1]
+    const hung = hangs(y)
+    // Closer to his head it is out of there sooner.
+    const low = lowEdge(hung) - 1 - top
+    const nearer: typeof THREAD = [[16, low, Math.max(1, -6 - low), true], ...THREAD.slice(1)]
+    const [thread, thick] = paint.isCoarse ? [THICK_THREAD, 2] : [hung.closer > 0 ? nearer : THREAD, 1]
     let left = longOf(thread) * out * size
     within(-20, 0, 100, top + front, () =>
       thread.forEach(([a, b, long, isDown], i) => {
@@ -313,9 +344,12 @@ export const crammed = (t: number): number => CRAM.filter((_, i) => grownAt(i, f
 /** From where to where it reaches, up and down, when it is that full. It gets taller first and then wider, as three rows go in there soon. */
 const reaches = (y: number, full: number, there: number, quivers = 0): readonly [top: number, low: number] => {
   const more = Math.min(1, 1.8 * full)
-  const top = Math.max(0, y - 10 - Math.round(10 * there + 4 * more))
+  const hung = hangs(y)
+  const [low, tall] = [lowEdge(hung), (10 - 2 * hung.trim) * there]
+  const top = Math.max(ceiling(), low - Math.round(tall + 4 * more))
 
-  return [top, Math.min(y - 3, Math.max(y - 10, top + Math.round(10 * there + 8 * more))) - quivers]
+  // Where it can't go up any further it goes down all the way to his head, and where that is still tight it only quivers sideways.
+  return [top, Math.min(y - (hung.closer > 0 ? 1 : 3), Math.max(low, top + Math.round(tall + (8 + 2 * hung.trim) * more))) - (hung.closer > 4 ? 0 : quivers)]
 }
 const blows: Silly = {
   id: 'blow',
@@ -340,15 +374,18 @@ const blows: Silly = {
     const blown = fullAt(t)
     const some = Math.min(1, blown * 6) * into
     const [highest, lowest] = reaches(y, blown, 1)
-    const [middle, center] = [x + 16 + some / 2, mix(y - 16, (highest + lowest - 3) / 2, some)]
-    const at = (column: number, row: number): readonly [number, number] => [middle + column * mix(5, 4.5, Math.min(1, blown * 1.5) * into), center + row * 4.5]
+    const hung = hangs(y)
+    const [middle, center] = [x + 16 + some / 2, mix(hung.y - 16, (highest + lowest - 3) / 2, some)]
+    // Its rows are closer to each other for as long as it is too low for them.
+    const apart = hung.closer > 0 ? Math.min(4.5, (lowest - highest - 4) / 2) : 4.5
+    const at = (column: number, row: number): readonly [number, number] => [middle + column * mix(5, 4.5, Math.min(1, blown * 1.5) * into), center + row * apart]
     if (late >= 0) {
       // They fly up a little and drop, those over him no further than onto his head, and are gone before the next one comes.
       const [side, head] = paint.head
       const big = half(3 * (1 - ease(late, 5, 12)) * into * size)
       CRAM.forEach(([column, row], i) => {
         const [a, b] = at(column, row)
-        const [over, down] = [half(a + column * 1.1 * ease(late, -2, 8)), half(Math.max(0, b + row * 0.6 * late - (0.9 + ((i * 5) % 7) * 0.12) * late + 0.3 * late ** 2))]
+        const [over, down] = [half(a + column * 1.1 * ease(late, -2, 8)), half(Math.max(ceiling(), b + row * 0.6 * late - (0.9 + ((i * 5) % 7) * 0.12) * late + 0.3 * late ** 2))]
         const isOnHim = over > side - 3 && over < side + 24
         const ground = isOnHim ? head - (dressed.hat?.over(over - side, over - side + 3) ?? 0) : y + 28
         if (!paint.isCoarse) return within(-LEFT, 0, x + 42, ground, () => put(over, down, big, big, LINE))
@@ -392,15 +429,17 @@ const rains: Silly = {
   draw: (t, { x, y, size, into, plain }) => {
     const dark = during(t, 2, 76, 12) * into
     if (dark === 0) return thought(x, y, plain, size)
-    // It goes gray from below, and gets a hump, as clouds have.
+    // It gets a hump, as clouds have.
+    const hung = hangs(y, Math.round(3 * dark))
+    const upper = hung.y - 20 + hung.trim
     const cloud = (color: string): void => {
-      const hump = Math.min(y - 20, Math.round(3 * dark))
-      if (size >= 1 && hump > 0) r(x + 12, y - 20 - hump, 9, hump, color)
+      const hump = Math.min(upper - ceiling(), Math.round(3 * dark))
+      if (size >= 1 && hump > 0) r(x + 12, upper - hump, 9, hump, color)
       // He thinks on in there, so its dots come and go as ever.
-      bubble(x, y, size, () => loop(x, y, plain), color)
+      bubble(x, y, size, y => loop(x, y, plain), color, 0, 0, hung)
     }
     cloud(PALE)
-    // Beside a wide hat the two small ones rise further to the left.
+    // It goes gray from below. Beside a wide hat the two small ones rise further to the left.
     within(x - LEFT, y - Math.round(24 * dark), x + 36, y, () => cloud(GRAY))
     // Called away, it lets the last of them fall.
     const now = t + FALLS * (1 - into)
@@ -412,12 +451,12 @@ const rains: Silly = {
       const at = x + dx
       const isOnHim = at > side - 2 && at < side + 25
       const ground = isOnHim ? top - (dressed.hat?.over(at - side, at - side + 1) ?? 0) : top + 16
-      const fallen = y - 10 + 34 * (u / FALLS) ** 1.6
+      const fallen = lowEdge(hung) + 34 * (u / FALLS) ** 1.6
       // Drawn coarsely, one right under the cloud would only make that longer.
       if (paint.isCoarse && fallen < y - 4) return
       if (fallen + 3 <= ground) r(at, fallen, 1, 3, BLUE)
-      // It breaks up on his head.
-      else if (isOnHim && fallen < ground + 3) [-1, 1].forEach(way => r(at + way, ground - 1, 1, 1, BLUE))
+      // It breaks up on his head, or on a hat whose tip isn't up in the cloud.
+      else if (isOnHim && fallen < ground + 3 && (hung.closer === 0 || ground > lowEdge(hung))) [-1, 1].forEach(way => r(at + way, ground - 1, 1, 1, BLUE))
     })
   },
 }

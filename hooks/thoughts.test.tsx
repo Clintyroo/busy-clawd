@@ -452,7 +452,7 @@ test('there are always three dots as he juggles, each in the bubble, in one of h
       const dots = dotsIn(parts, LINE)
       const isApart = dots.every((one, i) => dots.slice(i + 1).every(other => !meet(one, other)))
       // His thought is there all the time, over his head.
-      const bubble = parts.find(([, , w, h, color]) => w === 24 && h >= 6 && color === PALE)
+      const bubble = parts.find(([, , w, h, color]) => w === 24 && h >= 4 && color === PALE)
       expect([seat.computer, t, dots.length, isApart, bubble !== undefined]).toEqual([seat.computer, t, 3, true, true])
       // One in his hand lies right on top of it.
       const arms = parts.filter(([, , w, h, color]) => (w === 5 || w === 4) && h === 4 && color === CLAY)
@@ -495,8 +495,11 @@ test('he thinks on as he gets tangled and rained on: the dots are those of his p
       for (const from of [0, 5, 13, 22, 40]) {
         for (const t of momentsOf(id)) {
           const plain = from + Math.floor(t)
-          const [dots, usual] = [new Set(dotsIn(during(seat, plain, id, t), INK).map(String)), dotsIn(during(seat, plain), INK).map(String)]
-          if (dots.size !== usual.length || !usual.every(one => dots.has(one))) expect([id, seat.computer, from, t, [...dots]]).toEqual([id, seat.computer, from, t, usual])
+          const [dots, usual] = [dotsIn(during(seat, plain, id, t), INK), dotsIn(during(seat, plain), INK)]
+          // It is drawn twice as it goes gray. As a rain cloud it has a hump, and where there is no room for that above it, it comes down by as much.
+          const lower = Math.max(0, (dots[0]?.[1] ?? 0) - (usual[0]?.[1] ?? 0))
+          const there = usual.map(([x, y, w, h, color]) => String([x, y + lower, w, h, color]))
+          if (lower > (id === 'rain' ? 3 : 0) || String([...new Set(dots.map(String))].sort()) !== String(there.sort())) expect([id, seat.computer, from, t, lower, dots.map(String)]).toEqual([id, seat.computer, from, t, lower, there])
         }
       }
     }

@@ -15,6 +15,11 @@ export const INSET = 2
 /** The most who stand beside him. Every agent still has its bar on his screen. */
 export const MOST_HELPERS = 5
 export const HEIGHT = 48
+/**
+ * The highest row there is anything of his desk or his thought in, in the app. The line above the message box ends right over him
+ * there. As large as he comes, its letters stand 42 of his pixels above the message box, and the tail of a g comes down to 40.
+ */
+export const CLEAR = 8
 
 export const CLAY = '#d97757'
 export const HAND = '#bf5f3e'
@@ -37,7 +42,8 @@ type Window = { left: number; top: number; right: number; bottom: number }
 /**
  * The drawing under way. `origin` is where the art's own left edge is: Clawd's, or a helper's. `drop` is how far down
  * it has slipped behind the message box, which hides what is below its edge, and `under` how much of that is there all the time he
- * is at his desk: what stands on the message box itself goes up by it. `isBlinking` shuts eyes that are open.
+ * is at his desk: what stands on the message box itself goes up by it. `clear` is the highest row of all that his thought may be in,
+ * by what is beside him. `isBlinking` shuts eyes that are open.
  * `window` is all that shows of it for now, if not everything. `into` is how much he is still in the middle of
  * passing the time: 1 while he is, falling to 0 as he puts it away. `lean` is how far he leans toward his screen, off his
  * feet, `shrug` how far his arms are up, `raised` how much further each of them is, `dip` how far his head has gone down, and
@@ -51,11 +57,12 @@ type Window = { left: number; top: number; right: number; bottom: number }
  * hands are `isAside` behind a laptop: down at its sides, and not at the end of his arms. `isLetGo` is
  * there while he is drawn without what he holds.
  */
-export const paint: { parts: Part[]; origin: number; drop: number; under: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; arms: readonly [left: readonly [number, number], right: readonly [number, number]]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number; sunk?: readonly [collar: number, down: number] | undefined; isAside?: boolean; isLetGo?: boolean } = {
+export const paint: { parts: Part[]; origin: number; drop: number; under: number; clear: number; isBlinking: boolean; window?: Window | undefined; into: number; lean: number; shrug: number; raised: readonly [left: number, right: number]; dip: number; turned: number; head: readonly [number, number]; arms: readonly [left: readonly [number, number], right: readonly [number, number]]; lid?: number | undefined; fit?: readonly [number, number] | undefined; isCoarse: boolean; isCoarsest: boolean; wider: number; sunk?: readonly [collar: number, down: number] | undefined; isAside?: boolean; isLetGo?: boolean } = {
   parts: [],
   origin: LEFT,
   drop: 0,
   under: 0,
+  clear: CLEAR,
   isBlinking: false,
   into: 1,
   lean: 0,

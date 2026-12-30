@@ -9,7 +9,7 @@ import type { Live } from './motion'
 import { test } from './patient'
 import { deliver } from './post'
 import { INSET } from './pixels'
-import { COMPUTER, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, sunkAt, WIDTH } from './scenes'
+import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, placeAt, sunkAt, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
 
 const [CLAY, HAND, PAPER, WALL, INK] = ['#d97757', '#bf5f3e', '#f4f1ea', '#33443c', '#1f1e1d'] as const
@@ -88,7 +88,8 @@ const WITH_MINIS = 560
 const pictureOf = (live: Live): string => JSON.stringify([live.scene, live.shown, live.beat, live.since])
 
 test('the glass and his hands are where each computer has them', () => {
-  COMPUTER.turns.forEach(({ place: { glass, hands } }, computer) => {
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const { glass, hands } = placeAt(computer)
     const parts = frame('think', 0, computer, { act: 'reply', t: 8 }, undefined, 0, undefined, false, { isResting: true })
     const [x, y, w, h] = glass
     const under = sunkAt(computer)
@@ -96,7 +97,7 @@ test('the glass and his hands are where each computer has them', () => {
     // The message box may hide the lower part of a hand.
     const seen = parts.filter(([, b, c, d, color]) => c === 4 && d === Math.min(4, HEIGHT - b) && color === HAND).map(([a, b]) => [a - 12, b - under])
     expect([computer, seen]).toEqual([computer, hands.flatMap(hand => (hand === undefined ? [] : [[...hand]]))])
-  })
+  }
 })
 
 test('a letter plays at whichever computer he has, without a jump, and his work goes on from exactly where it stopped', () => {

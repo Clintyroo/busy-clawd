@@ -10,7 +10,7 @@ import type { Live } from './motion'
 import { test } from './patient'
 import { CLAY, INK, LEFT, paint, PALE } from './pixels'
 import { deliver } from './post'
-import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, sunkAt, WIDTH } from './scenes'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, placeAt, sunkAt, WIDTH } from './scenes'
 import type { Part } from './scenes'
 
 // Claude's safeguards stop a response: a shield comes down over his screen, and he sits there and looks at it until something new happens.
@@ -83,7 +83,7 @@ test('it comes down over his screen at every computer, as large as that, whateve
       const live = begin(at({ act, computer }))
       play(live, 90)
       hear(live, at({ act: 'shielded', computer }))
-      const [x, y, w, h] = computerAt(computer).place.glass
+      const [x, y, w, h] = placeAt(computer).glass
       const lows: number[] = []
       let whole: number | undefined
       play(live, 120, (parts, i) => {
