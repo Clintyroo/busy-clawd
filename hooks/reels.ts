@@ -32,6 +32,8 @@ export type Shelf = {
   draw: (which: number, t: number) => Part[]
   reel: (which: number) => Reel
   view: View
+  /** If one of them needs more room than the others: what is seen of that one. */
+  viewOf?: (which: number) => View | undefined
   sizes: readonly [number, number]
   row: { id: string; at?: number; view: View; size: number }
 }
@@ -82,7 +84,9 @@ const [FROM_THE_FRONT, BESIDE] = [COMPUTER.turns.findIndex(({ id }) => id === 'b
 /** How long his thought takes from one dot to the next, and how long he only thinks after it, at least. */
 const [DOT, THINKS_ON] = [8, 16] as const
 const daft = (which: number, t: number): Part[] => {
-  const { isAtDesk, lasts = 0 } = SILLY.turns[which] ?? {}
+  const { isAtDesk, lasts = 0, plays } = SILLY.turns[which] ?? {}
+  // One from a file is him by himself, with all it may have about him, as when he does it while he waits.
+  if (plays !== undefined) return frame('ponder', t, 0, undefined, undefined, 0, undefined, false, { silly: { which, t: Math.min(t, lasts), into: 1 } })
 
   return frame(isAtDesk === true ? 'think' : 'ponder', t, FROM_THE_FRONT, WORK, undefined, 0, undefined, false, t < lasts ? { silly: { which, t, into: 1 } } : {}).filter(([x]) => isAtDesk !== true || x < BESIDE)
 }
@@ -212,6 +216,7 @@ const SMALL = 2 / 3
  * What there is in the window, from top to bottom: what one sees every day first, then what comes with some ways of working, and last
  * what hardly anyone ever does. Whatever is added to the list of one of these is there by itself. A whole new kind takes a line here.
  */
+export const viewOf = ({ view, viewOf }: Shelf, which: number): View => viewOf?.(which) ?? view
 export const SHELVES: readonly Shelf[] = [
   {
     kind: COMPUTER,
@@ -226,10 +231,13 @@ export const SHELVES: readonly Shelf[] = [
     draw: daft,
     reel: which => {
       const { lasts = 0 } = timed(SILLY, which)
+      // One from a file ends with him standing as he began, and so it goes round as it does while he waits.
+      if (SILLY.turns[which]?.plays !== undefined) return { moments: through(0, lasts), rests: 12, still: clearest(timed(SILLY, which)) }
 
       return { moments: through(0, Math.ceil((lasts + THINKS_ON) / DOT) * DOT - 1), rests: 0, still: clearest(timed(SILLY, which)) }
     },
     view: [6, 0, 60, 48],
+    viewOf: which => (SILLY.turns[which]?.plays === undefined ? undefined : ABOUT_HIM),
     sizes: [2, 4 / 3],
     row: { id: 'blow', at: 20, view: [LEFT - 4, 0, 48, 48], size: SMALL },
   },

@@ -7,8 +7,8 @@ import type { Act } from './format'
 import { test } from './patient'
 import { CLAY } from './pixels'
 import type { Part } from './pixels'
-import { teach } from './puppet'
-import { SHELVES } from './reels'
+import { isOurs, teach } from './puppet'
+import { SHELVES, viewOf } from './reels'
 import type { Shelf } from './reels'
 
 // The pictures of the Animations tab: that they play all of it, and just as he is drawn, that nothing of it is cut off, and that they stay small.
@@ -60,15 +60,18 @@ const drawnAs = (parts: readonly Part[], [left, top, wide, high]: View): Seen =>
 }
 const differs = (one: Seen, other: Seen): number => one.reduce((sum, color, i) => sum + (color === other[i] ? 0 : 1), 0)
 const isSeen = (seen: Seen): boolean => seen.filter(color => color === CLAY).length > 100
-/** Every animation there is, with its film. */
-const all = (shelf: Shelf) => shelf.kind.turns.map((turn, which) => ({ name: `${shelf.kind.id} ${turn.id}`, which, reel: shelf.reel(which), film: filmOf(t => shelf.draw(which, t), shelf.reel(which), shelf.view) }))
+/** Every animation that has a film, with it. What came with this copy of him stands still in the window: that is seen to in `ours.test.tsx`. */
+const all = (shelf: Shelf) =>
+  shelf.kind.turns.flatMap((turn, which) =>
+    isOurs(turn.id) ? [] : [{ name: `${shelf.kind.id} ${turn.id}`, which, view: viewOf(shelf, which), reel: shelf.reel(which), film: filmOf(t => shelf.draw(which, t), shelf.reel(which), viewOf(shelf, which)) }],
+  )
 /** The app takes this and no more. */
 const TAKES = 131_072
 
 for (const shelf of SHELVES) {
-  const { kind, draw, view } = shelf
+  const { kind, draw } = shelf
   test(`${kind.id}: each of them plays from beginning to end just as he does it, with nothing cut off, and stays small`, async () => {
-    for (const { name, which, reel, film } of all(shelf)) {
+    for (const { name, which, view, reel, film } of all(shelf)) {
       const { moments, rests, pace = 10 } = reel
       const { lasts, stops } = seenIn(film.plays)
       const long = moments.length + rests
@@ -91,7 +94,7 @@ for (const shelf of SHELVES) {
   })
 
   test(`${kind.id}: each goes round without a jump, and less motion has it stand still at a moment that says what it is`, async () => {
-    for (const { name, which, reel, film } of all(shelf)) {
+    for (const { name, which, view, reel, film } of all(shelf)) {
       const { stops, stands } = seenIn(film.plays)
       const [first, last] = [stops[0]?.seen ?? [], stops.at(-1)?.seen ?? []]
       if (kind.id === 'arrive') {

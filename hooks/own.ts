@@ -10,7 +10,7 @@ import type { Handed, Parcel } from './parcel'
 import { lettersOf, sheetOf, sheetOfAct, sheetOfTeam } from './proof'
 import { KIND_OF, teach } from './puppet'
 import { tickedOf } from './repertoire'
-import type { Chosen } from './repertoire'
+import type { Chosen, Kind } from './repertoire'
 import { hangUp, hintsFor } from './tailor'
 import { gather, namesFor } from './teams'
 import type { Crew } from './crews'
@@ -199,7 +199,7 @@ const withoutMissing = (look: Look): Look =>
 let packed: { own: string; parcel: Parcel } | undefined
 const pack = ({ him, minis }: Everyone, chosen: Chosen): string | undefined => {
   const worn = new Set([him, ...minis].flatMap(look => SLOTS.flatMap(slot => look[slot] ?? [])).filter(isOwn))
-  const ticked = Object.values(KIND_OF).flatMap(kind => tickedOf(kind, chosen).map(({ id }) => id).filter(isOwn))
+  const ticked = Object.values(KIND_OF).flatMap((kind: Kind) => tickedOf(kind, chosen).map(({ id }) => id).filter(isOwn))
   const parcel = { costumes: Object.fromEntries([...worn].sort().flatMap(id => (own.costumes[id] === undefined ? [] : [[id, own.costumes[id]]]))), acts: {} as Record<string, Act> }
   let room = MOST_HANDED - JSON.stringify(parcel).length
   for (const id of ticked) {

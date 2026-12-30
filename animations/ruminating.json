@@ -1,0 +1,31 @@
+{
+  "name": "Chews slowly, like a cow",
+  "when": "waiting",
+  "colors": { "1": "#3f86d6", "z": "#f0b92a", "Z": "#b9831a", "4": "#4fae3a", "5": "#7ccf4e" },
+  "things": {
+    "collar": { "picture": ["111111111111111111111111", "111111111111111111111111", "........................", "........................", "........................", "........................", "........................"] },
+    "bell": { "picture": ["...ZZ...", "...ZZ...", "..zzzz..", ".zzzzzz.", ".zzzzzz.", "zzzzzzzz", "...ZZ..."] },
+    "tuft": { "comes": "grows", "picture": ["5...4..5", "55..4.55", "45.44.54", "44.44.44", "44444444", ".444444.", ".444444."] },
+    "long": { "comes": "grows", "picture": [".........55", "......5555.", "4444444....", "44444......"] },
+    "short": { "comes": "grows", "picture": ["....55", "44444.", "444..."] }
+  },
+  "steps": [
+    { "takes": 7, "eyes": [0, 2], "move": { "collar": [0, 1], "bell": [8, 1] } },
+    { "takes": 6, "eyes": [3, 1], "move": { "tuft": [29, 0] } },
+    { "takes": 5, "eyes": [3, 0], "arms": [0, 5], "move": { "tuft": [27, 12] } },
+    { "takes": 3 },
+    { "takes": 6, "eyes": [1, 0], "mouth": 4, "arms": [0, 0], "move": { "tuft": [9, 7, 7] } },
+    { "takes": 2, "mouth": 3, "move": { "tuft": "away", "long": [13, 8] } },
+    { "repeat": 3, "steps": [
+      { "takes": 5, "look": "shut", "eyes": [-1, 0], "mouth": 1, "move": { "long": [12, 9], "bell": [7, 1] } },
+      { "takes": 5, "eyes": [1, 0], "mouth": 3, "move": { "long": [14, 8], "bell": [9, 1] } }
+    ] },
+    { "takes": 2, "look": "open", "move": { "long": "away", "short": [13, 8] } },
+    { "takes": 5, "eyes": [-2, -1], "mouth": 1, "move": { "short": [12, 9], "bell": [7, 1] } },
+    { "takes": 5, "mouth": 3, "move": { "short": [14, 8], "bell": [9, 1] } },
+    { "takes": 5, "mouth": 1, "eyes": [0, -1], "move": { "short": [12, 9], "bell": [8, 1] } },
+    { "takes": 3, "mouth": 0, "eyes": [0, 0], "move": { "short": "away" } },
+    { "takes": 9, "look": "happy" },
+    { "takes": 6, "look": "open", "move": { "collar": "away", "bell": "away" } }
+  ]
+}

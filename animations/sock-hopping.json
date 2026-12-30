@@ -1,0 +1,63 @@
+{
+  "name": "Hops in striped socks",
+  "when": "waiting",
+  "things": {
+    "sockL": { "picture": [
+      ".uuuuuuuu",
+      ".uuuuuuuu",
+      ".YYYYYYYY",
+      ".YYYYYYYY",
+      "uuuuuuuuu",
+      "uuuuuuuuu"
+    ] },
+    "sockR": { "picture": [
+      "uuuuuuuu.",
+      "uuuuuuuu.",
+      "YYYYYYYY.",
+      "YYYYYYYY.",
+      "uuuuuuuuu",
+      "uuuuuuuuu"
+    ] },
+    "shoeL": { "picture": [
+      "...vvvvvvvv",
+      "...vvvvvvvv",
+      ".vvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "lllllllllll"
+    ] },
+    "shoeR": { "picture": [
+      "vvvvvvvv...",
+      "vvvvvvvv...",
+      "vvvvvvvvvv.",
+      "vvvvvvvvvvv",
+      "vvvvvvvvvvv",
+      "lllllllllll"
+    ] }
+  },
+  "steps": [
+    { "takes": 7, "eyes": [0, 3], "move": { "shoeL": [-2, 0], "shoeR": [15, 0], "sockL": [0, 0], "sockR": [15, 0] } },
+    { "takes": 4, "eyes": [-2, 2], "lean": 2, "dip": 1 },
+    { "takes": 5, "lean": 0, "dip": 0, "arms": [6, 0], "eyes": [-3, 1], "move": { "shoeL": [-21, 0, 5] } },
+    { "takes": 4, "arms": [0, 0], "eyes": [2, 2], "lean": -2, "dip": 1 },
+    { "takes": 5, "lean": 0, "dip": 0, "arms": [0, 6], "eyes": [3, 1], "move": { "shoeR": [35, 0, 5] } },
+    { "takes": 6, "arms": [0, 0], "eyes": [0, 3] },
+    { "takes": 4, "eyes": [0, 0], "dip": 2 },
+    { "repeat": 2, "steps": [
+      { "takes": 2, "pace": "slower", "look": "happy", "dip": -3, "feet": [3, 3, 3, 3], "walk": -2, "arms": [5, 2], "move": { "sockL": [-2, 3], "sockR": [13, 3] } },
+      { "takes": 2, "pace": "faster", "dip": 2, "feet": [0, 0, 0, 0], "walk": -4, "move": { "sockL": [-4, 0], "sockR": [11, 0] } },
+      { "takes": 2, "dip": 1 },
+      { "takes": 2, "pace": "slower", "look": "happy", "dip": -3, "feet": [3, 3, 3, 3], "walk": -2, "arms": [2, 5], "move": { "sockL": [-2, 3], "sockR": [13, 3] } },
+      { "takes": 2, "pace": "faster", "dip": 2, "feet": [0, 0, 0, 0], "walk": 0, "move": { "sockL": [0, 0], "sockR": [15, 0] } },
+      { "takes": 2, "dip": 1 },
+      { "takes": 2, "pace": "slower", "look": "happy", "dip": -3, "feet": [3, 3, 3, 3], "walk": 2, "arms": [2, 5], "move": { "sockL": [2, 3], "sockR": [17, 3] } },
+      { "takes": 2, "pace": "faster", "dip": 2, "feet": [0, 0, 0, 0], "walk": 4, "move": { "sockL": [4, 0], "sockR": [19, 0] } },
+      { "takes": 2, "dip": 1 },
+      { "takes": 2, "pace": "slower", "look": "happy", "dip": -3, "feet": [3, 3, 3, 3], "walk": 2, "arms": [5, 2], "move": { "sockL": [2, 3], "sockR": [17, 3] } },
+      { "takes": 2, "pace": "faster", "dip": 2, "feet": [0, 0, 0, 0], "walk": 0, "move": { "sockL": [0, 0], "sockR": [15, 0] } },
+      { "takes": 2, "dip": 1 }
+    ] },
+    { "takes": 7, "dip": 0, "arms": [0, 0] },
+    { "takes": 6, "look": "open", "move": { "shoeL": "away", "shoeR": "away", "sockL": "away", "sockR": "away" } }
+  ]
+}

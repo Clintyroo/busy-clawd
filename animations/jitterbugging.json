@@ -1,0 +1,33 @@
+{
+  "name": "Dances in quick blue shoes",
+  "when": "waiting",
+  "things": {
+    "one": { "picture": ["uuu", "uuu"] },
+    "two": { "picture": ["uuu", "uuu"] },
+    "three": { "picture": ["uuu", "uuu"] },
+    "four": { "picture": ["uuu", "uuu"] }
+  },
+  "steps": [
+    { "takes": 5, "eyes": [0, 3], "move": { "one": [1, 0], "two": [5, 0], "three": [16, 0], "four": [20, 0] } },
+    { "takes": 4, "eyes": [0, 0], "dip": 2 },
+    { "repeat": 2, "steps": [
+      { "takes": 2, "dip": 0, "lean": -1, "arms": [2, 5], "feet": [3, 0, 0, 0], "move": { "one": [1, 3], "four": [20, 0] } },
+      { "takes": 2, "dip": 1, "lean": -2, "arms": [0, 7], "feet": [0, 3, 0, 0], "move": { "one": [1, 0], "two": [5, 3] } },
+      { "takes": 2, "dip": 0, "lean": 1, "arms": [5, 2], "feet": [0, 0, 3, 0], "move": { "two": [5, 0], "three": [16, 3] } },
+      { "takes": 2, "dip": 1, "lean": 2, "arms": [7, 0], "feet": [0, 0, 0, 3], "move": { "three": [16, 0], "four": [20, 3] } }
+    ] },
+    { "takes": 3, "dip": 2, "lean": 0, "arms": [0, 0], "feet": [0, 0, 0, 0], "move": { "four": [20, 0] } },
+    { "takes": 5, "dip": 0 },
+    { "repeat": 2, "steps": [
+      { "takes": 2, "dip": 0, "lean": 1, "arms": [5, 2], "feet": [0, 0, 0, 3], "move": { "one": [1, 0], "four": [20, 3] } },
+      { "takes": 2, "dip": 1, "lean": 2, "arms": [7, 0], "feet": [0, 0, 3, 0], "move": { "four": [20, 0], "three": [16, 3] } },
+      { "takes": 2, "dip": 0, "lean": -1, "arms": [2, 5], "feet": [0, 3, 0, 0], "move": { "three": [16, 0], "two": [5, 3] } },
+      { "takes": 2, "dip": 1, "lean": -2, "arms": [0, 7], "feet": [3, 0, 0, 0], "move": { "two": [5, 0], "one": [1, 3] } }
+    ] },
+    { "takes": 4, "dip": 3, "lean": 0, "arms": [0, 0], "feet": [0, 0, 0, 0], "move": { "one": [1, 0] } },
+    { "takes": 4, "dip": -3, "arms": [8, 8] },
+    { "takes": 10, "look": "happy" },
+    { "takes": 5, "dip": 0, "arms": [0, 0] },
+    { "takes": 4, "move": { "one": "away", "two": "away", "three": "away", "four": "away" } }
+  ]
+}

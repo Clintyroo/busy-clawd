@@ -1,5 +1,6 @@
 import type { Act } from '../types'
-import { during, isIn } from './idles'
+import { during, IDLE, IDLES, isIn } from './idles'
+import type { Pastime } from './idles'
 import { BLUE, dressed, ease, GRAY, half, INK, LEFT, LINE, paint, PALE, pick, put, r, stub, times, within } from './pixels'
 import type { Look } from './pixels'
 import { isTicked, pick as choose } from './repertoire'
@@ -86,6 +87,8 @@ export type Silly = Turn & {
   isAtDesk?: true
   /** The working words of Claude Code that go with it, as the terminal shows them. The desktop app has none. */
   words?: RegExp
+  /** One that somebody made in a file. It draws all of him itself, on his feet, so he only does it while he has no desk. */
+  plays?: (t: number) => void
   pose: (t: number) => Daft
   /** How far he has let go of whatever he holds, from 0 to 1, if he needs both his hands. */
   takesBoth?: (t: number) => number
@@ -426,9 +429,42 @@ export const SILLY: Kind<Silly> = { id: 'silly', title: 'Lost in thought', when:
  * Which of those that are ticked to do for a working word, by its place in the list: the one that goes with it, if he can do
  * that where he is, or else any that he can. Without a word, as in the desktop app, it is any as well.
  */
+// ---- What he does while he waits, done in thought ----
+
+/** The working words that something he does while he waits goes with, by its id. With such a word he does it in thought too, on his feet. */
+const WORDED = new Map<string, RegExp>()
+export const alsoInThought = (id: string, words: readonly string[]): void => void WORDED.set(id, new RegExp(`^(${words.map(word => word.replace(/[^\p{L}]/gu, '.')).join('|')})$`, 'iu'))
+const waitingAt = (which: number): Pastime | undefined => {
+  const one = which < 0 ? IDLES[-1 - which] : undefined
+
+  return one !== undefined && one.isGone !== true && WORDED.has(one.id) ? one : undefined
+}
+const THOUGHT_OF = new WeakMap<Pastime, Silly>()
+/**
+ * A silly thing by its number. From 0 on it is one of `SILLIES`. Below 0 it is something he does while he waits: the one at that
+ * place among those, counted down from -1. Such a one is in no list of its own: it is ticked where he waits, and it only ever comes
+ * with its word. His hooks and his drawing know those by the same places, as they do everything else.
+ */
+export const sillyAt = (which: number | undefined): Silly | undefined => {
+  if (which === undefined || which >= 0) return SILLIES[which ?? -1]
+  const one = waitingAt(which)
+  if (one === undefined) return undefined
+  const made = THOUGHT_OF.get(one) ?? { id: one.id, name: one.name, lasts: one.lasts, pose: () => ({}), draw: () => undefined, plays: (t: number) => one.draw(t, 0) }
+  THOUGHT_OF.set(one, made)
+
+  return made
+}
+export const isSillyTicked = (which: number, chosen: Chosen): boolean => {
+  const [one, waits] = [SILLIES[which], waitingAt(which)]
+
+  return one !== undefined ? isTicked(SILLY, one, chosen) : waits !== undefined && isTicked(IDLE, waits, chosen)
+}
+
 export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random): number | undefined => {
-  const can = (one: Silly): boolean => act === 'think' || one.isAtDesk !== true
+  const can = (one: Silly): boolean => (act === 'think' ? one.plays === undefined : one.isAtDesk !== true)
   const named = SILLIES.find(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
+  const waits = named === undefined && act === 'ponder' ? IDLES.findIndex(one => one.isGone !== true && WORDED.get(one.id)?.test(word) === true && isTicked(IDLE, one, chosen)) : -1
+  if (waits >= 0) return -1 - waits
   const one = named ?? choose(SILLY, chosen, undefined, can, random)
 
   return one && SILLIES.indexOf(one)

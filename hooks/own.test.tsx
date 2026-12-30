@@ -15,7 +15,7 @@ import { test } from './patient'
 import { GREEN, HEIGHT, LEFT, MOST_PARTS, WIDTH } from './pixels'
 import type { Part } from './pixels'
 import { lettersOf, sheetOf, sheetOfAct, sheetOfTeam } from './proof'
-import { teach } from './puppet'
+import { isOurs, teach } from './puppet'
 import { pickPlace, tickedOf } from './repertoire'
 import { CHEER, frame } from './scenes'
 import { timetableFrom } from './schedule'
@@ -403,7 +403,7 @@ test('one takes its turn with the others, and keeps its place in the list for as
     for (let i = 0; i < 200; i++) if (pickPlace(IDLE, {}) === places['own:juggles']) throw new Error('it is gone')
     teach({}, true)
     teach({})
-    expect(IDLES).toHaveLength(27)
+    expect(IDLES.filter(({ id }) => !isOurs(id))).toHaveLength(27)
   }))
 
 test('Claude is told how it looks, in letters and in a picture, and what could be better', () =>
@@ -498,7 +498,7 @@ test('a file in the folder is in the wardrobe, in a pack of its own, and a broke
   await ui.press({ key: 'side-animations' })
   await ui.press({ key: 'kind-idle' })
   const acts = await says()
-  expect([acts.includes('Nods (yours)'), acts.includes('28 of 28'), acts.includes('robot.json')]).toEqual([true, true, false])
+  expect([acts.includes('Nods (yours)'), acts.includes(`${IDLES.length + 1} of ${IDLES.length + 1}`), acts.includes('robot.json')]).toEqual([true, true, false])
   expect(read.sort()).toEqual([`${FOLDER}/animations/nod.json`, `${FOLDER}/costumes/bee keeper.json`, `${FOLDER}/costumes/robot.json`])
   // Looked at again, nothing that hasn't changed is read again.
   await $.turn.start({ text: 'x', turnId: 't1' } as never).catch(() => undefined)

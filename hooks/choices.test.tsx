@@ -11,6 +11,7 @@ import type { Live } from './motion'
 import { test } from './patient'
 import { CLAY } from './pixels'
 import { deliver } from './post'
+import { isOurs } from './puppet'
 import { register } from './register'
 import { isTicked, tick as flip, tickedOf, tickNone, tickOnly } from './repertoire'
 import type { Chosen, Kind, Turn } from './repertoire'
@@ -45,7 +46,7 @@ test('nothing is ever called something else, no two are the same, and all of it 
   for (const kind of KINDS) {
     const ids = kind.turns.map(({ id }) => id)
     for (const id of THERE_WERE[kind.id as keyof typeof THERE_WERE]) expect([kind.id, ids]).toEqual([kind.id, expect.arrayContaining([id])])
-    expect([kind.id, new Set(ids).size, ids.every(id => /^[a-z]+$/.test(id))]).toEqual([kind.id, ids.length, true])
+    expect([kind.id, new Set(ids).size, ids.every(id => /^[a-z]+$/.test(id) || isOurs(id))]).toEqual([kind.id, ids.length, true])
     expect(new Set(kind.turns.map(({ name }) => name)).size).toBe(ids.length)
     expect(tickedOf(kind, {})).toEqual(kind.turns.filter(({ isExtra }) => isExtra !== true))
     // What happens without any of them is said wherever there may be none.
@@ -133,7 +134,8 @@ test('what he is in the middle of goes on to its end when it is unticked', () =>
 })
 
 test('he does a silly think only if it is ticked, also if it is unticked before he gets to it', () => {
-  const at = (silly: number, chosen: Chosen): Film => film({ act: 'think', silly }, chosen)
+  // One from a file he does on his feet, and the others at his desk.
+  const at = (silly: number, chosen: Chosen): Film => film({ act: SILLIES[silly]?.plays === undefined ? 'think' : 'ponder', silly }, chosen)
   SILLIES.forEach((one, silly) => {
     const doesIt = at(silly, only(SILLY, one.id))
     doesIt.play(180)
@@ -142,6 +144,20 @@ test('he does a silly think only if it is ticked, also if it is unticked before 
     another.play(300)
     expect([one.id, another.live.silly]).toEqual([one.id, undefined])
   })
+})
+test('what he does while he waits he does in thought as well when its word comes, on his feet and if it is ticked where he waits', () => {
+  const which = sillyFor('ponder', 'Baking', {})
+  expect(which).toBe(-1 - IDLE.turns.findIndex(({ id }) => id === 'ours:baking'))
+  const doesIt = film({ act: 'ponder', silly: which }, {})
+  doesIt.play(180)
+  expect(doesIt.live.silly?.which).toBe(which)
+  doesIt.play(600)
+  expect(doesIt.live.silly).toBe(undefined)
+  for (const [act, chosen] of [['ponder', flip(IDLE, turnOf(IDLE, 'ours:baking'), {})], ['think', {}]] as const) {
+    const another = film({ act, silly: which }, chosen)
+    another.play(300)
+    expect([act, another.live.silly]).toEqual([act, undefined])
+  }
 })
 test('the working word has the one that goes with it, if that is ticked, and otherwise one that is', () => {
   const ids = (word: string | undefined, chosen: Chosen, act: Act = 'think'): string[] => [...new Set(Array.from({ length: 200 }, () => SILLIES[sillyFor(act, word, chosen) ?? -1]?.id ?? 'none'))].sort()

@@ -1,0 +1,34 @@
+{
+  "name": "Fights a pigeon for a crumb",
+  "when": "waiting",
+  "colors": { "1": "#7f8aa3", "2": "#56607a", "3": "#b3aca2", "5": "#d6d0c6" },
+  "things": {
+    "pigeon": { "picture": [".1111.....", ".1k111....", "oo1111....", "..ggg.....", "..vvv111..", ".111111111", ".111222211", ".11111111.", "..11111...", "...CC.CC..", "...CC.CC.."] },
+    "crumb": { "picture": [".tt.", "tttT", "TTTT"] },
+    "dust": { "comes": "grows", "picture": [".........555555.........", "........55555555........", "....5555533333355555....", "..55555555333355555555..", "..55333355333355333355..", ".5333333335335333333335.", ".5335333355555533335335.", ".3555553555555553555553.", ".5553555533333355553555.", "553333353333333353333355", "533333353333333353333335", "333333333333333333333333", "333333333333333333333333", ".3333333333333333333333.", ".3333333333333333333333."] },
+    "puffL": { "comes": "grows", "picture": [".55..", "5533.", "33333", "33333", ".333."] },
+    "puffR": { "comes": "grows", "picture": [".55..", "5533.", "33333", "33333", ".333."] },
+    "feather": { "comes": "grows", "picture": ["..11", ".111", "111.", "11.."] }
+  },
+  "steps": [
+    { "takes": 8, "eyes": [3, 2], "move": { "crumb": [31, 0], "pigeon": [40, 0] } },
+    { "takes": 5, "eyes": [3, 0] },
+    { "takes": 5, "eyes": [3, 1], "move": { "pigeon": [36, 0, 2] } },
+    { "takes": 5, "lean": -2, "arms": [3, 3], "eyes": [2, 0] },
+    { "takes": 3, "lean": 1, "walk": 3, "eyes": [0, 0], "arms": [5, 2], "move": { "dust": [24, 0] } },
+    { "takes": 2, "look": "shut", "lean": 2, "arms": [0, 5], "move": { "dust": [25, 0], "puffL": [27, 16], "pigeon": [36, 9] } },
+    { "takes": 2, "lean": 0, "arms": [6, 0], "move": { "dust": [23, 0], "pigeon": [38, 0], "crumb": [36, 5], "puffL": "away", "puffR": [38, 15] } },
+    { "takes": 3, "lean": 2, "arms": [1, 6], "move": { "dust": [25, 0], "puffR": "away", "feather": [28, 14] } },
+    { "takes": 3, "lean": 0, "arms": [6, 1], "move": { "dust": [23, 0], "puffL": [33, 16], "feather": [18, 27] } },
+    { "takes": 3, "lean": 1, "arms": [1, 5], "move": { "dust": [25, 0], "puffL": "away" } },
+    { "takes": 2, "lean": 2, "arms": [5, 0], "move": { "dust": [24, 0], "pigeon": [36, 9], "crumb": [34, 5], "puffR": [28, 15], "feather": [21, 27] } },
+    { "takes": 3, "lean": 0, "arms": [0, 5], "move": { "dust": [25, 0], "pigeon": [38, 0], "crumb": [36, 5], "puffR": "away", "feather": [17, 25] } },
+    { "takes": 6, "lean": 0, "walk": 0, "arms": [0, 0], "move": { "dust": "away", "feather": [13, 23] } },
+    { "takes": 6, "look": "open", "eyes": [0, -2], "move": { "feather": [10, 20] } },
+    { "takes": 6, "eyes": [3, 0] },
+    { "takes": 6, "move": { "pigeon": "away", "crumb": "away" } },
+    { "takes": 5, "eyes": [0, 0] },
+    { "takes": 9, "look": "happy" },
+    { "takes": 3, "look": "open", "move": { "feather": "away" } }
+  ]
+}

@@ -38,6 +38,41 @@ import { dress, sew, timesFitted, WARDROBE } from './wardrobe'
  */
 
 const PANE = 'wardrobe'
+/** The button in the window that was pressed last, by the key it has of its own, and how many have been pressed since this was loaded. */
+let pressed: { key: string; nth: number } | undefined
+/** What is added to the key of the one pressed last, and the key it has without that. */
+const MARKED = /~\d+$/
+/** For how many thousandths of a second after a press a move of the window is taken for the app's own, and when the last press was. */
+const AFTER_PRESS = 700
+let pressedAt = -Infinity
+/**
+ * Where the window is to be after a move that was asked for. On a press an app moves its window to where it takes the pressed
+ * button to be, which is not where that button is, and says the person did it. Nobody presses and scrolls in the same moment,
+ * so a move that soon after a press is put back to where the window was. It shows for an instant all the same: the app has
+ * moved before it asks.
+ */
+export const afterPress = ({ offset, by, origin }: { offset: number; by: number; origin: { kind: string } }, since: number): number => (origin.kind === 'person' && since >= 0 && since < AFTER_PRESS ? offset - by : offset)
+/**
+ * An app keeps the button that was pressed last in its window: after each drawing it goes back to where that button is, and
+ * the window is drawn again for every tick of the wheel. So nobody could scroll away from a button they had pressed. The app
+ * finds that button again by its key. Once the window has left the top, the one pressed last therefore goes by another key
+ * after each press, and is not found again. Only that one: a button that changes key is built anew, with its picture, and
+ * when all of them were at once the window lost its place. At the top it keeps its own, as it does in a terminal, which
+ * goes by a button's place.
+ */
+const letGo = <Tree,>(tree: Tree, last: { key: string; nth: number }): Tree => {
+  if (Array.isArray(tree)) return tree.map(one => letGo(one, last)) as Tree
+  if (typeof tree !== 'object' || tree === null) return tree
+  const { type, props, children } = tree as { type?: unknown; props?: Record<string, unknown>; children?: unknown }
+  const only = Array.isArray(children) && children.length === 1 && typeof children[0] === 'string' ? (children[0] as string) : undefined
+  const key = props?.key ?? props?.label ?? only
+
+  return {
+    ...tree,
+    ...(type === 'Button' && key === last.key && { props: { ...props, key: `${last.key}~${last.nth}` } }),
+    ...(children !== undefined && { children: letGo(children, last) }),
+  }
+}
 /**
  * Opens it, and answers whether there was anywhere to. Open already, it only comes to the front. In a terminal it takes the
  * keys, unless there is something in the message box, and Escape closes it. All of it is twelve rows there, and Claude Code
@@ -422,7 +457,20 @@ const hasField = (Input: unknown): boolean => Input !== undefined
 
 /** Draws the window whenever it is open. */
 export function hangWardrobe(on: On): void {
+  on('ui.press', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    pressed = { key: e.element.replace(MARKED, ''), nth: (pressed?.nth ?? 0) + 1 }
+    pressedAt = await $.clock.now()
+
+    return next(e)
+  })
+  on('ui.scroll', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    // Without the time it is as if nothing had been pressed: the scroll itself must never be lost to this.
+    const since = terminal.isHere ? Infinity : await $.clock.now().then(now => now - pressedAt, () => Infinity)
+
+    return next({ ...e, offset: afterPress(e, since) })
+  })
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const drawn = await (async () => {
     const view = await read($, shown)
     const places = await standingNow($)
     const scope = editedFrom(places, view.scope)
@@ -808,5 +856,8 @@ export function hangWardrobe(on: On): void {
         {gallery(cards, widthFor(isForAll))}
       </Box>
     )
+    })()
+
+    return e.surface !== 'terminal' && ((e.props as { scroll?: { offset: number } }).scroll?.offset ?? 0) > 0 && pressed !== undefined ? letGo(drawn, pressed) : drawn
   })
 }

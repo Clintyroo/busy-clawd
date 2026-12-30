@@ -5,9 +5,12 @@ import type { Engine } from 'claude-code/testing'
 import type { Doing } from '../types'
 import { BLOCKS, columnsFor, NIGHT, ROWS } from './cells'
 import { CREWS } from './crews'
+import { WORDS } from './ours'
 import { paced, test } from './patient'
+// For what he does with a working word, as his hooks have it.
+import './puppet'
 import { CLAY } from './pixels'
-import { sillyFor } from './thoughts'
+import { SILLIES, sillyFor } from './thoughts'
 
 // The whole of him in a terminal: where he stands, what he is made of, what he hears, and his wardrobe.
 
@@ -542,6 +545,44 @@ test('the working word there says which silly thing he does, whether it is known
   const app = await $.ui.mount(spinner('Noodling', 'desktop'))
   await app.unmount()
   expect(await think(nothing, nothing)).toBe(sillyFor('think', 'Percolating'))
+})
+
+test('in the app a line with no words gets one a terminal has, the same for a whole response, and he is told it', async ($, on) => {
+  const seen = engine(on)
+  const lines: string[] = []
+  on('ui.render', { component: 'Spinner' }, ($, e) => {
+    lines.push(e.props.word)
+    const { Text } = $.ui.resolve(e)
+    return <Text>{e.props.word}</Text>
+  })
+  const show = (word: string) => async (): Promise<void> => {
+    await (await $.ui.mount(spinner(word, 'desktop'))).unmount()
+    await seen.clock.advance(5)
+  }
+  const think = thinks($, on)
+  const words = new Set<string>()
+  for (let i = 0; i < 8; i++) {
+    const from = lines.length
+    // A step says what it is, as ever, and the word is there before it and after it.
+    const silly = await think(async () => undefined, async () => {
+      await show('Working')()
+      await show('Creating notes.md')()
+      await show('Working')()
+    })
+    const [word = '', step, again] = lines.slice(-3)
+    expect([lines.length - from >= 3, WORDS.includes(word), step, again]).toEqual([true, true, 'Creating notes.md', word])
+    // He is on his feet then. He does what goes with it, be that one of his own for there or something he does while he waits,
+    // which has a number below 0, and with a word that nothing goes with any of his own.
+    const named = SILLIES.findIndex(one => one.words?.test(word) === true && one.isAtDesk !== true)
+    const waits = sillyFor('ponder', word) ?? 0
+    expect([word, silly]).toEqual([word, named >= 0 ? named : waits < 0 ? waits : silly])
+    if (named < 0 && waits >= 0) expect([word, (silly ?? -1) >= 0]).toEqual([word, true])
+    words.add(word)
+  }
+  expect([[...words], words.size > 1]).toEqual([[...words], true])
+  // In a terminal the word is Claude Code's own.
+  await (await $.ui.mount(spinner('Working'))).unmount()
+  expect(lines.at(-1)).toBe('Working')
 })
 
 test('in the schedule the keys stay where they are of use, though what was pressed may be gone', async ($, on) => {

@@ -1,0 +1,50 @@
+{
+  "name": "Shimmies in a fringe skirt",
+  "when": "waiting",
+  "things": {
+    "band": { "onHead": true, "comes": "above", "picture": [
+      "..............vvvv......",
+      "............vvvvvvv.....",
+      "...........vvvvvvvv.....",
+      "...........vvvvvvvvv....",
+      "..........vvvvvvv.vv....",
+      "..........vvvvvvv.......",
+      "..........vvvvvv........",
+      "...........vvvv.........",
+      "............vv..........",
+      "oooooooooooooooooooooooo",
+      "oooooooooooooooooooooooo"
+    ] },
+    "fringe": { "picture": [
+      "oooooooooooooooooooooooooo",
+      "oooooooooooooooooooooooooo",
+      "vv.vv.vv.vv.vv.vv.vv.vv.vv",
+      "vv.vv.vv.vv.vv.vv.vv.vv.vv",
+      "vv.vv.vv.vv.vv.vv.vv.vv.vv",
+      "vv.vv.vv.vv.vv.vv.vv.vv.vv"
+    ] }
+  },
+  "steps": [
+    { "takes": 7, "eyes": [0, 2], "move": { "band": [0, 0], "fringe": [-1, 4] } },
+    { "takes": 5, "eyes": [0, 0], "arms": [3, 3] },
+    { "repeat": 2, "steps": [
+      { "takes": 2, "look": "open", "lean": 2, "dip": 0, "arms": [5, 2], "move": { "fringe": [2, 4] } },
+      { "takes": 2, "lean": -2, "dip": 1, "arms": [2, 5], "move": { "fringe": [-4, 3] } },
+      { "takes": 2, "lean": 2, "dip": 2, "arms": [5, 2], "move": { "fringe": [2, 2] } },
+      { "takes": 2, "lean": -2, "dip": 2, "arms": [2, 5], "move": { "fringe": [-4, 2] } },
+      { "takes": 2, "lean": 2, "dip": 3, "arms": [5, 2], "move": { "fringe": [2, 1] } },
+      { "takes": 2, "lean": -2, "dip": 4, "arms": [2, 5], "move": { "fringe": [-4, 0] } },
+      { "takes": 2, "look": "happy", "lean": 2, "arms": [5, 2], "move": { "fringe": [2, 0] } },
+      { "takes": 2, "lean": -2, "arms": [2, 5], "move": { "fringe": [-4, 0] } },
+      { "takes": 2, "lean": 2, "arms": [5, 2], "move": { "fringe": [2, 0] } },
+      { "takes": 2, "look": "open", "lean": -2, "dip": 3, "arms": [2, 5], "move": { "fringe": [-4, 1] } },
+      { "takes": 2, "lean": 2, "dip": 2, "arms": [5, 2], "move": { "fringe": [2, 2] } },
+      { "takes": 2, "lean": -2, "dip": 2, "arms": [2, 5], "move": { "fringe": [-4, 2] } },
+      { "takes": 2, "lean": 2, "dip": 1, "arms": [5, 2], "move": { "fringe": [2, 3] } },
+      { "takes": 2, "lean": -2, "dip": 0, "arms": [2, 5], "move": { "fringe": [-4, 4] } },
+      { "takes": 5, "lean": 0, "arms": [3, 3], "move": { "fringe": [-1, 4] } }
+    ] },
+    { "takes": 9, "look": "happy", "arms": [6, 6] },
+    { "takes": 7, "look": "open", "arms": [0, 0], "move": { "band": "away", "fringe": "away" } }
+  ]
+}

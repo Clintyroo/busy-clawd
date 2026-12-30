@@ -36,8 +36,8 @@ export type Member = string | { readonly [slot in 'hat' | 'clothes' | 'accessory
 /** Him and his minis, dressed at once. With fewer than five of them they take turns. */
 export type Team = { name: string; him: Member; minis: readonly Member[] }
 
-/** What it is for: while he waits, or once an answer is finished. */
-export const WHENS = ['waiting', 'finished'] as const
+/** What it is for: while he waits, once an answer is finished, or now and then in a long think. */
+export const WHENS = ['waiting', 'finished', 'thinking'] as const
 export const COMES = ['below', 'above', 'grows'] as const
 export const PACES = ['smooth', 'even', 'faster', 'slower'] as const
 export const LOOKS = ['open', 'shut', 'happy'] as const
@@ -58,7 +58,8 @@ export type Step = {
   feet?: readonly number[]
   move: Readonly<Record<string, Spot>>
 } & { [key in keyof typeof POSE]?: number }
-export type Act = { name: string; when: (typeof WHENS)[number]; colors: Colors; things: Readonly<Record<string, Thing>>; steps: readonly Step[] }
+/** One for thinking may name the working `words` of Claude Code that it goes with. */
+export type Act = { name: string; when: (typeof WHENS)[number]; colors: Colors; things: Readonly<Record<string, Thing>>; steps: readonly Step[]; words?: readonly string[] }
 
 // ---- What there may be of it ----
 
@@ -74,8 +75,10 @@ const [HAT_LEFT, HAT_RIGHT, HAT_HIGH] = [6, 30, 10] as const
 /** How wide he is, how wide clothes may be, and how far under the top of his head they begin. */
 export const [WIDE, WIDEST, COLLAR] = [24, 30, 10] as const
 /** Tenths of a second an animation may last with his way back, by what it is for, and how long that way takes. */
-export const LASTS = { waiting: 110, finished: 30 } as const
-export const HOME = { waiting: 6, finished: 4 } as const
+export const LASTS = { waiting: 110, finished: 30, thinking: 110 } as const
+export const HOME = { waiting: 6, finished: 4, thinking: 6 } as const
+/** Working words that one animation may go with. */
+const MOST_WORDS = 20
 /** Where things may be, from his left side: there he may have a mini, and here the small terminal of a command. */
 export const [FROM_LEFT, TO_RIGHT] = [-24, 50] as const
 
@@ -279,8 +282,14 @@ const stepsOf = (where: string, value: Json | undefined, things: Act['things'], 
     return Array.from({ length: whole(`${here}: repeat`, fields.repeat ?? null, [1, 50]) }, () => again).flat()
   })).flat()
 }
+const wordsOf = (value: Json): readonly string[] => {
+  const all = Array.isArray(value) ? (value as readonly Json[]) : no('words', 'have to be a list, such as ["Onioning"]')
+  if (all.length > MOST_WORDS) no('words', `are ${all.length}, and ${MOST_WORDS} is the most`)
+
+  return all.map(one => (typeof one === 'string' && /^[\p{L}’'-]{2,40}$/u.test(one) ? one : no('words', 'may only be single words, such as "Onioning"')))
+}
 const actOf = (all: Json): Act => {
-  const fields = fieldsOf('', all, ['name', 'when', 'colors', 'things', 'steps'])
+  const fields = fieldsOf('', all, ['name', 'when', 'words', 'colors', 'things', 'steps'])
   const name = nameOf(fields.name)
   const when = oneOf('when', fields.when ?? null, WHENS)
   const colors = colorsOf(fields.colors)
@@ -294,7 +303,9 @@ const actOf = (all: Json): Act => {
   const took = steps.reduce((sum, { takes }) => sum + takes, 0) + HOME[when]
   if (took > LASTS[when]) no('steps', `take ${took} tenths of a second with his way back, and ${LASTS[when]} is the most for "${when}"`)
 
-  return { name, when, colors, things, steps }
+  const words = fields.words === undefined ? undefined : wordsOf(fields.words)
+
+  return { name, when, colors, things, steps, ...(words !== undefined && { words }) }
 }
 
 // ---- A whole file ----

@@ -8,6 +8,9 @@ import { lookAtLastArrival } from './entrance'
 import { comeBack, fall, isComingBack } from './falls'
 import { keepFullscreen } from './fullscreen'
 import { mindNow, pickUp, report, reportSoon, tell } from './head'
+import { WORDS } from './ours'
+// What comes with this copy of him is added to his lists as this loads. His hooks and his drawing both need it, each by itself.
+import './puppet'
 import { checkUsage, HOW_CUT, lookAtFill, lookAtPlan, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
 import { isTimeAsked } from './mind'
 import { handOver, hearOwn } from './own'
@@ -115,6 +118,9 @@ const hearWaiting = (on: On): void => {
 
 /** Which compaction this is, as two may overlap. */
 let round = 0
+/** What the app's line says where it has no words, and the working word it has from him for this response instead. */
+const NO_WORD = 'Working'
+let appWord: string | undefined
 
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
@@ -243,6 +249,8 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       report($, { is: 'comesUp' })
+      // Each response has a working word of its own in the app as well.
+      appWord = undefined
       // If nobody can say what time it is, it is taken to be long after the last one.
       report($, { is: 'begins', at: isTimeAsked(mindNow()) ? await $.clock.now().catch(() => undefined) : undefined })
       if (!isComingBack()) void comeBack($).catch(() => undefined)
@@ -367,6 +375,17 @@ export const register: Register = on => {
     reportSoon($, { is: 'word', word: e.props.word })
 
     return next(e)
+  })
+
+  // The app has no working words: its line says what the step is, and "Working" where it has nothing to say. There it gets one of
+  // the words a terminal has, the same one for a whole response, and he is told it as he is there.
+  on('ui.render', { component: 'Spinner', surface: 'desktop' }, ($, e, next) => {
+    if (e.props.word !== NO_WORD || e.props.message !== null) return next(e)
+    appWord ??= WORDS[Math.floor(Math.random() * WORDS.length)]
+    if (appWord === undefined) return next(e)
+    reportSoon($, { is: 'word', word: appWord })
+
+    return next({ ...e, props: { ...e.props, word: appWord } })
   })
 
   // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.

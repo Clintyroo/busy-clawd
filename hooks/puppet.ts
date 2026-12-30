@@ -1,5 +1,6 @@
 import { inkOf, pictureIn } from './costumes'
 import { HOME, isOwn, POSE } from './format'
+import { OURS } from './ours'
 import type { Act, Spot, Step, Thing } from './format'
 import { him, IDLE } from './idles'
 import type { Pastime } from './idles'
@@ -8,6 +9,8 @@ import type { Look } from './pixels'
 import { addOwn } from './repertoire'
 import { CHEER } from './scenes'
 import type { Cheer } from './scenes'
+import { alsoInThought, SILLY } from './thoughts'
+import type { Silly } from './thoughts'
 
 /**
  * Plays an animation that somebody wrote in a file. Each of its steps says how things are to be at its end, and all of it moves
@@ -41,7 +44,7 @@ const after = (was: State, step: Omit<Partial<Step>, 'move'>, move: Step['move']
   return { look: step.look ?? was.look, pose, things: { ...was.things, ...Object.fromEntries(Object.entries(move).map(([name, spot]) => [name, put(name, spot)])) } }
 }
 /** How he looks while no step says otherwise. */
-const RESTS = { waiting: 'open', finished: 'happy' } as const
+const RESTS = { waiting: 'open', finished: 'happy', thinking: 'open' } as const
 const legsOf = ({ steps, things, when }: Act): readonly Leg[] => {
   const legs: Leg[] = []
   let [from, was] = [0, AT_FIRST]
@@ -74,14 +77,18 @@ const player = (act: Act): { lasts: number; still: number; draw: (t: number) => 
   const rests = RESTS[act.when]
   const legs = legsOf(act)
   const lasts = legs.reduce((sum, { takes }) => sum + takes, 0)
-  const things = Object.entries(act.things).map(([name, thing]) => {
-    const [wide, high] = [thing.picture[0]?.length ?? 0, thing.picture.length]
+  const make = () =>
+    Object.entries(act.things).map(([name, thing]) => {
+      const [wide, high] = [thing.picture[0]?.length ?? 0, thing.picture.length]
 
-    return { ...thing, name, wide, high, draw: pictureIn(thing.picture, letter => inkOf(letter, act.colors) ?? INK) }
-  })
-  type Made = (typeof things)[number]
+      return { ...thing, name, wide, high, draw: pictureIn(thing.picture, letter => inkOf(letter, act.colors) ?? INK) }
+    })
+  type Made = ReturnType<typeof make>[number]
+  // The pictures are only cut up once he does it: there may be a great many animations, and all of them are made as he starts.
+  let made: readonly Made[] | undefined
 
   const draw = (t: number): void => {
+    const things = (made ??= make())
     const leg = legs.find(({ from, takes }) => t < from + takes) ?? legs.at(-1)
     if (leg === undefined) return him({ look: rests })
     const p = Math.max(0, Math.min(1, (t - leg.from) / leg.takes))
@@ -168,13 +175,45 @@ const KINDS = {
       return { id, name: act.name, lasts, still, draw: t => (t < lasts ? draw(t) : him({ look: t < SMILES ? 'happy' : 'open' })) }
     },
   },
+  thinking: {
+    kind: SILLY,
+    make: (id: string, act: Act): Silly => {
+      const { lasts, still, draw } = player(act)
+      const words = act.words === undefined || act.words.length === 0 ? undefined : new RegExp(`^(${act.words.map(word => word.replace(/[^\p{L}]/gu, '.')).join('|')})$`, 'iu')
+      return { id, name: act.name, lasts, still, pose: () => ({}), draw: () => undefined, plays: draw, ...(words !== undefined && { words }) }
+    },
+  },
 } as const
-export const KIND_OF = { waiting: IDLE, finished: CHEER } as const
+export const KIND_OF = { waiting: IDLE, finished: CHEER, thinking: SILLY } as const
 
 /** Has him do these besides what he always could, by their ids. With `isKept` he may be in the middle of one that he had before. */
 export const teach = (acts: Readonly<Record<string, Act>>, isKept = false): void => {
   const all = Object.entries(acts)
-  const { waiting, finished } = KINDS
+  const { waiting, finished, thinking } = KINDS
+  addOwn(thinking.kind, all.flatMap(([id, act]) => (act.when === 'thinking' ? [thinking.make(id, act)] : [])), isOwn, isKept)
   addOwn(waiting.kind, all.flatMap(([id, act]) => (act.when === 'waiting' ? [waiting.make(id, act)] : [])), isOwn, isKept)
   addOwn(finished.kind, all.flatMap(([id, act]) => (act.when === 'finished' ? [finished.make(id, act)] : [])), isOwn, isKept)
 }
+
+// ---- What comes with this copy of him ----
+
+/** How the animations that come with this copy are known: by the name of their file, after this. Nobody's own file can have such an id. */
+const OUR = 'ours:'
+export const isOurs = (id: string): boolean => id.startsWith(OUR)
+/**
+ * Has him do the animations from `animations/` as his own. One for waiting he also does in thought, on his feet, when the working
+ * word is the one it is named for: it is in the one list, where he waits, and is ticked there for both. They come after what he
+ * always could and before what somebody made themselves, in his hooks and in his drawing alike, as both know each of them by its
+ * place in the list.
+ */
+const learnOurs = (): void => {
+  const all = Object.entries(OURS).map(([name, { word, still, act }]) => ({ id: OUR + name, word, still, act }))
+  const { waiting, finished, thinking } = KINDS
+  addOwn(thinking.kind, all.flatMap(({ id, act }) => (act.when === 'thinking' ? [thinking.make(id, act)] : [])), isOurs)
+  addOwn(waiting.kind, all.flatMap(({ id, still, act }) => (act.when === 'waiting' ? [{ ...waiting.make(id, act), ...(still !== undefined && { still }) }] : [])), isOurs)
+  addOwn(finished.kind, all.flatMap(({ id, act }) => (act.when === 'finished' ? [finished.make(id, act)] : [])), isOurs)
+  for (const { id, word, act } of all) if (act.when === 'waiting' && word !== undefined) alsoInThought(id, [word])
+  // One working word is something he always could do while he waits, so that one needs no file of ours.
+  alsoInThought('moonwalk', ['Moonwalking'])
+}
+learnOurs()

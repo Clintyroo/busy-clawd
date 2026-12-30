@@ -8,12 +8,13 @@ import { him, IDLE } from './idles'
 import type { Pastime } from './idles'
 import { begin, betweenOf, dropOf, idleOf, move, tick, timeOf } from './motion'
 import { test } from './patient'
+import { isOurs } from './puppet'
 import { SHELVES } from './reels'
 import { chosenFrom, tick as flip, tickedOf, tickOnly } from './repertoire'
 import type { Kind, Turn } from './repertoire'
 import { CLAY, r } from './pixels'
 import { frame } from './scenes'
-import { hangWardrobe } from './window'
+import { afterPress, hangWardrobe } from './window'
 
 // The side of his wardrobe where his animations are ticked, with pictures and as a list.
 
@@ -91,7 +92,8 @@ for (const which of WINDOWS) {
     }
     // All of them at once. Whatever plays in there is counted by itself, in `film.test.tsx`.
     await go(ui, ...kinds.map(({ id }) => `kind-${id}`))
-    expect(JSON.stringify(await ui.drawn()).length < (which === 'desktop' ? 900_000 : 100_000)).toBe(true)
+    // With what came with this copy of him: each of those is a card with a picture that stands still, about 3,400 characters.
+    expect(JSON.stringify(await ui.drawn()).length < (which === 'desktop' ? 1_100_000 : 100_000)).toBe(true)
     expect(kept.has('choices')).toBe(false)
     await ui.unmount()
   })
@@ -203,7 +205,9 @@ test('each has a picture of its own that plays, and a folded row one that stands
     for (const kind of kinds) {
       await go(ui, `kind-${kind.id}`)
       const { playing, standing } = await picturesIn(ui)
-      expect([columns, kind.id, playing.length, new Set(playing).size, standing]).toEqual([columns, kind.id, kind.turns.length, kind.turns.length, folded.standing])
+      // What came with this copy of him stands still, each at a moment of its own, and all else plays.
+      const ours = kind.turns.filter(({ id }) => isOurs(id)).length
+      expect([columns, kind.id, playing.length, new Set(playing).size, new Set(standing).size, folded.standing.every(one => standing.includes(one))]).toEqual([columns, kind.id, kind.turns.length - ours, kind.turns.length - ours, folded.standing.length + ours, true])
       // All of one kind are as large as each other, and none is wider than the window.
       const sizes = (await ui.findAll({ type: 'Svg' })).filter(({ props }) => String(props.source).includes('<style>')).map(({ props }) => `${String(props.width)} ${String(props.height)}`)
       const widths = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle === 'round' && props.width !== undefined).map(({ props }) => Number(props.width))
@@ -301,4 +305,34 @@ test('one that is added to a list is there by itself: he does it, and it has its
   } finally {
     list.pop()
   }
+})
+
+test('away from the top of a desktop window the button pressed last goes by another key after each press, so the app lets go of it', async ($, on) => {
+  engine(on, 'desktop')
+  const at = async (offset: number, which: Which = 'desktop') => $.ui.mount({ plugin: 'busy-clawd', component: 'Pane', requestId: 'wardrobe', props: { title: 'Clawd’s wardrobe', isFocused: false, bodyColumns: 67, placement: 'dock', scroll: { offset, bodyRows: 34 }, view: {} }, surface: which === 'terminal' ? 'terminal' : 'desktop' } as never)
+  const keysOf = (drawn: unknown): string[] => [...JSON.stringify(drawn).matchAll(/"type":"Button","props":\{"key":"([^"]+)"/g)].map(found => found[1] ?? '')
+  const marked = (keys: readonly string[]): string[] => keys.filter(key => /~\d+$/.test(key))
+  const low = await at(3)
+  const first = keysOf(await low.drawn()).find(key => key.startsWith('side-animations')) ?? ''
+  await low.press({ key: first })
+  const once = keysOf(await low.drawn())
+  await low.press({ key: marked(once)[0] ?? '' })
+  const twice = keysOf(await low.drawn())
+  await low.unmount()
+  const top = await at(0)
+  const atTop = keysOf(await top.drawn())
+  await top.unmount()
+  const terminal = await at(3, 'terminal')
+  const inTerminal = keysOf(await terminal.drawn())
+  await terminal.unmount()
+
+  expect([once.length > 5, marked(once).length, marked(once)[0]?.startsWith('side-animations~'), marked(once)[0] !== first]).toEqual([true, 1, true, true])
+  expect([marked(twice).length, marked(twice)[0]?.startsWith('side-animations~'), marked(twice)[0] !== marked(once)[0]]).toEqual([1, true, true])
+  expect([atTop.length > 5, marked(atTop), marked(inTerminal)]).toEqual([true, [], []])
+})
+
+test('a move of the window that comes right after a press is put back, and any other is left as it was asked for', () => {
+  const [his, mods] = [{ kind: 'person' }, { kind: 'plugin' }]
+  expect([afterPress({ offset: 78, by: -58, origin: his }, 215), afterPress({ offset: 78, by: -58, origin: his }, 699), afterPress({ offset: 140, by: 4, origin: his }, 0)]).toEqual([136, 136, 136])
+  expect([afterPress({ offset: 78, by: -58, origin: his }, 700), afterPress({ offset: 78, by: -58, origin: his }, Infinity), afterPress({ offset: 78, by: -58, origin: mods }, 100), afterPress({ offset: 78, by: -58, origin: his }, -5)]).toEqual([78, 78, 78, 78])
 })

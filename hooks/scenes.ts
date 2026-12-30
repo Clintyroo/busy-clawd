@@ -13,7 +13,7 @@ import type { Bed, Desk } from './nap'
 import { BLUE, body, CLAY, clicked, dressed, ease, eyes, GOLD, GRAY, GREEN, HAND, hand, HEIGHT, HELPER_WIDTH, INK, INSET, keys, LEFT, legs, LINE, miniEyes, MINT, MOST_HELPERS, paint, PALE, PAPER, pick, put, r, RED, stamp, stub, times, WIDTH, within } from './pixels'
 import type { Look as Eyes, Part } from './pixels'
 import type { Kind, Turn } from './repertoire'
-import { SILLIES, thought } from './thoughts'
+import { sillyAt, thought } from './thoughts'
 import type { Daft } from './thoughts'
 import { tinyAt } from './tiny'
 import type { Tiny } from './tiny'
@@ -947,7 +947,7 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
   /** How far to the right he is of where he is at first. */
   const moved = (beat: number): number => movedAt({ computer, mouse: between.mouse, beat })
   const thoughtAt = (beat: number, at: number, size: number): void => thought(moved(beat), computerAt(computer).head, at, size)
-  const silly = between.silly && SILLIES[between.silly.which]
+  const silly = between.silly && sillyAt(between.silly.which)
   const { t: into = 0, into: still = 1 } = between.silly ?? {}
   /** How far he has let go of what he holds, if that takes both his hands. */
   const free = (silly?.takesBoth?.(into) ?? 0) * still
@@ -1028,6 +1028,12 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     if (silly === undefined) {
       him(between.phone !== undefined ? looksAt(between.phone.t) : minds === undefined ? { ex: looks, ey: -1 } : { ex: minds.ex, ey: minds.ey, look: minds.look, squash: minds.dip, left: minds.arms, right: minds.arms })
       thought(0, 28, t, aloft)
+    } else if (silly.plays !== undefined) {
+      // One from a file is all of him and what he has there. His thought is away meanwhile, and comes back as he puts it all away.
+      paint.into = still
+      silly.plays(into)
+      paint.into = 1
+      if (still < 0.5) thought(0, 28, t, aloft * (1 - 2 * still))
     } else {
       const { dip, lean, turned, arms, feet, ex, ey, look } = daft(looks, -1)
       const pose = { squash: dip, lean, left: arms[0], right: arms[1], ex, ey, look, feet: [feet[0], feet[1], feet[0], feet[1]] as const }

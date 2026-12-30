@@ -6,7 +6,8 @@ import { filmOf, stillOf } from './film'
 import type { Film } from './film'
 import { movementNow } from './movement'
 import { CLAY } from './pixels'
-import { SHELVES } from './reels'
+import { isOurs } from './puppet'
+import { SHELVES, viewOf } from './reels'
 import type { Shelf } from './reels'
 import { asItCame, isTicked, tick, tickedOf, tickNone, tickOnly } from './repertoire'
 import type { Chosen, Turn } from './repertoire'
@@ -162,7 +163,12 @@ const once = <T,>(all: WeakMap<Turn, T>, turn: Turn, make: () => T): T => {
 }
 const NONE: Turn = { id: '', name: '' }
 /** One of a kind, as it plays. */
-const moving = ({ kind, draw, reel, view }: Shelf, which: number, size: number, moves: Movement): Picture => {
+const moving = (shelf: Shelf, which: number, size: number, moves: Movement): Picture => {
+  const { kind, draw, reel } = shelf
+  const view = viewOf(shelf, which)
+  // What came with this copy of him is a great many, and a film of each would be more than a window takes. Each stands still at its
+  // best moment, and "Only this one" has him do it.
+  if (isOurs(kind.turns[which]?.id ?? '')) return { source: once(stills, kind.turns[which] ?? NONE, () => stillOf(draw(which, reel(which).still), view)), width: Math.round(view[2] * size), height: Math.round(view[3] * size) }
   const { plays, always } = once(films, kind.turns[which] ?? NONE, () => filmOf(t => draw(which, t), reel(which), view))
 
   return { source: moves === 'always' ? always : plays, width: Math.round(view[2] * size), height: Math.round(view[3] * size) }

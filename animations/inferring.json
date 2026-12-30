@@ -1,0 +1,45 @@
+{
+  "name": "Tracks his own footprints",
+  "when": "waiting",
+  "colors": { "1": "#dff3fb" },
+  "things": {
+    "trail": { "behind": true, "picture": ["uu..uu...uu..uu...uu..uu", "uu..uu...uu..uu...uu..uu"] },
+    "paint": { "comes": "grows", "picture": ["uu..uu........uu..uu", "uu..uu........uu..uu"] },
+    "glass": { "picture": [
+      "........oooooo....",
+      "......oooooooooo..",
+      ".....ooo111111ooo.",
+      ".....oo11111111oo.",
+      "....oo1111111111oo",
+      "TTTToo1111111111oo",
+      "TTTToo1111111111oo",
+      "TTTToo1111111111oo",
+      "....oo1111111111oo",
+      "....oo1111111111oo",
+      ".....oo11111111oo.",
+      ".....ooo111111ooo.",
+      "......oooooooooo..",
+      "........oooooo...."
+    ] },
+    "print": { "comes": "grows", "picture": ["uuu..uuu", "uuu..uuu", "uuu..uuu", "uuu..uuu"] }
+  },
+  "steps": [
+    { "takes": 5, "eyes": [3, 3], "move": { "trail": [26, 0] } },
+    { "takes": 5 },
+    { "takes": 7, "arms": [0, -2], "eyes": [3, 1], "move": { "glass": [26, 0] } },
+    { "takes": 4, "walk": 3, "feet": [2, 0, 2, 0], "eyes": [3, 2], "move": { "glass": [29, 0] } },
+    { "takes": 4, "walk": 6, "feet": [0, 2, 0, 2], "move": { "glass": [32, 0] } },
+    { "takes": 3, "feet": [0, 0, 0, 0], "move": { "print": [39, 5] } },
+    { "takes": 7, "eyes": [3, 1] },
+    { "takes": 4, "walk": 4, "feet": [0, 2, 0, 2], "eyes": [3, 3], "move": { "glass": [30, 0], "print": [37, 5] } },
+    { "takes": 4, "walk": 2, "feet": [2, 0, 2, 0], "move": { "glass": [28, 0], "print": [35, 5] } },
+    { "takes": 4, "walk": 0, "feet": [0, 0, 0, 0], "move": { "glass": [26, 0], "print": [33, 5] } },
+    { "takes": 5, "eyes": [2, 3] },
+    { "takes": 4, "eyes": [-2, 3], "move": { "paint": [2, 0] } },
+    { "takes": 8 },
+    { "takes": 6, "eyes": [3, 1] },
+    { "takes": 6, "eyes": [0, 3] },
+    { "takes": 4, "eyes": [0, 0], "move": { "print": "away" } },
+    { "takes": 14, "look": "happy", "arms": [4, 0], "move": { "glass": "away" } }
+  ]
+}

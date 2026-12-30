@@ -10,6 +10,8 @@ import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, goOnMoving, hear, 
 import type { Live } from './motion'
 import { STILL_PAGE } from './nap'
 import { withOwn } from './parcel'
+// What comes with this copy of him is added to his lists as this loads. His hooks and his drawing both need it, each by itself.
+import './puppet'
 import { bestUp, perched, SETTLES, slide } from './perch'
 import type { Perch } from './perch'
 import { fitting, paint } from './pixels'

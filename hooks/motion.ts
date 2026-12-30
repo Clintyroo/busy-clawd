@@ -14,7 +14,7 @@ import { NOTE_LASTS, TAKES_IT, WAKES_HIM } from './note'
 import type { Note } from './note'
 import { LANDS, PHONE_LASTS } from './phone'
 import { seatFor } from './mouse'
-import { isTicked, pickPlace, tickedOf } from './repertoire'
+import { pickPlace, tickedOf } from './repertoire'
 import type { Chosen, Kind } from './repertoire'
 import { CHEER, computerAt, handsRest, HEIGHT, HELPER_WIDTH, isAtComputer, isScreenAct, isSitting, JUMP, MOST_HELPERS, restOf, STANDS_UP } from './scenes'
 import type { Between, Helper, Idle, Rising, Scene, Shown } from './scenes'
@@ -23,7 +23,7 @@ import { isEnding, swarmOn } from './swarm'
 import type { Swarm } from './swarm'
 import { SEATS, TINY_HEIGHT, TINY_HOPS, TINY_SHRUGS } from './tiny'
 import type { Tiny } from './tiny'
-import { SILLIES, SILLY } from './thoughts'
+import { isSillyTicked, sillyAt } from './thoughts'
 import { beginTrials, hearTrials, isInWay, isNoticing, isOpening, isPlanning, isTaken, isTryingOn, keepsLock, locks, pageFor, stillPage, THROUGH_IT, tryingOf, tryOn, untried } from './trying'
 import type { Trials } from './trying'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
@@ -663,13 +663,13 @@ const beSilly = (live: Live, isWatched: boolean): void => {
   if (silly !== undefined) {
     if (silly.away !== undefined) return
     silly.t += 1
-    if (silly.t < (SILLIES[silly.which]?.lasts ?? 0)) return
+    if (silly.t < (sillyAt(silly.which)?.lasts ?? 0)) return
     delete live.silly
     live.untilSilly = SILLY_GAP
     return
   }
-  const one = SILLIES[doing.silly ?? -1]
-  if (one === undefined || live.dials.silly === 'never' || !isTicked(SILLY, one, live.chosen) || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder')) return
+  const one = sillyAt(doing.silly)
+  if (one === undefined || live.dials.silly === 'never' || !isSillyTicked(doing.silly ?? 0, live.chosen) || !hasThought(scene) || wanted !== scene || !isSameSeat(live) || (one.isAtDesk === true && scene === 'ponder') || (one.plays !== undefined && scene === 'think')) return
   if (live.finishing !== undefined || live.stop !== undefined || live.show !== undefined || live.isChanging === true || isNoticing(live)) return
   if (untilSilly > 0) live.untilSilly -= 1
   else if (isWatched) live.silly = { which: doing.silly ?? 0, t: 0 }
