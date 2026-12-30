@@ -99,6 +99,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, isOnRight, style, isPlain, ro
 
   if (mine === undefined) {
     const fresh: Life = { live: begin(doing, everyoneFrom(everyone), arrives, most, chosen, Date.now(), dials), view: { room, isOnRight, style, isPlain, rows, isUp, moves }, low: 0 }
+    fresh.live.isInTerminal = style !== undefined
     if (isUp === true && !holdsStill(surface, fresh.view)) fresh.low = HEIGHT
     const { live } = fresh
     mine = fresh

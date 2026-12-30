@@ -2,7 +2,7 @@ import type { Look } from '../types'
 import { CAPS } from './caps'
 import { ACCESSORIES, CLOTHES, HATS, inksOf, lineAround, lined, picture, pictureIn, sleeve, smallYearBand, SUITS, YEAR } from './costumes'
 import type { Suit } from './costumes'
-import { CLAY, drawnBy, dressed, LINE, onMini, paint, PAPER, put, r, settled, STEP, within } from './pixels'
+import { CLAY, drawnBy, dressed, HAND, INK, LINE, onMini, paint, PALE, PAPER, put, r, settled, STEP, within } from './pixels'
 
 /**
  * How a mini wears his things. It is half his size, so they are drawn half as big, and what would be too fine to make out
@@ -151,7 +151,7 @@ export const worn = (look: Look = {}): Worn | undefined => {
 }
 /** Its legs, from its own left edge, some of them up as it takes a step. Drawn coarsely it has two, as wide as a character, or its eyes above them would be holes. */
 export const miniLegs = (x: number, stride = 0): void => {
-  if (paint.isCoarse) [1, 9].forEach((q, i) => r(x + q, 45, 4, stride === i + 1 ? 1 : 3, CLAY))
+  if (paint.isCoarse) [1, 9].forEach((q, i) => (stride === i + 1 ? undefined : r(x + q, 44, 4, 4, CLAY)))
   else [2, 4, 9, 11].forEach((q, i) => r(x + q, 45, 1, 3 - (stride > 0 && i % 2 === stride - 1 ? 1 : 0), CLAY))
 }
 /** The little hat of one with nothing on, in the color of its bar. In a terminal it is a part of it like any other there. */
@@ -164,4 +164,50 @@ export const ownHat = (x: number, top: number, color: string): void => {
   }
   r(x + 4, top - 4, 4, 2, color)
   r(x + 2, top - 2, 8, 2, color)
+}
+
+// ---- At its laptop, in a terminal ----
+
+/**
+ * There each piece has characters of its own, which are four of his pixels wide and eight high and have only two colors: three across for the
+ * mini, one for its hand and the keys right under that, and four for the screen at the far end of them. All of it is in steps of half a character, and
+ * so is wherever it goes. From its own left edge, and the message box up.
+ */
+export const MINI_TOP = 32
+/** Where the screen begins, how wide it is, and how many steps high as long as it is open. */
+const [SCREEN, SCREEN_WIDE, OPEN] = [17, 16, 4] as const
+const KEYS = 44
+/**
+ * Its laptop, which comes toward it with the keys. `back` is the color of the screen, `open` how many steps of that are up as it shuts, and `on` draws what comes over
+ * it. Whatever it is at, that is lit and has nothing on it: a line would run into the edge, and a dark one looks like a hole there, which is for one that was stopped.
+ */
+export const coarseLaptop = (frame: string, back: string, on?: (x: number, y: number, w: number, h: number) => void, open: number = OPEN): void => {
+  r(SCREEN - 4, KEYS, SCREEN_WIDE + 4, STEP, PALE)
+  r(SCREEN, KEYS - open * STEP, SCREEN_WIDE, open * STEP, frame)
+  if (open < 3) return
+  const [x, y, w, h] = [SCREEN + 2, KEYS - (open - 1) * STEP, SCREEN_WIDE - 4, (open - 2) * STEP] as const
+  r(x, y, w, h, back)
+  on?.(x, y, w, h)
+}
+/** The mini itself, with the top of its head at `top`, and its arms at its sides, or up. */
+export const coarseMini = (top: number, color: string, on: Worn | undefined, areUp = false, stride = 0): void => {
+  miniLegs(0, stride)
+  r(1, top, 12, KEYS - top, CLAY)
+  if (areUp) [-1, 13].forEach(x => r(x, top, 2, STEP, CLAY))
+  if (on === undefined) ownHat(1, top, color)
+  else on.body(1, top, KEYS)
+}
+/** Its hand: on the keys, or so many steps above them. */
+export const coarseHand = (up: number): void => r(13, KEYS - STEP * (1 + up), 4, STEP, HAND)
+export type Face = 'open' | 'shut' | 'happy'
+/** Its eyes, `up` a step if it looks up. Shut or smiling they are signs, but in `blocks` a smile that small would only be a smudge. */
+export const coarseEyes = (top: number, look: Face, up = 0): void => {
+  const y = top + STEP * (1 - up)
+  if (look === 'shut') return [3, 9].forEach(q => r(q - 1, y + 2, 2, 1, INK))
+  if (look === 'open' || !paint.isCoarsest) return [3, 9].forEach(q => r(q, y, 2, 4, INK))
+  ;[3, 11].forEach(q => {
+    r(q - 1, y + 1, 1, 1, INK)
+    r(q, y, 1, 1, INK)
+    r(q + 1, y + 1, 1, 1, INK)
+  })
 }

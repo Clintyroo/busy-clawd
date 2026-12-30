@@ -2,7 +2,7 @@ import type { Act } from '../types'
 import { during, isIn } from './idles'
 import { BLUE, dressed, ease, GRAY, half, INK, LEFT, LINE, paint, PALE, pick, put, r, STEP, stub, times, within } from './pixels'
 import type { Look } from './pixels'
-import { isTicked, pick as choose } from './repertoire'
+import { fits, isTicked, pick as choose } from './repertoire'
 import type { Chosen, Kind, Turn } from './repertoire'
 
 /**
@@ -62,20 +62,71 @@ const bubble = (x: number, y: number, size: number, dots: () => void, color: str
   trail(x, y, size, color, gone)
   if (size >= 1) dots()
 }
-/** How wide a character is, and how far it may go to the left at most: to where his own pixels begin. */
-const [ACROSS, FURTHEST] = [4, 20]
-/**
- * How far to the left of him it hangs in a terminal while he has something on, which has the space over his head for itself: just
- * beside whatever of that is as high up as this, by whole characters. In the app it is over all of them.
- */
-export const besideHat = (x: number): number => {
-  const { hat, cap } = dressed
-  let by = 0
-  while (cap !== undefined && by < FURTHEST && (hat?.over(x + 4 - by - hat.x, x + 32 - by - hat.x) ?? 0) > STEP) by += ACROSS
 
-  return by
+// ---- The same in a terminal ----
+
+/**
+ * There it is spelled out in dots, two to a character each way: five characters wide and two high, with its tail. It is always just that, and only goes
+ * from character to character, so it can't come apart. Its three dots are as large as what he juggles.
+ */
+const [WHOLE, SMALL, PUFF] = [['pppppppppp', 'pppppppppp', 'pppppppppp', '.....pp...'], ['', '..pppppp..', '..pppppp..', '.....pp...'], ['', '', '', '.....pp...']] as const
+/** How wide a dot is, and what it is drawn in: a dot is a `STEP` high, as are characters wide. */
+const DOT = 2
+const [COLUMN, ROW] = [STEP, 2 * STEP]
+const [WIDE, BODY, TALL] = [10 * DOT, 3 * STEP, 4 * STEP]
+/** The one that is this far from the left in there, and all of them in the second row of it. */
+const dotAt = (i: number): number => DOT + i * 3 * DOT
+const toStep = (n: number): number => STEP * Math.round(n / STEP)
+/** Anything on the screen itself, and not on him, who may be a little off his place just then. If he goes down for good, it goes along. */
+const onScreen = (draw: () => void): void => {
+  const { drop } = paint
+  paint.drop = ROW * Math.round(drop / ROW)
+  draw()
+  paint.drop = drop
 }
-export const thought = (x: number, y: number, t: number, size: number): void => bubble(x, y, size, () => loop(x, y, t))
+/** Draws it by its top left corner, with that many dots. It comes up from its tail in a few steps, and goes back the same way. */
+const spelled = (left: number, top: number, size: number, many: number): void =>
+  onScreen(() => {
+    if (size <= 0) return
+    ;(size > 0.6 ? WHOLE : size > 0.3 ? SMALL : PUFF).forEach((row, j) => {
+      const from = row.indexOf('p')
+      if (from >= 0) put(left + from * DOT, top + j * STEP, (row.lastIndexOf('p') + 1 - from) * DOT, STEP, PALE)
+    })
+    if (size >= 1) times(many, i => put(left + dotAt(i), top + STEP, 2 * DOT, STEP, INK))
+  })
+/** Whether what he has on leaves it free there, with a dot to spare. `head` is the top of that. */
+const isFree = (left: number, top: number, head: number): boolean => {
+  const { hat } = dressed
+
+  return hat === undefined || hat.over(left - DOT - hat.x, left + WIDE + DOT - hat.x) < head - top - BODY
+}
+/** The lowest row it can be in with its tail clear of his head, and the one over that. */
+const rowsFor = (head: number): readonly [number, number] => {
+  const low = ROW * Math.max(0, Math.floor((head - TALL - STEP) / ROW))
+
+  return [low, Math.max(0, low - ROW)]
+}
+/** How far it is from where the app has the left end of it. */
+const FROM_APP = 8
+/**
+ * How far to the left of where the app has it his thought hangs in a terminal, where whatever he wears has the space over his head for itself. It ends
+ * where his left `side` begins, or a character before that if his hat is in the way there. Further than the left end of the drawing it can't go.
+ */
+export const besideHat = (x: number, side: number, y: number): number => {
+  if (!paint.isCoarse) return 0
+  const [left, head] = [toStep(side) - WIDE, toStep(y)]
+  const isBeside = rowsFor(head).some(top => isFree(left, top, head))
+
+  return x + FROM_APP - Math.max(-LEFT, isBeside ? left : left - COLUMN)
+}
+/** The top left corner of it there. */
+const hangsAt = (x: number, y: number): readonly [left: number, top: number] => {
+  const [left, head] = [x + FROM_APP, toStep(y)]
+  const [low, high] = rowsFor(head)
+
+  return [left, isFree(left, low, head) ? low : high]
+}
+export const thought = (x: number, y: number, t: number, size: number): void => (paint.isCoarse ? spelled(...hangsAt(x, y), size, dotsAt(t)) : bubble(x, y, size, () => loop(x, y, t)))
 
 /** How much there is of one of those as he is called away: whichever his plain thought doesn't have just then has gone by the end. */
 const staysFor = (i: number, plain: number, into: number): number => (i < dotsAt(plain) ? 1 : Math.min(1, 2 * into))
@@ -90,9 +141,9 @@ export type Daft = { dip?: number; lean?: number; turned?: number; arms?: readon
 /**
  * Where it all is: the left of his thought, the top of his head and how much of the thought there is, as above, and how far
  * down his front shows. `into` is how much he is still in the middle of it, which falls from 1 to 0 as he puts it away, and
- * with that it all turns back into his plain thought. `plain` is how far along that is.
+ * with that it all turns back into his plain thought. `plain` is how far along that is, and `until` where his screen begins, if he has one.
  */
-type Spot = { x: number; y: number; size: number; front: number; into: number; plain: number }
+type Spot = { x: number; y: number; size: number; front: number; into: number; plain: number; until?: number }
 export type Silly = Turn & {
   lasts: number
   /** It takes a desk. */
@@ -111,6 +162,7 @@ const BONKS = [8, 21, 34] as const
 const bonks: Silly = {
   id: 'bonk',
   name: 'Bonks his forehead on the desk',
+  isInApp: true,
   lasts: 48,
   still: 35,
   isAtDesk: true,
@@ -135,6 +187,7 @@ const turnedBy = (t: number): number => TURNS.reduce((sum, [from, to]) => sum + 
 const spins: Silly = {
   id: 'spin',
   name: 'Spins slowly round',
+  isInApp: true,
   lasts: 64,
   still: 14,
   words: /^(Flibbertigibbeting|Spinning|Swirling|Whirring|Whirlpooling|Orbiting|Twisting|Whisking|Topsy-turvying|Churning)$/i,
@@ -189,8 +242,111 @@ const swings = (hand: 0 | 1, t: number): number => {
 
   return p < BEAT + 1.5 ? mix(WAITS, GIVES, ease(p, BEAT, BEAT + 1.5)) : mix(GIVES, LETS_GO, ease(p, BEAT + 1.5, 2 * BEAT))
 }
-/** The same as it is drawn. Coarsely a hand is either up or down, or it would share its characters with what is in it. */
-const raised = (hand: 0 | 1, t: number): number => (!paint.isCoarse ? swings(hand, t) : swings(hand, t) > 3.4 ? 4 : 0)
+
+/**
+ * In a terminal there is no telling a high arc from a low one, or a dot in his hand from one that is stuck to him. So there all three go round the same way,
+ * one after the other: in one high arc over his head from his left hand to his right one, and in a moment behind him back to the left. This is when he throws
+ * the first, how long until the next, how often each goes round, and how long it takes over his head, on his right hand, behind him, and out of the bubble or back into it.
+ */
+const ARCH = { first: 16, beat: 5, rounds: 3, flies: 12.5, lands: 0.6, passes: 0.6, slips: 3 } as const
+const ROUND = 3 * ARCH.beat
+const throwOf = (nth: number): number => ARCH.first + nth * ARCH.beat
+/** When one leaves the bubble, to lie in his hand for a moment before he throws it, and when it is thrown back up there. */
+const leavesAt = (nth: number): number => throwOf(nth) - ARCH.slips - 1
+const backAt = (nth: number): number => throwOf(nth) + ARCH.rounds * ROUND
+const ALL_THERE = backAt(2) + ARCH.slips
+/** How far one is on its way from the bubble: 0 in there, 1 at his left hand, and from there on over his head, up to `FAR` at his right one. Behind him it is nowhere. */
+const FAR = 4
+const wayOf = (nth: number, t: number): number | undefined => {
+  if (t < leavesAt(nth) || t >= backAt(nth) + ARCH.slips) return 0
+  if (t < throwOf(nth)) return Math.min(1, (t - leavesAt(nth)) / ARCH.slips)
+  if (t >= backAt(nth)) return 1 - (t - backAt(nth)) / ARCH.slips
+  const u = (t - throwOf(nth)) % ROUND
+  if (u < ARCH.flies + ARCH.lands) return 1 + (FAR - 1) * Math.min(1, u / ARCH.flies)
+
+  return u < ARCH.flies + ARCH.lands + ARCH.passes ? undefined : 1
+}
+/** How high each hand is: up as it throws or catches one, first the one and then the other. */
+const lifts = (hand: 0 | 1, t: number): number => {
+  const [since, many, before, after] = hand === 0 ? [t - ARCH.first, 3 * ARCH.rounds + 2, 0.6, 1.2] : [t - ARCH.first - ARCH.flies, 3 * ARCH.rounds - 1, 1.2, 0.7]
+  const u = since - ARCH.beat * Math.max(0, Math.min(many, Math.round(since / ARCH.beat)))
+
+  return u > -before && u < after ? STEP : 0
+}
+/** His eyes go along with one of them. */
+const looksAlong = (t: number): number => {
+  const way = wayOf(0, t) ?? 1
+
+  return way < 1 ? -2 * way : mix(-2, 2, (way - 1) / (FAR - 1))
+}
+const juggled = (t: number, { x, y, size, front, into, plain, until = Infinity }: Spot): void => {
+  const [side] = paint.head
+  const head = toStep(y)
+  if (front < 16) {
+    // Behind his laptop his arms are out of sight, and come up from there.
+    const hang = head + 2 * STEP + toStep(2 * STEP * (1 - during(t, 0, ALL_THERE + 6, 5) * into))
+    within(side - LEFT, 0, side, head + front, () => stub(side - 4, hang - lifts(0, t) * into))
+    within(side + 24, 0, side + 24 + LEFT, head + front, () => stub(side + 23, hang - lifts(1, t) * into, true))
+  }
+  const { arms, drop } = paint
+  // Called away, they come back the way they went, one after the other, and from over his head right into the side of the bubble.
+  const stays = Math.min(into, size)
+  // Meanwhile the bubble makes room for them: it goes up as far as it can, and a character to the left.
+  const [near, low] = hangsAt(x, y)
+  const aside = (ease(t, leavesAt(0) - 3, leavesAt(0) - 1) - ease(t, ALL_THERE + 1, ALL_THERE + 3)) * ease(stays, 0, 0.2)
+  const [left, top] = [near + DOT * Math.round((aside * (Math.max(-LEFT, near - COLUMN) - near)) / DOT), low - STEP * Math.round((aside * low) / STEP)]
+  // At the end of either arm, in a character that has nothing of him. With his screen in the way there it is on top of his hand instead.
+  const from = COLUMN * Math.floor(arms[0][0] / COLUMN) - COLUMN
+  const beyond = COLUMN * Math.ceil((arms[1][0] + 5) / COLUMN)
+  const isNarrow = beyond + COLUMN > until
+  const [to, starts, ends] = [isNarrow ? beyond - COLUMN : beyond, head + STEP, isNarrow ? head : head + STEP]
+  const peak = Math.max(0, Math.min(head - 20, head - (dressed.hat?.tall ?? 0) - 2 * STEP))
+  /** The top of what he wears there, or else of his head. */
+  const topOver = (one: number, other: number): number => head - (dressed.hat?.over(one - dressed.hat.x, other - dressed.hat.x) ?? 0)
+  /** Whether one there is right beside what he wears, or behind it. */
+  const isBehind = (column: number, row: number): boolean => row < head && row + STEP > topOver(column - DOT, column + 3 * DOT)
+  const ball = (atX: number, atY: number): void => {
+    const [column, row] = [DOT * Math.round(atX / DOT), STEP * Math.round(atY / STEP)]
+    // It is out of sight for a moment there, or only half of it would be left. So it is right under the end of a brim that stops halfway through a character.
+    const isUnder = row === head && head % ROW > 0 && topOver(column, column + DOT) < head !== topOver(column + DOT, column + 2 * DOT) < head
+    if (isBehind(column, row) || isUnder) return
+    // What he wears has the characters it begins in for itself, so over those it is higher up. Where that is off the top it goes by whole ones.
+    const hat = topOver(COLUMN * Math.floor(column / COLUMN), COLUMN * Math.ceil((column + 2 * DOT) / COLUMN))
+    const above = ROW * Math.floor(hat / ROW)
+    const isIn = hat < head && row < head && row + STEP > above
+    if (isIn && above === 0) put(COLUMN * Math.round(column / COLUMN), -half(drop), 2 * DOT, STEP, BLUE)
+    else put(column, (isIn ? above - STEP : row) - half(drop), 2 * DOT, STEP, BLUE)
+  }
+  /** One on its way over his head: steep at first, slower the higher it is, past the bubble and past what he wears where there is room to. */
+  const over = (p: number): void => {
+    // On top of his hand it is right beside him, so there it doesn't stay.
+    if (isNarrow && p >= 1) return
+    const isUp = p < 0.5
+    const base = isUp ? starts : ends
+    let row = STEP * Math.round((base - (1 - Math.abs(2 * p - 1) ** 3) * (base - peak)) / STEP)
+    let column = DOT * Math.round(((from + to) / 2 - ((to - from) / 2) * Math.cos(p * Math.PI)) / DOT)
+    const first = row < TALL ? left + WIDE + DOT : from - DOT
+    const last = Math.min(to + DOT, COLUMN * Math.floor(until / COLUMN) - COLUMN)
+    column = Math.max(first, column)
+    while (isBehind(column, row) && (isUp ? column > first : column < last)) column += isUp ? -DOT : DOT
+    // Not right under its tail.
+    if (row >= TALL && row < TALL + STEP && column < left + 8 * DOT) row = TALL + STEP
+    ball(column, row)
+  }
+  let home = 0
+  times(3, nth => {
+    const now = wayOf(nth, t)
+    if (now === undefined) return
+    const way = now - (1 - stays) * (FAR + 1)
+    if (way <= (now > 1 && stays < 1 ? 1.6 : 0)) return void (home += 1)
+    if (way > 1) return over((way - 1) / (FAR - 1))
+    // The one on the right in there goes first, and the first to be back is the one on the left. Outside they are clear of its tail and of him.
+    ball(mix(Math.min(from, left + dotAt(t < backAt(nth) ? 2 - nth : nth)), from, way), mix(top + TALL + STEP, arms[0][1], way ** 1.6))
+  })
+  // There are three of them before he begins, one after the other, and as many as he thinks on with once he is done.
+  const many = t < leavesAt(0) ? gathered(t, plain) : t >= ALL_THERE ? Math.max(dotsAt(plain), 3 - Math.floor((t - ALL_THERE) / 3)) : home
+  spelled(left, top, size, stays < 0.1 ? dotsAt(plain) : many)
+}
 const juggles: Silly = {
   id: 'juggle',
   name: 'Juggles his three dots',
@@ -199,20 +355,23 @@ const juggles: Silly = {
   takesBoth: t => during(t, 0, ALL_BACK + 6, 5),
   words: /^(Juggling|Prestidigitating|Razzle-dazzling|Razzmatazzing|Orchestrating|Choreographing|Tomfoolering|Shenaniganing)$/i,
   pose: t => {
+    if (paint.isCoarse) return { arms: [lifts(0, t), lifts(1, t)], ex: looksAlong(t), ey: 0, offKeys: during(t, 0, ALL_BACK + 8, 5) }
     // His eyes stay with one of them, or they would never come to rest.
     const { from, to, p } = whereIs(0, t)
     const at = (place: Place): number => (place === 'bubble' ? 0 : place === 0 ? -2.4 : 2.4)
 
-    return { arms: [raised(0, t), raised(1, t)], ex: mix(at(from), at(to), ease(p, 0, 1)), ey: from === to && from !== 'bubble' ? 0 : -1, offKeys: during(t, 0, ALL_BACK + 8, 5) }
+    return { arms: [swings(0, t), swings(1, t)], ex: mix(at(from), at(to), ease(p, 0, 1)), ey: from === to && from !== 'bubble' ? 0 : -1, offKeys: during(t, 0, ALL_BACK + 8, 5) }
   },
-  draw: (t, { x, y, size, front, into, plain }) => {
+  draw: (t, spot) => {
+    if (paint.isCoarse) return juggled(t, spot)
+    const { x, y, size, front, into, plain } = spot
     const [side, top] = paint.head
     const busy = during(t, 0, ALL_BACK + 6, 5) * into
     // Behind his laptop they are out of sight, and come up from there.
     if (front < 16) {
       const hang = top + 8 + 5 * (1 - busy)
-      within(side - LEFT, 0, side, top + front, () => stub(side - 4, hang - raised(0, t) * into))
-      within(side + 24, 0, side + 24 + LEFT, top + front, () => stub(side + 23, hang - raised(1, t) * into, true))
+      within(side - LEFT, 0, side, top + front, () => stub(side - 4, hang - swings(0, t) * into))
+      within(side + 24, 0, side + 24 + LEFT, top + front, () => stub(side + 23, hang - swings(1, t) * into, true))
     }
     const { arms } = paint
     // It only gets flat once the last one is out, and is itself again before the first is back.
@@ -221,10 +380,10 @@ const juggles: Silly = {
     const there = ease(size, 0, 1)
     // Its place in the bubble, also while that goes back into his head.
     const home = (i: number): readonly [number, number] => [x + 18 + 2.4 * (1 - there) + (i - 1) * 5 * there - 2, y - 11 - 5 * there]
-    const tall = paint.isCoarse ? 4 : 3
+    const tall = 3
     /** Where one is in a hand: right on top of it if that is raised so far, and clear of his side. */
-    const over = (hand: 0 | 1, up: number): number => Math.round(arms[hand][1] + raised(hand, t) * into) - up - tall
-    const beside = (hand: 0 | 1): number => (!paint.isCoarse ? arms[hand][0] + 2 * hand : 4 * (hand === 0 ? Math.floor(arms[0][0] / 4) : Math.ceil((arms[1][0] + 1) / 4)))
+    const over = (hand: 0 | 1, up: number): number => Math.round(arms[hand][1] + swings(hand, t) * into) - up - tall
+    const beside = (hand: 0 | 1): number => arms[hand][0] + 2 * hand
     const place = (i: number): readonly [number, number] => {
       const { from, to, p } = whereIs(i, t)
       const [homeX, homeY] = home(i)
@@ -238,7 +397,7 @@ const juggles: Silly = {
       if (to === 'bubble') return [mix(beside(from), homeX, ease(p, 0.1, 0.7)), mix(over(from, LETS_GO), homeY, 1 - (1 - p) ** 2)]
       if (from === to) return [beside(from), arms[from][1] - tall]
       // From his left hand they go high over his head, and from the right one low, so that they never meet.
-      const [highest, steep] = from === 0 ? [top - (paint.isCoarse ? 8 : 10), 4] : [top - (paint.isCoarse ? 5.5 : 4.5), 2]
+      const [highest, steep] = from === 0 ? [top - 10, 4] : [top - 4.5, 2]
       const [starts, ends] = [over(from, LETS_GO), over(to, WAITS)]
 
       return [mix(beside(from), beside(to), ease(p, 0, 1)), mix(starts, ends, p) - (mix(starts, ends, 0.5) - highest) * (1 - Math.abs(2 * p - 1) ** steep)]
@@ -251,13 +410,6 @@ const juggles: Silly = {
       const big = half(3 * there * staysFor(i, plain, into))
       const [left, high] = [mix(homeX, a, into * there), mix(homeY, b, into * there)]
       const low = y - 10 - Math.round(FLATTER * flat)
-      if (paint.isCoarse) {
-        // Drawn coarsely each fills half a character on the way, which has no room for more than two colors.
-        const [column, row] = [4 * Math.round(left / 4), 4 * Math.round(high / 4)]
-        if (row + 4 <= low) put(homeX, homeY, big, big, INK)
-        else if (big > 1) put(column, row, 4, 4, LINE)
-        return
-      }
       // Dark in there, and outside a color that can be made out on a dark background, on a light one and beside his arms.
       put(half(left), half(high), big, big, LINE)
       within(x + 6, 0, x + 30, low, () => put(half(left), half(high), big, big, INK))
@@ -281,6 +433,7 @@ const longOf = (thread: typeof THREAD): number => thread.reduce((sum, [, , long]
 const tangles: Silly = {
   id: 'tangle',
   name: 'Gets tangled in his thought',
+  isInApp: true,
   lasts: 74,
   words: /^(Noodling|Bamboozling|Canoodling|Discombobulating|Unravell?ing|Reticulating|Wrangling|Finagling|Fiddle-faddling|Slithering)$/i,
   pose: t => ({ lean: 1.4 * during(t, 26, 50, 3) * wave(t - 26, 8), ex: isIn(t, 4, 12) ? 3 : isIn(t, 12, 20) ? -3 : 2 * during(t, 24, 52, 3) * wave(t - 26, 8), ey: isIn(t, 4, 24) ? 1 : 0, look: isIn(t, 30, 33) || isIn(t, 46, 50) ? 'shut' : 'open' }),
@@ -335,6 +488,7 @@ const reaches = (y: number, full: number, there: number, quivers = 0): readonly 
 const blows: Silly = {
   id: 'blow',
   name: 'Blows it up until it pops',
+  isInApp: true,
   lasts: POPS + 24,
   still: 28,
   words: /^(Percolating|Fermenting|Leavening|Proofing|Billowing|Bloviating|Pontificating|Incubating|Hullaballooing)$/i,
@@ -401,6 +555,7 @@ const SOAKS = [14, 58] as const
 const rains: Silly = {
   id: 'rain',
   name: 'Gets rained on',
+  isInApp: true,
   lasts: 80,
   still: 45,
   words: /^(Marinating|Drizzling|Precipitating|Misting|Infusing|Stewing|Simmering|Brewing|Thundering|Nebulizing)$/i,
@@ -447,12 +602,12 @@ export const SILLY: Kind<Silly> = { id: 'silly', title: 'Lost in thought', when:
  * Which of those that are ticked to do for a working word, by its place in the list: the one that goes with it, if he can do
  * that where he is, or else any that he can. Without a word, as in the desktop app, it is any as well.
  */
-export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random): number | undefined => {
-  const can = (one: Silly): boolean => act === 'think' || one.isAtDesk !== true
+export const sillyFor = (act: Act, word = '', chosen: Chosen = {}, random = Math.random, isInTerminal = false): number | undefined => {
+  const can = (one: Silly): boolean => (act === 'think' || one.isAtDesk !== true) && fits(isInTerminal)(one)
   const named = SILLIES.find(one => one.words?.test(word) === true && can(one) && isTicked(SILLY, one, chosen))
   const one = named ?? choose(SILLY, chosen, undefined, can, random)
 
   return one && SILLIES.indexOf(one)
 }
 /** Which one it is to be for the think he has just begun, if any. How `likely` that is, from 0 to 1, is said in `dials.ts`. */
-export const maybeSilly = (likely: number, act: Act, word?: string, chosen?: Chosen, random = Math.random): number | undefined => (random() < likely ? sillyFor(act, word, chosen, random) : undefined)
+export const maybeSilly = (likely: number, act: Act, word?: string, chosen?: Chosen, random = Math.random, isInTerminal = false): number | undefined => (random() < likely ? sillyFor(act, word, chosen, random, isInTerminal) : undefined)

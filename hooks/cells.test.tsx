@@ -3,7 +3,7 @@ import { expect } from 'claude-code/testing'
 import type { Look } from '../types'
 import { ARRIVALS } from './arrivals'
 import { CAPS } from './caps'
-import { ACROSS, BLOCKS, cells, columnsFor, ROWS, styleFor, STYLES } from './cells'
+import { ACROSS, BLOCKS, cells, columnsFor, ROWS, signed, styleFor, STYLES } from './cells'
 import type { Run, Style } from './cells'
 import { CREWS } from './crews'
 import { IDLES } from './idles'
@@ -51,7 +51,7 @@ test('there is one character for each way to fill eight dots', () => {
 })
 
 test('every frame of every scene fills its characters, in every style, and is little enough to draw', () => {
-  const known = { blocks: new Set(BLOCKS.filter(one => !SCARCE.includes(one))), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█') }
+  const known = { blocks: new Set([...BLOCKS.filter(one => !SCARCE.includes(one)), ...'zZ│─╭╮']), quarters: new Set(' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█━▂╸╺^zZ│─╭╮') }
   const helpers: Helper[] = [{ id: 0, age: 30, place: 0 }]
   const wrong: unknown[] = []
   coarsely(() => {
@@ -143,9 +143,32 @@ test('an eye that is shut can still be seen', () => {
   })
 })
 
-test('in quarters a shut eye is not as dark as an open one, or he would sleep with his eyes wide open', () => {
-  const colorsWith = (...eye: Part): boolean => dotsOf(cells([[24, 24, 24, 20, CLAY], eye], 0, 'quarters')).flat().includes(INK)
-  expect([colorsWith(28, 32, 2, 4, INK), colorsWith(27, 34, 4, 1, INK)]).toEqual([true, false])
+test('in quarters his eyes are thin lines while they are shut, and arches as he smiles, both the same and well inside his face wherever that is', () => {
+  /** Which signs there are, and how many characters of him there are to the left and to the right of each. */
+  const signsIn = (...eyes: Part[]): readonly (readonly [string, number, number])[] =>
+    cells([[24, 24, 24, 20, CLAY], ...eyes], 0, 'quarters').flatMap(row => {
+      const all = row.flatMap(({ text, color, backgroundColor }) => [...text].map(one => ({ one, isHim: color === CLAY || backgroundColor === CLAY })))
+      return all.flatMap(({ one }, i) => (/[━▂^]/.test(one) ? [[one, all.slice(0, i).filter(({ isHim }) => isHim).length, all.slice(i + 1).filter(({ isHim }) => isHim).length] as const] : []))
+    })
+  for (let x = 26; x <= 33; x++) {
+    for (let y = 28; y < 36; y++) {
+      const shut = signsIn([x, y + 2, 4, 1, INK], [x + 12, y + 2, 4, 1, INK])
+      const smile = signsIn(...[x, x + 12].flatMap((eye): Part[] => [[eye - 2, y + 2, 2, 2, INK], [eye, y, 2, 2, INK], [eye + 2, y + 2, 2, 2, INK]]))
+      for (const [signs, all] of [[shut, '━▂'], [smile, '^']] as const) {
+        expect([x, y, signs.length, signs[0]?.[0] === signs[1]?.[0], all.includes(signs[0]?.[0] ?? '?')]).toEqual([x, y, 2, true, true])
+        expect([x, y, signs.every(([, left, right]) => left > 0 && right > 0)]).toEqual([x, y, true])
+      }
+    }
+  }
+})
+
+test('a letter has a character for itself, and is only there while nothing is in front of any of it', () => {
+  const textOf = (...parts: Part[]): string => cells(parts, 0, 'quarters').map(row => row.map(({ text }) => text).join('')).join('').replaceAll(' ', '')
+  const z: Part = [50, 10, 4, 8, signed(LINE, 'z')]
+  expect(textOf(z)).toBe('z')
+  expect(textOf(z, [52, 8, 2, 4, CLAY])).not.toContain('z')
+  // On something it has the color of that behind it.
+  expect(cells([[40, 0, 24, 24, PAPER], z], 0, 'quarters').flat().find(({ text }) => text === 'z')).toEqual({ text: 'z', color: LINE, backgroundColor: PAPER })
 })
 
 test('lines of writing stay apart in every style, wherever the page has scrolled to', () => {
@@ -317,19 +340,6 @@ test('a mini shows its hat, and always both its eyes', () => {
     }
   }
   expect(wrong).toEqual([])
-})
-
-test('a mini at work has a laptop with an edge on every side, whatever is on it', () => {
-  for (const style of ['blocks', 'quarters'] as const) {
-    for (const id of [0, 1, 2]) {
-      for (let age = 14; age < 60; age += 3) {
-        const dots = dotsOf(miniIn(style, undefined, age, { id }))
-        const [top, bottom] = [dots.findIndex(row => row[13] === GRAY), 23]
-        const edge = [10, 17].flatMap(x => dots.slice(top, bottom + 1).map(row => row[x])).concat(...[top, bottom].map(y => (dots[y] ?? []).slice(10, 18)))
-        expect([style, id, age, new Set(edge)]).toEqual([style, id, age, new Set([GRAY])])
-      }
-    }
-  }
 })
 
 test('a mini whose work failed has a red laptop, and one that was stopped does not', () => {

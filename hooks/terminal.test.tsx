@@ -145,10 +145,13 @@ test('he can be made of quarters instead', async ($, on) => {
 
 test('what he is made of is picked in his wardrobe there, and he is it at once, in the middle of what he does', async ($, on) => {
   const seen = engine(on)
+  on('tool.call', () => ({ result: {} as never }))
   await turnUp($, seen)
   await $.session.start(START)
   const ui = await $.ui.mount(beside())
   await $.turn.start({ text: 'hi', turnId: 't1' })
+  // At his computer: on his feet he is made of the same pieces either way.
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
   await wait(ui, 20)
   const isCoarse = async (): Promise<boolean> => [...(await lineOf(ui))].every(one => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one))
   for (const placement of ['dock', 'inline'] as const) {
@@ -207,10 +210,13 @@ test('the app draws him as it always has, whatever he is made of in a terminal',
 for (const [variables, isOne] of [[GHOSTTY, (one: string) => BLOCKS.includes(one)], [{ TERM: 'xterm-256color', TERM_PROGRAM: 'vscode' }, (one: string) => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)], [{ TERM: 'xterm-256color', WT_SESSION: 'x' }, (one: string) => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)]] as const)
   test(`left to himself he is made of what ${JSON.stringify(variables)} is sure to have`, async ($, on) => {
     const seen = engine(on, variables)
+    on('tool.call', () => ({ result: {} as never }))
     await turnUp($, seen)
     const ui = await $.ui.mount(beside())
     await wait(ui, 2)
     await $.turn.start({ text: 'hi', turnId: 't1' })
+    // At his computer: on his feet he is made of the same pieces either way.
+    await $.tool.call({ tool: 'Bash', command: 'ls' })
     await wait(ui, 20)
     const line = await lineOf(ui)
     expect([...line].every(isOne)).toBe(true)
@@ -444,7 +450,8 @@ test('in his wardrobe everything is a button, and what is picked is on him at on
     // Everyone there is, and everything there is for a terminal, with nothing to open first.
     expect(keys.filter(key => /^(who|hat|tab|pack|scope)/.test(String(key)))).toEqual([...[0, 1, 2, 3, 4, 5].map(who => `who-${who}`), ...Object.keys(CAPS).map(id => `hat-${id}`)])
     await ui.press({ key: 'hat-crown' })
-    await him.advance(200)
+    // He goes down for it, by half a character at a time.
+    await him.advance(400)
     expect(JSON.stringify((await textsOf(him)).map(({ text, props }) => [text, props])) === bare).toBe(false)
     expect((await ui.find({ key: 'hat-crown' }))?.props.label).toBe('Crown (on)')
     if (placement === 'dock') expect((await picture()) === before).toBe(false)

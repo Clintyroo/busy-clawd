@@ -146,7 +146,7 @@ claude plugin update busy-clawd
 
 ## The wardrobe
 
-![Clawd and his five minis change from gentlemen into pirates, doctors, wizards, elves and bees](docs/wardrobe.gif)
+![Clawd and his five minis change from gentlemen into builders, business people, doctors, cooks, pirates and a royal court](docs/wardrobe.gif)
 
 **Right-click him, or type `/clawd`.**
 
@@ -164,9 +164,9 @@ Just ask Claude, and a few seconds later it is in his wardrobe:
 
 Each one is a small file in `~/.claude/busy-clawd`, and so is every costume he comes with: open one and change it, and he wears it your way. Send a file to a friend, and they have it too. Making one for others? Here is [what a good one lives up to](https://github.com/samyin999/busy-clawd-marketplace/blob/main/making/STANDARDS.md).
 
-## In the terminal
+## In the terminal: all animations redrawn
 
-![In a terminal, Clawd thinks, runs a command, edits code beside a mini, sends it a paper plane, writes a reply and celebrates](docs/terminal.gif)
+![In a terminal, Clawd thinks, runs a command, edits code beside a mini, sends it a paper plane, reads a letter from another session, writes a reply and celebrates](docs/terminal.gif)
 
 - **Don't see him?** Type `/tui fullscreen`.
 - **In the way?** `/clawd off` sends him away, and `/clawd on` brings him back.

@@ -160,6 +160,8 @@ test('nothing else gets into the space it has: a thought hangs beside it, and wh
         look(`ponder at ${t}`, between => frame('ponder', t, 0, undefined, undefined, 0, undefined, false, between))
         for (const computer of every(COMPUTERS, 1)) look(`think ${computer} at ${t}`, between => frame('think', t, computer, { act: 'code', t: 20 }, undefined, 0, undefined, false, between))
       }
+      // While he shoves laptop after laptop together he comes as near to something as his arm is long.
+      for (const t of every(135, 1)) look(`compact at ${t}`, between => frame('compact', t, 0, undefined, undefined, 0, undefined, false, between))
       SILLIES.forEach(({ name, lasts }, which) => every(lasts, 3).forEach(t => look(`${name} at ${t}`, between => frame('ponder', 40, 0, undefined, undefined, 0, undefined, false, { ...between, silly: { which, t, into: 1 } }))))
       IDLES.forEach(({ id: idle, name, lasts }, which) => idle !== 'music' && every(lasts, 3).forEach(t => look(`${name} at ${t}`, between => frame('idle', 0, 0, undefined, undefined, 0, { which, t, into: 1 }, false, between))))
     }

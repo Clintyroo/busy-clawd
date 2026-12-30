@@ -16,7 +16,7 @@ import { amongFolds, drawPlaybill, listPlaybill, marked, playbill } from './play
 import type { Playbill } from './playbill'
 import { BLUE, body, CLAY, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from './pixels'
 import type { Part } from './pixels'
-import { miniLegs, ownHat, worn } from './minis'
+import { coarseEyes, coarseMini, MINI_TOP, miniLegs, ownHat, worn } from './minis'
 import { lookAtOwn, ownNow } from './own'
 import { folderOf, HIS, ownPack, packOfTeam, packOfThing } from './packs'
 import type { Pack } from './packs'
@@ -205,18 +205,24 @@ const once = (key: string, draw: () => Figure): Figure => {
   return figure
 }
 const himIn = (look: Look): Figure => once(idOf(look), () => figureOf(standing(look)))
-/** A mini, standing, at its real size, with its own left side at `origin`. */
+/** A mini, standing, at its real size, with its own left side at `origin`. In a terminal it has to begin with a character, a pixel further on. */
 const miniStanding = (look: Look, who: number, origin = 0): readonly Part[] => {
   Object.assign(paint, { parts: [], origin, drop: 0, isBlinking: false, window: undefined, into: 1, lean: 0, shrug: 0, turned: 0 })
   const has = worn(look)
+  const color = pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1)
+  if (paint.isCoarse) {
+    coarseMini(MINI_TOP, color, has)
+    coarseEyes(MINI_TOP, 'open')
+    return paint.parts
+  }
   miniLegs(0)
   ;[0, 12].forEach(x => {
-    // Its left arm only just shows, and drawn coarsely its right one wouldn't.
-    r(x > 0 && paint.isCoarse ? 13 : x, 41, 2, 2, CLAY)
+    // Its left arm only just shows.
+    r(x, 41, 2, 2, CLAY)
     has?.arm(x, 41, x > 0)
   })
   r(1, 37, 12, 9, CLAY)
-  if (has === undefined) ownHat(1, 37, pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1))
+  if (has === undefined) ownHat(1, 37, color)
   else has.body(1, 37, 46)
   has?.face(4, 39)
   miniEyes().forEach(x => r(x, 39, 1, 2, INK))
@@ -510,7 +516,7 @@ export function hangWardrobe(on: On): void {
         </Box>
       )
       // Beside the chat it is in front of him, and there is room to show whom it dresses, or what he is made of. Above the message box he stands on top of it.
-      const shows = side === 'settings' ? atWork : side === 'cosmetics' ? () => (isForAll ? standing(now.him) : who === 0 ? standing(look) : miniStanding(look, who, 18)) : undefined
+      const shows = side === 'settings' ? atWork : side === 'cosmetics' ? () => (isForAll ? standing(now.him) : who === 0 ? standing(look) : miniStanding(look, who, 19)) : undefined
       const rows = hasKeys && placement === 'dock' && shows !== undefined ? inCharacters(shows, await styleHere($)) : []
       const picture = rows.map(row => (
         <Box height={1}>

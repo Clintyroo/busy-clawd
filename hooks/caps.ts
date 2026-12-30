@@ -41,6 +41,8 @@ const spelled = (head: number, rows: Rows, inkOf: InkOf): Hat => {
 /** The rest of a piece, once all of it that is in there has been cut out. */
 const without = ([x, y, w, h, color]: Part, [left, top, right, low]: readonly [number, number, number, number]): Part[] => {
   if (x >= right || x + w <= left || y >= low || y + h <= top) return [[x, y, w, h, color]]
+  // There is no half of a letter.
+  if (color.length > 7) return []
   const [from, to] = [Math.max(y, top), Math.min(y + h, low)]
   const all: Part[] = [[x, y, w, from - y, color], [x, to, w, y + h - to, color], [x, from, left - x, to - from, color], [right, from, x + w - right, to - from, color]]
 
