@@ -127,7 +127,9 @@ export function stallFor($: EngineInterface, { folder, at, packs, costumes, team
 
 /** Where people put what they made for others to have. It opens in the browser, and only if somebody clicks it: nothing here asks it for anything. */
 export const MARKETPLACE = 'https://samyin999.github.io/busy-clawd-marketplace/'
-export const drawMarketplace = ({ Box, Link, Text }: Pick<Elements['desktop'], 'Box' | 'Link' | 'Text'>) => (
+/** A Claude Code that has no links gets his wardrobe without this line, and not without his wardrobe. */
+const hasLinks = (Link: unknown): boolean => Link !== undefined
+export const drawMarketplace = ({ Box, Link, Text }: Pick<Elements['desktop'], 'Box' | 'Link' | 'Text'>) => hasLinks(Link) && (
   <Box flexWrap="wrap" justifyContent="center" columnGap={1} marginBottom={1}>
     <Text size="caption" dimColor>
       Want more? See what other people made, all free:
